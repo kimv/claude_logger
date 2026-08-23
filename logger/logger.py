@@ -109,10 +109,6 @@ class Logger:
     def create_subtitle_line(self, subtitle):
         return "{}{}{}".format(_SUBTITLE_PREFIX, subtitle, _SUBTITLE_SUFFIX)
 
-    def log_current_time(self, agentId=None, parentAgentId=None):
-        self.log(f"Current time = {self.time_utils.current_time_pretty()}",
-                 agentId=agentId, parentAgentId=parentAgentId)
-
     def log(self, message, agentId=None, parentAgentId=None, tag=None,
             title=None, subtitle=None):
         if tag is None:
