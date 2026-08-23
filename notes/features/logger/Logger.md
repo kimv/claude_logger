@@ -15,7 +15,7 @@ daily log file. Code lives in `logger/`.
   gets passed into `parentAgentId` is tracked under [[Agent-ids]]
 
 ## Open work
-- [[Split up the logger]]
-- [[Collapse tests into patterns]]
+- [[Split up the logger]] — cleanup; `logger.py` does too much
+- [[Collapse tests into patterns]] — uncertain, may not be worth doing
 
 See [[TODO]] for everything currently open.

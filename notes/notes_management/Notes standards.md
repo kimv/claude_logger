@@ -45,11 +45,32 @@ verified: 2026-08-23            # reference notes only, see below
 warns on a `type` or `status` outside the lists above, so a typo surfaces instead
 of sitting there silently.
 
+## Reading rules
+The vault is read on demand, never loaded wholesale. `vault.py map`, `todo`,
+`find` and `links` say what exists and where without opening anything; open a
+note only when the outcome of the task depends on what is inside it.
+
+- **Relevance is the whole test.** Notes belonging to a feature the task does
+  not touch are not background, and neither is the next idea in the same folder.
+- **Read the section, not the note.** Notes are headed so a section stands on
+  its own. The same goes for code — open the file the task names, not its
+  folder.
+- **[[TODO]] → feature → note is a path, not a sweep.** Follow the one branch
+  the task needs; a note skipped now can be opened later if it turns out to
+  matter.
+
+The writing rules below serve this: brevity and a gloss on every link are what
+let a reader skip a note without opening it.
+
 ## Writing rules
 - **Brief.** If something is already written down, link to it instead of
   restating it.
 - **Link generously.** Wikilinks are how this vault is navigated; a note with no
   links is a dead end.
+- **Gloss every link the first time a note lists it.** A few words after the
+  link saying what is behind it, so a reader can decide not to open it:
+  `- [[Split up the logger]] — cleanup; logger.py does too much` beats a bare
+  link. This is what makes the reading rules above possible.
 - Show literal Obsidian syntax inside code fences, otherwise the example becomes
   a real link or embed.
 - Filenames: no `* " \ / < > : | ? # ^ [ ]`. Keep names unique across the whole

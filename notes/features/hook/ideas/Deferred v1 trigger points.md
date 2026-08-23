@@ -7,8 +7,7 @@ status: open
 
 # Deferred v1 trigger points
 
-Marked "future version" in the v1 spec ([[Hooking into claude]]). Some have
-since shipped.
+Marked "future version" in the [[Hook]] v1 spec. Some have since shipped.
 
 ## Trigger points
 - subagent start — done, `SubagentStart` is registered and firing
