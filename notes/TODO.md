@@ -22,7 +22,7 @@ note to find the detail.
 - [ ] try to keep the context under 120k -> nothing active to do for now on this except log things 
 
 ## Skill updates and improvements
-- [ ] enforce few items in todo; periodically check for stale items
+- [ ] enforce few items in todo; periodically check for stale items to keep the list moving and up to date
 - [ ] add a "date added" field in the TODO list for each item; it should only contain the day. if you find an item that doesn't have the day then look at the commit history and add it yourself
 - [ ] Ask me for updates at the end of a session:
 	- [ ] what, if anything, should be changed in the skill or notes based on the current session?
