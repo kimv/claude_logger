@@ -12,7 +12,7 @@ note to find the detail.
 - [x] check if reference to [[obsidian-markdown-reference]] is actually necessary — trimmed 734 → 95 lines, kept only what a model gets wrong
 - [x] check to make sure [[obsidian-markdown-reference]] file is not loaded every time — it is not; only named as a path in the notes skill
 ## Bugs
-- [ ] Main agent id is actually the session id — [[Agent-ids]]
+- [ ] Label the main agent `---MAIN AGENT---` — [[Agent-ids]]
 - [ ] Subagents don't have the correct parentAgentId field set — [[Agent-ids]]
 - [ ] Log output spills into Claude's context — [[Hook]]
 
@@ -25,9 +25,9 @@ note to find the detail.
 ## Skill updates and improvements
 - [ ] enforce few items in todo; periodically check for stale items to keep the list moving and up to date
 - [ ] add a "date added" field in the TODO list for each item; it should only contain the day. if you find an item that doesn't have the day then look at the commit history and add it yourself
-- [ ] Ask me for updates at the end of a session:
-	- [ ] what, if anything, should be changed in the skill or notes based on the current session?
-	- [ ] ask if I want to edit a file or creae a postmortem file for the implemented feature with relevant findings, notes, workarounds, total token usage
+- [x] Ask me for updates at the end of a session — now an "End of session" step in the notes skill:
+	- [x] what, if anything, should be changed in the skill or notes based on the current session?
+	- [x] ask if I want to edit a file or create a postmortem file for the implemented feature with relevant findings, notes, workarounds, total token usage
 
 ## Cleanup
 - [ ] Split up the hook script — [[Hook]]

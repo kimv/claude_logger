@@ -35,10 +35,14 @@ type: feature | idea | decision | prompt | guide | reference | index
 feature: logger          # slug, matches the folder under features/
 status: open | active | done | dropped
 kind: bug | cleanup | feature   # ideas only, optional
+audience: claude | kim          # optional; who the note is written for
+verified: 2026-08-23            # reference notes only, see below
 ---
 ```
 
-`type` is required on every note. Everything else is optional.
+`type` is required on every note. Everything else is optional. `vault.py check`
+warns on a `type` or `status` outside the lists above, so a typo surfaces instead
+of sitting there silently.
 
 ## Writing rules
 - **Brief.** If something is already written down, link to it instead of
@@ -50,6 +54,22 @@ kind: bug | cleanup | feature   # ideas only, optional
 - Filenames: no `* " \ / < > : | ? # ^ [ ]`. Keep names unique across the whole
   vault — resolution is by basename, so two notes with the same name make every
   link to that name ambiguous.
+
+## Reference notes mirror external docs — sparingly
+
+A note whose job is to describe something documented elsewhere (`type:
+reference`) carries **only what its reader would otherwise get wrong**, and links
+to the source for everything else. Put the upstream URLs in a `source:` list and
+the date last checked in `verified:`.
+
+The reader is Claude, so "would otherwise get wrong" means version-specific,
+counterintuitive, or post-training-cutoff behaviour — not the basics. Anything a
+competent practitioner already knows is noise that costs context on every read
+and goes stale without anyone noticing.
+
+The brevity rule below is about not repeating *other notes*; this is the same
+rule pointed outward, and it is the one that slips, because copying a public doc
+in wholesale never trips any single guideline.
 
 ## Recorded decisions
 

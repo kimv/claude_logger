@@ -64,6 +64,11 @@ Exits 1 on errors. It catches broken wikilinks, missing or misplaced
 frontmatter, illegal filename characters, duplicate names, unknown subfolders
 and missing feature scaffolding. Treat a non-zero exit as "not finished".
 
+Dead heading anchors (`[[Note#Gone]]`), dead block refs and undocumented
+`type`/`status` values are reported as **warnings**, so they do not fail the
+exit code — read the output, not just the status. This matters most after
+deleting or renaming headings in a note that others link into.
+
 ## Guide for Kim
 
 The human-facing walkthrough is a note in the vault, not this file:
@@ -71,6 +76,18 @@ The human-facing walkthrough is a note in the vault, not this file:
 which Obsidian features pay off here, and how to add a note by hand.
 
 Point Kim at it rather than explaining the structure in chat.
+
+## End of session
+
+Before wrapping up a session that touched the vault, ask Kim two things:
+
+1. What, if anything, should change in this skill or in the notes based on what
+   just happened?
+2. Do they want a postmortem note for the feature that was built — findings,
+   workarounds, token usage — or an edit to an existing note?
+
+Do not skip this because the work went smoothly; the useful changes usually come
+from small frictions rather than outright failures.
 
 ## Keep this skill honest
 
@@ -97,7 +114,23 @@ it is used.
   `[[hook]]` and `[[Hook]]` both reach `features/hook/Hook.md`.
 - **`notes/.obsidian/` is gitignored**, so vault settings (enabled core plugins,
   appearance) are local-only and do not travel with a clone.
-- **Note filenames contain spaces.** Quote every path in shell commands.
+- **Note filenames contain spaces.** Quote every path, and never let an
+  unquoted `$(find ...)` expand into a command — word-splitting turns
+  `Notes standards.md` into two nonexistent files. To sweep the whole vault,
+  use a null-delimited loop:
+
+  ```bash
+  find notes -name '*.md' -print0 | while IFS= read -r -d '' f; do ... done
+  ```
+
+  Also beware handing many notes to a single `awk`: state persists across
+  files, so a frontmatter toggle like `/^---$/{f=!f}` desynchronises after the
+  first file and silently miscounts. Run it per file.
+- **Multi-word feature slugs force a hyphenated entry-note filename.**
+  `check` expects the slug capitalized, so `features/agent-ids/` must hold
+  `Agent-ids.md`, not the more natural `Agent ids.md`. Put the readable form in
+  the body heading (`# Agent ids`); only the filename carries the hyphen.
+  Single-word slugs (`hook` → `Hook.md`) are unaffected.
 - **Git does not track empty directories.** A feature scaffolded with an empty
   `architectural_decisions/` loses that folder on a fresh clone, and `check`
   then reports it missing. Drop a `.gitkeep` in any subfolder you create empty.
@@ -112,6 +145,6 @@ it is used.
 | `check` reports `broken link [[X]]` | The note does not exist, or was renamed. `vault.py find X` to locate the intended target, then fix the link or create the note. |
 | `check` reports `no YAML frontmatter` | Prepend a frontmatter block. Appending puts it after the body, where it is inert. |
 | `check` reports `duplicate note name` | Two notes share a basename. Rename one; wikilinks to that name are ambiguous until you do. |
-| `check` reports `missing entry note` | A feature folder has no `<Feature>.md`. Create it with `type: feature` and link its notes from there. |
+| `check` reports `missing entry note` | A feature folder has no `<Feature>.md`. The expected name is the folder slug capitalized — `agent-ids` → `Agent-ids.md`. Create it with `type: feature` and link its notes from there. |
 | `check` reports `unknown subfolder` | Only `architectural_decisions`, `ideas`, `prompts_for_claude` are allowed under a feature. Move the note or add the folder to `SUBFOLDERS` in `vault.py` and to `Notes standards.md`. |
 | `vault not found` | Run from the repo root, or set `VAULT_DIR=/path/to/notes`. |
