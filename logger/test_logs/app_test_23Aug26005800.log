@@ -1,0 +1,16 @@
+23Aug26-00:58:00:900877: INFO -> Some message
+
+------------
+My Title Yes
+------------
+23Aug26-00:58:00:901569: INFO -> Some message
++++ A subtitle +++
+23Aug26-00:58:00:902240: INFO -> Some message
+
+-----
+Title
+-----
++++ Subtitle +++
+23Aug26-00:58:00:903003: INFO -> Some message
+23Aug26-00:58:00:903683: ERROR -> Some message
+23Aug26-00:58:00:904403: INFO -> Some message
