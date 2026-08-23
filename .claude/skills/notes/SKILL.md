@@ -27,6 +27,9 @@ python3 .claude/skills/notes/vault.py find agentId # case-insensitive search acr
 `links` is the fastest way to answer "what else is affected by this note" — it
 resolves each wikilink to a real path and flags broken ones.
 
+Cold on the project itself — what it does, where the code lives, how to run
+and test it — read `notes/Project overview.md` first.
+
 Reading order for a cold start: [[TODO]] → the feature entry note it points at
 → the notes that entry links down to. Three hops reaches any detail.
 

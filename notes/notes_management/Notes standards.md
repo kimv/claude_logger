@@ -19,6 +19,7 @@ intent and the code is what changes.
 | Path | Holds |
 | --- | --- |
 | `TODO.md` | Titles of open work only. One line each, linking to a feature. No detail. |
+| `Project overview.md` | What the project is, where the code lives, how to run and test it. |
 | `features/<feature>/<Feature>.md` | Feature entry note. What it is, links to its notes and open work. |
 | `features/<feature>/architectural_decisions/` | Decisions already made, and why. |
 | `features/<feature>/ideas/` | Anything proposed but not decided or done. |

@@ -18,7 +18,7 @@ note to find the detail.
 
 ## Features
 - [ ] Deferred v1 trigger points — [[Hook]]
-- [ ] Create a feature doc explaining to Claude what the project does, where are the relevant file, how to run it, test it, etc. Reference the file in notes and skills
+- [x] Create a feature doc explaining to Claude what the project does, where are the relevant file, how to run it, test it, etc. Reference the file in notes and skills — [[Project overview]]
 - [ ] keep track of how many tokens Claude uses per feature build relative to complexity of feature
 - [ ] try to keep the context under 120k -> nothing active to do for now on this except log things 
 
@@ -38,4 +38,5 @@ note to find the detail.
 - [ ] Clean up the memories
 
 ---
-Conventions: [[Notes standards]] · Human map: [[Vault guide]]
+What this project is: [[Project overview]] · Conventions: [[Notes standards]] ·
+Human map: [[Vault guide]]
