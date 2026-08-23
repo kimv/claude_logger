@@ -1,3 +1,8 @@
 .idea
 .venv
+
 logger/test_logs
+logger/logs_output
+**/__pycache__/**
+
+__pycache__/

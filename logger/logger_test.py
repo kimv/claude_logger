@@ -8,7 +8,9 @@ the suffix _test_<ddMMMYYhhmmss>.
 A message line reads
 <time> | <agent id> | <parent agent id>: <tag> -> <message>, so the tests
 assert on the suffix that starts at the agent id, the only part of the line
-that does not depend on the current time.
+that does not depend on the current time. The separators and the two
+missing-id placeholders are coloured, and the escape codes are written to the
+file too, so the expected strings below embed them.
 
 Log files are opened in append mode, so tests created within the same second
 share a file. Each test therefore records how many lines the file already has
@@ -24,9 +26,18 @@ from logger import Logger, LogsConfig
 TEST_LOGS_ROOT = "./test_logs"
 AGENT_ID = "agent-42"
 PARENT_AGENT_ID = "agent-1"
-MISSING_AGENT_ID = "ERROR_MISSING_AGENT_ID"
-MISSING_PARENT_AGENT_ID = "null"
 TIME_PATTERN = re.compile(r"\d{2}[A-Za-z]{3}\d{2}-\d{2}:\d{2}:\d{2}:\d{6}")
+
+# The palette is spelled out here instead of imported from logger, so that a
+# changed colour fails these tests rather than being followed silently.
+RESET = "\033[0m"
+RED = "\033[38;5;9m"
+GRAY = "\033[38;5;244m"
+DARK_BROWN = "\033[38;5;94m"
+SEPARATOR = DARK_BROWN + " | " + RESET
+ARROW = DARK_BROWN + " -> " + RESET
+MISSING_AGENT_ID = RED + "ERROR_MISSING_AGENT_ID" + RESET
+MISSING_PARENT_AGENT_ID = GRAY + "null" + RESET
 
 
 def create_test_logger():
@@ -55,8 +66,8 @@ def read_lines_written_after(path, offset):
 def message_suffix(message, agent_id=AGENT_ID, parent_agent_id=PARENT_AGENT_ID,
                    tag="INFO"):
     """Everything a message line holds after the time."""
-    return " | {} | {}: {} -> {}".format(
-        agent_id, parent_agent_id, tag, message)
+    return "{}{}{}{}: {}{}{}".format(
+        SEPARATOR, agent_id, SEPARATOR, parent_agent_id, tag, ARROW, message)
 
 
 def G_log_only_contains_a_message_W_log_is_called_T_the_message_line_is_written_to_the_file():
@@ -86,10 +97,10 @@ def G_both_agent_ids_are_given_W_log_is_called_T_they_sit_between_the_time_and_t
 
     # then
     lines = read_lines_written_after(path, offset)
-    time, agent_id, rest = lines[0].split(" | ")
+    time, agent_id, rest = lines[0].split(SEPARATOR)
     assert TIME_PATTERN.fullmatch(time)
     assert agent_id == AGENT_ID
-    assert rest == "{}: INFO -> Some message".format(PARENT_AGENT_ID)
+    assert rest == "{}: INFO{}Some message".format(PARENT_AGENT_ID, ARROW)
 
 
 def G_no_agent_id_is_given_W_log_is_called_T_the_agent_id_is_written_as_the_missing_id_error():
@@ -136,6 +147,51 @@ def G_neither_agent_id_is_given_W_log_is_called_T_the_line_holds_the_missing_id_
                        parent_agent_id=MISSING_PARENT_AGENT_ID))
 
 
+def G_both_ids_are_missing_W_log_is_called_T_the_error_id_is_red_and_the_null_parent_is_grey():
+    # given
+    logger, path = create_test_logger()
+    offset = count_lines(path)
+
+    # when
+    logger.log(message="Some message")
+
+    # then
+    lines = read_lines_written_after(path, offset)
+    assert "\033[38;5;9mERROR_MISSING_AGENT_ID\033[0m" in lines[0]
+    assert "\033[38;5;244mnull\033[0m" in lines[0]
+
+
+def G_a_message_is_logged_W_log_is_called_T_both_separators_are_dark_brown():
+    # given
+    logger, path = create_test_logger()
+    offset = count_lines(path)
+
+    # when
+    logger.log(message="Some message", agentId=AGENT_ID,
+               parentAgentId=PARENT_AGENT_ID)
+
+    # then
+    lines = read_lines_written_after(path, offset)
+    assert lines[0].count("\033[38;5;94m | \033[0m") == 2
+    assert lines[0].count("\033[38;5;94m -> \033[0m") == 1
+
+
+def G_both_ids_are_given_W_log_is_called_T_the_ids_the_time_and_the_tag_stay_uncoloured():
+    # given
+    logger, path = create_test_logger()
+    offset = count_lines(path)
+
+    # when
+    logger.log(message="Some message", agentId=AGENT_ID,
+               parentAgentId=PARENT_AGENT_ID, tag="ERROR")
+
+    # then
+    lines = read_lines_written_after(path, offset)
+    uncoloured = lines[0].replace(SEPARATOR, " | ").replace(ARROW, " -> ")
+    assert "\033[" not in uncoloured
+    assert uncoloured.endswith(" | agent-42 | agent-1: ERROR -> Some message")
+
+
 def G_agent_ids_are_given_W_log_current_time_is_called_T_the_ids_are_forwarded_to_the_message_line():
     # given
     logger, path = create_test_logger()
@@ -146,8 +202,7 @@ def G_agent_ids_are_given_W_log_current_time_is_called_T_the_ids_are_forwarded_t
 
     # then
     lines = read_lines_written_after(path, offset)
-    assert " | {} | {}: INFO -> Current time = ".format(
-        AGENT_ID, PARENT_AGENT_ID) in lines[0]
+    assert message_suffix("Current time = ") in lines[0]
 
 
 def G_log_has_a_title_W_log_is_called_T_the_title_is_wrapped_in_dashes_of_equal_length():
