@@ -114,6 +114,10 @@ it is used.
   `[[hook]]` and `[[Hook]]` both reach `features/hook/Hook.md`.
 - **`notes/.obsidian/` is gitignored**, so vault settings (enabled core plugins,
   appearance) are local-only and do not travel with a clone.
+- **A wikilink cannot be wrapped across a line break.** Brevity and an ~80
+  column habit make it tempting to break a long line inside `[[Parent lineage
+  without the sidecar]]`, but neither Obsidian nor `check` resolves a link with
+  a newline in it — it is reported as broken. Let the line run long instead.
 - **Note filenames contain spaces.** Quote every path, and never let an
   unquoted `$(find ...)` expand into a command — word-splitting turns
   `Notes standards.md` into two nonexistent files. To sweep the whole vault,

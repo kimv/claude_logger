@@ -10,5 +10,5 @@ __pycache__/
 
 # .claude
 # .claude/settings.local.json
-
+.claude/worktrees
 notes/.obsidian

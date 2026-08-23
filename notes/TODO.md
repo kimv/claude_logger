@@ -34,6 +34,8 @@ note to find the detail.
 - [ ] Move hook config into settings.json — [[Hook]]
 - [ ] Split up the logger — [[Logger]]
 - [ ] Collapse tests into patterns — [[Logger]]
+- [ ] Clean up the gotchas section in the skill/memory
+- [ ] Clean up the memories
 
 ---
 Conventions: [[Notes standards]] · Human map: [[Vault guide]]

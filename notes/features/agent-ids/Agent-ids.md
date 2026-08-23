@@ -18,6 +18,8 @@ implemented — [[Session id vs agent id]] holds the bugs.
 
 ## Notes
 - [[Session id vs agent id]] — the bugs
+- [[Parent agent id acceptance criteria]] — given/when/then for the
+  `parentAgentId` fix, awaiting review
 
 ## Related
 - [[Deferred v1 trigger points]] (hook) — parentAgentId extraction was
@@ -27,5 +29,6 @@ implemented — [[Session id vs agent id]] holds the bugs.
 
 ## Open work
 - [[Session id vs agent id]]
+- [[Parent agent id acceptance criteria]]
 
 See [[TODO]] for everything currently open.
