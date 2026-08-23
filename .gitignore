@@ -3,6 +3,10 @@
 
 logger/test_logs
 logger/logs_output
-**/__pycache__/**
 
+# py artefacts
+**/__pycache__/**
 __pycache__/
+
+# .claude
+# .claude/settings.local.json
