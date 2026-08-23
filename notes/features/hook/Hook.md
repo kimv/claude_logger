@@ -12,8 +12,10 @@ Claude Code hooks that feed session events into the [[Logger]]. Code lives in
 ## Notes
 - [[Hooking into claude]] — original spec, v1 shipped
 
+Agent-identity bugs (parentAgentId, main agent id vs session id) moved to
+their own feature: [[Agent-ids]].
+
 ## Open work
-- [[Session id vs agent id]]
 - [[Log output spills into context]]
 - [[Deferred v1 trigger points]]
 - [[Split up the hook script]]

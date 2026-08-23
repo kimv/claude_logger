@@ -24,7 +24,14 @@ SUBFOLDERS = ("architectural_decisions", "ideas", "prompts_for_claude")
 # Obsidian rejects these in note filenames.
 ILLEGAL = set('*"\\/<>:|?#^[]')
 
+# Documented in Notes standards.md; keep the two in sync.
+TYPES = ("feature", "idea", "decision", "prompt", "guide", "reference", "index")
+STATUSES = ("open", "active", "done", "dropped")
+
 FENCE = re.compile(r"^\s*(```|~~~)")
+HEADING = re.compile(r"^#{1,6}\s+(.*?)\s*$")
+# Trailing `^block-id` on its own line or at the end of one.
+BLOCK_ID = re.compile(r"(?:^|\s)\^([A-Za-z0-9][A-Za-z0-9-]*)\s*$")
 INLINE_CODE = re.compile(r"`[^`\n]*`")
 COMMENT = re.compile(r"%%.*?%%", re.S)
 # [[target]] / [[target|alias]] / [[target#heading]] / ![[embed]]
@@ -77,9 +84,15 @@ class Note:
             raw = fh.read()
         self.meta, self.body = parse_frontmatter(raw)
         self.raw = raw
+        clean = strip_noncontent(self.body)
         self.links = []       # (is_embed, target, suffix)
-        for embed, target, suffix in WIKILINK.findall(strip_noncontent(self.body)):
+        for embed, target, suffix in WIKILINK.findall(clean):
             self.links.append((embed == "!", target.strip(), suffix.strip()))
+        # Anchor targets this note offers to inbound links.
+        self.headings = {m.group(1).strip().lower()
+                         for m in (HEADING.match(l) for l in clean.split("\n")) if m}
+        self.blocks = {m.group(1).lower()
+                       for m in (BLOCK_ID.search(l) for l in clean.split("\n")) if m}
 
     @property
     def feature(self):
@@ -145,11 +158,27 @@ def cmd_check(notes):
             errors.append("%s: no YAML frontmatter" % n.rel)
         elif "type" not in n.meta:
             errors.append("%s: frontmatter missing `type`" % n.rel)
+        elif n.get("type") not in TYPES:
+            warns.append("%s: unknown type %r (documented: %s)"
+                         % (n.rel, n.get("type"), ", ".join(TYPES)))
+        if "status" in n.meta and n.get("status") not in STATUSES:
+            warns.append("%s: unknown status %r (documented: %s)"
+                         % (n.rel, n.get("status"), ", ".join(STATUSES)))
         if n.raw.lstrip() != n.raw and n.raw.lstrip().startswith("---"):
             errors.append("%s: frontmatter must be the very first line" % n.rel)
-        for _, target, _ in n.links:
+        for _, target, suffix in n.links:
             if target.lower() not in idx:
                 errors.append("%s: broken link [[%s]]" % (n.rel, target))
+            elif suffix:
+                dest = idx[target.lower()][0]
+                for anchor in filter(None, (a.strip() for a in suffix.split("#"))):
+                    if anchor.startswith("^"):
+                        if anchor[1:].lower() not in dest.blocks:
+                            warns.append("%s: [[%s%s]] — no block %r in %s"
+                                         % (n.rel, target, suffix, anchor, dest.rel))
+                    elif anchor.lower() not in dest.headings:
+                        warns.append("%s: [[%s%s]] — no heading %r in %s"
+                                     % (n.rel, target, suffix, anchor, dest.rel))
         # structure
         parts = n.rel.split(os.sep)
         if parts[0] == FEATURES:

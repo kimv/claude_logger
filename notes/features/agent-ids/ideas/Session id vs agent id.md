@@ -1,7 +1,7 @@
 ---
 type: idea
 kind: bug
-feature: hook
+feature: agent-ids
 status: open
 ---
 
