@@ -9,8 +9,8 @@ Titles only. Each item links to the feature it belongs to — open that feature'
 note to find the detail.
 
 ## Sanity checks
-- [ ] check if reference to [[obsidian-markdown-reference]] is actually necessary
-- [ ] check to make sure [[obsidian-markdown-reference]] file is not loaded every time
+- [x] check if reference to [[obsidian-markdown-reference]] is actually necessary — trimmed 734 → 95 lines, kept only what a model gets wrong
+- [x] check to make sure [[obsidian-markdown-reference]] file is not loaded every time — it is not; only named as a path in the notes skill
 ## Bugs
 - [ ] Main agent id is actually the session id — [[Hook]]
 - [ ] Log output spills into Claude's context — [[Hook]]

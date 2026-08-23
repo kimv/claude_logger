@@ -32,14 +32,19 @@ Reading order for a cold start: [[TODO]] → the feature entry note it points at
 
 ## Read / write
 
-Conventions — structure, frontmatter schema, brevity rules, recorded decisions:
+**Always read before writing to the vault** — conventions, structure,
+frontmatter schema, brevity rules, recorded decisions:
 `notes/notes_management/Notes standards.md`
 
-Obsidian syntax — wikilinks, embeds, callouts, properties, escaping:
-`notes/notes_management/obsidian-markdown-reference.md`
+**Look up only when a specific syntax question comes up** — do not read it as a
+matter of course: `notes/notes_management/obsidian-markdown-reference.md`. It
+covers only the Obsidian behaviours that are easy to get wrong (property
+quoting, deprecated key names, tag and filename rules, rendering divergences).
+Ordinary Markdown is plain CommonMark + GFM; write it without consulting
+anything.
 
-Read the standards note before writing to the vault. It is authoritative; this
-file does not restate it. The rules that get violated most:
+The standards note is authoritative; this file does not restate it. The rules
+that get violated most:
 
 - **Frontmatter is line 1.** A blank line above `---` silently voids it. When
   adding frontmatter to an existing note, prepend — never append.
