@@ -1,0 +1,72 @@
+---
+type: guide
+audience: claude
+status: active
+---
+
+# Notes standards
+
+How to read and write notes in this vault. Syntax rules live in
+[[obsidian-markdown-reference]] — this note covers conventions only.
+
+## The vault is the product owner
+These notes are the source of truth for the project. Read the relevant note
+before implementing. When a note and the code disagree, the note states the
+intent and the code is what changes.
+
+## Where things go
+
+| Path | Holds |
+| --- | --- |
+| `TODO.md` | Titles of open work only. One line each, linking to a feature. No detail. |
+| `features/<feature>/<Feature>.md` | Feature entry note. What it is, links to its notes and open work. |
+| `features/<feature>/architectural_decisions/` | Decisions already made, and why. |
+| `features/<feature>/ideas/` | Anything proposed but not decided or done. |
+| `features/<feature>/prompts_for_claude/` | Prompts handed to Claude. |
+| `notes_management/` | Vault meta: this note, [[Vault guide]], [[obsidian-markdown-reference]]. |
+
+## Frontmatter
+Every note starts with frontmatter. It must be the very first line of the file —
+a blank line above it silently breaks it.
+
+```yaml
+---
+type: feature | idea | decision | prompt | guide | reference | index
+feature: logger          # slug, matches the folder under features/
+status: open | active | done | dropped
+kind: bug | cleanup | feature   # ideas only, optional
+---
+```
+
+`type` is required on every note. Everything else is optional.
+
+## Writing rules
+- **Brief.** If something is already written down, link to it instead of
+  restating it.
+- **Link generously.** Wikilinks are how this vault is navigated; a note with no
+  links is a dead end.
+- Show literal Obsidian syntax inside code fences, otherwise the example becomes
+  a real link or embed.
+- Filenames: no `* " \ / < > : | ? # ^ [ ]`. Keep names unique across the whole
+  vault — resolution is by basename, so two notes with the same name make every
+  link to that name ambiguous.
+
+## Recorded decisions
+
+### TODO links to a feature entry note, not a folder
+Obsidian wikilinks resolve to **notes, not folders** — a link to a bare folder
+path does not open anything and produces no backlink or graph edge. So each
+feature folder carries an entry note named after the feature
+(`features/logger/Logger.md`), and TODO items link to that. It is the closest
+thing to "link to the folder" that Obsidian actually supports.
+
+### `ideas/` holds all undecided work
+Bugs, cleanups and open questions live in `ideas/` alongside feature ideas. The
+distinction that matters is **decided vs not decided**, not what kind of work it
+is: `architectural_decisions/` is settled, `ideas/` is not. Use the optional
+`kind:` property to tell them apart. This keeps the three subfolders as
+originally specified rather than growing a folder per work type.
+
+## Check your work
+Run `python3 .claude/skills/notes/vault.py check` from the repo root after
+editing. It catches broken links, missing frontmatter and structure drift.

@@ -1,1 +1,0 @@
-TODO: write guidelines, do's and dont's, etc

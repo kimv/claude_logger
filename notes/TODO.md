@@ -1,0 +1,38 @@
+---
+type: index
+status: active
+---
+
+# TODO
+
+Titles only. Each item links to the feature it belongs to — open that feature's
+note to find the detail.
+
+## Sanity checks
+- [ ] check if reference to [[obsidian-markdown-reference]] is actually necessary
+- [ ] check to make sure [[obsidian-markdown-reference]] file is not loaded every time
+## Bugs
+- [ ] Main agent id is actually the session id — [[Hook]]
+- [ ] Log output spills into Claude's context — [[Hook]]
+
+## Features
+- [ ] Deferred v1 trigger points — [[Hook]]
+- [ ] Create a feature doc explaining to Claude what the project does, where are the relevant file, how to run it, test it, etc. Reference the file in notes and skills
+- [ ] keep track of how many tokens Claude uses per feature build relative to complexity of feature
+- [ ] try to keep the context under 120k -> nothing active to do for now on this except log things 
+
+## Skill updates and improvements
+- [ ] enforce few items in todo; periodically check for stale items
+- [ ] add a "date added" field in the TODO list for each item; it should only contain the day. if you find an item that doesn't have the day then look at the commit history and add it yourself
+- [ ] Ask me for updates at the end of a session:
+	- [ ] what, if anything, should be changed in the skill or notes based on the current session?
+	- [ ] ask if I want to edit a file or creae a postmortem file for the implemented feature with relevant findings, notes, workarounds, total token usage
+
+## Cleanup
+- [ ] Split up the hook script — [[Hook]]
+- [ ] Move hook config into settings.json — [[Hook]]
+- [ ] Split up the logger — [[Logger]]
+- [ ] Collapse tests into patterns — [[Logger]]
+
+---
+Conventions: [[Notes standards]] · Human map: [[Vault guide]]

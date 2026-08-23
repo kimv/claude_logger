@@ -1,3 +1,9 @@
+---
+type: prompt
+feature: notes
+status: active
+---
+
 You will assist me with /run-skill-generator to create a skill to organize my notes that I'm handling with the obsidian app. 
 # Start
 Look up obsidian's up-to-date markdown rules using a sonnet subagent on high effort. Save this later in the notes/notes_management/ dir as a reference doc.

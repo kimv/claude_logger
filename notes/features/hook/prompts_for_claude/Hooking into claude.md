@@ -1,8 +1,8 @@
 ---
-status: done (v1 only)
-component: hook
+status: done
+feature: hook
 type: prompt
-note: v1 shipped. The trigger points and parameters marked "future version" are still open — see [[Backlog]].
+note: v1 shipped. The trigger points and parameters marked "future version" are still open — see [[TODO]].
 ---
 
 # Context

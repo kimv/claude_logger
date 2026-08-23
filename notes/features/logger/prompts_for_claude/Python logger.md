@@ -1,6 +1,6 @@
 ---
 status: done
-component: logger
+feature: logger
 type: prompt
 ---
 
