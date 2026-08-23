@@ -1,3 +1,9 @@
+---
+status: done
+component: logger
+type: prompt
+---
+
 # Context
 You will assist me ub updating a python logger script. Follow these steps: 
 1. Analyze the script and the requirements for the other files. 

@@ -1,3 +1,10 @@
+---
+status: done (v1 only)
+component: hook
+type: prompt
+note: v1 shipped. The trigger points and parameters marked "future version" are still open — see [[Backlog]].
+---
+
 # Context
 You will assist me in creating a Claude Code hook to extract  events/information about an ongoing session. Write the hook using python. Put all necessary scripts in the logger/hook/ path.
 The final objective is to log different Claude tools and events to a file for later analysis. You will receive an overview of what the project should look like but you must only implement a portion of it in v1. It will be mentioned which features are meant for v1 and which are left for a future version.

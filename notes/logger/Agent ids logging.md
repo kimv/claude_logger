@@ -1,3 +1,9 @@
+---
+status: done
+component: logger
+type: prompt
+---
+
 All the relevant files are in the logger dir. Load logger.py and logger_test.py into context. Then update the files as such:
 # logger.py
 Add new parameter to the log method. Separate them with a " | " between them. Place them between the time and the tag.  
