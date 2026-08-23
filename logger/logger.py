@@ -18,8 +18,14 @@ _SUBTITLE_PREFIX = "+++ "
 _SUBTITLE_SUFFIX = " +++"
 _FIELD_SEPARATOR = " | "
 _MESSAGE_SEPARATOR = " -> "
+_MISSING_SESSION_ID = "ERROR_MISSING_SESSION_ID"
 _MISSING_AGENT_ID = "ERROR_MISSING_AGENT_ID"
 _MISSING_PARENT_AGENT_ID = "null"
+
+# A parent that should exist but could not be worked out, as opposed to a root
+# agent that has none. Public, because callers pass it in as parentAgentId
+# rather than inventing their own marker.
+UNKNOWN_PARENT_AGENT_ID = "UNKNOWN_PARENT_AGENT_ID"
 
 # 256 colour codes: 9 is the terminal theme's bright red, 244 a mid grey that
 # stays readable on light and dark backgrounds, 94 a dark brown.
@@ -81,25 +87,34 @@ class Logger:
         self.default_tag = config.default_log_tag
         self.time_utils = time_utils
 
-    def create_log_message(self, message, tag, agentId=None,
+    def create_log_message(self, message, tag, sessionId=None, agentId=None,
                            parentAgentId=None):
-        """<time> | <agent id> | <parent agent id>: <tag> -> <message>.
+        """<time> | <session id> | <agent id> | <parent agent id>: <tag> -> <msg>.
 
-        agentId is mandatory, so a missing one is written as
-        ERROR_MISSING_AGENT_ID in red. parentAgentId is optional, because a
-        root agent has no parent, and a missing one is written as a grey
-        "null". The separators are dark brown; ids that are present, the time
-        and the tag keep the terminal's own colour.
+        sessionId and agentId are mandatory, so a missing one is written in red
+        as ERROR_MISSING_SESSION_ID or ERROR_MISSING_AGENT_ID. parentAgentId is
+        optional, because a root agent has no parent, and a missing one is
+        written as a grey "null". A parent that should exist but could not be
+        resolved arrives as UNKNOWN_PARENT_AGENT_ID and is written in red, so
+        that gap never reads as a root. The separators are dark brown; ids that
+        are present, the time and the tag keep the terminal's own colour.
         """
         time = self.time_utils.current_time_pretty()
+        session = (paint(_MISSING_SESSION_ID, _ANSI_RED) if sessionId is None
+                   else sessionId)
         agent = (paint(_MISSING_AGENT_ID, _ANSI_RED) if agentId is None
                  else agentId)
-        parent = (paint(_MISSING_PARENT_AGENT_ID, _ANSI_GRAY)
-                  if parentAgentId is None else parentAgentId)
+        if parentAgentId is None:
+            parent = paint(_MISSING_PARENT_AGENT_ID, _ANSI_GRAY)
+        elif parentAgentId == UNKNOWN_PARENT_AGENT_ID:
+            parent = paint(UNKNOWN_PARENT_AGENT_ID, _ANSI_RED)
+        else:
+            parent = parentAgentId
         separator = paint(_FIELD_SEPARATOR, _ANSI_DARK_BROWN)
         arrow = paint(_MESSAGE_SEPARATOR, _ANSI_DARK_BROWN)
-        return "{}{}{}{}{}: {}{}{}".format(
-            time, separator, agent, separator, parent, tag, arrow, message)
+        return "{}{}{}{}{}{}{}: {}{}{}".format(
+            time, separator, session, separator, agent, separator, parent,
+            tag, arrow, message)
 
     def create_title_lines(self, title):
         """Blank line, dashes, the title, dashes. Dashes match the title."""
@@ -109,8 +124,8 @@ class Logger:
     def create_subtitle_line(self, subtitle):
         return "{}{}{}".format(_SUBTITLE_PREFIX, subtitle, _SUBTITLE_SUFFIX)
 
-    def log(self, message, agentId=None, parentAgentId=None, tag=None,
-            title=None, subtitle=None):
+    def log(self, message, sessionId=None, agentId=None, parentAgentId=None,
+            tag=None, title=None, subtitle=None):
         if tag is None:
             tag = self.default_tag
 
@@ -119,7 +134,7 @@ class Logger:
             lines.extend(self.create_title_lines(title))
         if subtitle is not None:
             lines.append(self.create_subtitle_line(subtitle))
-        lines.append(self.create_log_message(message, tag, agentId,
+        lines.append(self.create_log_message(message, tag, sessionId, agentId,
                                              parentAgentId))
 
         os.makedirs(os.path.dirname(self.filename), exist_ok=True)

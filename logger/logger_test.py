@@ -6,9 +6,9 @@ contents read back from disk. The file name is the name from logs.config with
 the suffix _test_<ddMMMYYhhmmss>.
 
 A message line reads
-<time> | <agent id> | <parent agent id>: <tag> -> <message>, so the tests
-assert on the suffix that starts at the agent id, the only part of the line
-that does not depend on the current time. The separators and the two
+<time> | <session id> | <agent id> | <parent agent id>: <tag> -> <message>, so
+the tests assert on the suffix that starts at the session id, the only part of
+the line that does not depend on the current time. The separators and the
 missing-id placeholders are coloured, and the escape codes are written to the
 file too, so the expected strings below embed them.
 
@@ -21,23 +21,28 @@ import os
 import re
 
 import time_utils
-from logger import Logger, LogsConfig
+from logger import Logger, LogsConfig, UNKNOWN_PARENT_AGENT_ID
 
 TEST_LOGS_ROOT = "./test_logs"
+SESSION_ID = "session-7"
 AGENT_ID = "agent-42"
 PARENT_AGENT_ID = "agent-1"
 TIME_PATTERN = re.compile(r"\d{2}[A-Za-z]{3}\d{2}-\d{2}:\d{2}:\d{2}:\d{6}")
 
 # The palette is spelled out here instead of imported from logger, so that a
-# changed colour fails these tests rather than being followed silently.
+# changed colour fails these tests rather than being followed silently. The
+# sentinel a caller passes in for an unresolvable parent is imported, because
+# that one is the contract between logger and its callers, not a colour.
 RESET = "\033[0m"
 RED = "\033[38;5;9m"
 GRAY = "\033[38;5;244m"
 DARK_BROWN = "\033[38;5;94m"
 SEPARATOR = DARK_BROWN + " | " + RESET
 ARROW = DARK_BROWN + " -> " + RESET
+MISSING_SESSION_ID = RED + "ERROR_MISSING_SESSION_ID" + RESET
 MISSING_AGENT_ID = RED + "ERROR_MISSING_AGENT_ID" + RESET
 MISSING_PARENT_AGENT_ID = GRAY + "null" + RESET
+UNRESOLVED_PARENT_AGENT_ID = RED + UNKNOWN_PARENT_AGENT_ID + RESET
 
 
 def create_test_logger():
@@ -63,11 +68,12 @@ def read_lines_written_after(path, offset):
         return f.read().splitlines()[offset:]
 
 
-def message_suffix(message, agent_id=AGENT_ID, parent_agent_id=PARENT_AGENT_ID,
-                   tag="INFO"):
+def message_suffix(message, session_id=SESSION_ID, agent_id=AGENT_ID,
+                   parent_agent_id=PARENT_AGENT_ID, tag="INFO"):
     """Everything a message line holds after the time."""
-    return "{}{}{}{}: {}{}{}".format(
-        SEPARATOR, agent_id, SEPARATOR, parent_agent_id, tag, ARROW, message)
+    return "{}{}{}{}{}{}: {}{}{}".format(
+        SEPARATOR, session_id, SEPARATOR, agent_id, SEPARATOR, parent_agent_id,
+        tag, ARROW, message)
 
 
 def G_log_only_contains_a_message_W_log_is_called_T_the_message_line_is_written_to_the_file():
@@ -77,7 +83,7 @@ def G_log_only_contains_a_message_W_log_is_called_T_the_message_line_is_written_
     offset = count_lines(path)
 
     # when
-    logger.log(message=message, agentId=AGENT_ID,
+    logger.log(message=message, sessionId=SESSION_ID, agentId=AGENT_ID,
                parentAgentId=PARENT_AGENT_ID, title=None, subtitle=None)
 
     # then
@@ -86,7 +92,39 @@ def G_log_only_contains_a_message_W_log_is_called_T_the_message_line_is_written_
     assert lines[0].endswith(message_suffix("Some message"))
 
 
-def G_both_agent_ids_are_given_W_log_is_called_T_they_sit_between_the_time_and_the_tag():
+def G_all_three_ids_are_given_W_log_is_called_T_they_sit_between_the_time_and_the_tag():
+    # given
+    logger, path = create_test_logger()
+    offset = count_lines(path)
+
+    # when
+    logger.log(message="Some message", sessionId=SESSION_ID, agentId=AGENT_ID,
+               parentAgentId=PARENT_AGENT_ID)
+
+    # then
+    lines = read_lines_written_after(path, offset)
+    time, session_id, agent_id, rest = lines[0].split(SEPARATOR)
+    assert TIME_PATTERN.fullmatch(time)
+    assert session_id == SESSION_ID
+    assert agent_id == AGENT_ID
+    assert rest == "{}: INFO{}Some message".format(PARENT_AGENT_ID, ARROW)
+
+
+def G_a_session_id_is_given_W_log_is_called_T_it_is_the_first_field_after_the_time():
+    # given
+    logger, path = create_test_logger()
+    offset = count_lines(path)
+
+    # when
+    logger.log(message="Some message", sessionId=SESSION_ID, agentId=AGENT_ID,
+               parentAgentId=PARENT_AGENT_ID)
+
+    # then
+    lines = read_lines_written_after(path, offset)
+    assert lines[0].split(SEPARATOR)[1] == SESSION_ID
+
+
+def G_no_session_id_is_given_W_log_is_called_T_the_session_id_is_written_as_the_missing_id_error():
     # given
     logger, path = create_test_logger()
     offset = count_lines(path)
@@ -97,10 +135,8 @@ def G_both_agent_ids_are_given_W_log_is_called_T_they_sit_between_the_time_and_t
 
     # then
     lines = read_lines_written_after(path, offset)
-    time, agent_id, rest = lines[0].split(SEPARATOR)
-    assert TIME_PATTERN.fullmatch(time)
-    assert agent_id == AGENT_ID
-    assert rest == "{}: INFO{}Some message".format(PARENT_AGENT_ID, ARROW)
+    assert lines[0].endswith(
+        message_suffix("Some message", session_id=MISSING_SESSION_ID))
 
 
 def G_no_agent_id_is_given_W_log_is_called_T_the_agent_id_is_written_as_the_missing_id_error():
@@ -109,7 +145,8 @@ def G_no_agent_id_is_given_W_log_is_called_T_the_agent_id_is_written_as_the_miss
     offset = count_lines(path)
 
     # when
-    logger.log(message="Some message", parentAgentId=PARENT_AGENT_ID)
+    logger.log(message="Some message", sessionId=SESSION_ID,
+               parentAgentId=PARENT_AGENT_ID)
 
     # then
     lines = read_lines_written_after(path, offset)
@@ -123,7 +160,7 @@ def G_no_parent_agent_id_is_given_W_log_is_called_T_the_parent_agent_id_is_writt
     offset = count_lines(path)
 
     # when
-    logger.log(message="Some message", agentId=AGENT_ID)
+    logger.log(message="Some message", sessionId=SESSION_ID, agentId=AGENT_ID)
 
     # then
     lines = read_lines_written_after(path, offset)
@@ -132,7 +169,40 @@ def G_no_parent_agent_id_is_given_W_log_is_called_T_the_parent_agent_id_is_writt
                        parent_agent_id=MISSING_PARENT_AGENT_ID))
 
 
-def G_neither_agent_id_is_given_W_log_is_called_T_the_line_holds_the_missing_id_error_and_null():
+def G_the_parent_agent_id_could_not_be_resolved_W_log_is_called_T_it_is_written_as_the_unknown_parent_marker():
+    # given
+    logger, path = create_test_logger()
+    offset = count_lines(path)
+
+    # when
+    logger.log(message="Some message", sessionId=SESSION_ID, agentId=AGENT_ID,
+               parentAgentId=UNKNOWN_PARENT_AGENT_ID)
+
+    # then
+    lines = read_lines_written_after(path, offset)
+    assert lines[0].endswith(
+        message_suffix("Some message",
+                       parent_agent_id=UNRESOLVED_PARENT_AGENT_ID))
+
+
+def G_an_unresolved_and_an_absent_parent_W_log_is_called_T_the_unknown_marker_is_red_and_the_absent_parent_grey():
+    # given
+    logger, path = create_test_logger()
+    offset = count_lines(path)
+
+    # when
+    logger.log(message="Unresolved", sessionId=SESSION_ID, agentId=AGENT_ID,
+               parentAgentId=UNKNOWN_PARENT_AGENT_ID)
+    logger.log(message="Absent", sessionId=SESSION_ID, agentId=AGENT_ID)
+
+    # then
+    lines = read_lines_written_after(path, offset)
+    assert "\033[38;5;9mUNKNOWN_PARENT_AGENT_ID\033[0m" in lines[0]
+    assert "\033[38;5;244mnull\033[0m" not in lines[0]
+    assert "\033[38;5;244mnull\033[0m" in lines[1]
+
+
+def G_no_ids_are_given_W_log_is_called_T_the_line_holds_both_missing_id_errors_and_null():
     # given
     logger, path = create_test_logger()
     offset = count_lines(path)
@@ -143,11 +213,12 @@ def G_neither_agent_id_is_given_W_log_is_called_T_the_line_holds_the_missing_id_
     # then
     lines = read_lines_written_after(path, offset)
     assert lines[0].endswith(
-        message_suffix("Some message", agent_id=MISSING_AGENT_ID,
+        message_suffix("Some message", session_id=MISSING_SESSION_ID,
+                       agent_id=MISSING_AGENT_ID,
                        parent_agent_id=MISSING_PARENT_AGENT_ID))
 
 
-def G_both_ids_are_missing_W_log_is_called_T_the_error_id_is_red_and_the_null_parent_is_grey():
+def G_all_ids_are_missing_W_log_is_called_T_the_error_ids_are_red_and_the_null_parent_is_grey():
     # given
     logger, path = create_test_logger()
     offset = count_lines(path)
@@ -157,52 +228,41 @@ def G_both_ids_are_missing_W_log_is_called_T_the_error_id_is_red_and_the_null_pa
 
     # then
     lines = read_lines_written_after(path, offset)
+    assert "\033[38;5;9mERROR_MISSING_SESSION_ID\033[0m" in lines[0]
     assert "\033[38;5;9mERROR_MISSING_AGENT_ID\033[0m" in lines[0]
     assert "\033[38;5;244mnull\033[0m" in lines[0]
 
 
-def G_a_message_is_logged_W_log_is_called_T_both_separators_are_dark_brown():
+def G_a_message_is_logged_W_log_is_called_T_all_separators_are_dark_brown():
     # given
     logger, path = create_test_logger()
     offset = count_lines(path)
 
     # when
-    logger.log(message="Some message", agentId=AGENT_ID,
+    logger.log(message="Some message", sessionId=SESSION_ID, agentId=AGENT_ID,
                parentAgentId=PARENT_AGENT_ID)
 
     # then
     lines = read_lines_written_after(path, offset)
-    assert lines[0].count("\033[38;5;94m | \033[0m") == 2
+    assert lines[0].count("\033[38;5;94m | \033[0m") == 3
     assert lines[0].count("\033[38;5;94m -> \033[0m") == 1
 
 
-def G_both_ids_are_given_W_log_is_called_T_the_ids_the_time_and_the_tag_stay_uncoloured():
+def G_all_ids_are_given_W_log_is_called_T_the_ids_the_time_and_the_tag_stay_uncoloured():
     # given
     logger, path = create_test_logger()
     offset = count_lines(path)
 
     # when
-    logger.log(message="Some message", agentId=AGENT_ID,
+    logger.log(message="Some message", sessionId=SESSION_ID, agentId=AGENT_ID,
                parentAgentId=PARENT_AGENT_ID, tag="ERROR")
 
     # then
     lines = read_lines_written_after(path, offset)
     uncoloured = lines[0].replace(SEPARATOR, " | ").replace(ARROW, " -> ")
     assert "\033[" not in uncoloured
-    assert uncoloured.endswith(" | agent-42 | agent-1: ERROR -> Some message")
-
-
-def G_agent_ids_are_given_W_log_current_time_is_called_T_the_ids_are_forwarded_to_the_message_line():
-    # given
-    logger, path = create_test_logger()
-    offset = count_lines(path)
-
-    # when
-    logger.log_current_time(agentId=AGENT_ID, parentAgentId=PARENT_AGENT_ID)
-
-    # then
-    lines = read_lines_written_after(path, offset)
-    assert message_suffix("Current time = ") in lines[0]
+    assert uncoloured.endswith(
+        " | session-7 | agent-42 | agent-1: ERROR -> Some message")
 
 
 def G_log_has_a_title_W_log_is_called_T_the_title_is_wrapped_in_dashes_of_equal_length():
@@ -212,7 +272,7 @@ def G_log_has_a_title_W_log_is_called_T_the_title_is_wrapped_in_dashes_of_equal_
     offset = count_lines(path)
 
     # when
-    logger.log(message="Some message", agentId=AGENT_ID,
+    logger.log(message="Some message", sessionId=SESSION_ID, agentId=AGENT_ID,
                parentAgentId=PARENT_AGENT_ID, title=title, subtitle=None)
 
     # then
@@ -231,7 +291,7 @@ def G_log_has_a_subtitle_and_no_title_W_log_is_called_T_the_subtitle_is_written_
     offset = count_lines(path)
 
     # when
-    logger.log(message="Some message", agentId=AGENT_ID,
+    logger.log(message="Some message", sessionId=SESSION_ID, agentId=AGENT_ID,
                parentAgentId=PARENT_AGENT_ID, title=None, subtitle=subtitle)
 
     # then
@@ -249,7 +309,7 @@ def G_log_has_a_title_and_a_subtitle_W_log_is_called_T_both_blocks_precede_the_m
     offset = count_lines(path)
 
     # when
-    logger.log(message="Some message", agentId=AGENT_ID,
+    logger.log(message="Some message", sessionId=SESSION_ID, agentId=AGENT_ID,
                parentAgentId=PARENT_AGENT_ID, title=title, subtitle=subtitle)
 
     # then
@@ -272,7 +332,7 @@ def G_a_custom_tag_is_given_W_log_is_called_T_the_line_uses_that_tag_instead_of_
     offset = count_lines(path)
 
     # when
-    logger.log(message="Some message", agentId=AGENT_ID,
+    logger.log(message="Some message", sessionId=SESSION_ID, agentId=AGENT_ID,
                parentAgentId=PARENT_AGENT_ID, tag=tag)
 
     # then
@@ -287,7 +347,7 @@ def G_no_tag_is_given_W_log_is_called_T_the_line_uses_the_default_tag_from_the_c
     offset = count_lines(path)
 
     # when
-    logger.log(message="Some message", agentId=AGENT_ID,
+    logger.log(message="Some message", sessionId=SESSION_ID, agentId=AGENT_ID,
                parentAgentId=PARENT_AGENT_ID)
 
     # then

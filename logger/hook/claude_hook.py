@@ -9,11 +9,29 @@ Skills have no event of their own. Claude Code runs one through a tool named
 that string. A skill Claude picks by itself and one typed as a slash command
 both take that same path.
 
-Only the session id is logged as the agent id. Claude Code fills in agent_id
-solely when a hook fires inside a subagent and omits it on the main thread, so
-SessionStart could never carry one and the real agent id goes unrecorded in v1.
-Reading it is left to the future version that adds the subagent events, whose
-payloads do carry it.
+Three ids go on every line. session_id holds the same value at every depth: a
+subagent shares the session id of the Claude Code window that started it, so it
+already links a subagent's lines back to their session and needs no lookup.
+agent_id names the subagent a hook fired inside; Claude Code sends it only from
+inside one, so its absence is what marks the main thread, which is logged as
+"main".
+
+No hook payload carries a parent agent, so the parent is read from the sidecar
+Claude Code writes beside every subagent transcript,
+<session dir>/subagents/agent-<agent id>.meta.json. That file holds
+parentAgentId once a subagent was spawned by another subagent, and omits it at
+spawnDepth 1, where the main thread spawned it. The sidecar is internal to
+Claude Code and undocumented, so every read of it is guarded: a missing,
+unreadable or unexpected file logs UNKNOWN_PARENT_AGENT_ID rather than a wrong
+parent, which keeps a gap distinguishable from a genuine root's null.
+
+One event cannot be served this way. Claude Code writes the sidecar only after
+the SubagentStart hook returns, so at SubagentStart the file does not exist yet
+and cannot be waited for: the hook blocks the very creation that would write it.
+A starting subagent therefore logs UNKNOWN_PARENT_AGENT_ID, and its parent is
+recorded on the SubagentStop line that closes it, by which time the sidecar is
+long written. The hierarchy is still complete in the log, it is just the stop
+line rather than the start line that carries the edge.
 
 Logger.log prints as well as writes, and Claude Code feeds the stdout of a
 SessionStart hook back into the model's context, so these lines also land in the
@@ -33,23 +51,37 @@ _LOGGER_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, _LOGGER_DIR)
 
 from claude_events import ClaudeEvent  # noqa: E402
-from logger import Logger, LogsConfig  # noqa: E402
+from logger import Logger, LogsConfig, UNKNOWN_PARENT_AGENT_ID  # noqa: E402
 
 _EVENT_NAME_FIELD = "hook_event_name"
 _SESSION_ID_FIELD = "session_id"
+_AGENT_ID_FIELD = "agent_id"
+_TRANSCRIPT_PATH_FIELD = "transcript_path"
+_AGENT_TRANSCRIPT_PATH_FIELD = "agent_transcript_path"
 _TOOL_NAME_FIELD = "tool_name"
 _TOOL_USE_EVENT_NAME = "PreToolUse"
 _SKILL_TOOL_NAME = "Skill"
+_MAIN_AGENT_ID = "main"
 _TODO_MESSAGE = "TODO message goes here"
 _FAILURE_PREFIX = "claude-hook logger failed: "
 
-# Claude Code's own event names against what the log file calls them. The three
-# commented out lines are the future version: those events exist and already
-# carry their data, they are just not registered in settings.local.json yet.
+# The parts of the sidecar Claude Code writes beside a subagent transcript, and
+# of the paths that lead to it.
+_PARENT_AGENT_ID_KEY = "parentAgentId"
+_SPAWN_DEPTH_KEY = "spawnDepth"
+_FIRST_SPAWN_DEPTH = 1
+_TRANSCRIPT_EXTENSION = ".jsonl"
+_META_EXTENSION = ".meta.json"
+_SUBAGENTS_DIR_NAME = "subagents"
+_AGENT_FILE_PREFIX = "agent-"
+
+# Claude Code's own event names against what the log file calls them.
+# PermissionRequest stays commented out: the event exists, but its payload has
+# never been seen here, so registering it would log a shape nothing has checked.
 _EVENTS_BY_HOOK_NAME = {
     "SessionStart": ClaudeEvent.SESSION_START,
-    # "SubagentStart": ClaudeEvent.SUBAGENT_START,
-    # "SubagentStop": ClaudeEvent.SUBAGENT_WORK_DONE,
+    "SubagentStart": ClaudeEvent.SUBAGENT_START,
+    "SubagentStop": ClaudeEvent.SUBAGENT_WORK_DONE,
     # "PermissionRequest": ClaudeEvent.PERMISSION_REQUEST,
 }
 
@@ -69,26 +101,101 @@ def resolve_event(payload):
     return _EVENTS_BY_HOOK_NAME.get(hook_name)
 
 
-def resolve_agent_id(payload):
-    """The session id, standing in for the agent id it is logged as.
-
-    See the module docstring: agent_id reaches a hook only inside a subagent,
-    so the events logged in v1 would leave the field empty. The session id is
-    always present, which keeps every line attributable to a session.
-    """
+def resolve_session_id(payload):
+    """The session id, shared by the main thread and every subagent under it."""
     return payload.get(_SESSION_ID_FIELD)
 
 
-def log_event(event, agent_id):
-    """One entry: the event name as a title, over the placeholder message.
+def resolve_agent_id(payload):
+    """The subagent a hook fired inside, or "main" for the main thread.
 
-    parentAgentId stays None, which the logger writes as a grey null, until the
-    future version starts reading the parent out of the subagent events.
+    Claude Code sends agent_id only from inside a subagent, so an absent one
+    identifies the main thread rather than standing for a value it failed to
+    supply.
     """
+    return payload.get(_AGENT_ID_FIELD) or _MAIN_AGENT_ID
+
+
+def resolve_meta_path(payload, agent_id):
+    """Path of the sidecar beside a subagent's transcript, or None.
+
+    SubagentStop names the subagent's own transcript, so that path only needs
+    its extension swapped. Every other event names the session transcript,
+    <session dir>.jsonl, whose subagents sit in a directory beside it. A path
+    that is not a transcript at all gives None, leaving the caller to treat the
+    parent as unknown instead of opening something unrelated.
+    """
+    agent_transcript = payload.get(_AGENT_TRANSCRIPT_PATH_FIELD)
+    if agent_transcript:
+        base, extension = os.path.splitext(
+            os.path.expanduser(agent_transcript))
+        if extension != _TRANSCRIPT_EXTENSION:
+            return None
+        return base + _META_EXTENSION
+
+    transcript = payload.get(_TRANSCRIPT_PATH_FIELD)
+    if not transcript:
+        return None
+    session_dir, extension = os.path.splitext(os.path.expanduser(transcript))
+    if extension != _TRANSCRIPT_EXTENSION:
+        return None
+    meta_name = "{}{}{}".format(_AGENT_FILE_PREFIX, agent_id, _META_EXTENSION)
+    return os.path.join(session_dir, _SUBAGENTS_DIR_NAME, meta_name)
+
+
+def read_sidecar(meta_path):
+    """The sidecar's contents as a dict, or None if it is not one.
+
+    Reading is deliberately a single attempt. SubagentStart is the only event
+    that finds the file absent, and Claude Code does not write it until that
+    hook has returned, so retrying there would hold up the subagent being
+    started without ever finding anything.
+    """
+    try:
+        with open(meta_path) as meta_file:
+            meta = json.load(meta_file)
+    except Exception:
+        return None
+    return meta if isinstance(meta, dict) else None
+
+
+def resolve_parent_agent_id(payload):
+    """The agent that spawned the one this hook fired inside.
+
+    The main thread is a root, so it has no parent at all. A subagent's parent
+    lives in the sidecar beside its transcript: parentAgentId when another
+    subagent spawned it, and nothing at spawnDepth 1, where the main thread
+    did. The file is internal to Claude Code, so anything unexpected about it
+    resolves to UNKNOWN_PARENT_AGENT_ID rather than to a guess. At SubagentStart
+    it is not there at all yet, which is that same unknown rather than a
+    separate case.
+    """
+    agent_id = payload.get(_AGENT_ID_FIELD)
+    if not agent_id:
+        return None
+
+    meta_path = resolve_meta_path(payload, agent_id)
+    if meta_path is None:
+        return UNKNOWN_PARENT_AGENT_ID
+    meta = read_sidecar(meta_path)
+    if meta is None:
+        return UNKNOWN_PARENT_AGENT_ID
+
+    parent_agent_id = meta.get(_PARENT_AGENT_ID_KEY)
+    if parent_agent_id:
+        return parent_agent_id
+    if meta.get(_SPAWN_DEPTH_KEY) == _FIRST_SPAWN_DEPTH:
+        return _MAIN_AGENT_ID
+    return UNKNOWN_PARENT_AGENT_ID
+
+
+def log_event(event, payload):
+    """One entry: the event name as a title, over the placeholder message."""
     Logger(LogsConfig()).log(
         message=_TODO_MESSAGE,
-        agentId=agent_id,
-        parentAgentId=None,
+        sessionId=resolve_session_id(payload),
+        agentId=resolve_agent_id(payload),
+        parentAgentId=resolve_parent_agent_id(payload),
         title=event.value,
         subtitle=None,
     )
@@ -99,7 +206,7 @@ def main():
         payload = json.load(sys.stdin)
         event = resolve_event(payload)
         if event is not None:
-            log_event(event, resolve_agent_id(payload))
+            log_event(event, payload)
     except Exception as error:
         print("{}{}".format(_FAILURE_PREFIX, error))
     sys.exit(0)
