@@ -10,6 +10,8 @@ _DEFAULT_CONFIG_FILE = "logs.config"
 _LOG_EXTENSION = ".log"
 _SUBTITLE_PREFIX = "+++ "
 _SUBTITLE_SUFFIX = " +++"
+_MISSING_AGENT_ID = "ERROR_MISSING_AGENT_ID"
+_MISSING_PARENT_AGENT_ID = "null"
 
 
 class LogsConfig:
@@ -59,9 +61,20 @@ class Logger:
         self.default_tag = config.default_log_tag
         self.time_utils = time_utils
 
-    def create_log_message(self, message, tag):
+    def create_log_message(self, message, tag, agentId=None,
+                           parentAgentId=None):
+        """<time> | <agent id> | <parent agent id>: <tag> -> <message>.
+
+        agentId is mandatory, so a missing one is written as
+        ERROR_MISSING_AGENT_ID instead of an id. parentAgentId is optional,
+        because a root agent has no parent, and is written as "null".
+        """
         time = self.time_utils.current_time_pretty()
-        return "{}: {} -> {}".format(time, tag, message)
+        agent = _MISSING_AGENT_ID if agentId is None else agentId
+        parent = (_MISSING_PARENT_AGENT_ID if parentAgentId is None
+                  else parentAgentId)
+        return "{} | {} | {}: {} -> {}".format(
+            time, agent, parent, tag, message)
 
     def create_title_lines(self, title):
         """Blank line, dashes, the title, dashes. Dashes match the title."""
@@ -71,10 +84,12 @@ class Logger:
     def create_subtitle_line(self, subtitle):
         return "{}{}{}".format(_SUBTITLE_PREFIX, subtitle, _SUBTITLE_SUFFIX)
 
-    def log_current_time(self):
-        self.log(f"Current time = {self.time_utils.current_time_pretty()}")
+    def log_current_time(self, agentId=None, parentAgentId=None):
+        self.log(f"Current time = {self.time_utils.current_time_pretty()}",
+                 agentId=agentId, parentAgentId=parentAgentId)
 
-    def log(self, message, tag=None, title=None, subtitle=None):
+    def log(self, message, agentId=None, parentAgentId=None, tag=None,
+            title=None, subtitle=None):
         if tag is None:
             tag = self.default_tag
 
@@ -83,7 +98,8 @@ class Logger:
             lines.extend(self.create_title_lines(title))
         if subtitle is not None:
             lines.append(self.create_subtitle_line(subtitle))
-        lines.append(self.create_log_message(message, tag))
+        lines.append(self.create_log_message(message, tag, agentId,
+                                             parentAgentId))
 
         os.makedirs(os.path.dirname(self.filename), exist_ok=True)
         with open(self.filename, "a") as f:
