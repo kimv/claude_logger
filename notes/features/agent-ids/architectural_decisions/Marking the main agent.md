@@ -19,5 +19,7 @@ the agent id field, and the equality test would never fire. Absence replaces it.
 That note also wrote the label with four leading dashes. Kim confirmed the
 asymmetry was a typo, not a format.
 
-`resolve_agent_id` in `logger/hook/claude_hook.py` already detects the main
-thread this way but writes `main`. The label is the part still to change.
+Done. `resolve_agent_id` moved to `logger/hook/agent_ids.py` with the rest of
+the id resolution and writes the label as `MAIN_AGENT_ID`. A `null` parent in
+the lineage map reads back as the same label, which is what scenarios 2, 6 and 7
+of [[Parent agent id acceptance criteria]] ask a depth-1 parent to say.

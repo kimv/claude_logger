@@ -39,7 +39,9 @@ So the path to any detail is always: **TODO → feature → note**. Three hops, 
 1. Decide the feature, then the folder (settled → `architectural_decisions/`,
    not settled → `ideas/`).
 2. Frontmatter first line, with at least `type:`. Schema in [[Notes standards]].
-3. Link it from the feature entry note, otherwise nothing reaches it.
+3. Link it from the feature entry note, otherwise nothing reaches it. Put a few
+   words after the link saying what it is — that gloss is how I decide whether
+   a note is worth opening, so a bare link makes me read more than I need to.
 4. If it is work to be done, add a title line to [[TODO]].
 
 ## Asking me to do it instead

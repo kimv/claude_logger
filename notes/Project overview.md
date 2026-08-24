@@ -30,28 +30,37 @@ session. That is deliberate — but see [[Log output spills into context]].
 
 ## Where things are
 
+A lookup table, not a reading list — find the one file the task needs and open
+that one.
+
 | Path | Holds |
 | --- | --- |
 | `logger/logger.py` | `Logger` and `LogsConfig` — line format, colours, file writing. |
 | `logger/time_utils.py` | Date and time formats (`ddMMMYY-hh:mm:ss:ms`). |
-| `logger/logs.config` | Log file name, log root, default tag. |
+| `logger/logs.config` | Log file name, log and lineage roots, default tag. |
 | `logger/logs_manual_tester.py` | Logs a line every 2 seconds; run it to see output by hand. |
 | `logger/hook/claude_hook.py` | The single entry point every registered hook runs. |
 | `logger/hook/claude_events.py` | `ClaudeEvent` — the events that get logged, and their log titles. |
+| `logger/hook/agent_ids.py` | The agent and parent agent ids, and which event reveals which lineage edge. |
+| `logger/hook/lineage_store.py` | The append-only lineage records, one file per session. |
+| `logger/hook/live_lineage_check.py` | Drives real headless sessions to check the parents they log. Costs tokens; run by hand. |
 | `logger/*_test.py`, `logger/hook/*_test.py` | Tests, next to the code they cover. |
 | `.claude/settings.local.json` | Which Claude Code hooks call `claude_hook.py`. |
-| `.claude/skills/` | Skills, including `notes` — see [[Notes management skill]]. |
+| `.claude/skills/` | Skills. `notes/SKILL.md` and `notes/vault.py` drive this vault. |
 | `notes/` | This vault. The product owner: [[Notes standards]]. |
 
 Written output is gitignored: `logger/logs_output/app_<ddMMMYY>.log` for real
-runs, `logger/test_logs/` for tests.
+runs, `logger/test_logs/` for tests, and `logger/lineage/<session id>.jsonl` for
+the records behind the parent agent id — see [[Agent-ids]]. Both roots can be
+pointed elsewhere with `CLAUDE_HARNESS_LOGS_ROOT` and
+`CLAUDE_HARNESS_LINEAGE_ROOT`, which is how the live check isolates itself.
 
 ## Run it
 
 The hook runs itself — it is already wired into `.claude/settings.local.json`
-for `SessionStart`, `SubagentStart`, `SubagentStop` and `PreToolUse` on the
-`Skill` tool, and its banner appears at the top of every session. To exercise
-the logger directly instead:
+for `SessionStart`, `SubagentStart`, `SubagentStop`, `PreToolUse` on the `Skill`
+and `Agent` tools and `PostToolUse` on `Agent`, and its banner appears at the
+top of every session. To exercise the logger directly instead:
 
 ```bash
 cd logger && python3 logs_manual_tester.py        # Ctrl+C to stop
@@ -71,7 +80,14 @@ was swallowed, not that nothing fired.
 ## Test it
 
 ```bash
-cd logger && python3 -m pytest        # 35 tests, both packages
+cd logger && python3 -m pytest        # 71 tests, both packages
+```
+
+The wiring itself only a real session can prove, so there is a second, manual
+check that starts headless sessions and reads back the parents they logged:
+
+```bash
+python3 logger/hook/live_lineage_check.py --model sonnet --model haiku
 ```
 
 `logger/pytest.ini` is the rootdir, so run from `logger/`: it sets

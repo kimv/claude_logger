@@ -3,6 +3,7 @@
 
 logger/test_logs
 logger/logs_output
+logger/lineage
 
 # py artefacts
 **/__pycache__/**

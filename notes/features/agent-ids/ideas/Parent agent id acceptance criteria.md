@@ -2,36 +2,48 @@
 type: idea
 kind: bug
 feature: agent-ids
-status: open
+status: done
 audience: kim
 ---
 
 # Parent agent id acceptance criteria
 
-Scenarios the `parentAgentId` fix must satisfy. Awaiting Kim's review; on
-approval these become the spec the implementation and its tests are written
-against. Diagnosis: [[Session id vs agent id]]. Design:
-[[Parent lineage without the sidecar]].
+The scenarios the `parentAgentId` fix had to satisfy, and does. Diagnosis:
+[[Session id vs agent id]]. Design: [[Parent lineage without the sidecar]].
+One test per scenario in `logger/hook/agent_ids_test.py`,
+`logger/hook/lineage_store_test.py` and `logger/hook/claude_hook_test.py`;
+scenarios 1–4, 6, 7 and 14 also run against real sessions from
+`logger/hook/live_lineage_check.py`.
 
 ## Premises
 
-These answer the open question [[Session id vs agent id]] holds — *where do the
-map's edges come from* — from payloads dumped on 23 Aug 26 and from Claude
-Code's own hook schemas. Every scenario below rests on them.
+Where the map's edges come from — the open question [[Session id vs agent id]]
+held. Verified against Claude Code `2.1.241`: the zod hook schemas in the
+binary, and the `Agent` tool results in the session transcripts under
+`~/.claude/projects/`.
 
-- **No hook payload names a parent.** `SubagentStart` carries only
-  `session_id`, `transcript_path`, `cwd`, `prompt_id`, `agent_id`,
-  `agent_type`. `SubagentStop` adds `agent_transcript_path`, `agent_type`,
-  `stop_hook_active`, `last_assistant_message`. Neither has a parent field.
-- **`PreToolUse` fires inside the spawning agent.** It carries `tool_name`,
-  `tool_input`, `tool_use_id`, and the base `agent_id` — which is therefore the
-  *spawner's* id, absent for the main thread. This is the only observable edge.
+- **No hook payload names a parent.** `SubagentStart` carries `session_id`,
+  `transcript_path`, `cwd`, `prompt_id`, `agent_id`, `agent_type` and nothing
+  else — read off the schema literal, not inferred from a dump.
+  `SubagentStop` adds `agent_transcript_path`, `stop_hook_active`,
+  `last_assistant_message`. Neither has a parent field.
+- **Two events expose an edge, not one.**
+  - `PreToolUse` fires inside the spawning agent and carries `tool_name`,
+    `tool_input`, `tool_use_id` and the base `agent_id` — the *spawner's*,
+    absent for the main thread. It arrives before the child exists.
+  - `PostToolUse` carries all of that plus `tool_response`, whose `agentId` is
+    the **child's** id. Present on all 14 `Agent` tool results in the
+    transcripts, background and foreground alike. Late for a synchronous spawn,
+    immediate for `run_in_background`.
 - **The spawning tool is `Agent`**, and `tool_input.subagent_type` may be
-  omitted, in which case it is `general-purpose`.
-- **Most subagent stops are unobservable.** 39 of the 48 `Subagent Work Done`
-  lines in the 23 Aug log belong to agents that never fired `SubagentStart`,
-  never appear in a transcript and never got a sidecar — Claude Code's own
-  internal agents. No hook this project can register sees them spawn.
+  omitted, in which case it is `general-purpose`. `SubagentStart`'s `agent_type`
+  uses the same spelling, so the two can be matched.
+- **`prompt_id` cannot join them.** It is the top level user turn's id, the same
+  value for the main thread and every descendant.
+- **Most subagent stops are unobservable.** 44 of the 47 `Subagent Work Done`
+  lines logged after both subagent hooks were registered on 23 Aug belong to
+  agents that never fired `SubagentStart` and have no transcript — Claude Code's
+  own internal agents. No hook this project can register sees them spawn.
 
 ## Scenarios
 
@@ -60,7 +72,6 @@ Then `parentAgentId` is `A`'s agent id, at any depth.
 Given a subagent's spawn was observed
 When `SubagentStart` fires for it
 Then that line carries the resolved parent, not a marker.
-*Today it cannot: the sidecar is written after the hook returns.*
 
 **5 — The parent does not change mid-life**
 Given a subagent logged a resolved parent at `SubagentStart`
@@ -78,6 +89,26 @@ Given the main thread spawned `A` and `C`, and `A` spawned `B`, all in flight
 together
 When lines are written for all three
 Then `B`'s parent is `A`, and `A`'s and `C`'s parent is `---MAIN AGENT---`.
+
+**14 — The claim was ambiguous**
+Given two spawns are unclaimed at once and they name different spawners
+When a subagent starts and can only be matched to one of them
+Then it takes the older, its line says
+`+++ unconfirmed parent — ambiguous spawn claim +++`, the map keeps
+`guess: true`, and the `PostToolUse` tool result later corrects the map.
+*A claim over spawns that agree on the spawner is exact and is not marked.*
+
+**15 — The spawn ran in the background**
+Given an `Agent` call made with `run_in_background`, whose tool result names the
+child before the child starts
+When `SubagentStart` fires for that child
+Then the confirmed parent stands and the claim does not overwrite it.
+
+**16 — The agent logs long after its spawn**
+Given a subagent that has already stopped is resumed and logs again
+When the line is written
+Then the map still answers: reading it does not consume the edge, and a
+session's records outlive the agent.
 
 ### Subagents whose spawn was never observable
 
@@ -108,12 +139,17 @@ and exits 0.
 Given two hooks write to the lineage map at the same moment
 When both have returned
 Then both records are readable, with no interleaved or truncated line.
+*Each record is one `os.write` to a file opened `O_APPEND`, capped at 1024
+bytes so it stays under `PIPE_BUF`. Optional fields are dropped to stay under
+the cap; a record is never truncated.*
 
 **12 — Sessions do not collide**
 Given two Claude Code sessions run at once
 When each resolves parents
 Then neither reads the other's records, and a session's records do not
 accumulate forever.
+*One file per session, and every append unlinks lineage files last written more
+than two days ago.*
 
 ### The suite itself
 
@@ -126,6 +162,6 @@ see [[Parent lineage without the sidecar]].*
 
 ## Out of scope
 
-Renaming the main thread's own `agent_id` from `main` to `---MAIN AGENT---` is
-the other bug on [[TODO]]. It is named here only because scenarios 2, 6 and 7
-have to spell out what a depth-1 parent reads as.
+Renaming the main thread's own `agent_id` from `main` to `---MAIN AGENT---` was
+the other bug on [[TODO]]. It is named here because scenarios 2, 6 and 7 have to
+spell out what a depth-1 parent reads as, and it shipped alongside them.

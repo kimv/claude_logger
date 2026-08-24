@@ -2,55 +2,131 @@
 
 Naming: G_<premise>_W_<action>_T_<assert>, as in logger_test.py.
 
-The interesting work is resolving the three ids a line carries, and only the
-parent needs anything more than a dictionary lookup: it comes from the sidecar
-Claude Code writes beside a subagent transcript. These tests build that layout
-under pytest's tmp_path,
+Two things are tested here. Which ClaudeEvent a payload describes, which is a
+lookup on the hook name and, for the two tools that stand in for events of
+their own, on the tool name. And handle(), the whole path from payload to a
+line on disk — the part that has to be exercised end to end, because the suite
+this replaces stayed green on a feature that resolved no parent at all. Those
+tests spawn a subagent that spawns another, then read the log file back and
+assert the literal spawning agent's id in the parent column.
 
-    <tmp>/sess.jsonl                                  session transcript
-    <tmp>/sess/subagents/agent-<agent id>.meta.json   the sidecar
+Resolving the ids themselves lives in agent_ids_test.py, and the records behind
+the parent in lineage_store_test.py.
 
-so the sidecar can be handed contents the real one is never expected to have.
-The sidecar is internal to Claude Code, so the cases that matter most are the
-ones where it is missing or malformed: those must resolve to the unknown-parent
-marker rather than to a wrong parent or an exception.
+Log lines go to ./test_logs, under the same _test_<ddMMMYYhhmmss> name
+logger_test.py uses, and the lineage records go to pytest's tmp_path, so
+nothing here touches the roots a live session writes to.
 
 Expected values are spelled out literally rather than imported from the module
 under test, so that a changed constant fails a test instead of being followed.
 """
 
-import json
+import time_utils
+from logger import LogsConfig
 
 import claude_hook
 from claude_events import ClaudeEvent
 
+TEST_LOGS_ROOT = "./test_logs"
 SESSION_ID = "session-7"
-AGENT_ID = "a501795d7419a8bc9"
-PARENT_AGENT_ID = "aa41057143808ffc5"
-MAIN = "main"
-UNKNOWN = "UNKNOWN_PARENT_AGENT_ID"
+MAIN_AGENT = "---MAIN AGENT---"
+AGENT_A = "a1111111111111111"
+AGENT_B = "b2222222222222222"
+TOOL_USE_ONE = "toolu_01aaaaaaaaaaaaaaaaaaaaaa"
+TOOL_USE_TWO = "toolu_01bbbbbbbbbbbbbbbbbbbbbb"
+TODO_MESSAGE = "TODO message goes here"
+
+# An entry is a blank line, dashes, the title, dashes, the message.
+LINES_PER_ENTRY = 5
+TITLE_OFFSET = 2
+MESSAGE_OFFSET = 4
+
+# The palette is spelled out here rather than imported from logger, so that a
+# changed colour fails these tests instead of being followed.
+RESET = "\033[0m"
+RED = "\033[38;5;9m"
+GRAY = "\033[38;5;244m"
+DARK_BROWN = "\033[38;5;94m"
+SEPARATOR = DARK_BROWN + " | " + RESET
+ARROW = DARK_BROWN + " -> " + RESET
+NO_PARENT = GRAY + "null" + RESET
+UNRESOLVED_PARENT = RED + "UNKNOWN_PARENT_AGENT_ID" + RESET
 
 
-def write_sidecar(tmp_path, agent_id, contents):
-    """The sidecar for one subagent, as raw text so malformed cases fit too."""
-    subagents = tmp_path / "sess" / "subagents"
-    subagents.mkdir(parents=True, exist_ok=True)
-    sidecar = subagents / "agent-{}.meta.json".format(agent_id)
-    sidecar.write_text(contents)
-    return sidecar
+def create_test_config(tmp_path):
+    """A config writing its log beside logger_test's, its lineage in tmp_path."""
+    base_config = LogsConfig()
+    test_name = "{}_test_{}".format(
+        base_config.default_log_file_name,
+        time_utils.current_timestamp_compact(),
+    )
+    return LogsConfig(file_name_override=test_name,
+                      root_path_override=TEST_LOGS_ROOT,
+                      lineage_root_override=str(tmp_path / "lineage"))
 
 
-def subagent_payload(tmp_path, agent_id=AGENT_ID):
-    """What a hook firing inside a subagent receives, minus the sidecar."""
-    transcript = tmp_path / "sess.jsonl"
-    transcript.write_text("")
+def count_lines(path):
+    try:
+        with open(path) as log_file:
+            return len(log_file.read().splitlines())
+    except FileNotFoundError:
+        return 0
+
+
+def read_lines_written_after(path, offset):
+    with open(path) as log_file:
+        return log_file.read().splitlines()[offset:]
+
+
+def entry(lines, index):
+    """The title and message line of the nth entry written.
+
+    Logger.log writes an entry as a blank line, dashes, the title, dashes and
+    then the message, so entries sit at a fixed stride.
+    """
+    start = index * LINES_PER_ENTRY
+    return lines[start + TITLE_OFFSET], lines[start + MESSAGE_OFFSET]
+
+
+def message_line(agent_id, parent_agent_id):
+    """The part of a line from the session id on, which no clock affects."""
+    return "{}{}{}{}{}: INFO{}{}".format(
+        SESSION_ID, SEPARATOR, agent_id, SEPARATOR, parent_agent_id, ARROW,
+        TODO_MESSAGE)
+
+
+def spawn_payload(tool_use_id, spawner=None):
+    payload = {
+        "hook_event_name": "PreToolUse",
+        "session_id": SESSION_ID,
+        "tool_name": "Agent",
+        "tool_use_id": tool_use_id,
+        "tool_input": {"subagent_type": "general-purpose"},
+    }
+    if spawner is not None:
+        payload["agent_id"] = spawner
+    return payload
+
+
+def start_payload(agent_id):
     return {
         "hook_event_name": "SubagentStart",
         "session_id": SESSION_ID,
-        "transcript_path": str(transcript),
         "agent_id": agent_id,
+        "agent_type": "general-purpose",
     }
 
+
+def stop_payload(agent_id):
+    return {
+        "hook_event_name": "SubagentStop",
+        "session_id": SESSION_ID,
+        "agent_id": agent_id,
+        "agent_type": "general-purpose",
+    }
+
+
+# --- Which event a payload describes --------------------------------------
 
 def G_the_payload_names_a_session_W_the_session_id_is_resolved_T_that_id_is_returned():
     # given
@@ -61,154 +137,6 @@ def G_the_payload_names_a_session_W_the_session_id_is_resolved_T_that_id_is_retu
 
     # then
     assert session_id == SESSION_ID
-
-
-def G_the_payload_has_an_agent_id_W_the_agent_id_is_resolved_T_that_id_is_returned():
-    # given
-    payload = {"session_id": SESSION_ID, "agent_id": AGENT_ID}
-
-    # when
-    agent_id = claude_hook.resolve_agent_id(payload)
-
-    # then
-    assert agent_id == AGENT_ID
-
-
-def G_the_payload_has_no_agent_id_W_the_agent_id_is_resolved_T_the_main_thread_is_returned():
-    # given
-    payload = {"session_id": SESSION_ID}
-
-    # when
-    agent_id = claude_hook.resolve_agent_id(payload)
-
-    # then
-    assert agent_id == MAIN
-
-
-def G_the_payload_has_no_agent_id_W_the_parent_is_resolved_T_there_is_none():
-    # given
-    payload = {"session_id": SESSION_ID, "transcript_path": "/tmp/sess.jsonl"}
-
-    # when
-    parent = claude_hook.resolve_parent_agent_id(payload)
-
-    # then
-    assert parent is None
-
-
-def G_the_sidecar_names_a_parent_agent_W_the_parent_is_resolved_T_that_agent_id_is_returned(tmp_path):
-    # given
-    payload = subagent_payload(tmp_path)
-    write_sidecar(tmp_path, AGENT_ID, json.dumps(
-        {"agentType": "general-purpose", "parentAgentId": PARENT_AGENT_ID,
-         "spawnDepth": 2}))
-
-    # when
-    parent = claude_hook.resolve_parent_agent_id(payload)
-
-    # then
-    assert parent == PARENT_AGENT_ID
-
-
-def G_the_sidecar_is_at_the_first_spawn_depth_W_the_parent_is_resolved_T_the_main_thread_is_returned(tmp_path):
-    # given
-    payload = subagent_payload(tmp_path)
-    write_sidecar(tmp_path, AGENT_ID, json.dumps(
-        {"agentType": "general-purpose", "spawnDepth": 1}))
-
-    # when
-    parent = claude_hook.resolve_parent_agent_id(payload)
-
-    # then
-    assert parent == MAIN
-
-
-def G_no_sidecar_was_written_W_the_parent_is_resolved_T_the_unknown_parent_marker_is_returned(tmp_path):
-    # given
-    payload = subagent_payload(tmp_path)
-
-    # when
-    parent = claude_hook.resolve_parent_agent_id(payload)
-
-    # then
-    assert parent == UNKNOWN
-
-
-def G_the_sidecar_holds_malformed_json_W_the_parent_is_resolved_T_the_unknown_parent_marker_is_returned(tmp_path):
-    # given
-    payload = subagent_payload(tmp_path)
-    write_sidecar(tmp_path, AGENT_ID, "not json at all")
-
-    # when
-    parent = claude_hook.resolve_parent_agent_id(payload)
-
-    # then
-    assert parent == UNKNOWN
-
-
-def G_the_sidecar_holds_neither_a_parent_nor_the_first_depth_W_the_parent_is_resolved_T_the_unknown_parent_marker_is_returned(tmp_path):
-    # given
-    payload = subagent_payload(tmp_path)
-    write_sidecar(tmp_path, AGENT_ID, json.dumps(
-        {"agentType": "general-purpose", "spawnDepth": 3}))
-
-    # when
-    parent = claude_hook.resolve_parent_agent_id(payload)
-
-    # then
-    assert parent == UNKNOWN
-
-
-def G_the_payload_carries_no_transcript_at_all_W_the_parent_is_resolved_T_the_unknown_parent_marker_is_returned():
-    # given
-    payload = {"session_id": SESSION_ID, "agent_id": AGENT_ID}
-
-    # when
-    parent = claude_hook.resolve_parent_agent_id(payload)
-
-    # then
-    assert parent == UNKNOWN
-
-
-def G_a_subagent_transcript_is_named_W_the_sidecar_is_located_T_it_sits_beside_that_transcript(tmp_path):
-    # given
-    agent_transcript = tmp_path / "sess" / "subagents" / "agent-{}.jsonl".format(
-        AGENT_ID)
-    payload = subagent_payload(tmp_path)
-    payload["agent_transcript_path"] = str(agent_transcript)
-
-    # when
-    meta_path = claude_hook.resolve_meta_path(payload, AGENT_ID)
-
-    # then
-    assert meta_path == str(agent_transcript).replace(".jsonl", ".meta.json")
-
-
-def G_only_the_session_transcript_is_named_W_the_sidecar_is_located_T_it_sits_in_the_sessions_subagents_directory(tmp_path):
-    # given
-    payload = subagent_payload(tmp_path)
-
-    # when
-    meta_path = claude_hook.resolve_meta_path(payload, AGENT_ID)
-
-    # then
-    assert meta_path == str(
-        tmp_path / "sess" / "subagents" / "agent-{}.meta.json".format(AGENT_ID))
-
-
-def G_a_subagent_transcript_is_named_W_the_parent_is_resolved_T_it_is_preferred_over_the_session_transcript(tmp_path):
-    # given
-    payload = subagent_payload(tmp_path)
-    payload["agent_transcript_path"] = str(
-        tmp_path / "sess" / "subagents" / "agent-{}.jsonl".format(AGENT_ID))
-    write_sidecar(tmp_path, AGENT_ID, json.dumps(
-        {"parentAgentId": PARENT_AGENT_ID, "spawnDepth": 2}))
-
-    # when
-    parent = claude_hook.resolve_parent_agent_id(payload)
-
-    # then
-    assert parent == PARENT_AGENT_ID
 
 
 def G_a_subagent_start_arrives_W_the_event_is_resolved_T_it_is_the_subagent_start_event():
@@ -244,6 +172,39 @@ def G_a_skill_tool_use_arrives_W_the_event_is_resolved_T_it_is_the_skill_trigger
     assert event is ClaudeEvent.SKILL_TRIGGERED
 
 
+def G_an_agent_tool_use_arrives_W_the_event_is_resolved_T_it_is_the_subagent_spawned_event():
+    # given
+    payload = {"hook_event_name": "PreToolUse", "tool_name": "Agent"}
+
+    # when
+    event = claude_hook.resolve_event(payload)
+
+    # then
+    assert event is ClaudeEvent.SUBAGENT_SPAWNED
+
+
+def G_the_agent_tool_has_returned_W_the_event_is_resolved_T_nothing_is_logged():
+    # given
+    payload = {"hook_event_name": "PostToolUse", "tool_name": "Agent"}
+
+    # when
+    event = claude_hook.resolve_event(payload)
+
+    # then
+    assert event is None
+
+
+def G_some_other_tool_is_used_W_the_event_is_resolved_T_nothing_is_logged():
+    # given
+    payload = {"hook_event_name": "PreToolUse", "tool_name": "Bash"}
+
+    # when
+    event = claude_hook.resolve_event(payload)
+
+    # then
+    assert event is None
+
+
 def G_an_unregistered_event_arrives_W_the_event_is_resolved_T_nothing_is_logged():
     # given
     payload = {"hook_event_name": "PermissionRequest"}
@@ -253,3 +214,120 @@ def G_an_unregistered_event_arrives_W_the_event_is_resolved_T_nothing_is_logged(
 
     # then
     assert event is None
+
+
+# --- The whole path, payload to line on disk ------------------------------
+
+def G_a_subagent_spawned_another_W_every_payload_is_handled_T_the_log_names_the_spawning_agent(tmp_path):
+    # given
+    config = create_test_config(tmp_path)
+    written_before = count_lines(config.file_name)
+
+    # when
+    claude_hook.handle(spawn_payload(TOOL_USE_ONE), config)
+    claude_hook.handle(start_payload(AGENT_A), config)
+    claude_hook.handle(spawn_payload(TOOL_USE_TWO, spawner=AGENT_A), config)
+    claude_hook.handle(start_payload(AGENT_B), config)
+    claude_hook.handle(stop_payload(AGENT_B), config)
+
+    # then
+    lines = read_lines_written_after(config.file_name, written_before)
+    a_started, a_start_line = entry(lines, 1)
+    b_started, b_start_line = entry(lines, 3)
+    b_stopped, b_stop_line = entry(lines, 4)
+    assert (a_started, b_started, b_stopped) == (
+        "Subagent Start", "Subagent Start", "Subagent Work Done")
+    assert a_start_line.endswith(message_line(AGENT_A, MAIN_AGENT))
+    assert b_start_line.endswith(message_line(AGENT_B, AGENT_A))
+    assert b_stop_line.endswith(message_line(AGENT_B, AGENT_A))
+
+
+def G_the_main_thread_spawns_a_subagent_W_the_payload_is_handled_T_the_line_is_the_main_agent_with_no_parent(tmp_path):
+    # given
+    config = create_test_config(tmp_path)
+    written_before = count_lines(config.file_name)
+
+    # when
+    event = claude_hook.handle(spawn_payload(TOOL_USE_ONE), config)
+
+    # then
+    title, message = entry(
+        read_lines_written_after(config.file_name, written_before), 0)
+    assert event is ClaudeEvent.SUBAGENT_SPAWNED
+    assert title == "Subagent Spawned"
+    assert message.endswith(message_line(MAIN_AGENT, NO_PARENT))
+
+
+def G_two_spawns_disagree_on_the_spawner_W_a_subagent_starts_T_its_line_is_marked_unconfirmed(tmp_path):
+    # given
+    config = create_test_config(tmp_path)
+    written_before = count_lines(config.file_name)
+
+    # when
+    claude_hook.handle(spawn_payload(TOOL_USE_ONE), config)
+    claude_hook.handle(spawn_payload(TOOL_USE_TWO, spawner=AGENT_A), config)
+    claude_hook.handle(start_payload(AGENT_B), config)
+
+    # then
+    lines = read_lines_written_after(config.file_name, written_before)
+    assert "+++ unconfirmed parent — ambiguous spawn claim +++" in lines
+    assert lines[-1].endswith(message_line(AGENT_B, MAIN_AGENT))
+
+
+def G_an_agent_nothing_saw_start_W_its_stop_is_handled_T_the_parent_is_the_unknown_marker(tmp_path):
+    # given
+    config = create_test_config(tmp_path)
+    written_before = count_lines(config.file_name)
+
+    # when
+    claude_hook.handle(stop_payload(AGENT_A), config)
+
+    # then
+    _, message = entry(
+        read_lines_written_after(config.file_name, written_before), 0)
+    assert message.endswith(message_line(AGENT_A, UNRESOLVED_PARENT))
+
+
+def G_the_agent_tool_has_returned_W_the_payload_is_handled_T_no_line_is_written(tmp_path):
+    # given
+    config = create_test_config(tmp_path)
+    written_before = count_lines(config.file_name)
+    payload = {
+        "hook_event_name": "PostToolUse",
+        "session_id": SESSION_ID,
+        "tool_name": "Agent",
+        "tool_use_id": TOOL_USE_ONE,
+        "tool_input": {},
+        "tool_response": {"agentId": AGENT_B, "status": "completed"},
+    }
+
+    # when
+    event = claude_hook.handle(payload, config)
+
+    # then
+    assert event is None
+    assert count_lines(config.file_name) == written_before
+
+
+def G_the_agent_tool_named_its_child_W_that_child_later_stops_T_the_line_names_the_spawner(tmp_path):
+    # given
+    config = create_test_config(tmp_path)
+    written_before = count_lines(config.file_name)
+    returned = {
+        "hook_event_name": "PostToolUse",
+        "session_id": SESSION_ID,
+        "agent_id": AGENT_A,
+        "tool_name": "Agent",
+        "tool_use_id": TOOL_USE_ONE,
+        "tool_input": {},
+        "tool_response": {"agentId": AGENT_B, "status": "completed"},
+    }
+
+    # when
+    claude_hook.handle(returned, config)
+    claude_hook.handle(stop_payload(AGENT_B), config)
+
+    # then
+    _, message = entry(
+        read_lines_written_after(config.file_name, written_before), 0)
+    assert message.endswith(message_line(AGENT_B, AGENT_A))

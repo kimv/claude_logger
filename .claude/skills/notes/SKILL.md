@@ -12,6 +12,30 @@ note states the intent and the code is what changes.
 Paths below are relative to the repo root. The vault is driven with
 `.claude/skills/notes/vault.py` (stdlib Python 3, no install step).
 
+## Read only what the task needs
+
+Default to **not** opening a note. `map`, `todo`, `find` and `links` report what
+exists, where it lives and whether it is open without loading a single note
+body — and `find` prints the matching lines, which is often already the answer.
+
+Open a note when the outcome of the task depends on what is inside it. A feature
+the task does not touch, the next idea down the same folder, a decision about
+something else: that is not background, it is noise crowding out the notes that
+do matter.
+
+- **One branch, not the tree.** [[TODO]] → the feature entry note → the note its
+  gloss says you need. Siblings stay closed.
+- **The section, not the note.** Notes are headed so a section stands on its
+  own; `find` prints the line number to jump to.
+- **Code the same way.** The "Where things are" table in
+  `notes/Project overview.md` names the file a task needs — open that one, not
+  its neighbours, and grep before opening anything you are only guessing at.
+- **Re-reading is cheap.** If a note you skipped turns out to matter, open it
+  then. One extra read costs less than ten pre-emptive ones.
+
+The same rule is recorded in the vault so it holds without this skill loaded:
+`Notes standards.md` → Reading rules.
+
 ## Navigate
 
 Start with the map, not with `find`/`grep` — the vault is small and the map
@@ -30,8 +54,9 @@ resolves each wikilink to a real path and flags broken ones.
 Cold on the project itself — what it does, where the code lives, how to run
 and test it — read `notes/Project overview.md` first.
 
-Reading order for a cold start: [[TODO]] → the feature entry note it points at
-→ the notes that entry links down to. Three hops reaches any detail.
+Cold start path: [[TODO]] → the feature entry note it points at → the note that
+entry's gloss says you need. Three hops reaches any detail — take the one branch
+the task needs, not every branch.
 
 ## Read / write
 

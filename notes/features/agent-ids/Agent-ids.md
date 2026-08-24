@@ -6,29 +6,36 @@ status: active
 
 # Agent ids
 
-Agent-identity bugs: subagents don't get the correct `parentAgentId`, and the
-main agent's id was the session id. Split out from [[Hook]] because the defect
-spans extraction (hook) and formatting (logger). Diagnosed and decided, not yet
-implemented — [[Session id vs agent id]] holds the bugs.
+The three ids every log line carries — session, agent, parent agent. Split out
+from [[Hook]] because the defect spanned extraction (hook) and formatting
+(logger). Both bugs are fixed: the main thread is labelled, and a subagent names
+the agent that spawned it at any depth.
 
 ## Decisions
-- [[Marking the main agent]] — the main thread's label, and how it is detected.
-- [[Parent lineage without the sidecar]] — why Claude Code's internal sidecar
-  is being dropped as the source of `parentAgentId`.
+- [[Marking the main agent]] — the main thread's label, `---MAIN AGENT---`, and
+  why its absent `agent_id` is what identifies it.
+- [[Parent lineage without the sidecar]] — the lineage map that replaced Claude
+  Code's internal sidecar as the source of `parentAgentId`, and how a starting
+  subagent claims its spawn.
 
 ## Notes
-- [[Session id vs agent id]] — the bugs
-- [[Parent agent id acceptance criteria]] — given/when/then for the
-  `parentAgentId` fix, awaiting review
+- [[Session id vs agent id]] — the two bugs, both closed
+- [[Parent agent id acceptance criteria]] — given/when/then, and the payload
+  evidence the design rests on
+
+## Code
+- `logger/hook/agent_ids.py` — resolves the ids, decides what each event
+  reveals about the lineage
+- `logger/hook/lineage_store.py` — the append-only records behind it, one file
+  per session
+- `logger/hook/live_lineage_check.py` — drives real headless sessions and checks
+  the parents they log; run by hand, it spends real tokens
 
 ## Related
-- [[Deferred v1 trigger points]] (hook) — parentAgentId extraction was
-  deferred from v1; carries the unanswered `SubagentStart` payload question.
+- [[Deferred v1 trigger points]] (hook) — `parentAgentId` was deferred from v1;
+  its `SubagentStart` question is now answered there.
 - [[Agent ids logging]] (logger) — the log method's `agentId`/`parentAgentId`
-  columns, already implemented and accepting the (currently wrong) value.
+  columns and their colours.
 
 ## Open work
-- [[Session id vs agent id]]
-- [[Parent agent id acceptance criteria]]
-
-See [[TODO]] for everything currently open.
+None. See [[TODO]] for everything currently open.

@@ -9,8 +9,12 @@ status: active
 Claude Code hooks that feed session events into the [[Logger]]. Code lives in
 `logger/hook/`, wiring lives in `.claude/settings.local.json`.
 
+Registered: `SessionStart`, `SubagentStart`, `SubagentStop`, and `PreToolUse`
+on the `Skill` and `Agent` tools. `PostToolUse` on `Agent` is registered too but
+logs nothing — it only confirms a lineage edge.
+
 Agent-identity bugs (parentAgentId, main agent id vs session id) moved to
-their own feature: [[Agent-ids]].
+their own feature: [[Agent-ids]]. Both are fixed.
 
 ## Open work
 - [[Log output spills into context]] — hook stdout lands in the model's context
