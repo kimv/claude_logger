@@ -9,6 +9,7 @@ Titles only. Each item links to the feature it belongs to — open that feature'
 note to find the detail.
 
 ## Bugs
+- [ ] Every invoked skill should get a log
 - [ ] Log output spills into Claude's context — [[Hook]]
 - [ ] Logger hooks fail when `CLAUDE_PROJECT_DIR` is not the repo root — [[Hook]]
 
@@ -18,7 +19,6 @@ note to find the detail.
 - [ ] Subagents don't have the correct parentAgentId field set — resolved from a lineage map this project records, [[Parent lineage without the sidecar]]
 
 ## Features
-- [ ] Log when a skill is invoked
 - [ ] Deferred v1 trigger points — [[Hook]]
 - [ ] keep track of how many tokens Claude uses per feature build relative to complexity of feature
 - [ ] try to keep the context under 120k -> nothing active to do for now on this except log things 
