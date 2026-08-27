@@ -15,6 +15,8 @@ note to find the detail.
 - [x] Label the main agent `---MAIN AGENT---` — [[Agent-ids]]
 - [x] Subagents don't have the correct parentAgentId field set — resolved from a lineage map this project records, [[Parent lineage without the sidecar]]
 - [ ] Log output spills into Claude's context — [[Hook]]
+- [ ] Logger hooks fail when `CLAUDE_PROJECT_DIR` is not the repo root — [[Hook]]
+- [ ] ADHD skill should load on every session start — [[Skills]]
 
 ## Features
 - [ ] Deferred v1 trigger points — [[Hook]]
