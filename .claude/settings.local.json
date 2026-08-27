@@ -14,7 +14,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "/home/kim/dev/claude_harness/.claude/hooks/adhd-mode-session-start.sh",
+            "command": "python3 /home/kim/dev/claude_harness/.claude/hooks/adhd-mode-session-start.py",
             "timeout": 10
           }
         ]
