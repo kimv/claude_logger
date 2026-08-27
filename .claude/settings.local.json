@@ -1,4 +1,10 @@
 {
+  "permissions": {
+    "allow": [
+      "Bash(python3 .claude/skills/notes/vault.py check)",
+      "Bash(echo \"--- exit $? ---\")"
+    ]
+  },
   "hooks": {
     "SessionStart": [
       {
@@ -77,10 +83,5 @@
       }
     ]
   },
-  "permissions": {
-    "allow": [
-      "Bash(python3 .claude/skills/notes/vault.py check)",
-      "Bash(echo \"--- exit $? ---\")"
-    ]
-  }
+  "outputStyle": "Concise"
 }
