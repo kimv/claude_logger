@@ -1,0 +1,1 @@
+- Error: PreToolUse:Skill hook error: [python3 "${CLAUDE_PROJECT_DIR}/logger/hook/claude_hook.py"]: python3: can't open file '/home/kim/dev/claude_harness/notes/logger/hook/claude_hook.py': [Errno 2] No such file or directory
