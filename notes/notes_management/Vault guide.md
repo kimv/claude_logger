@@ -12,7 +12,8 @@ How to get around your own notes. Conventions are in [[Notes standards]].
 - [[TODO]] — everything open, one line each. Your landing page.
 - [[Project overview]] — what the code does, where it lives, how to run and test
   it. Written for me, but it is the fastest way back into the project.
-- Each item links to a feature entry note: [[Logger]], [[Hook]].
+- Each item links to a feature entry note: [[Logger]], [[Hook]], [[Agent-ids]],
+  [[Skills]].
 - The feature note links down into its own folders.
 
 So the path to any detail is always: **TODO → feature → note**. Three hops, max.

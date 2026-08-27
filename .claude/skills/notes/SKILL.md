@@ -101,6 +101,9 @@ CommonMark + GFM; write it without consulting anything.
 
 ## Gotchas that bite first
 
+Read before your first vault edit. Each one is a step to take, and skipping it
+breaks the edit you are making.
+
 1. **Filenames contain spaces.** Quote every path, and never let an unquoted
    `$(find ...)` expand into a command — word-splitting turns `Notes
    standards.md` into two nonexistent files. To sweep the vault:
@@ -131,6 +134,9 @@ CommonMark + GFM; write it without consulting anything.
    Single-word slugs (`hook` → `Hook.md`) are unaffected.
 
 ## Gotchas worth knowing
+
+Read when something behaves unexpectedly. Each one explains why a convention
+exists, rather than naming a step to take.
 
 1. **Obsidian cannot wikilink to a folder.** `[[features/logger]]` resolves to
    nothing — no note opens, no backlink, no graph edge. Hence the entry-note

@@ -99,5 +99,5 @@ filesystem.
 
 ## Open work
 
-[[TODO]] is the list. The features it links into are [[Logger]], [[Hook]] and
-[[Agent-ids]].
+[[TODO]] is the list. The features it links into are [[Logger]], [[Hook]],
+[[Agent-ids]] and [[Skills]].

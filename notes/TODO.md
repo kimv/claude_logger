@@ -11,6 +11,7 @@ note to find the detail.
 ## Sanity checks
 - [x] check if reference to [[obsidian-markdown-reference]] is actually necessary — trimmed 734 → 95 lines, kept only what a model gets wrong
 - [x] check to make sure [[obsidian-markdown-reference]] file is not loaded every time — it is not; only named as a path in the notes skill
+
 ## Bugs
 - [x] Label the main agent `---MAIN AGENT---` — [[Agent-ids]]
 - [x] Subagents don't have the correct parentAgentId field set — resolved from a lineage map this project records, [[Parent lineage without the sidecar]]
