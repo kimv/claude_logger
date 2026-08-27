@@ -22,8 +22,6 @@ So the path to any detail is always: **TODO → feature → note**. Three hops, 
   *why* something is the way it is.
 - `features/<feature>/ideas/` — not settled. Bugs, cleanups, open questions and
   actual ideas all live here; the `kind:` property separates them.
-- `features/<feature>/prompts_for_claude/` — the prompts you handed me. Useful as
-  a record of what was actually asked for.
 - `notes_management/` — the vault's own docs. You are reading one.
 
 ## Obsidian features worth using here
