@@ -89,7 +89,7 @@ counterintuitive, or post-training-cutoff behaviour — not the basics. Anything
 competent practitioner already knows is noise that costs context on every read
 and goes stale without anyone noticing.
 
-The brevity rule below is about not repeating *other notes*; this is the same
+The brevity rule above is about not repeating *other notes*; this is the same
 rule pointed outward, and it is the one that slips, because copying a public doc
 in wholesale never trips any single guideline.
 

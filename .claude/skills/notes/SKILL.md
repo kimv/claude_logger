@@ -25,7 +25,7 @@ it: read `notes/Project overview.md` first.
 2. the feature entry note it points at
 3. the one note that entry's gloss says you need
 
-Take the branch the task needs. Siblings stay closed.
+Take the branch the task needs.
 
 ## The five commands
 
