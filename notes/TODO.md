@@ -26,6 +26,7 @@ note to find the detail.
 - [x] Stop loading notes and code files that aren't relevant — Reading rules in [[Notes standards]], "Read only what the task needs" in the notes skill, glosses on entry-note links
 - [ ] enforce few items in todo; periodically check for stale items to keep the list moving and up to date
 - [ ] add a "date added" field in the TODO list for each item; it should only contain the day. if you find an item that doesn't have the day then look at the commit history and add it yourself
+- [ ] only write scripts in python
 - [x] Ask me for updates at the end of a session — now an "End of session" step in the notes skill:
 	- [x] what, if anything, should be changed in the skill or notes based on the current session?
 	- [x] ask if I want to edit a file or create a postmortem file for the implemented feature with relevant findings, notes, workarounds, total token usage
