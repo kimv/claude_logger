@@ -28,14 +28,17 @@ note to find the detail.
 - [ ] Check SessionEnd hook works
 - [ ] The live `app.db` gains the model and effort columns on the next write without losing a row — [[Model and effort as columns]]
 - [ ] All three column markers print red in a live tail, and `effort=none` does not — [[Unknown log values]]
+- [ ] Create a skill to work on worktrees, new branch, and checking if there were updates made to the parent branch before merging the work back in; if there were updates, address the conflicts, which can be git conflicts, contextual conflicts within the notes or skills, or implementation conflicts; mention that the user might have uncommited changes that they made themselves
 
 ## Features
+- [ ] Worktree skill: if there's a skill/notes conflict during the merge with the parent branch then delegate the merge conflict to a subagent - Maybe??????
+- [ ] Worktree skill: replace any mentions of the master/develop branch with parent branch -> branching off and merging back in can be done on any branch, not just master/develop 
+- [ ] Worktree skill: squash commits
 - [ ] Tests should be more E2E -> manually run a claude command on sonnet/low -> do an action -> assert item was added to db
 - [ ] Be more specific with unknown values in logs -> instead of UNKNOWN_PARENT_AGENT_ID use `The claim found no match`, `The claim was contradicted`, etc
 - [ ] Ability to check logs by specific sessionId
 - [ ] Can I log when an agent finished a turn? 
 - [ ] Make it clear that SubagentSpawned is coming from the parent -> rename it to make it clear?
-- [ ] Create a skill to work on worktrees, new branch, and checking if there were updates made to the parent branch before merging the work back in; if there were updates, address the conflicts, which can be git conflicts, contextual conflicts within the notes or skills, or implementation conflicts; mention that the user might have uncommited changes that they made themselves
 - [ ] Deferred v1 trigger points — [[Hook]]
 - [ ] keep track of how many tokens Claude uses per feature build relative to complexity of feature
 - [ ] try to keep the context under 120k -> nothing active to do for now on this except log things 
