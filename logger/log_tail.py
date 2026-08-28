@@ -33,6 +33,20 @@ import log_store  # noqa: E402
 from logger import LogsConfig  # noqa: E402
 
 _DEFAULT_INTERVAL_SECONDS = 1.0
+_DEFAULT_ENV = "dev"
+_ENV_CHOICES = (_DEFAULT_ENV, "test")
+
+# Where the unit test suites under logger/ point their own databases; --env
+# test lets a person watch those same rows live instead of setting
+# CLAUDE_HARNESS_LOGS_ROOT by hand.
+_TEST_LOGS_ROOT = "./test_logs"
+
+
+def resolve_db_path(env):
+    """The database --env selects, absent an explicit --db override."""
+    if env == "test":
+        return LogsConfig(root_path_override=_TEST_LOGS_ROOT).db_path
+    return LogsConfig().db_path
 
 
 def print_new_entries(db_path, last_id, out=None):
@@ -64,7 +78,12 @@ def parse_arguments(argv=None):
         description="Print new log rows as they are written.")
     parser.add_argument(
         "--db", default=None,
-        help="database to watch (default: the one in logs.config)")
+        help="database to watch (default: resolved from --env)")
+    parser.add_argument(
+        "--env", choices=_ENV_CHOICES, default=_DEFAULT_ENV,
+        help="which database --db defaults to: dev is the one in "
+             "logs.config, test is the one the unit tests under logger/ "
+             "write to (default: %(default)s)")
     parser.add_argument(
         "--from-start", action="store_true",
         help="print the whole table first, not just what arrives from now on")
@@ -76,7 +95,7 @@ def parse_arguments(argv=None):
 
 def main(argv=None):
     arguments = parse_arguments(argv)
-    db_path = arguments.db or LogsConfig().db_path
+    db_path = arguments.db or resolve_db_path(arguments.env)
     try:
         follow(db_path, arguments.from_start, arguments.interval)
     except KeyboardInterrupt:

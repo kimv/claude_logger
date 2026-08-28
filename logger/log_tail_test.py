@@ -14,6 +14,7 @@ import os
 import log_format
 import log_store
 import log_tail
+from logger import LogsConfig
 
 TEST_LOGS_ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)),
                               "test_logs")
@@ -171,3 +172,28 @@ def G_arguments_naming_a_database_W_they_are_parsed_T_the_defaults_are_a_one_sec
     assert arguments.db == "somewhere/app.db"
     assert arguments.interval == 1.0
     assert arguments.from_start is False
+
+
+def G_no_env_argument_W_arguments_are_parsed_T_it_defaults_to_dev():
+    # when
+    arguments = log_tail.parse_arguments([])
+
+    # then
+    assert arguments.env == "dev"
+
+
+def G_dev_env_W_the_db_path_is_resolved_T_it_matches_the_default_logs_config():
+    # when
+    resolved = log_tail.resolve_db_path("dev")
+
+    # then
+    assert resolved == LogsConfig().db_path
+
+
+def G_test_env_W_the_db_path_is_resolved_T_it_points_under_the_test_logs_root():
+    # when
+    resolved = log_tail.resolve_db_path("test")
+
+    # then
+    assert resolved == os.path.join(TEST_LOGS_ROOT,
+                                    LogsConfig().default_db_file_name)
