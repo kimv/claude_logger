@@ -1,16 +1,23 @@
 """How a row from the log table is printed.
 
 The table holds facts and no formatting, so everything about what a log entry
-looks like is here: the colours, the pipe separated line, the dashed title
+looks like is here: the colours, the three line layout, the dashed title
 banner, the `+++ subtitle +++` marker, and what stands in for a value the table
 records as NULL.
 
-    <time> | <session id> | <agent id> | <parent agent id> | <model> |
-    <effort>: <tag> -> <message>
+Every entry prints as three lines, in this order:
 
-A title, when the entry has one, is a blank line, a rule of dashes, the title
-and another rule, printed above that line. The dashes are measured before the
-colour is applied, so an escape code never widens them.
+    <time>[ <title>]
+    id=<agent id> | session=<session id> | parent=<parent agent id> |
+    model=<model> | effort=<effort>
+    <tag> -> <message>
+
+A title, when the entry has one, joins the time on that first line, and the
+whole line is wrapped in a blank line above and a rule of dashes both above and
+below — the banner. The dashes are measured against the time+title text before
+the colour is applied, so an escape code never widens them. A subtitle, when
+present, prints as its own `+++ text +++` line between the banner (or the bare
+time line, if there is no title) and the ids line.
 
 Main Agent Work Done shares Subagent Work Done's grey: both mark a turn
 finishing, one level apart, and depth already reads off the agent id column.
@@ -117,13 +124,13 @@ def title_color(title):
 
 
 def format_entry(entry):
-    """One row as the lines it prints, title and subtitle blocks included."""
+    """One row as the lines it prints: time(+title), ids, tag and message."""
     lines = []
-    if entry.title is not None:
-        lines.extend(format_title(entry.title))
+    lines.extend(format_time_and_title(entry.logged_at, entry.title))
     if entry.subtitle is not None:
         lines.append(format_subtitle(entry.subtitle))
-    lines.append(format_message(entry))
+    lines.append(format_ids(entry))
+    lines.append(format_tag_message(entry))
     return _indent(lines, _depth(entry.parent_agent_id))
 
 
@@ -154,40 +161,50 @@ def _indent(lines, entry_depth):
     return [prefix + line if line else line for line in lines]
 
 
-def format_message(entry):
-    """The field region, then the tag, then the message.
+def format_ids(entry):
+    """The id line: agent, session and parent ids, then model and effort.
 
-    <time> | <session id> | <agent id> | <parent id> | <model> | <effort>:
-    <tag> -> <message>
+    id=<agent id> | session=<session id> | parent=<parent id> | model=<model>
+    | effort=<effort>
 
-    The model and the effort are the agent in the agent id column's own, so
-    they sit with the ids rather than after the message. The separators are
-    dark brown; values that are present, the time and the tag keep the
-    terminal's own colour. Each NULL prints as its own marker — see the
-    constants above.
+    These describe the agent named in agent_id — see
+    [[Model and effort as columns]] — so they sit together on their own line,
+    one level below the time and title. The separators are dark brown; each
+    NULL prints as its own marker — see the constants above.
     """
-    return "{}{}{}{}{}{}{}{}{}{}{}: {}{}{}".format(
-        format_time(entry.logged_at),
-        _separator(), _session_id(entry.session_id),
-        _separator(), _agent_id(entry.agent_id),
-        _separator(), _parent_agent_id(entry.parent_agent_id),
-        _separator(), _model(entry.model),
-        _separator(), _effort(entry.effort),
-        entry.tag, _arrow(), entry.message)
+    fields = [
+        "id=" + _agent_id(entry.agent_id),
+        "session=" + _session_id(entry.session_id),
+        "parent=" + _parent_agent_id(entry.parent_agent_id),
+        "model=" + _model(entry.model),
+        "effort=" + _effort(entry.effort),
+    ]
+    return _separator().join(fields)
 
 
-def format_title(title):
-    """Blank line, dashes, the title, dashes. Dashes match the title.
+def format_tag_message(entry):
+    """The tag, then the message: <tag> -> <message>."""
+    return "{}{}{}".format(entry.tag, _arrow(), entry.message)
 
-    A colour paints the title and both rules of dashes, so the whole block
-    reads as one. The dashes are measured before painting, so an escape code
-    never widens them.
+
+def format_time_and_title(logged_at, title):
+    """The time alone, or the time and title banked behind a dashed banner.
+
+    With no title this is just the printed time. With a title, the time and
+    title share one line — "<time> <title>" — wrapped in a blank line above
+    and a rule of dashes both above and below, sized to that combined text so
+    an escape code never widens them. A colour, when the title has one, paints
+    the whole banner so it reads as one block.
     """
+    time = format_time(logged_at)
+    if title is None:
+        return [time]
+    text = "{} {}".format(time, title)
     color = title_color(title)
-    dashes = "-" * len(title)
+    dashes = "-" * len(text)
     if color is None:
-        return ["", dashes, title, dashes]
-    return ["", paint(dashes, color), paint(title, color), paint(dashes, color)]
+        return ["", dashes, text, dashes]
+    return ["", paint(dashes, color), paint(text, color), paint(dashes, color)]
 
 
 def format_subtitle(subtitle):

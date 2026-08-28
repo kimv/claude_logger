@@ -53,10 +53,7 @@ def G_rows_written_after_the_last_seen_id_W_a_poll_runs_T_each_one_is_printed_in
     printed, _ = poll(db_path, 0)
 
     # then
-    lines = printed.splitlines()
-    assert len(lines) == 2
-    assert lines[0].endswith("first")
-    assert lines[1].endswith("second")
+    assert printed.index("first") < printed.index("second")
 
 
 def G_a_row_has_already_been_printed_W_a_second_poll_runs_T_it_is_not_printed_again():
@@ -83,7 +80,7 @@ def G_a_row_arrives_between_polls_W_the_next_poll_runs_T_only_that_row_is_printe
     printed, _ = poll(db_path, last_id)
 
     # then
-    assert printed.splitlines()[0].endswith("new")
+    assert printed.splitlines()[-1].endswith("new")
     assert "old" not in printed
 
 
@@ -161,7 +158,7 @@ def G_a_log_that_already_holds_rows_W_the_tailer_starts_from_the_beginning_T_all
     printed, _ = poll(db_path, 0)
 
     # then
-    assert printed.splitlines()[0].endswith("written before the tailer started")
+    assert printed.splitlines()[-1].endswith("written before the tailer started")
 
 
 def G_arguments_naming_a_database_W_they_are_parsed_T_the_defaults_are_a_one_second_poll_from_now_on():
