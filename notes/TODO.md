@@ -10,6 +10,7 @@ note to find the detail.
 
 ## Bugs
 - [ ] Skills are not logged if they are manually invoked by the user with the `/` command
+- [ ] Skills invoked by the skill loader hook should be logged
 - [ ] Logger hooks fail when `CLAUDE_PROJECT_DIR` is not the repo root — [[Hook]] -this might be fixed?
 - [ ] Bash(for f in "notes/Project overview.md" "notes/TODO.md" "notes/notes_management/Notes standards.md" "notes/notes_management/Vault guide.md"; do echo "########## $f"; cat "$f"; done)
 Error: This session is isolated in the worktree /home/kim/dev/claude_harness/.claude/worktrees/notes-skills-audit, but this command is too complex to verify that it stays inside the worktree. Refusing to run it — a worktree-isolated session's git operations must target its own worktree. Split it into plain, separate commands and run them from /home/kim/dev/claude_harness/.claude/worktrees/notes-skills-audit.
@@ -47,6 +48,7 @@ Error: This session is isolated in the worktree /home/kim/dev/claude_harness/.cl
 - [ ] add a "date added" field in the TODO list for each item; it should only contain the day. if you find an item that doesn't have the day then look at the commit history and add it yourself
 
 ## Cleanup
+- [ ] move all todos to a new file in their respective feature folder. make it a vault standard 
 - [ ] check comments don't duplicate notes 
 - [ ] Split up the hook script — [[Hook]]
 - [ ] Move hook config into settings.json — [[Hook]]
