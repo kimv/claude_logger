@@ -45,10 +45,8 @@ holds them apart.
 - [x] make the commands use `--disable-slash-commands`, `--strict-mcp-config`
 
 # TODO - next step
-
-# To test
 - [x] remove the pytest.mark.skipif check -> tests must fail loudly
-- [ ] should the tests have a readme file? should it be that big? should it not live under notes? -> it already has one, `tests/README.md`, 68 lines, outside notes
+- [ ] should the tests/README.md file be that big? and should it not live under notes instead? it's likely that some of the information in there is already in notes
 - [ ] update the command line section of these notes because it already uses  the --disable-slash-commands and --strict-mcp-config -> done, the example command and its flag list now match `claude_runner.build_command`
 - [ ] update the notes -> is anything mentioned in the notes that is already implemented or is implemented differently? -> audited against `tests/*.py`; the command line section was the one drifted spot, now fixed
 
