@@ -16,7 +16,6 @@ note to find the detail.
 
 # To test
 - [ ] Test if main agent work done gets logged
-- [ ] Check for inconsistencies or conflicting instructions within the notes, skills and between them
 - [ ] ADHD skill should load on every session start — [[Skills]]
 - [ ] Stop loading notes and code files that aren't relevant — Reading rules in [[Notes standards]], "Read only what the task needs" in the notes skill, glosses on entry-note links
 - [ ] Subagents don't have the correct parentAgentId field set — resolved from a lineage map this project records, [[Parent lineage without the sidecar]]
@@ -29,10 +28,11 @@ note to find the detail.
 - [ ] The live `app.db` gains the model and effort columns on the next write without losing a row — [[Model and effort as columns]]
 - [ ] All three column markers print red in a live tail, and `effort=none` does not — [[Unknown log values]]
 - [ ] Create a skill to work on worktrees, new branch, and checking if there were updates made to the parent branch before merging the work back in; if there were updates, address the conflicts, which can be git conflicts, contextual conflicts within the notes or skills, or implementation conflicts; mention that the user might have uncommited changes that they made themselves
-
-## Features
+- [ ] Test the worktree skill
 - [ ] Worktree skill: replace any mentions of the master/develop branch with parent branch -> branching off and merging back in can be done on any branch, not just master/develop 
 - [ ] Worktree skill: squash commits when merging back + do multiple, smaller commits if the work is large; individual commits on the worktree branch should be fast to read
+
+## Features
 - [ ] Tests should be more E2E -> manually run a claude command on sonnet/low -> do an action -> assert item was added to db
 - [ ] Be more specific with unknown values in logs -> instead of UNKNOWN_PARENT_AGENT_ID use `The claim found no match`, `The claim was contradicted`, etc
 - [ ] Ability to check logs by specific sessionId
@@ -52,6 +52,7 @@ note to find the detail.
 
 ## Cleanup
 - [ ] Check the notes and determine if anything should be moved to skills instead or whether a skill should reference any notes directly
+- [ ] Check for inconsistencies or conflicting instructions within the notes, skills and between them
 - [ ] Split up the hook script — [[Hook]]
 - [ ] Move hook config into settings.json — [[Hook]]
 - [ ] Split up the logger — [[Logger]]

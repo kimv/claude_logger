@@ -13,10 +13,11 @@ SessionStart hook that loads a plugin skill without Kim invoking it.
 - `notes` — drives this vault; `SKILL.md` plus `vault.py`. Conventions live in
   [[Notes standards]].
 - `worktree` — Kim-invoked, two phases. Start creates `.claude/worktrees/<name>/`
-  on branch `worktree-<name>`; Finish rebases onto `master`, checks for git,
-  notes/skills and overlapping-code conflicts, fast-forward merges, moves the
-  finished [[TODO]] items to **To test**, then removes the worktree and keeps the
-  branch.
+  on branch `worktree-<name>`, off whatever branch is checked out, and records that
+  parent in git config; Finish rebases onto the recorded parent, checks for git,
+  notes/skills and overlapping-code conflicts, squashes the branch into one to five
+  readable commits, fast-forward merges, moves the finished [[TODO]] items to
+  **To test**, then removes the worktree and keeps the branch.
 - `.claude/hooks/adhd-mode-session-start.sh` — prints the i-have-adhd plugin's
   ruleset into context at session start. Wired in `.claude/settings.local.json`
   alongside the [[Hook]] logger hooks.
