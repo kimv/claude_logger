@@ -32,8 +32,11 @@ note to find the detail.
 - [x] Register the `SessionEnd` hook — nothing logs a session ending today, title should be black — [[Hook]]
 - [ ] Log the model and effort as a separate field for all logs -> new fields in the db table: model, effort; 
 - [ ] Tests should be more E2E -> manually run a claude command on sonnet/low -> do an action -> assert item was added to db
+- [ ] Ability to check logs by specific sessionId
 - [ ] Can I log when an agent finished a turn? 
 - [ ] Make the Skill invocation log title yellow
+- [ ] Make it clear that SubagentSpawned is coming from the parent -> rename it to make it clear?
+- [ ] Create a skill to work on worktrees, new branch, and checking if there were updates made to the parent branch before merging the work back in; if there were updates, address the conflicts, which can be git conflicts, contextual conflicts within the notes or skills, or implementation conflicts
 - [ ] Deferred v1 trigger points — [[Hook]]
 - [ ] keep track of how many tokens Claude uses per feature build relative to complexity of feature
 - [ ] try to keep the context under 120k -> nothing active to do for now on this except log things 
