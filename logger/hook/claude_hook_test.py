@@ -35,6 +35,8 @@ AGENT_B = "b2222222222222222"
 TOOL_USE_ONE = "toolu_01aaaaaaaaaaaaaaaaaaaaaa"
 TOOL_USE_TWO = "toolu_01bbbbbbbbbbbbbbbbbbbbbb"
 TODO_MESSAGE = "TODO message goes here"
+SKILL_NAME = "notes"
+UNNAMED_SKILL = "UNKNOWN_SKILL_NAME"
 
 # An entry is a blank line, dashes, the title, dashes, the message.
 LINES_PER_ENTRY = 5
@@ -88,11 +90,22 @@ def entry(lines, index):
     return lines[start + TITLE_OFFSET], lines[start + MESSAGE_OFFSET]
 
 
-def message_line(agent_id, parent_agent_id):
+def message_line(agent_id, parent_agent_id, message=TODO_MESSAGE):
     """The part of a line from the session id on, which no clock affects."""
     return "{}{}{}{}{}: INFO{}{}".format(
         SESSION_ID, SEPARATOR, agent_id, SEPARATOR, parent_agent_id, ARROW,
-        TODO_MESSAGE)
+        message)
+
+
+def skill_payload(skill_name=None):
+    tool_input = {} if skill_name is None else {"skill": skill_name}
+    return {
+        "hook_event_name": "PreToolUse",
+        "session_id": SESSION_ID,
+        "tool_name": "Skill",
+        "tool_use_id": TOOL_USE_ONE,
+        "tool_input": tool_input,
+    }
 
 
 def spawn_payload(tool_use_id, spawner=None):
@@ -216,7 +229,69 @@ def G_an_unregistered_event_arrives_W_the_event_is_resolved_T_nothing_is_logged(
     assert event is None
 
 
+# --- What the line says ---------------------------------------------------
+
+def G_a_skill_was_triggered_W_the_message_is_resolved_T_it_is_the_skill_name():
+    # given
+    payload = skill_payload(SKILL_NAME)
+
+    # when
+    message = claude_hook.resolve_message(ClaudeEvent.SKILL_TRIGGERED, payload)
+
+    # then
+    assert message == SKILL_NAME
+
+
+def G_a_plugin_skill_was_triggered_W_the_message_is_resolved_T_the_prefix_is_kept():
+    # given
+    payload = skill_payload("i-have-adhd:i-have-adhd")
+
+    # when
+    message = claude_hook.resolve_message(ClaudeEvent.SKILL_TRIGGERED, payload)
+
+    # then
+    assert message == "i-have-adhd:i-have-adhd"
+
+
+def G_a_skill_call_names_no_skill_W_the_message_is_resolved_T_it_is_the_unknown_marker():
+    # given
+    payload = skill_payload()
+
+    # when
+    message = claude_hook.resolve_message(ClaudeEvent.SKILL_TRIGGERED, payload)
+
+    # then
+    assert message == UNNAMED_SKILL
+
+
+def G_another_event_arrives_W_the_message_is_resolved_T_it_is_still_the_placeholder():
+    # given
+    payload = start_payload(AGENT_A)
+
+    # when
+    message = claude_hook.resolve_message(ClaudeEvent.SUBAGENT_START, payload)
+
+    # then
+    assert message == TODO_MESSAGE
+
+
 # --- The whole path, payload to line on disk ------------------------------
+
+def G_the_main_thread_triggers_a_skill_W_the_payload_is_handled_T_the_line_names_that_skill(tmp_path):
+    # given
+    config = create_test_config(tmp_path)
+    written_before = count_lines(config.file_name)
+
+    # when
+    event = claude_hook.handle(skill_payload(SKILL_NAME), config)
+
+    # then
+    title, message = entry(
+        read_lines_written_after(config.file_name, written_before), 0)
+    assert event is ClaudeEvent.SKILL_TRIGGERED
+    assert title == "Skill Triggered"
+    assert message.endswith(
+        message_line(MAIN_AGENT, NO_PARENT, message=SKILL_NAME))
 
 def G_a_subagent_spawned_another_W_every_payload_is_handled_T_the_log_names_the_spawning_agent(tmp_path):
     # given

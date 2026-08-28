@@ -11,6 +11,10 @@ that string. A skill Claude picks by itself and one typed as a slash command
 both take that same path. Spawning a subagent arrives the same way, through a
 tool named "Agent", and is logged from inside the spawner.
 
+The message on a line is the placeholder, except for a triggered skill, where it
+is the skill's own name read off the tool call — that is the one thing about a
+skill event the payload says and the title does not.
+
 Three ids go on every line. session_id holds the same value at every depth: a
 subagent shares the session id of the Claude Code window that started it, so it
 already links a subagent's lines back to their session and needs no lookup. The
@@ -44,10 +48,17 @@ from logger import Logger, LogsConfig  # noqa: E402
 _EVENT_NAME_FIELD = "hook_event_name"
 _SESSION_ID_FIELD = "session_id"
 _TOOL_NAME_FIELD = "tool_name"
+_TOOL_INPUT_FIELD = "tool_input"
 _PRE_TOOL_USE_EVENT = "PreToolUse"
 _SKILL_TOOL_NAME = "Skill"
+_SKILL_NAME_KEY = "skill"
 _TODO_MESSAGE = "TODO message goes here"
 _FAILURE_PREFIX = "claude-hook logger failed: "
+
+# Written in place of the skill's name when the Skill tool call carries none.
+# A named skill is the whole point of the line, so the gap is spelled out rather
+# than left to read as an ordinary message.
+_UNNAMED_SKILL = "UNKNOWN_SKILL_NAME"
 
 # Said above the line whose parent came from a spawn claim that had more than
 # one possible spawner. The map keeps the same fact as guess: true, and a later
@@ -91,10 +102,27 @@ def resolve_session_id(payload):
     return payload.get(_SESSION_ID_FIELD)
 
 
+def resolve_message(event, payload):
+    """What the line says under its title.
+
+    Only a triggered skill has anything to say yet: the name Claude Code was
+    asked to run, which is the skill parameter of the Skill tool call. Both a
+    plugin skill ("plugin:skill") and a directory scoped one ("apps/web:deploy")
+    arrive spelled the way they were called, and are logged that way. Every
+    other event still carries the placeholder.
+    """
+    if event is not ClaudeEvent.SKILL_TRIGGERED:
+        return _TODO_MESSAGE
+    tool_input = payload.get(_TOOL_INPUT_FIELD)
+    if not isinstance(tool_input, dict):
+        tool_input = {}
+    return tool_input.get(_SKILL_NAME_KEY) or _UNNAMED_SKILL
+
+
 def log_event(event, payload, config, ambiguous_parent=False):
-    """One entry: the event name as a title, over the placeholder message."""
+    """One entry: the event name as a title, over the event's own message."""
     Logger(config).log(
-        message=_TODO_MESSAGE,
+        message=resolve_message(event, payload),
         sessionId=resolve_session_id(payload),
         agentId=agent_ids.resolve_agent_id(payload),
         parentAgentId=agent_ids.resolve_parent_agent_id(

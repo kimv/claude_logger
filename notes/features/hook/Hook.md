@@ -13,6 +13,12 @@ Registered: `SessionStart`, `SubagentStart`, `SubagentStop`, and `PreToolUse`
 on the `Skill` and `Agent` tools. `PostToolUse` on `Agent` is registered too but
 logs nothing — it only confirms a lineage edge.
 
+Every line still carries the placeholder message, except `Skill Triggered`,
+which carries the name of the skill that was run — the `skill` parameter of the
+`Skill` tool call, spelled the way it was called, so a plugin skill keeps its
+`plugin:skill` prefix. A call naming no skill logs `UNKNOWN_SKILL_NAME` rather
+than something that reads like an ordinary message.
+
 Agent-identity bugs (parentAgentId, main agent id vs session id) moved to
 their own feature: [[Agent-ids]]. Both are fixed.
 
