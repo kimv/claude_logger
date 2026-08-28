@@ -38,6 +38,32 @@ subagent-spawning E2E infra, which is what [[TODO]]'s open "create tests for
 children agents" items are for. Until then, indentation has no automated
 coverage — verified by hand instead.
 
+## `Permission Request` is exempt, because a driven session cannot reach it
+
+Two exemptions now, for opposite reasons. Indentation above is unreachable
+because of what this suite reads — rows, not printed lines. This one is
+unreachable because of what a driven session *is*.
+
+`PermissionRequest` is registered and logs a row like every other event — see
+[[Hook]] — but this suite cannot cover it, and the exemption is a fact about
+Claude Code rather than a gap in the suite.
+
+The hook fires immediately before a permission **prompt** is shown, which only
+an interactive session does. Six driven sessions on 2.1.251 were spent
+establishing this, and none reached the hook: `--permission-mode default` and
+`dontAsk` deny before consulting it, `auto` lets the classifier decide so
+nothing is ever asked, and stream-json without an SDK `canUseTool` host
+auto-denies the same way. Claude Code's own wording for the bail is "Permission
+prompts are not available in this context". A control run proved the
+registration itself works, so the negatives are real, not a misconfiguration.
+`--permission-prompt-tool` would give a headless session an answerer, but it is
+SDK-only and not a flag on this CLI.
+
+So it is verified by hand instead: run `python3 logger/log_tail.py`, trigger a
+permission prompt in an interactive session, and watch the orange banner
+arrive. Closing that gap needs a runner that can drive an interactive session —
+the first `# TODO` item below.
+
 ## Decisions
 - [[E2E over unit tests]] — no new unit tests get written; this suite is the
   default going forward
@@ -48,6 +74,8 @@ coverage — verified by hand instead.
 - [ ] enforce soft fails until test is over -> then report all failures; make it an architectural decision
 
 # TODO
+- [ ] build a runner that drives an interactive claude session (a pty), so permission prompts can be answered and `Permission Request` rows asserted for the main agent
+- [ ] create test for permission request logs for child agents, once that runner exists
 - [ ] add an optional -env parameter to the log_tail.py script -> default=dev(has the current value of the logs db path) and test(points to the test db) 
 - [ ] think what a skill might look like for tests to test a log is created when skill is invoked -> very lightweight + 100% assurance it triggers + absolute minimal context usage 
 - [ ] create test for skill invocation log for main agent; add it to the existing file testing the main agent as a new test

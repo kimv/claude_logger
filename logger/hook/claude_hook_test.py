@@ -314,7 +314,9 @@ def G_some_other_tool_is_used_W_the_event_is_resolved_T_nothing_is_logged():
 
 def G_an_unregistered_event_arrives_W_the_event_is_resolved_T_nothing_is_logged():
     # given
-    payload = {"hook_event_name": "PermissionRequest"}
+    # PreCompact is a real Claude Code event this project does not register.
+    # It used to be PermissionRequest, which is registered now.
+    payload = {"hook_event_name": "PreCompact"}
 
     # when
     event = claude_hook.resolve_event(payload)

@@ -19,6 +19,7 @@ Error: This session is isolated in the worktree /home/kim/dev/claude_harness/.cl
 - [ ] Guardrail blocks the one note deletion the notes skill asks for: finishing a Bugs item should let Claude delete that bug's note, but the hook sees any missing note path as a violation — [[Guardrail]]
 
 ## To test
+- [ ] Log permission requests for agents -> whenever a permission is requested, a hook must be used for that; only write tests for main agent, add a todo in tests to test subagents;
 - [ ] no more .gitkeep in empty folder + do not enforce the existence of empty folders
 - [ ] instructions for claude: move done items from todo to "to test" and delete the note if it was a bug item after finishing working on the task
 - [ ] Be more specific with unknown values in logs -> instead of UNKNOWN_PARENT_AGENT_ID use `The claim found no match`, `The claim was contradicted`, etc
@@ -33,7 +34,6 @@ Error: This session is isolated in the worktree /home/kim/dev/claude_harness/.cl
 
 ## Features
 - [ ] Formatter: create note page
-- [ ] Log permission requests for agents -> whenever a permission is requested, a hook must be used for that; only write tests for main agent, add a todo in tests to test subagents;
 - [ ] Log permission used (even if not requested, ex: when already approved)
 - [ ] Log file reads -> separate table, link to agent id
 - [ ] Ability to check logs by specific sessionId

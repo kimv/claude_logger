@@ -71,7 +71,8 @@ MISSING_EFFORT = "null"
 # 256 colour codes: 9 is the terminal theme's bright red, 244 a mid grey that
 # stays readable on light and dark backgrounds, 94 a dark brown, 10 the theme's
 # bright green, 28 a green dark enough to read as a step down from it, 16 a
-# true black, and 11 the theme's bright yellow.
+# true black, 11 the theme's bright yellow, and 208 an orange that sits between
+# that yellow and the red without being mistaken for either.
 _ANSI_RESET = "\033[0m"
 RED = "\033[38;5;9m"
 GRAY = "\033[38;5;244m"
@@ -80,6 +81,7 @@ GREEN = "\033[38;5;10m"
 DARK_GREEN = "\033[38;5;28m"
 BLACK = "\033[38;5;16m"
 YELLOW = "\033[38;5;11m"
+ORANGE = "\033[38;5;208m"
 
 # The colour each title banner is painted in, keyed by the title as it is
 # written to the table. A session opening is green and a subagent opening under
@@ -87,9 +89,11 @@ YELLOW = "\033[38;5;11m"
 # a scroll of the log shows the openings first, and a session ending is black,
 # the far end of that scale. A guardrail violation is red, the one thing in the
 # log that wants finding. A skill invocation is yellow, so it stands out from
-# the openings and closings around it. A title missing from this map is
-# printed in the terminal's own colour, which is what the two events standing
-# in for tool calls get: they punctuate a session rather than bound it.
+# the openings and closings around it. A permission request is orange: it is
+# the one event that stopped to wait for a person, which is worth spotting
+# without reading as a fault the way red does. A title missing from this map is
+# printed in the terminal's own colour, which is what the one event standing in
+# for a tool call gets: a spawn punctuates a session rather than bounding it.
 TITLE_COLORS = {
     ClaudeEvent.SESSION_START.value: GREEN,
     ClaudeEvent.SUBAGENT_START.value: DARK_GREEN,
@@ -98,6 +102,7 @@ TITLE_COLORS = {
     ClaudeEvent.SESSION_END.value: BLACK,
     ClaudeEvent.GUARDRAIL_VIOLATION.value: RED,
     ClaudeEvent.SKILL_TRIGGERED.value: YELLOW,
+    ClaudeEvent.PERMISSION_REQUEST.value: ORANGE,
 }
 
 

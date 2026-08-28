@@ -121,6 +121,17 @@
           }
         ]
       }
+    ],
+    "PermissionRequest": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 \"${CLAUDE_PROJECT_DIR}/logger/hook/claude_hook.py\"",
+            "timeout": 10
+          }
+        ]
+      }
     ]
   },
   "outputStyle": "Concise"

@@ -95,6 +95,7 @@ _RESOLVED_MODEL_KEY = "resolvedModel"
 
 _PRE_TOOL_USE_EVENT = "PreToolUse"
 _POST_TOOL_USE_EVENT = "PostToolUse"
+_PERMISSION_REQUEST_EVENT = "PermissionRequest"
 _SUBAGENT_START_EVENT = "SubagentStart"
 _SUBAGENT_STOP_EVENT = "SubagentStop"
 _STOP_EVENT = "Stop"
@@ -104,8 +105,15 @@ _STOP_EVENT = "Stop"
 # answer — this model has none — where on any other event it is only silence.
 # The session lifecycle events are the other kind: SessionStart, SessionEnd and
 # SubagentStart never carry one, whatever the model.
+#
+# PermissionRequest belongs to the first kind. Claude Code's own hook input
+# schema says the effort field is "present for hooks that fire within a
+# tool-use context (PreToolUse, PostToolUse, Stop, SubagentStop, etc.) on a
+# model that supports the effort parameter", and a permission request is a
+# tool-use context: it is a question about a specific pending tool call.
 _EFFORT_BEARING_EVENTS = (_PRE_TOOL_USE_EVENT, _POST_TOOL_USE_EVENT,
-                          _STOP_EVENT, _SUBAGENT_STOP_EVENT)
+                          _PERMISSION_REQUEST_EVENT, _STOP_EVENT,
+                          _SUBAGENT_STOP_EVENT)
 
 
 def resolve_agent_id(payload):

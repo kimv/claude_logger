@@ -6,11 +6,18 @@ the message line. What colour that banner takes is log_format.py's decision,
 looked up by the title: the table stores no formatting, so nothing about how an
 event appears can live here any more.
 
-Seven of these are registered to the logging hook: SESSION_START, SESSION_END,
-SKILL_TRIGGERED, SUBAGENT_SPAWNED, SUBAGENT_START, SUBAGENT_WORK_DONE and
-MAIN_AGENT_WORK_DONE. PERMISSION_REQUEST is not. Claude Code does emit a
-PermissionRequest event, but its payload has never been observed here, so it is
-kept defined and left unregistered rather than logged on an unchecked shape.
+Eight of these are registered to the logging hook: SESSION_START, SESSION_END,
+SKILL_TRIGGERED, SUBAGENT_SPAWNED, SUBAGENT_START, SUBAGENT_WORK_DONE,
+MAIN_AGENT_WORK_DONE and PERMISSION_REQUEST.
+
+PERMISSION_REQUEST is the one event that fires for a person rather than for the
+model: Claude Code runs it immediately before showing a permission prompt, so
+it marks a call that no rule, mode or sandbox already allowed. That is what
+makes it a request and not a use — logging every permission a session relies
+on, pre-approved ones included, is separate work and is still open in
+notes/TODO.md. The same fact makes it unreachable from a headless `claude -p`
+run, which denies before consulting the hook, so it is the one registered event
+with no end to end test.
 
 MAIN_AGENT_WORK_DONE is the main thread's own turn finishing, off Claude Code's
 Stop event — the same moment SUBAGENT_WORK_DONE marks for a subagent, one level

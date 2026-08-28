@@ -171,6 +171,20 @@ On a `Skill Triggered` line, written by `logger/hook/claude_hook.py` when the
 not a dict. The skill's name is the whole point of that line, so the gap is
 spelled out rather than left to read as an ordinary message.
 
+## UNKNOWN_TOOL_NAME
+
+On a `Permission Request` line, written by `logger/hook/claude_hook.py` when the
+payload carries no `tool_name`. Claude Code's hook input schema makes that field
+required on a `PermissionRequest`, so this marker means the payload was not the
+documented shape — a schema change, or something other than Claude Code writing
+to the hook's stdin. Like `UNKNOWN_SKILL_NAME` it sits in a message rather than
+a column, so it is not printed red.
+
+A `Permission Request` whose message is `tool=<tool>` with nothing after it is
+**not** a gap: the call's `tool_input` named none of the fields the line looks
+for (`command`, `file_path`, `url`, `path`, `pattern`), which is the ordinary
+case for an MCP tool. The tool was the question, and the tool is named.
+
 ## Related
 
 - [[Hook]] — what writes these lines, and what each one carries

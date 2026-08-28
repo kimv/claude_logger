@@ -74,7 +74,8 @@ now.
 
 The hook runs itself — it is already wired into `.claude/settings.local.json`
 for `SessionStart`, `SessionEnd`, `SubagentStart`, `SubagentStop`, `Stop`,
-`PreToolUse` on the `Skill` and `Agent` tools and `PostToolUse` on `Agent`.
+`PermissionRequest`, `PreToolUse` on the `Skill` and `Agent` tools and
+`PostToolUse` on `Agent`.
 The [[Guardrail]] rides on the same file, on `SessionStart` and `Stop`. To watch what a session
 writes:
 

@@ -11,10 +11,20 @@ that string. A skill Claude picks by itself and one typed as a slash command
 both take that same path. Spawning a subagent arrives the same way, through a
 tool named "Agent", and is logged from inside the spawner.
 
-The message on a line is the placeholder, except for a triggered skill, which
-carries the skill's own name read off the tool call, and for a spawn, which
-carries the model of the child the Agent call is starting — the one thing on a
-line that is about an agent other than the line's own.
+The message on a line is the placeholder, except for three. A triggered skill
+carries the skill's own name read off the tool call. A spawn carries the model
+of the child the Agent call is starting — the one thing on a line that is about
+an agent other than the line's own. A permission request carries the tool being
+asked about and the one argument worth naming from its input.
+
+PermissionRequest is the only registered event Claude Code fires just for a
+person: it runs immediately before the permission prompt is shown, so it fires
+only when the call is not already allowed by a rule, a mode or the sandbox.
+That is what makes it a request rather than a use, and what leaves "log
+permission used, even when pre-approved" open as separate work. It also means
+it is unreachable from `claude -p`: a headless session denies with "Permission
+prompts are not available in this context" before the hook is consulted, so
+this one event has no end to end test — see notes/features/testing/Testing.md.
 
 Each entry carries the event's name as its title, which is what the shape of a
 session — opened, opened deeper, finished — is read off later: log_format gives
@@ -88,21 +98,36 @@ _SUBAGENT_MESSAGE = "model={} effort={}"
 # the parent's model, and a model argument on that call is ignored.
 _FORK_AGENT_TYPE = "fork"
 
+# What a permission request line says: the tool, then the one argument worth
+# naming from its input. A row reading only "Bash" says almost nothing, and the
+# whole tool_input is unbounded — a Write carries a file's entire contents — so
+# a single field is picked, in this order, and cut to length. The order is by
+# how much the field identifies the action: what a Bash call runs, then what a
+# file tool touches, then where a fetch goes, then what a search looks for.
+_PERMISSION_INPUT_KEYS = ("command", "file_path", "url", "path", "pattern")
+_PERMISSION_VALUE_LIMIT = 120
+_PERMISSION_ELLIPSIS = "..."
+_PERMISSION_MESSAGE = "tool={}"
+_PERMISSION_DETAIL = "tool={} {}={}"
+
+# Written in place of the tool's name when the payload carries none. The tool
+# is the whole point of the line, the same way a skill's name is, so the gap is
+# spelled out rather than left to read as an ordinary message.
+_UNNAMED_TOOL = "UNKNOWN_TOOL_NAME"
+
 # Said above the line whose parent came from a spawn claim that had more than
 # one possible spawner. The map keeps the same fact as guess: true, and a later
 # PostToolUse corrects it there; this line was already written by then.
 _AMBIGUOUS_CLAIM_SUBTITLE = "unconfirmed parent — ambiguous spawn claim"
 
 # Claude Code's own event names against what the log file calls them.
-# PermissionRequest stays commented out: the event exists, but its payload has
-# never been seen here, so registering it would log a shape nothing has checked.
 _EVENTS_BY_HOOK_NAME = {
     "SessionStart": ClaudeEvent.SESSION_START,
     "SessionEnd": ClaudeEvent.SESSION_END,
     "SubagentStart": ClaudeEvent.SUBAGENT_START,
     "SubagentStop": ClaudeEvent.SUBAGENT_WORK_DONE,
     "Stop": ClaudeEvent.MAIN_AGENT_WORK_DONE,
-    # "PermissionRequest": ClaudeEvent.PERMISSION_REQUEST,
+    "PermissionRequest": ClaudeEvent.PERMISSION_REQUEST,
 }
 
 # The tools that get a line of their own, since neither a skill nor a spawn has
@@ -146,12 +171,17 @@ def resolve_message(event, payload):
     which for a spawn is the spawner. A subagent starting or finishing says
     nothing extra: what it runs at is its own line's columns.
 
+    A permission request says which tool is being asked about, and the one
+    argument that identifies what it would do.
+
     Every other event carries the placeholder.
     """
     if event is ClaudeEvent.SKILL_TRIGGERED:
         return _tool_input(payload).get(_SKILL_NAME_KEY) or _UNNAMED_SKILL
     if event is ClaudeEvent.SUBAGENT_SPAWNED:
         return _spawned_message(payload)
+    if event is ClaudeEvent.PERMISSION_REQUEST:
+        return _permission_message(payload)
     return _TODO_MESSAGE
 
 
@@ -181,6 +211,41 @@ def _spawned_message(payload):
 
 def _is_fork(tool_input):
     return tool_input.get(_SUBAGENT_TYPE_KEY) == _FORK_AGENT_TYPE
+
+
+def _permission_message(payload):
+    """tool=<tool> <key>=<value> for the call a person is being asked about.
+
+    The payload carries the whole tool_input, which is unbounded — a Write
+    holds the file it would write — so one identifying field is picked out of
+    it rather than the lot. A call whose input names none of them, an MCP tool
+    say, is logged as the tool alone, which is still the answer to what was
+    asked about.
+
+    Unlike a spawn, everything here describes the very call being asked about,
+    not another agent: the request and the line are the same event.
+    """
+    tool_name = payload.get(_TOOL_NAME_FIELD) or _UNNAMED_TOOL
+    tool_input = _tool_input(payload)
+    for key in _PERMISSION_INPUT_KEYS:
+        value = tool_input.get(key)
+        if isinstance(value, str) and value:
+            return _PERMISSION_DETAIL.format(
+                tool_name, key, _one_line(value))
+    return _PERMISSION_MESSAGE.format(tool_name)
+
+
+def _one_line(value):
+    """A value collapsed to one line and cut to length.
+
+    A row is one line in log_tail.py's output, so a multi-line command must not
+    become several; and a value long enough to bury the fields printed beside
+    it is cut rather than wrapped.
+    """
+    collapsed = " ".join(value.split())
+    if len(collapsed) <= _PERMISSION_VALUE_LIMIT:
+        return collapsed
+    return collapsed[:_PERMISSION_VALUE_LIMIT] + _PERMISSION_ELLIPSIS
 
 
 def log_event(event, payload, config, ambiguous_parent=False):
