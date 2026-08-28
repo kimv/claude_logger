@@ -44,11 +44,19 @@ holds them apart.
 # TODO - 5th iteration
 - [x] make the commands use `--disable-slash-commands`, `--strict-mcp-config`
 
-# TODO - future iterations
-- [ ] spike: can I run test subjects in sandbox
-- [ ] update the command line section of these notes because it already uses 
+# TODO - next step
 - [ ] remove the pytest.mark.skipif check -> tests must fail loudly
 - [ ] should the tests have a readme file? should it be that big? should it not live under notes?
+- [ ] update the command line section of these notes because it already uses  the --disable-slash-commands and --strict-mcp-config
+- [ ] update the notes -> is anything mentioned in the notes that is already implemented or is implemented differently?
+
+# TODO - future iterations
+- [ ] enforce soft fails until test is over -> then report all failures
+- [ ] think what a skill might look like for tests to test a log is created when skill is invoked -> very lightweight + 100% assurance it triggers + absolute minimal context usage 
+- [ ] create test for skill invocation log for main agent
+- [ ] create tests for children agents main fields
+- [ ] create tests for child agents invoking skills
+- [ ] spike: can I run test subjects in sandbox
 
 # Test structure
 ## Naming
