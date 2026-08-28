@@ -8,8 +8,11 @@ status: active
 
 End to end tests: drive a real `claude` command, then assert on the rows the
 logging hooks wrote. The code is in `tests/`, which has its own
-[README](../../../tests/README.md); what each file holds, and how each run
-gets a database of its own, is there rather than here.
+[README](../../../tests/README.md); what each file holds, the agents table,
+naming, and how each run gets a database of its own, is there rather than
+here — it stays code-adjacent, not in notes, so a developer running the suite
+gets the mechanics without needing the vault. This note holds the why, not the
+how: it does not restate the README.
 
 Five iterations are done. One scenario, `session_lifecycle_test.py`, proves
 that a session logs its start, its finished turn and its end — naming the
@@ -19,10 +22,9 @@ medium. The unit suites under [[Logger]] and [[Hook]] prove the same code
 against payloads this project wrote itself; only a driven session proves the
 wiring.
 
-Haiku is the case worth knowing about. It takes no effort parameter, so its
-`Main Agent Work Done` row reads `none` — an answer — while its `Session End`
-row reads `UNKNOWN_EFFORT` — a gap. The two must not read alike, and the test
-holds them apart.
+Haiku is the case worth knowing about — it is why the test holds two agents'
+effort columns apart rather than asserting one shared shape. See the
+README's agents table for the exact values and why they differ.
 
 # TODO - first iteration
 - [x] create given when then scenarios, start small -> 1 test: WHEN session is started THEN id, main agent tag, timestamp,  are recorded, etc
@@ -46,9 +48,9 @@ holds them apart.
 
 # TODO - next step
 - [x] remove the pytest.mark.skipif check -> tests must fail loudly
-- [ ] should the tests/README.md file be that big? and should it not live under notes instead? it's likely that some of the information in there is already in notes
-- [ ] update the command line section of these notes because it already uses  the --disable-slash-commands and --strict-mcp-config -> done, the example command and its flag list now match `claude_runner.build_command`
-- [ ] update the notes -> is anything mentioned in the notes that is already implemented or is implemented differently? -> audited against `tests/*.py`; the command line section was the one drifted spot, now fixed
+- [x] should the tests/README.md file be that big? and should it not live under notes instead? it's likely that some of the information in there is already in notes -> no: it stays code-adjacent so a developer running the suite doesn't need the vault; trimmed the real duplication instead — this note no longer repeats the agents-table explanation or the command-line flags
+- [x] update the command line section of these notes because it already uses  the --disable-slash-commands and --strict-mcp-config -> done, the example command and its flag list now match `claude_runner.build_command`
+- [x] update the notes -> is anything mentioned in the notes that is already implemented or is implemented differently? -> audited against `tests/*.py`; the command line section was the one drifted spot, now fixed
 
 # TODO - future iterations
 - [ ] enforce soft fails until test is over -> then report all failures
@@ -89,30 +91,10 @@ root to every `log_reader.py` call so it reads back only what that run wrote.
 
 # Running a session from the command line
 
-Answered from `claude --help` on the installed version, which is more current
-than anything a web search would return. This is the command `claude_runner.py`
-actually builds, not a starting point still to be tightened.
-
-```bash
-claude -p "Hello!" --model sonnet --effort low --output-format json \
-  --permission-mode acceptEdits --disable-slash-commands --strict-mcp-config
-```
-
-- `-p` / `--print` — non-interactive: run the prompt, print, exit.
-- `--model` — an alias (`sonnet`, `haiku`, `opus`) or a full id.
-- `--effort` — `low | medium | high | xhigh | max`.
-- `--output-format json` — the result object carries `session_id`, which is what
-  ties a run to the rows it caused. `logger/hook/live_lineage_check.py` already
-  reads it the same way.
-- `--permission-mode acceptEdits` — the driven prompts ask for no tool at all, so
-  this is enough to keep a stray prompt from silently blocking the run.
-- `--disable-slash-commands`, `--strict-mcp-config` — narrow the context without
-  skipping hooks, unlike `--bare` below.
-
-**`--bare` is not the barebones flag to reach for.** It does strip context, but
-it also skips hooks, so a session run under it logs nothing and there is nothing
-left to assert on. `--safe-mode` disables hooks too. A throwaway working
-directory would narrow the context further still — see `write_settings` in
-`live_lineage_check.py` for a project directory built that way — but the tests
-run in the repo itself instead, deliberately: see Isolation in the
-[README](../../../tests/README.md).
+The exact flags now live in one place, `tests/claude_runner.py`'s
+`build_command` and module docstring, so they cannot drift from what the tests
+actually run — this note used to keep its own copy and it went stale against
+`build_command`. Worth remembering here rather than there: `--bare` and
+`--safe-mode` look like the barebones flags to reach for, but both skip hooks,
+so a session run under either logs nothing and there is nothing left to
+assert on.
