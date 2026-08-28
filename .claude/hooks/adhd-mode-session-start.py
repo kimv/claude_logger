@@ -1,9 +1,10 @@
 #!/usr/bin/env python3
-# SessionStart hook: injects the i-have-adhd plugin's ruleset into context on
-# every session for this project, so it applies without the user typing
-# /i-have-adhd first. Frontmatter-stripping logic mirrors the plugin's own
-# reference hook (hooks/always-on.sh in the i-have-adhd plugin).
-# Never blocks session start: any failure exits 0 with no output.
+# SessionStart hook: injects one or more plugin skills' rulesets into context
+# on every session for this project, so they apply without the user typing
+# /<skill> first. Frontmatter-stripping logic mirrors the i-have-adhd plugin's
+# own reference hook (hooks/always-on.sh).
+# Skill names to load are passed as argv, e.g. `... adhd-mode-session-start.py
+# i-have-adhd`. Never blocks session start: any failure exits 0 with no output.
 
 import glob
 import os
@@ -20,35 +21,42 @@ def strip_frontmatter(text):
     return text
 
 
-def main():
+def find_skill_path(name):
     plugin_roots = sorted(
-        glob.glob(os.path.expanduser("~/.claude/plugins/cache/i-have-adhd/i-have-adhd/*/"))
+        glob.glob(os.path.expanduser(f"~/.claude/plugins/cache/{name}/{name}/*/"))
     )
     if not plugin_roots:
-        return
-    plugin_root = plugin_roots[-1]
-    skill_path = os.path.join(plugin_root, "skills", "i-have-adhd", "SKILL.md")
+        return None
+    skill_path = os.path.join(plugin_roots[-1], "skills", name, "SKILL.md")
+    return skill_path if os.path.isfile(skill_path) else None
 
-    if not os.path.isfile(skill_path):
-        return
+
+def load_skill(name):
+    skill_path = find_skill_path(name)
+    if skill_path is None:
+        return None
 
     with open(skill_path, "r") as f:
         text = f.read()
 
-    body = strip_frontmatter(text)
+    body = strip_frontmatter(text).rstrip("\n")
 
-    sys.stdout.write(
-        'ADHD MODE ACTIVE for this project (auto-loaded by .claude/settings.local.json '
-        'SessionStart hook, not a manual /i-have-adhd invocation). The ruleset below '
-        'applies to every response for the rest of the session. The reader can say '
-        '"stop adhd mode" to turn it off for this session only; it will reactivate '
-        'next session.\n\n' + body.rstrip("\n") + '\n'
+    return (
+        f'{name.upper()} MODE ACTIVE for this project (auto-loaded by '
+        '.claude/settings.local.json SessionStart hook, not a manual '
+        f'/{name} invocation). The ruleset below applies to every response '
+        'for the rest of the session.\n\n' + body + '\n'
     )
+
+
+def main(skill_names):
+    blocks = [b for b in (load_skill(name) for name in skill_names) if b]
+    sys.stdout.write('\n'.join(blocks))
 
 
 if __name__ == "__main__":
     try:
-        main()
+        main(sys.argv[1:])
     except Exception:
         pass
     sys.exit(0)
