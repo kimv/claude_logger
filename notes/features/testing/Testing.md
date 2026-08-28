@@ -1,15 +1,33 @@
+---
+type: feature
+feature: testing
+status: active
+---
+
+# Testing
+
+End to end tests: drive a real `claude` command, then assert on the rows the
+logging hooks wrote. The code is in `tests/`, which has its own
+[README](../../../tests/README.md); what each file holds and why there is no
+data isolation yet is there rather than here.
+
+The first iteration is done: one scenario, `session_start_test.py`, proving that
+a started session logs its id, the main agent tag and a timestamp. The unit
+suites under [[Logger]] and [[Hook]] prove the same code against payloads this
+project wrote itself; only a driven session proves the wiring.
+
 # TODO - first iteration
-- [ ] create given when then scenarios, start small -> 1 test: WHEN session is started THEN ids are recorded, etc
-- [ ] centralise the test files
-- [ ] do not touch the old tests
-- [ ] do not touch production code
+- [x] create given when then scenarios, start small -> 1 test: WHEN session is started THEN id, main agent tag, timestamp,  are recorded, etc
+- [x] centralise the test files
+- [x] do not touch the old tests
+- [x] do not touch production code
+- [x] scripts over direct ai usage -> I must be able to run from the command line
+- [x] create sonnet subagents to search online how to create the command -> can i run a claude agent with specific instructions and clear context from cmd line, like `claude --model sonnet --effort low --barebones(no useless context like project files) --prompt "Hello!"`
 
 # TODO - future iterations
-- [ ] create params to test against [haiku, sonnet-low, sonnet-medium]
-- [ ] scripts over direct ai usage -> I shoule be able to run from the command line
-- [ ] spike: can i run an agent with specific instructions and clear context from cmd line, like `claude --model sonnet --effort low --barebones(no useless context like project files)`
-- [ ] spike: can I run test subjects in sandbox
 - [ ] create the necessary note files
+- [ ] create params to test against [haiku, sonnet-low, sonnet-medium]; run tests with multiple parameters
+- [ ] spike: can I run test subjects in sandbox
 
 # Test structure
 ## Naming
@@ -35,3 +53,26 @@ def G_initial_state_W_action_happens_T_assertion():
 agents
 ## Assertions
 Assertions are done via the log_tail.py script -> write directly to the DB. Don't worry about mixing data. Data separation for the testing environment will be implemented in the future.  
+
+# Running a session from the command line
+
+Answered from `claude --help` on the installed version, which is more current
+than anything a web search would return.
+
+```bash
+claude -p "Hello!" --model sonnet --effort low --output-format json
+```
+
+- `-p` / `--print` — non-interactive: run the prompt, print, exit.
+- `--model` — an alias (`sonnet`, `haiku`, `opus`) or a full id.
+- `--effort` — `low | medium | high | xhigh | max`.
+- `--output-format json` — the result object carries `session_id`, which is what
+  ties a run to the rows it caused. `logger/hook/live_lineage_check.py` already
+  reads it the same way.
+
+**`--bare` is not the barebones flag to reach for.** It does strip context, but
+it also skips hooks, so a session run under it logs nothing and there is nothing
+left to assert on. `--safe-mode` disables hooks too. If a cleaner context is
+wanted later, it is `--disable-slash-commands`, `--strict-mcp-config` and a
+throwaway working directory — see `write_settings` in `live_lineage_check.py`
+for a project directory built that way.

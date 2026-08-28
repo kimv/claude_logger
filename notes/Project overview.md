@@ -56,6 +56,7 @@ that one.
 | `guardrail/guardrail_hook.py` | The [[Guardrail]] hooks: snapshot the vault at session start, refuse a stop that lost something. |
 | `guardrail/vault_state.py` | What a vault state is — TODO item texts and note paths — and what went missing between two of them. |
 | `logger/*_test.py`, `logger/hook/*_test.py`, `guardrail/*_test.py` | Tests, next to the code they cover. |
+| `tests/` | End to end tests: drive a real `claude` session, assert on the rows it caused. Each run spends tokens — [[Testing]]. |
 | `.claude/settings.local.json` | Which Claude Code hooks call `claude_hook.py`. |
 | `.claude/skills/` | Skills. `notes/SKILL.md` and `notes/vault.py` drive this vault. |
 | `notes/` | This vault. The product owner: [[Notes standards]]. |
@@ -102,9 +103,15 @@ was swallowed, not that nothing fired.
 ## Test it
 
 ```bash
-cd logger    && python3 -m pytest     # 180 tests, logger and hook
+cd logger    && python3 -m pytest     # 188 tests, logger and hook
 cd guardrail && python3 -m pytest     # 34 tests, the vault guardrail
+cd tests     && python3 -m pytest     # end to end, spends real tokens
 ```
+
+The third is [[Testing]]: it starts a real headless session and checks what the
+hooks logged, so it proves the wiring the other two can only assume. It reads
+`logger/` as a library and writes to the live database, separating a run's rows
+by the session id the CLI reports rather than by a database of its own.
 
 The wiring itself only a real session can prove, so there is a second, manual
 check that starts headless sessions and reads back the parents they logged:
@@ -124,4 +131,4 @@ rather than mocking storage.
 ## Open work
 
 [[TODO]] is the list. The features it links into are [[Logger]], [[Hook]],
-[[Agent-ids]], [[Skills]] and [[Guardrail]].
+[[Agent-ids]], [[Skills]], [[Guardrail]] and [[Testing]].

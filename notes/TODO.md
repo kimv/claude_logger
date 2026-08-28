@@ -26,9 +26,9 @@ Error: This session is isolated in the worktree /home/kim/dev/claude_harness/.cl
 - [ ] `live_lineage_check.py` still reports the right parents now that it reads rows instead of parsing lines — [[Agent-ids]]
 - [ ] Check the notes and determine if anything should be moved to skills instead or whether a skill should reference any notes directly
 - [ ] Check for inconsistencies or conflicting instructions within the notes, skills and between them
+- [ ] Tests should be more E2E -> manually run a claude command on sonnet/low -> do an action -> assert item was added to db
 
 ## Features
-- [ ] Tests should be more E2E -> manually run a claude command on sonnet/low -> do an action -> assert item was added to db
 - [ ] Formatter: create note page
 - [ ] Log file reads -> separate table, link to agent id
 - [ ] Ability to check logs by specific sessionId
