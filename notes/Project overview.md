@@ -108,6 +108,11 @@ cd guardrail && python3 -m pytest     # 34 tests, the vault guardrail
 cd tests     && python3 -m pytest     # 3 agents, 3 real sessions, real tokens
 ```
 
+The first two are existing coverage only — no new unit tests get added to
+them; see [[E2E over unit tests]]. New behaviour is covered by extending the
+third, [[Testing]]'s suite in `tests/`, which is now the default and only kind
+of test written in this project.
+
 The third is [[Testing]]: it starts a real headless session and checks what the
 hooks logged, so it proves the wiring the other two can only assume. It reads
 `logger/` as a library and writes to the live database, separating a run's rows

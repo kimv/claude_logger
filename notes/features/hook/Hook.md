@@ -89,6 +89,9 @@ their own feature: [[Agent-ids]]. Both are fixed.
   cannot answer for gets its model from a file rather than a payload, and which
   lines that still leaves unanswerable
 
+No new unit tests get added to `logger/hook/*_test.py` — see
+[[E2E over unit tests]]. New coverage goes into [[Testing]]'s e2e suite.
+
 ## Open work
 - [[Hook script not found via CLAUDE_PROJECT_DIR]] — bug; the wiring
   breaks when the project dir is not the repo root

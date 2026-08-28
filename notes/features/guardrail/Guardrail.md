@@ -73,3 +73,6 @@ enforced by something Claude does not have to invoke.
 `guardrail/guardrail_hook.py` (the two hooks), `guardrail/vault_state.py` (what
 a state is and what is missing from it), `guardrail/*_test.py`. Run them with
 `cd guardrail && python3 -m pytest`.
+
+No new unit tests get added to `guardrail/*_test.py` — see
+[[E2E over unit tests]]. New coverage goes into [[Testing]]'s e2e suite.

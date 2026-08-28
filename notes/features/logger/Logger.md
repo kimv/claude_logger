@@ -21,6 +21,9 @@ daily log file held, line for line. Code lives in `logger/`.
 - [[Unknown log values]] — the `UNKNOWN_*` markers a row can hold, what each
   one means, and which renderings only look like gaps
 
+No new unit tests get added to `logger/*_test.py` — see
+[[E2E over unit tests]]. New coverage goes into [[Testing]]'s e2e suite.
+
 ## Open work
 - [[Split up the logger]] — cleanup; `logger.py` does too much. Mostly done as
   a side effect of the table: storage, formatting and reading are three modules

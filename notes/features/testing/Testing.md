@@ -6,6 +6,9 @@ status: active
 
 # Testing
 
+This is the only kind of test written in this project now — see
+[[E2E over unit tests]] for why.
+
 End to end tests: drive a real `claude` command, then assert on the rows the
 logging hooks wrote. The code is in `tests/`, which has its own
 [README](../../../tests/README.md); what each file holds, the agents table,
@@ -25,6 +28,10 @@ wiring.
 Haiku is the case worth knowing about — it is why the test holds two agents'
 effort columns apart rather than asserting one shared shape. See the
 README's agents table for the exact values and why they differ.
+
+## Decisions
+- [[E2E over unit tests]] — no new unit tests get written; this suite is the
+  default going forward
 
 # TODO - first iteration
 - [x] create given when then scenarios, start small -> 1 test: WHEN session is started THEN id, main agent tag, timestamp,  are recorded, etc
