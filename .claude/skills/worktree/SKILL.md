@@ -175,11 +175,16 @@ git diff $PARENT..HEAD --stat            # must match what you had before the re
 
 ### 7. Merge into the parent
 
+**Leave the worktree first.** A worktree-isolated session refuses any git command
+aimed at the shared checkout — both `git ...`
+and `git -C /home/kim/dev/claude_harness ...` are rejected before they run. Call
+the `ExitWorktree` tool with `action: "keep"`; it returns the session to the main
+checkout and leaves the worktree on disk for step 9 to remove.
+
 `$PARENT` may hold uncommitted changes Kim made in the main checkout. Auto-stash
 them, but show them first:
 
 ```bash
-cd /home/kim/dev/claude_harness
 git checkout $PARENT        # only if the main checkout is not already on it
 git status --short          # print this to Kim, always
 git stash push -u -m "worktree-<name> merge-back autostash"
@@ -243,8 +248,11 @@ moved, worktree removed.
    parent is done — offer to remove it, do not remove it unasked.
 4. **A locked worktree will not remove.** `git worktree unlock <path>` first; the
    lock usually means someone marked it as still in use.
-5. **Bash cwd persists between calls.** Step 7 changes directory to the main
-   checkout and stays there. Use absolute paths, or `git -C`, for anything after it.
+5. **Bash cwd persists between calls**, including across a `cd` into a
+   subdirectory earlier in the session — a later relative path then resolves
+   somewhere unexpected. Use absolute paths throughout. Inside a
+   worktree-isolated session `git -C` is not an escape hatch either: it is
+   refused, which is why step 7 exits the worktree instead.
 
 Two more, worth knowing rather than acting on:
 
