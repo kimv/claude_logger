@@ -32,7 +32,10 @@ README's agents table for the exact values and why they differ.
 ## Decisions
 - [[E2E over unit tests]] — no new unit tests get written; this suite is the
   default going forward
-# TODO - next step
+- [[Soft fail until the test is over]] — a scenario collects every check and
+  reports them all together, instead of stopping at the first failure
+
+## To test
 - [ ] enforce soft fails until test is over -> then report all failures; make it an architectural decision
 
 # TODO

@@ -41,6 +41,7 @@ import log_reader
 import agent_ids
 from claude_events import ClaudeEvent
 from logger import UNKNOWN_EFFORT, UNKNOWN_MODEL
+from soft_check import SoftChecks
 
 # Asks for a one word reply and no tool, so the run is as short and as cheap as
 # a real session can be. What the session does is irrelevant here; that it ran
@@ -81,34 +82,66 @@ def G_a_repo_with_logging_hooks_W_a_session_runs_as_an_agent_T_its_start_its_tur
     work_done = log_reader.first_with_title(rows, MAIN_AGENT_WORK_DONE)
     end = log_reader.first_with_title(rows, SESSION_END)
 
-    # Every row belongs to this run's main thread. parent_agent_id is a genuine
-    # null rather than one of log_store.UNRESOLVED_PARENT_MARKERS: nothing
-    # spawned the main thread, so it has no parent to fail to resolve.
-    for row in rows:
-        assert row.session_id == session_id
-        assert row.agent_id == agent_ids.MAIN_AGENT_ID
-        assert row.parent_agent_id is None
+    # Soft: a real session backs every check below, so a run that stopped at
+    # the first mismatch would hide the rest behind another full session's
+    # worth of tokens. Collect every failure and report them together.
+    with SoftChecks() as check:
+        # Every row belongs to this run's main thread. parent_agent_id is a
+        # genuine null rather than one of log_store.UNRESOLVED_PARENT_MARKERS:
+        # nothing spawned the main thread, so it has no parent to resolve.
+        for row in rows:
+            check(row.session_id == session_id,
+                  "row {} session_id {!r} != {!r}".format(
+                      row.id, row.session_id, session_id))
+            check(row.agent_id == agent_ids.MAIN_AGENT_ID,
+                  "row {} agent_id {!r} != {!r}".format(
+                      row.id, row.agent_id, agent_ids.MAIN_AGENT_ID))
+            check(row.parent_agent_id is None,
+                  "row {} parent_agent_id {!r} is not None".format(
+                      row.id, row.parent_agent_id))
 
-    # A session opens once and closes once. It may finish more than one turn,
-    # so the turn is counted differently from the two that bracket it.
-    assert log_reader.count_with_title(rows, SESSION_START) == 1
-    assert log_reader.count_with_title(rows, SESSION_END) == 1
-    assert log_reader.count_with_title(rows, MAIN_AGENT_WORK_DONE) >= 1
+        # A session opens once and closes once. It may finish more than one
+        # turn, so the turn is counted differently from the two that bracket
+        # it.
+        start_count = log_reader.count_with_title(rows, SESSION_START)
+        end_count = log_reader.count_with_title(rows, SESSION_END)
+        work_done_count = log_reader.count_with_title(rows, MAIN_AGENT_WORK_DONE)
+        check(start_count == 1,
+              "{} logged {}, wanted 1".format(SESSION_START, start_count))
+        check(end_count == 1,
+              "{} logged {}, wanted 1".format(SESSION_END, end_count))
+        check(work_done_count >= 1,
+              "{} logged {}, wanted >= 1".format(
+                  MAIN_AGENT_WORK_DONE, work_done_count))
 
-    # Written in the order they happened, and all of it inside the run.
-    assert start.id < work_done.id < end.id
-    times = [datetime.fromisoformat(row.logged_at)
-             for row in (start, work_done, end)]
-    assert times == sorted(times)
-    assert started_at <= times[0] and times[-1] <= datetime.now()
+        # Written in the order they happened, and all of it inside the run.
+        check(start.id < work_done.id < end.id,
+              "ids out of order: start={} work_done={} end={}".format(
+                  start.id, work_done.id, end.id))
+        times = [datetime.fromisoformat(row.logged_at)
+                 for row in (start, work_done, end)]
+        check(times == sorted(times),
+              "timestamps out of order: {}".format(times))
+        check(started_at <= times[0],
+              "start logged_at {} is before the run started at {}".format(
+                  times[0], started_at))
+        check(times[-1] <= datetime.now(),
+              "end logged_at {} is after now".format(times[-1]))
 
-    # Nothing has observed the model or the effort this early.
-    assert start.model == UNKNOWN_MODEL
-    assert start.effort == UNKNOWN_EFFORT
+        # Nothing has observed the model or the effort this early.
+        check(start.model == UNKNOWN_MODEL,
+              "start.model {!r} != {!r}".format(start.model, UNKNOWN_MODEL))
+        check(start.effort == UNKNOWN_EFFORT,
+              "start.effort {!r} != {!r}".format(start.effort, UNKNOWN_EFFORT))
 
-    # The finished turn knows its effort from its own payload.
-    assert work_done.effort == agent.turn_effort
+        # The finished turn knows its effort from its own payload.
+        check(work_done.effort == agent.turn_effort,
+              "work_done.effort {!r} != {!r}".format(
+                  work_done.effort, agent.turn_effort))
 
-    # And by the end, the transcript names the model that wrote it.
-    assert agent.model_fragment in end.model
-    assert end.effort == agent.end_effort
+        # And by the end, the transcript names the model that wrote it.
+        check(agent.model_fragment in end.model,
+              "end.model {!r} does not contain {!r}".format(
+                  end.model, agent.model_fragment))
+        check(end.effort == agent.end_effort,
+              "end.effort {!r} != {!r}".format(end.effort, agent.end_effort))
