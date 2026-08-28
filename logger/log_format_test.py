@@ -39,6 +39,7 @@ DARK_BROWN = "\033[38;5;94m"
 GREEN = "\033[38;5;10m"
 DARK_GREEN = "\033[38;5;28m"
 BLACK = "\033[38;5;16m"
+YELLOW = "\033[38;5;11m"
 SEPARATOR = DARK_BROWN + " | " + RESET
 ARROW = DARK_BROWN + " -> " + RESET
 MISSING_SESSION_ID = RED + "ERROR_MISSING_SESSION_ID" + RESET
@@ -300,14 +301,14 @@ def G_a_row_has_a_title_with_no_colour_W_it_is_formatted_T_the_title_is_wrapped_
 
 def G_a_title_this_project_gives_no_colour_W_it_is_formatted_T_the_block_stays_uncoloured():
     # given
-    row = entry(title="Skill Triggered")
+    row = entry(title="Subagent Spawned")
 
     # when
     lines = log_format.format_entry(row)
 
     # then
-    assert lines[1:4] == ["---------------", "Skill Triggered",
-                          "---------------"]
+    assert lines[1:4] == ["----------------", "Subagent Spawned",
+                          "----------------"]
 
 
 def G_a_title_has_a_colour_W_it_is_formatted_T_the_title_and_both_rules_of_dashes_are_painted():
@@ -363,6 +364,17 @@ def G_work_finishing_and_a_guardrail_violation_W_both_are_formatted_T_one_is_gre
     # then
     assert done_lines[2] == GRAY + "Subagent Work Done" + RESET
     assert violation_lines[2] == RED + "Guardrail Violation" + RESET
+
+
+def G_a_skill_invocation_W_it_is_formatted_T_the_title_is_yellow():
+    # given
+    row = entry(title="Skill Triggered")
+
+    # when
+    lines = log_format.format_entry(row)
+
+    # then
+    assert lines[2] == YELLOW + "Skill Triggered" + RESET
 
 
 def G_a_session_opening_and_the_same_session_ending_W_both_are_formatted_T_one_is_green_and_the_other_black():

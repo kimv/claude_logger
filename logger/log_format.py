@@ -55,8 +55,8 @@ MISSING_EFFORT = "null"
 
 # 256 colour codes: 9 is the terminal theme's bright red, 244 a mid grey that
 # stays readable on light and dark backgrounds, 94 a dark brown, 10 the theme's
-# bright green, 28 a green dark enough to read as a step down from it, and 16 a
-# true black.
+# bright green, 28 a green dark enough to read as a step down from it, 16 a
+# true black, and 11 the theme's bright yellow.
 _ANSI_RESET = "\033[0m"
 RED = "\033[38;5;9m"
 GRAY = "\033[38;5;244m"
@@ -64,21 +64,24 @@ DARK_BROWN = "\033[38;5;94m"
 GREEN = "\033[38;5;10m"
 DARK_GREEN = "\033[38;5;28m"
 BLACK = "\033[38;5;16m"
+YELLOW = "\033[38;5;11m"
 
 # The colour each title banner is painted in, keyed by the title as it is
 # written to the table. A session opening is green and a subagent opening under
 # it a darker green, so depth reads off the colour; work finishing is grey, so
 # a scroll of the log shows the openings first, and a session ending is black,
 # the far end of that scale. A guardrail violation is red, the one thing in the
-# log that wants finding. A title missing from this map is printed in the
-# terminal's own colour, which is what the two events standing in for tool
-# calls get: they punctuate a session rather than bound it.
+# log that wants finding. A skill invocation is yellow, so it stands out from
+# the openings and closings around it. A title missing from this map is
+# printed in the terminal's own colour, which is what the two events standing
+# in for tool calls get: they punctuate a session rather than bound it.
 TITLE_COLORS = {
     ClaudeEvent.SESSION_START.value: GREEN,
     ClaudeEvent.SUBAGENT_START.value: DARK_GREEN,
     ClaudeEvent.SUBAGENT_WORK_DONE.value: GRAY,
     ClaudeEvent.SESSION_END.value: BLACK,
     ClaudeEvent.GUARDRAIL_VIOLATION.value: RED,
+    ClaudeEvent.SKILL_TRIGGERED.value: YELLOW,
 }
 
 
