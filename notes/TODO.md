@@ -9,7 +9,6 @@ Titles only. Each item links to the feature it belongs to — open that feature'
 note to find the detail.
 
 ## Bugs
-- [ ] Every invoked skill should get a log
 - [ ] Log output spills into Claude's context — [[Hook]]
 - [ ] Logger hooks fail when `CLAUDE_PROJECT_DIR` is not the repo root — [[Hook]]
 
@@ -19,12 +18,14 @@ note to find the detail.
 - [ ] Subagents don't have the correct parentAgentId field set — resolved from a lineage map this project records, [[Parent lineage without the sidecar]]
 
 ## Features
+- [ ] Log the name of the skill when it's triggered
 - [ ] Deferred v1 trigger points — [[Hook]]
 - [ ] keep track of how many tokens Claude uses per feature build relative to complexity of feature
 - [ ] try to keep the context under 120k -> nothing active to do for now on this except log things 
 
-## Skill updates and improvements
+## Automatic cleanup
 - [ ] enforce few items in todo; periodically check for stale items to keep the list moving and up to date - is this a `cleanup` skill?
+- [ ] Script to check for files that do not adhere to the vault's standards
 - [ ] add a "date added" field in the TODO list for each item; it should only contain the day. if you find an item that doesn't have the day then look at the commit history and add it yourself
 
 ## Cleanup
