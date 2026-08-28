@@ -23,14 +23,14 @@ note to find the detail.
 - [ ] Subagent Start log event must contain model and effort
 - [ ] SessionStart title should be green; SubagentStart title should be a darker green; SessionEnd title should be Black; SubagentWorkDone should be grey 
 - [ ] Guardrail blocks a stop after a TODO item is removed or a note is deleted, and lets a tick-off or a move through — [[Guardrail]]
+- [ ] The guardrail against todo items being removed by claude should not live in vault.py -> it should be a Start+End hook enforcing it by comparing file states; The guardrail's behaviour must change so that Claude is allowed to check items, move them to the test section or add items. It must never remove them. — [[Guardrail]]
 
 ## Features
-- [ ] The guardrail against todo items being removed by claude should not live in vault.py -> it should be a Start+End hook enforcing it by comparing file states; The guardrail's behaviour must change so that Claude is allowed to check items, move them to the test section or add items. It must never remove them. — [[Guardrail]]
 - [ ] Register the `SessionEnd` hook — nothing logs a session ending today, so the black title above has nowhere to land — [[Hook]]
 - [ ] Can I log when an agent finished a turn?
 - [ ] Deferred v1 trigger points — [[Hook]]
 - [ ] keep track of how many tokens Claude uses per feature build relative to complexity of feature
-- [ ] Save to db table instead of file. Script listening to updates?  
+- [ ] Save to db table instead of file. Script listening to updates + formats output?  
 - [ ] try to keep the context under 120k -> nothing active to do for now on this except log things 
 - [ ] rename project to `claude_playground`
 - [ ] add to github
