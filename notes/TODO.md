@@ -27,6 +27,7 @@ note to find the detail.
 
 ## Features
 - [ ] Document all possible reasons for UNKNOWN_PARENT_AGENT_ID, UNKNOWN_MODEL, and UNKNOWN_EFFORT; make a note to document all future reasons for unknown values
+- [ ] all unknown values must be logged with red: UNKNOWN_PARENT_AGENT_ID, UNKNOWN_MODEL, and UNKNOWN_EFFORT and any future logs as well
 - [ ] Register the `SessionEnd` hook — nothing logs a session ending today, title should be black — [[Hook]]
 - [ ] Can I log when an agent finished a turn?
 - [ ] Make the Skill invocation log title yellow

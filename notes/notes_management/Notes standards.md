@@ -14,6 +14,14 @@ These notes are the source of truth for the project. Read the relevant note
 before implementing. When a note and the code disagree, the note states the
 intent and the code is what changes.
 
+This also settles what belongs in Claude's own persistent memory (the
+`~/.claude/...` memory files, separate from this vault): before saving a
+memory about a rule specific to this project, check whether the vault already
+states it. If it does, do not duplicate it into memory — the vault is the
+source of truth and will be read fresh next session; memory is only for
+standing preferences and corrections that would otherwise be lost between
+sessions and that no project doc already carries.
+
 ## Where things go
 
 | Path | Holds |
