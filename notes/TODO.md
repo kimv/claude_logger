@@ -19,6 +19,7 @@ note to find the detail.
 - [ ] Subagents don't have the correct parentAgentId field set — resolved from a lineage map this project records, [[Parent lineage without the sidecar]]
 
 ## Features
+- [ ] The guardrail against todo items being removed by claude should not live in vault.py -> it should be Start+End hook enforcing it
 - [ ] Deferred v1 trigger points — [[Hook]]
 - [ ] keep track of how many tokens Claude uses per feature build relative to complexity of feature
 - [ ] try to keep the context under 120k -> nothing active to do for now on this except log things 

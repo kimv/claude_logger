@@ -71,6 +71,10 @@ let a reader skip a note without opening it.
   link saying what is behind it, so a reader can decide not to open it:
   `- [[Split up the logger]] — cleanup; logger.py does too much` beats a bare
   link. This is what makes the reading rules above possible.
+- **Never remove, tick off or delete.** Removing a TODO item, marking one
+  `[x]`, and deleting a note file are all Kim's job. Claude adds and edits; it
+  does not decide something is finished or no longer worth keeping. Ask instead.
+  `vault.py check` errors on any of the three, comparing against `HEAD`.
 - Show literal Obsidian syntax inside code fences, otherwise the example becomes
   a real link or embed.
 - Filenames: no `* " \ / < > : | ? # ^ [ ]`. Keep names unique across the whole

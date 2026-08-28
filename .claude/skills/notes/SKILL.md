@@ -1,6 +1,6 @@
 ---
 name: notes
-description: Read, write, navigate and organize the Obsidian vault at notes/, which is this project's source of truth. Use whenever the task touches notes, the TODO list, feature documentation, architectural decisions, ideas, or prompts — adding or editing a note, finding what work is open, checking links, or restructuring the vault.
+description: Read, write, navigate and organize the Obsidian vault at notes/, which is this project's source of truth. Use whenever the task touches or reads notes, the TODO list, feature documentation, architectural decisions, ideas, or prompts — adding or editing a note, finding what work is open, checking links, or restructuring the vault.
 ---
 
 # notes
@@ -82,6 +82,12 @@ heading anchors (`[[Note#Gone]]`), dead block refs, undocumented `type`/`status`
 values. Read the output, not just the status. That matters most after deleting or
 renaming a heading other notes link into.
 
+**Never remove a TODO item, tick one off, or delete a note file.** All three are
+Kim's job. Claude adds and edits; it does not decide that work is finished or
+that a note is no longer worth keeping. If an item looks stale or done, say so
+and leave it. `check` errors on any of the three by diffing the vault against
+`HEAD`, so a violation fails the run rather than passing quietly.
+
 `Notes standards.md` is authoritative and this file does not restate it. The four
 rules that get violated most:
 
@@ -162,6 +168,8 @@ exists, rather than naming a step to take.
 | `missing entry note` | A feature folder has no `<Feature>.md`. The expected name is the folder slug capitalized — `agent-ids` → `Agent-ids.md`. Create it with `type: feature` and link its notes from there. |
 | `unknown subfolder` | Only `architectural_decisions`, `ideas`, `prompts_for_claude` are allowed under a feature. Move the note, or add the folder to `SUBFOLDERS` in `vault.py` and to `Notes standards.md`. |
 | `vault not found` | Run from the repo root, or set `VAULT_DIR=/path/to/notes`. |
+| `item removed since HEAD` / `item ticked off since HEAD` | You changed TODO.md in a way only Kim may. Restore the line (`git checkout HEAD -- notes/TODO.md` loses your other TODO edits, so re-add the text by hand if you made any). |
+| `note deleted since HEAD` | Restore it with the `git checkout` command the error prints. Deleting notes is Kim's job. |
 
 ## When Kim asks how the vault works
 
