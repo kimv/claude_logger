@@ -48,13 +48,12 @@ Error: This session is isolated in the worktree /home/kim/dev/claude_harness/.cl
 - [ ] add a "date added" field in the TODO list for each item; it should only contain the day. if you find an item that doesn't have the day then look at the commit history and add it yourself
 
 ## Cleanup
-- [ ] move all todos to a new file in their respective feature folder. make it a vault standard 
+- [ ] move all todos from this file to a new file in their respective feature folder. make it a vault standard. leave the ones that don't belong in a general category in this file
 - [ ] check comments don't duplicate notes 
 - [ ] Split up the hook script — [[Hook]]
 - [ ] Move hook config into settings.json — [[Hook]]
 - [ ] Split up the logger — [[Logger]]
 - [ ] Collapse tests into patterns — [[Logger]]
-- [ ] Delete bug items
 
 ---
 What this project is: [[Project overview]] · Conventions: [[Notes standards]] ·
