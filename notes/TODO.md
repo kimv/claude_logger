@@ -20,7 +20,7 @@ note to find the detail.
 - [ ] Test if main agent work done gets logged
 
 ## Features
-- [ ] The guardrail against todo items being removed by claude should not live in vault.py -> it should be Start+End hook enforcing it
+- [ ] The guardrail against todo items being removed by claude should not live in vault.py -> it should be Start+End hook enforcing it by comparing file states
 - [ ] Subagent Spawned log event event must contain model and effort of the newly created agent
 - [ ] Subagent Start log event must contain model and effort
 - [ ] SessionStart title should be green; SubagentStart title should be a darker green; SessionEnd title should be Black; SubagentWorkDone should be grey 
