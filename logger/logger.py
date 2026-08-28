@@ -53,11 +53,13 @@ _ANSI_DARK_BROWN = "\033[38;5;94m"
 # title takes is the caller's decision — the logger knows nothing about the
 # events it is titling — and naming a colour beats passing an escape code in.
 # 10 is the theme's bright green, 28 a green dark enough to read as a step down
-# from it, 16 a true black, and grey is the same 244 the null parent uses.
+# from it, 16 a true black, and grey and red are the same 244 and 9 the missing
+# id markers use.
 GREEN = "\033[38;5;10m"
 DARK_GREEN = "\033[38;5;28m"
 BLACK = "\033[38;5;16m"
 GRAY = _ANSI_GRAY
+RED = _ANSI_RED
 
 
 def paint(text, color):

@@ -24,8 +24,9 @@ note to find the detail.
 - [ ] SessionStart title should be green; SubagentStart title should be a darker green; SessionEnd title should be Black; SubagentWorkDone should be grey 
 
 ## Features
-- [ ] The guardrail against todo items being removed by claude should not live in vault.py -> it should be a Start+End hook enforcing it by comparing file states; The guardrail's behaviour must change so that Claude is allowed to check items, move them to the test section or add items. It must never remove them.
+- [ ] The guardrail against todo items being removed by claude should not live in vault.py -> it should be a Start+End hook enforcing it by comparing file states; The guardrail's behaviour must change so that Claude is allowed to check items, move them to the test section or add items. It must never remove them. — [[Guardrail]]
 - [ ] Register the `SessionEnd` hook — nothing logs a session ending today, so the black title above has nowhere to land — [[Hook]]
+- [ ] Can I log when an agent finished a turn?
 - [ ] Deferred v1 trigger points — [[Hook]]
 - [ ] keep track of how many tokens Claude uses per feature build relative to complexity of feature
 - [ ] Save to db table instead of file. Script listening to updates?  

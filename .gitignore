@@ -13,3 +13,5 @@ __pycache__/
 # .claude/settings.local.json
 .claude/worktrees
 notes/.obsidian
+
+guardrail/snapshots

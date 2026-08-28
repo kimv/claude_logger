@@ -82,11 +82,16 @@ heading anchors (`[[Note#Gone]]`), dead block refs, undocumented `type`/`status`
 values. Read the output, not just the status. That matters most after deleting or
 renaming a heading other notes link into.
 
-**Never remove a TODO item, tick one off, or delete a note file.** All three are
-Kim's job. Claude adds and edits; it does not decide that work is finished or
-that a note is no longer worth keeping. If an item looks stale or done, say so
-and leave it. `check` errors on any of the three by diffing the vault against
-`HEAD`, so a violation fails the run rather than passing quietly.
+**Never remove a TODO item or delete a note file.** Both are Kim's job: they
+say a piece of work is no longer worth tracking, which is a call about the
+project rather than the code. If an item looks stale or already done, say so and
+leave it. Ticking an item off (`- [x]`), moving one to another section and adding
+new items are all yours to do.
+
+This is enforced outside `check`, by the guardrail hooks in `guardrail/`: the
+vault is snapshotted at `SessionStart` and compared at every `Stop`, and a
+removal exits 2, which lands back in your context and refuses to let the turn
+end until you restore it. See `notes/features/guardrail/Guardrail.md`.
 
 `Notes standards.md` is authoritative and this file does not restate it. The four
 rules that get violated most:
@@ -168,8 +173,7 @@ exists, rather than naming a step to take.
 | `missing entry note` | A feature folder has no `<Feature>.md`. The expected name is the folder slug capitalized — `agent-ids` → `Agent-ids.md`. Create it with `type: feature` and link its notes from there. |
 | `unknown subfolder` | Only `architectural_decisions`, `ideas`, `prompts_for_claude` are allowed under a feature. Move the note, or add the folder to `SUBFOLDERS` in `vault.py` and to `Notes standards.md`. |
 | `vault not found` | Run from the repo root, or set `VAULT_DIR=/path/to/notes`. |
-| `item removed since HEAD` / `item ticked off since HEAD` | You changed TODO.md in a way only Kim may. Restore the line (`git checkout HEAD -- notes/TODO.md` loses your other TODO edits, so re-add the text by hand if you made any). |
-| `note deleted since HEAD` | Restore it with the `git checkout` command the error prints. Deleting notes is Kim's job. |
+| `Guardrail: ... went missing from the vault` at the end of a turn | You removed a TODO item or deleted a note. The message names each one — put them back verbatim, then finish. Ticking off and moving sections are allowed and never trigger it. |
 
 ## When Kim asks how the vault works
 

@@ -10,10 +10,8 @@ Usage:
 
 Exit code is 1 when `check` finds errors, 0 otherwise.
 """
-import io
 import os
 import re
-import subprocess
 import sys
 
 # --- vault location -------------------------------------------------------
@@ -148,62 +146,9 @@ def cmd_map(notes):
         print()
 
 
-# --- TODO / note removal guard -------------------------------------------
-# Removing a TODO item, ticking one off, or deleting a note is Kim's job, not
-# Claude's. Recorded in Notes standards.md -> Writing rules. Documentation alone
-# did not hold, so `check` compares the working tree against HEAD and errors.
-TODO_ITEM = re.compile(r"\s*- \[( |x|X)\]\s*(.+?)\s*$")
-
-
-def _git(*args):
-    """Run a git command in the repo; None if git or the object is unavailable."""
-    try:
-        out = subprocess.run(("git", "-C", REPO) + args, capture_output=True)
-    except OSError:
-        return None
-    return out.stdout.decode("utf-8", "replace") if out.returncode == 0 else None
-
-
-def _todo_items(text):
-    """Map normalized item text -> done flag, for every checkbox line."""
-    items = {}
-    for line in text.split("\n"):
-        m = TODO_ITEM.match(line)
-        if m:
-            items[" ".join(m.group(2).split())] = m.group(1).lower() == "x"
-    return items
-
-
-def removal_errors():
-    """Errors for TODO items or notes that vanished since HEAD."""
-    errors = []
-    rel_vault = os.path.relpath(VAULT, REPO).replace(os.sep, "/")
-    old_todo = _git("show", "HEAD:%s/TODO.md" % rel_vault)
-    if old_todo is not None:
-        try:
-            new_todo = io.open(os.path.join(VAULT, "TODO.md"), encoding="utf-8").read()
-        except IOError:
-            new_todo = ""
-        old, new = _todo_items(old_todo), _todo_items(new_todo)
-        for text, was_done in old.items():
-            if text not in new:
-                errors.append("TODO.md: item removed since HEAD — %r. Restore it; "
-                              "removing items is Kim's job, not Claude's." % text)
-            elif new[text] and not was_done:
-                errors.append("TODO.md: item ticked off since HEAD — %r. Untick it; "
-                              "marking work done is Kim's job, not Claude's." % text)
-    deleted = _git("diff", "HEAD", "--name-only", "--diff-filter=D", "--", rel_vault)
-    for path in (deleted or "").split("\n"):
-        if path.strip().endswith(".md"):
-            errors.append("%s: note deleted since HEAD. Restore it (`git checkout HEAD -- "
-                          "'%s'`); deleting notes is Kim's job, not Claude's."
-                          % (path.strip(), path.strip()))
-    return errors
-
-
 def cmd_check(notes):
     idx = index(notes)
-    errors, warns = removal_errors(), []
+    errors, warns = [], []
     seen = {}
     for n in notes:
         for ch in set(n.name) & ILLEGAL:

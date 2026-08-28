@@ -44,7 +44,9 @@ that one.
 | `logger/hook/agent_ids.py` | The agent and parent agent ids, and which event reveals which lineage edge. |
 | `logger/hook/lineage_store.py` | The append-only lineage records, one file per session. |
 | `logger/hook/live_lineage_check.py` | Drives real headless sessions to check the parents they log. Costs tokens; run by hand. |
-| `logger/*_test.py`, `logger/hook/*_test.py` | Tests, next to the code they cover. |
+| `guardrail/guardrail_hook.py` | The [[Guardrail]] hooks: snapshot the vault at session start, refuse a stop that lost something. |
+| `guardrail/vault_state.py` | What a vault state is — TODO item texts and note paths — and what went missing between two of them. |
+| `logger/*_test.py`, `logger/hook/*_test.py`, `guardrail/*_test.py` | Tests, next to the code they cover. |
 | `.claude/settings.local.json` | Which Claude Code hooks call `claude_hook.py`. |
 | `.claude/skills/` | Skills. `notes/SKILL.md` and `notes/vault.py` drive this vault. |
 | `notes/` | This vault. The product owner: [[Notes standards]]. |
@@ -60,7 +62,8 @@ pointed elsewhere with `CLAUDE_HARNESS_LOGS_ROOT` and
 The hook runs itself — it is already wired into `.claude/settings.local.json`
 for `SessionStart`, `SubagentStart`, `SubagentStop`, `PreToolUse` on the `Skill`
 and `Agent` tools and `PostToolUse` on `Agent`, and its banner appears at the
-top of every session. To exercise the logger directly instead:
+top of every session. The [[Guardrail]] rides on the same file, on
+`SessionStart` and `Stop`. To exercise the logger directly instead:
 
 ```bash
 cd logger && python3 logs_manual_tester.py        # Ctrl+C to stop
@@ -80,7 +83,8 @@ was swallowed, not that nothing fired.
 ## Test it
 
 ```bash
-cd logger && python3 -m pytest        # 104 tests, both packages
+cd logger    && python3 -m pytest     # 104 tests, logger and hook
+cd guardrail && python3 -m pytest     # 32 tests, the vault guardrail
 ```
 
 The wiring itself only a real session can prove, so there is a second, manual
@@ -90,7 +94,8 @@ check that starts headless sessions and reads back the parents they logged:
 python3 logger/hook/live_lineage_check.py --model sonnet --model haiku
 ```
 
-`logger/pytest.ini` is the rootdir, so run from `logger/`: it sets
+`guardrail/` is a separate rootdir with its own `pytest.ini`, hence the two
+runs. `logger/pytest.ini` is the other, so run from `logger/`: it sets
 `python_files = *_test.py` and `python_functions = G_*`, and lets the hook
 tests import `logger` and `claude_hook` as top level modules. Test names are
 `G_<premise>_W_<action>_T_<assert>`. Tests write real files under
@@ -100,4 +105,4 @@ filesystem.
 ## Open work
 
 [[TODO]] is the list. The features it links into are [[Logger]], [[Hook]],
-[[Agent-ids]] and [[Skills]].
+[[Agent-ids]], [[Skills]] and [[Guardrail]].
