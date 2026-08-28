@@ -25,6 +25,7 @@ note to find the detail.
 - [ ] A live session's hooks write rows to `logger/logs_output/app.db`, and `log_tail.py` prints them within a second, coloured — [[A table rather than a log file]]
 - [ ] `live_lineage_check.py` still reports the right parents now that it reads rows instead of parsing lines — [[Agent-ids]]
 - [ ] A real session ending writes one `Session End` row, black banner, for every reason Claude Code can end on — [[Hook]]
+- [ ] Check SessionEnd hook works
 
 ## Features
 - [x] Check if they're already documented first -> Document all possible reasons for UNKNOWN_PARENT_AGENT_ID, UNKNOWN_MODEL, and UNKNOWN_EFFORT; make a note to document all future reasons for unknown values; 
@@ -36,7 +37,7 @@ note to find the detail.
 - [ ] Can I log when an agent finished a turn? 
 - [ ] Make the Skill invocation log title yellow
 - [ ] Make it clear that SubagentSpawned is coming from the parent -> rename it to make it clear?
-- [ ] Create a skill to work on worktrees, new branch, and checking if there were updates made to the parent branch before merging the work back in; if there were updates, address the conflicts, which can be git conflicts, contextual conflicts within the notes or skills, or implementation conflicts
+- [ ] Create a skill to work on worktrees, new branch, and checking if there were updates made to the parent branch before merging the work back in; if there were updates, address the conflicts, which can be git conflicts, contextual conflicts within the notes or skills, or implementation conflicts; mention that the user might have uncommited changes that they made themselves
 - [ ] Deferred v1 trigger points — [[Hook]]
 - [ ] keep track of how many tokens Claude uses per feature build relative to complexity of feature
 - [ ] try to keep the context under 120k -> nothing active to do for now on this except log things 
