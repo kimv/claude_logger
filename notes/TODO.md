@@ -32,7 +32,7 @@ Error: This session is isolated in the worktree /home/kim/dev/claude_harness/.cl
 ## Features
 - [ ] Formatter: create note page
 - [ ] Formatter: Indent child agents in logs; Indent grandchild agents twice
-- [ ] Log permission requests
+- [ ] Log permission requests for agents -> whenever a permission is requested, a hook must be used for that; only write tests for main agent, add a todo in tests to test subagents;
 - [ ] Log permission used (even if not requested, ex: when already approved)
 - [ ] Log file reads -> separate table, link to agent id
 - [ ] Ability to check logs by specific sessionId
