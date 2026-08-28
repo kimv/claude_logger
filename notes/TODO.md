@@ -49,6 +49,7 @@ Error: This session is isolated in the worktree /home/kim/dev/claude_harness/.cl
 
 ## Cleanup
 - [ ] move all todos from this file to a new file in their respective feature folder. make it a vault standard. leave the ones that don't belong in a general category in this file
+- [ ] formatter update: log timestamp before the title, one the same line; log agent ids on the next line like this: `id={currentAgentId} | session={sessionId} | parent={parentAgentId}`; the tag and the message go on a new line; the indents apply to all lines
 - [ ] check comments don't duplicate notes 
 - [ ] Split up the hook script — [[Hook]]
 - [ ] Move hook config into settings.json — [[Hook]]
