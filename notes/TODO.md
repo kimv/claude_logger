@@ -22,6 +22,7 @@ note to find the detail.
 - [ ] Test the worktree skill
 
 ## Features
+- [ ] Update the adhd skill loader hook to be able to take an array of skills to load
 - [ ] Tests should be more E2E -> manually run a claude command on sonnet/low -> do an action -> assert item was added to db
 - [ ] Be more specific with unknown values in logs -> instead of UNKNOWN_PARENT_AGENT_ID use `The claim found no match`, `The claim was contradicted`, etc
 - [ ] Ability to check logs by specific sessionId
