@@ -17,14 +17,19 @@ note to find the detail.
 - [ ] ADHD skill should load on every session start — [[Skills]]
 - [ ] Stop loading notes and code files that aren't relevant — Reading rules in [[Notes standards]], "Read only what the task needs" in the notes skill, glosses on entry-note links
 - [ ] Subagents don't have the correct parentAgentId field set — resolved from a lineage map this project records, [[Parent lineage without the sidecar]]
+- [ ] Test if main agent work done gets logged
 
 ## Features
 - [ ] The guardrail against todo items being removed by claude should not live in vault.py -> it should be Start+End hook enforcing it
-- [ ] Subagent Spawned log event event must contain model and effort
+- [ ] Subagent Spawned log event event must contain model and effort of the newly created agent
 - [ ] Subagent Start log event must contain model and effort
+- [ ] SessionStart title should be green; SubagentStart title should be a darker green; SessionEnd title should be Black; SubagentWorkDone should be grey 
 - [ ] Deferred v1 trigger points — [[Hook]]
 - [ ] keep track of how many tokens Claude uses per feature build relative to complexity of feature
+- [ ] Save to db table instead of file. Script listening to updates?  
 - [ ] try to keep the context under 120k -> nothing active to do for now on this except log things 
+- [ ] rename project to `claude_playground`
+- [ ] add to github
 
 ## Automatic cleanup
 - [ ] enforce few items in todo; periodically check for stale items to keep the list moving and up to date - is this a `cleanup` skill?
