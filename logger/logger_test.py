@@ -45,7 +45,7 @@ MISSING_PARENT_AGENT_ID = GRAY + "null" + RESET
 UNRESOLVED_PARENT_AGENT_ID = RED + UNKNOWN_PARENT_AGENT_ID + RESET
 
 
-def create_test_logger():
+def create_test_logger(echo=True):
     base_config = LogsConfig()
     test_name = "{}_test_{}".format(
         base_config.default_log_file_name,
@@ -53,7 +53,7 @@ def create_test_logger():
     )
     config = LogsConfig(file_name_override=test_name,
                         root_path_override=TEST_LOGS_ROOT)
-    return Logger(config), config.file_name
+    return Logger(config, echo=echo), config.file_name
 
 
 def count_lines(path):
@@ -366,3 +366,33 @@ def G_a_config_with_no_overrides_W_a_logs_config_is_created_T_the_file_name_ends
     assert config.file_name.endswith(expected_suffix)
     assert os.path.basename(config.file_name).startswith(
         config.default_log_file_name)
+
+
+def G_a_logger_that_echoes_W_log_is_called_T_the_line_is_printed_as_well_as_written(capsys):
+    # given
+    logger, path = create_test_logger()
+    offset = count_lines(path)
+
+    # when
+    logger.log(message="Some message", sessionId=SESSION_ID, agentId=AGENT_ID,
+               parentAgentId=PARENT_AGENT_ID)
+
+    # then
+    written = read_lines_written_after(path, offset)
+    assert capsys.readouterr().out.splitlines() == written
+
+
+def G_a_logger_that_does_not_echo_W_log_is_called_T_nothing_is_printed(capsys):
+    # given
+    logger, path = create_test_logger(echo=False)
+    offset = count_lines(path)
+
+    # when
+    logger.log(message="Some message", sessionId=SESSION_ID, agentId=AGENT_ID,
+               parentAgentId=PARENT_AGENT_ID, title="Session Start")
+
+    # then
+    assert capsys.readouterr().out == ""
+    lines = read_lines_written_after(path, offset)
+    assert lines[-1].endswith(message_suffix("Some message"))
+    assert "Session Start" in lines

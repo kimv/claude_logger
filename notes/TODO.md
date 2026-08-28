@@ -9,8 +9,9 @@ Titles only. Each item links to the feature it belongs to — open that feature'
 note to find the detail.
 
 ## Bugs
-- [ ] Log output spills into Claude's context — [[Hook]]
 - [ ] Logger hooks fail when `CLAUDE_PROJECT_DIR` is not the repo root — [[Hook]]
+- [ ] Double check: main session ending logs as "Subagent work done"
+- [ ] Do not remove items from the todo list -> that is a user's job. It's already mentioned but it didn't work. Also, don't delete the note file.
 
 # To test
 - [ ] ADHD skill should load on every session start — [[Skills]]
@@ -25,6 +26,7 @@ note to find the detail.
 ## Automatic cleanup
 - [ ] enforce few items in todo; periodically check for stale items to keep the list moving and up to date - is this a `cleanup` skill?
 - [ ] Script to check for files that do not adhere to the vault's standards
+- [ ] remove done items from todo and delete the note if it was a bug item
 - [ ] add a "date added" field in the TODO list for each item; it should only contain the day. if you find an item that doesn't have the day then look at the commit history and add it yourself
 
 ## Cleanup

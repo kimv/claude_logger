@@ -19,13 +19,18 @@ which carries the name of the skill that was run — the `skill` parameter of th
 `plugin:skill` prefix. A call naming no skill logs `UNKNOWN_SKILL_NAME` rather
 than something that reads like an ordinary message.
 
+The hook writes to the log file and prints nothing. Claude Code reads a hook's
+stdout back into the model's context, so a printed log line costs tokens at
+every session start — see [[Log output spills into context]], fixed. Only a
+failure is printed. `Logger` still echoes by default for anyone running it by
+hand; the hook passes `echo=False`.
+
 Agent-identity bugs (parentAgentId, main agent id vs session id) moved to
 their own feature: [[Agent-ids]]. Both are fixed.
 
 ## Open work
 - [[Hook script not found via CLAUDE_PROJECT_DIR]] — bug; the wiring
   breaks when the project dir is not the repo root
-- [[Log output spills into context]] — hook stdout lands in the model's context
 - [[Deferred v1 trigger points]] — events left out of v1, some since shipped
 - [[Split up the hook script]] — cleanup; `claude_hook.py` does too much
 - [[Move hook config into settings.json]] — share the wiring instead of

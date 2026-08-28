@@ -4,6 +4,11 @@ Message lines carry ANSI colour, and the escape codes are written to the log
 file as well as to stdout, so `cat` and `tail -f` on a log file show the
 colours too. Tools that do not decode escapes (grep, less without -R) see the
 raw sequences.
+
+Writing to the file is the point; echoing to stdout is a convenience for a
+caller run by hand. A caller whose stdout is read by something else — a Claude
+Code hook, whose stdout is fed back into the model's context — passes
+echo=False and gets the file write alone.
 """
 
 import configparser
@@ -102,10 +107,19 @@ class LogsConfig:
 
 
 class Logger:
-    def __init__(self, config: LogsConfig):
+    """Writes log lines to the file, and by default echoes them to stdout.
+
+    echo=False keeps stdout empty. A caller whose stdout is consumed rather
+    than read by a person needs that: Claude Code feeds a hook's stdout into
+    the model's context, where a log line is noise that costs tokens at every
+    session start.
+    """
+
+    def __init__(self, config: LogsConfig, echo=True):
         self.filename = config.file_name
         self.default_tag = config.default_log_tag
         self.time_utils = time_utils
+        self.echo = echo
 
     def create_log_message(self, message, tag, sessionId=None, agentId=None,
                            parentAgentId=None):
@@ -160,5 +174,6 @@ class Logger:
         os.makedirs(os.path.dirname(self.filename), exist_ok=True)
         with open(self.filename, "a") as f:
             for line in lines:
-                print(line)
+                if self.echo:
+                    print(line)
                 f.write(line + "\n")

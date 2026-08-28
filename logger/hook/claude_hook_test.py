@@ -17,9 +17,20 @@ Log lines go to ./test_logs, under the same _test_<ddMMMYYhhmmss> name
 logger_test.py uses, and the lineage records go to pytest's tmp_path, so
 nothing here touches the roots a live session writes to.
 
+The last two tests guard the hook's stdout rather than its log file. Claude
+Code reads that stdout back into the model's context, so a line printed there
+is a line the model pays for at every session start. One of them runs the
+script the way Claude Code does, as a subprocess fed JSON on stdin, because
+that is the only place the guarantee actually holds.
+
 Expected values are spelled out literally rather than imported from the module
 under test, so that a changed constant fails a test instead of being followed.
 """
+
+import json
+import os
+import subprocess
+import sys
 
 import time_utils
 from logger import LogsConfig
@@ -406,3 +417,39 @@ def G_the_agent_tool_named_its_child_W_that_child_later_stops_T_the_line_names_t
     _, message = entry(
         read_lines_written_after(config.file_name, written_before), 0)
     assert message.endswith(message_line(AGENT_B, AGENT_A))
+
+
+def G_a_payload_that_is_logged_W_it_is_handled_T_nothing_is_printed(tmp_path, capsys):
+    # given
+    config = create_test_config(tmp_path)
+    written_before = count_lines(config.file_name)
+
+    # when
+    claude_hook.handle(start_payload(AGENT_A), config)
+
+    # then
+    assert capsys.readouterr().out == ""
+    assert count_lines(config.file_name) > written_before
+
+
+def G_the_hook_runs_as_claude_code_runs_it_W_a_session_starts_T_its_stdout_is_empty(tmp_path):
+    # given
+    config = create_test_config(tmp_path)
+    environment = dict(os.environ,
+                       CLAUDE_HARNESS_LOGS_ROOT=str(tmp_path / "logs"),
+                       CLAUDE_HARNESS_LINEAGE_ROOT=str(tmp_path / "lineage"))
+    payload = {"hook_event_name": "SessionStart", "session_id": SESSION_ID}
+
+    # when
+    completed = subprocess.run(
+        [sys.executable, os.path.join(os.path.dirname(claude_hook.__file__),
+                                      "claude_hook.py")],
+        input=json.dumps(payload), env=environment, text=True,
+        capture_output=True)
+
+    # then
+    assert completed.stdout == ""
+    assert completed.returncode == 0
+    log_files = list((tmp_path / "logs").iterdir())
+    assert len(log_files) == 1
+    assert TODO_MESSAGE in log_files[0].read_text()

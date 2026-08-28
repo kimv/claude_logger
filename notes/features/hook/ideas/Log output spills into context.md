@@ -2,15 +2,22 @@
 type: idea
 kind: bug
 feature: hook
-status: open
+status: done
 ---
 
 # Log output spills into context
 
-Log lines enter Claude's context. Because stdout printing is kept, the banner and
-message land in the model's context at every session start, ANSI codes included.
-They are treated as plain text, not parsed as a JSON hook response, because the
-first non-whitespace character is `-` rather than `{`.
+Log lines entered Claude's context. `Logger.log` printed every line as well as
+writing it, and Claude Code feeds a hook's stdout back into the model, so the
+banner and message landed in the session at every start, ANSI codes included.
+They read as plain text rather than as a JSON hook response, because the first
+non-whitespace character was `-` rather than `{`.
 
-Fix direction: check [[Hook]], then [[Logger]] — does the hook return the message
-to the agent? If so, only return on error.
+Fixed. `Logger` takes `echo`, still true by default so a caller run by hand
+keeps its output; `claude_hook.py` passes `echo=False` and the line goes to the
+file alone. The failure line in `main()` still prints — a hook that broke is
+worth the tokens it costs to say so.
+
+Guarded by two tests in `claude_hook_test.py`, one of them running the script
+the way Claude Code does, as a subprocess fed JSON on stdin, since that is the
+only place the empty-stdout guarantee actually holds. See [[Hook]].

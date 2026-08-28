@@ -24,9 +24,10 @@ PostToolUse on the Agent tool is registered but never logged. It exists to
 confirm the edge a starting subagent had to claim, so a later line for that
 subagent carries the confirmed parent.
 
-Logger.log prints as well as writes, and Claude Code feeds the stdout of a
-SessionStart hook back into the model's context, so these lines also land in the
-session itself. That is intended.
+Claude Code feeds a hook's stdout back into the model's context, so this script
+keeps stdout empty: the logger is asked not to echo, and a log line goes to the
+file alone. Only a failure is printed, because a hook that broke is worth the
+tokens it costs to say so.
 
 Nothing here may disrupt a session, so every failure is caught, reported on one
 line, and exited from with status 0.
@@ -120,8 +121,12 @@ def resolve_message(event, payload):
 
 
 def log_event(event, payload, config, ambiguous_parent=False):
-    """One entry: the event name as a title, over the event's own message."""
-    Logger(config).log(
+    """One entry: the event name as a title, over the event's own message.
+
+    echo=False because this process's stdout is the model's context, not a
+    terminal someone is watching.
+    """
+    Logger(config, echo=False).log(
         message=resolve_message(event, payload),
         sessionId=resolve_session_id(payload),
         agentId=agent_ids.resolve_agent_id(payload),
