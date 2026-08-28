@@ -44,6 +44,7 @@ Error: This session is isolated in the worktree /home/kim/dev/claude_harness/.cl
 - [ ] add a "date added" field in the TODO list for each item; it should only contain the day. if you find an item that doesn't have the day then look at the commit history and add it yourself
 
 ## Cleanup
+- [ ] no more .gitkeep in empty folder; also remove from enforcing the existance of empty folders
 - [ ] Split up the hook script — [[Hook]]
 - [ ] Move hook config into settings.json — [[Hook]]
 - [ ] Split up the logger — [[Logger]]

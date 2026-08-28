@@ -28,6 +28,8 @@ project wrote itself; only a driven session proves the wiring.
 - [ ] create the necessary note files
 - [ ] create params to test against [haiku, sonnet-low, sonnet-medium]; run tests with multiple parameters
 - [ ] spike: can I run test subjects in sandbox
+- [ ] what's up with the .shutil thing?
+- [ ] should the tests have a readme file? should it be that big? should it not live under notes?
 
 # Test structure
 ## Naming
