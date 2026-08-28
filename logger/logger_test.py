@@ -16,12 +16,15 @@ never turns up in another's read.
 import os
 
 import log_store
-from logger import Logger, LogsConfig, UNKNOWN_PARENT_AGENT_ID
+from logger import (Logger, LogsConfig, UNKNOWN_EFFORT, UNKNOWN_MODEL,
+                    UNKNOWN_PARENT_AGENT_ID)
 
 TEST_LOGS_ROOT = "./test_logs"
 SESSION_ID = "session-7"
 AGENT_ID = "agent-42"
 PARENT_AGENT_ID = "agent-1"
+MODEL = "claude-sonnet-5"
+EFFORT = "xhigh"
 
 
 def create_test_logger(name):
@@ -94,6 +97,47 @@ def G_no_ids_are_given_W_log_is_called_T_all_three_columns_are_null():
     assert written.session_id is None
     assert written.agent_id is None
     assert written.parent_agent_id is None
+
+
+def G_a_model_and_an_effort_W_log_is_called_T_they_are_columns_on_the_same_row():
+    # given
+    logger, config = create_test_logger("logger_model_and_effort")
+
+    # when
+    logger.log(message="Some message", sessionId=SESSION_ID, agentId=AGENT_ID,
+               model=MODEL, effort=EFFORT)
+
+    # then
+    written = rows(config)[0]
+    assert written.model == MODEL
+    assert written.effort == EFFORT
+
+
+def G_no_model_and_no_effort_W_log_is_called_T_both_columns_are_null():
+    # given
+    logger, config = create_test_logger("logger_no_model")
+
+    # when
+    logger.log(message="Some message", sessionId=SESSION_ID, agentId=AGENT_ID)
+
+    # then
+    written = rows(config)[0]
+    assert written.model is None
+    assert written.effort is None
+
+
+def G_neither_was_observed_W_log_is_called_T_the_markers_are_stored_rather_than_nulls():
+    # given
+    logger, config = create_test_logger("logger_unknown_model")
+
+    # when
+    logger.log(message="Some message", sessionId=SESSION_ID, agentId=AGENT_ID,
+               model=UNKNOWN_MODEL, effort=UNKNOWN_EFFORT)
+
+    # then
+    written = rows(config)[0]
+    assert written.model == UNKNOWN_MODEL
+    assert written.effort == UNKNOWN_EFFORT
 
 
 def G_the_parent_could_not_be_resolved_W_log_is_called_T_the_marker_is_stored_rather_than_a_null():

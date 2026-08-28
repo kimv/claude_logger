@@ -26,12 +26,14 @@ note to find the detail.
 - [ ] `live_lineage_check.py` still reports the right parents now that it reads rows instead of parsing lines — [[Agent-ids]]
 - [ ] A real session ending writes one `Session End` row, black banner, for every reason Claude Code can end on — [[Hook]]
 - [ ] Check SessionEnd hook works
+- [ ] The live `app.db` gains the model and effort columns on the next write without losing a row — [[Model and effort as columns]]
+- [ ] All three column markers print red in a live tail, and `effort=none` does not — [[Unknown log values]]
 
 ## Features
 - [x] Check if they're already documented first -> Document all possible reasons for UNKNOWN_PARENT_AGENT_ID, UNKNOWN_MODEL, and UNKNOWN_EFFORT; make a note to document all future reasons for unknown values; 
-- [ ] all unknown values must be logged with red: UNKNOWN_PARENT_AGENT_ID, UNKNOWN_MODEL, and UNKNOWN_EFFORT and any future logs as well
+- [x] all unknown values must be logged with red: UNKNOWN_PARENT_AGENT_ID, UNKNOWN_MODEL, and UNKNOWN_EFFORT and any future logs as well
 - [x] Register the `SessionEnd` hook — nothing logs a session ending today, title should be black — [[Hook]]
-- [ ] Log the model and effort as a separate field for all logs -> new fields in the db table: model, effort; 
+- [x] Log the model and effort as a separate field for all logs -> new fields in the db table: model, effort; 
 - [ ] Tests should be more E2E -> manually run a claude command on sonnet/low -> do an action -> assert item was added to db
 - [ ] Ability to check logs by specific sessionId
 - [ ] Can I log when an agent finished a turn? 

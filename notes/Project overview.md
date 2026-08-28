@@ -16,13 +16,15 @@ A logging harness for Claude Code. Claude Code fires [[Hook]] scripts on
 session and subagent events; each one writes a single row through the
 [[Logger]] to a SQLite table, so a session and the subagents under it can be
 read back afterwards. Every row carries three ids — session, agent, parent
-agent — which is what [[Agent-ids]] is about.
+agent — which is what [[Agent-ids]] is about, and the model and effort that
+agent was running as, which is [[Model and effort as columns]].
 
 The table stores facts and no formatting, one column per field. Printing it is
 `logger/log_tail.py`, which polls once a second and renders each new row:
 
 ```
-<time> | <session id> | <agent id> | <parent agent id>: <tag> -> <message>
+<time> | <session id> | <agent id> | <parent agent id> | <model> | <effort>:
+<tag> -> <message>
 ```
 
 Nothing else prints a log line. The logger used to echo to stdout, and Claude
@@ -49,6 +51,7 @@ that one.
 | `logger/hook/claude_hook.py` | The single entry point every registered hook runs. |
 | `logger/hook/agent_ids.py` | The agent and parent agent ids, and which event reveals which lineage edge. |
 | `logger/hook/lineage_store.py` | The append-only lineage records, one file per session. |
+| `logger/hook/transcript.py` | The main thread's model and effort, read off the tail of its own transcript — the only place either is written down. |
 | `logger/hook/live_lineage_check.py` | Drives real headless sessions to check the parents they log. Costs tokens; run by hand. |
 | `guardrail/guardrail_hook.py` | The [[Guardrail]] hooks: snapshot the vault at session start, refuse a stop that lost something. |
 | `guardrail/vault_state.py` | What a vault state is — TODO item texts and note paths — and what went missing between two of them. |
@@ -99,8 +102,8 @@ was swallowed, not that nothing fired.
 ## Test it
 
 ```bash
-cd logger    && python3 -m pytest     # 149 tests, logger and hook
-cd guardrail && python3 -m pytest     # 32 tests, the vault guardrail
+cd logger    && python3 -m pytest     # 180 tests, logger and hook
+cd guardrail && python3 -m pytest     # 34 tests, the vault guardrail
 ```
 
 The wiring itself only a real session can prove, so there is a second, manual

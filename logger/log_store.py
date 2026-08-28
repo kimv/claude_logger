@@ -12,8 +12,20 @@ UNKNOWN_PARENT_AGENT_ID for one whose parent should exist but could not be
 worked out. Those three cases print differently and are read back apart, which
 is why the distinction lives in the data rather than in a rendered string.
 
+model and effort say what the agent named in agent_id was running as, on every
+row rather than only on the subagent ones — that is what makes "which model
+wrote this" a question the table can answer instead of a substring search
+through messages. They follow the same three way distinction: NULL when the
+caller said nothing about them at all, UNKNOWN_MODEL or UNKNOWN_EFFORT when a
+session event should have had one and nothing observed it.
+
 Rows are never deleted. A log file rotated daily; this does not, because the
 point of a table is that a question can span days.
+
+The schema is brought up to date on the same path that creates it, because a
+database written by an older version of this module is the ordinary case rather
+than an error: columns added since are ALTERed in, and the rows already there
+keep NULL for them.
 
 Several hooks can run at the same moment, each its own short lived process, and
 the tailer reads while they write. That is what WAL is for: it lets one writer
@@ -35,17 +47,21 @@ from collections import namedtuple
 # sqlite3.Row so a caller reads entry.title without knowing it came from SQL.
 Entry = namedtuple(
     "Entry",
-    "id logged_at session_id agent_id parent_agent_id tag message title "
-    "subtitle")
+    "id logged_at session_id agent_id parent_agent_id model effort tag "
+    "message title subtitle")
 
-# What parent_agent_id holds for an agent whose parent should exist but could
-# not be worked out, as opposed to the NULL a root agent gets. Public and
-# defined here because it is a value that goes into the column: callers store
-# it rather than inventing their own marker, and log_format prints it in red.
+# What a column holds for a fact a session event should have carried and
+# nothing observed, as opposed to the NULL that means the caller never spoke
+# about it. Public and defined here because they are values that go into
+# columns: callers store them rather than inventing their own markers, and
+# log_format prints all three in red. Every reason each one can appear is
+# catalogued in notes/Unknown log values.md.
 UNKNOWN_PARENT_AGENT_ID = "UNKNOWN_PARENT_AGENT_ID"
+UNKNOWN_MODEL = "UNKNOWN_MODEL"
+UNKNOWN_EFFORT = "UNKNOWN_EFFORT"
 
-_COLUMNS = ("id, logged_at, session_id, agent_id, parent_agent_id, tag, "
-            "message, title, subtitle")
+_COLUMNS = ("id, logged_at, session_id, agent_id, parent_agent_id, model, "
+            "effort, tag, message, title, subtitle")
 
 _CREATE_TABLE = """
 CREATE TABLE IF NOT EXISTS logs (
@@ -54,6 +70,8 @@ CREATE TABLE IF NOT EXISTS logs (
     session_id      TEXT,
     agent_id        TEXT,
     parent_agent_id TEXT,
+    model           TEXT,
+    effort          TEXT,
     tag             TEXT NOT NULL,
     message         TEXT NOT NULL,
     title           TEXT,
@@ -65,10 +83,19 @@ CREATE TABLE IF NOT EXISTS logs (
 # one index worth its write cost. Ordering is the primary key's job.
 _CREATE_INDEX = "CREATE INDEX IF NOT EXISTS logs_by_session ON logs(session_id)"
 
+# Columns added after the table already existed in the wild. A database made
+# before they did has every other column and none of these, so the schema step
+# adds whichever are missing rather than assuming a fresh file. Names are
+# module constants and never come from a caller, so interpolating them into the
+# statement is safe where a value never would be.
+_LATER_COLUMNS = ("model", "effort")
+_TABLE_INFO = "PRAGMA table_info(logs)"
+_ADD_COLUMN = "ALTER TABLE logs ADD COLUMN {} TEXT"
+
 _INSERT = """
-INSERT INTO logs (logged_at, session_id, agent_id, parent_agent_id, tag,
-                  message, title, subtitle)
-VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+INSERT INTO logs (logged_at, session_id, agent_id, parent_agent_id, model,
+                  effort, tag, message, title, subtitle)
+VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
 """
 
 _SELECT_SINCE = ("SELECT {} FROM logs WHERE id > ? ORDER BY id".format(
@@ -81,15 +108,16 @@ _BUSY_TIMEOUT_SECONDS = 5.0
 
 
 def append(db_path, logged_at, tag, message, session_id=None, agent_id=None,
-           parent_agent_id=None, title=None, subtitle=None):
+           parent_agent_id=None, model=None, effort=None, title=None,
+           subtitle=None):
     """One entry, as a row. Returns whether it was written.
 
     logged_at, tag and message are the three a row cannot do without. The rest
     are optional and are stored as NULL when absent, because absent is a fact
     the reader renders rather than a gap to fill in here.
     """
-    values = (logged_at, session_id, agent_id, parent_agent_id, tag, message,
-              title, subtitle)
+    values = (logged_at, session_id, agent_id, parent_agent_id, model, effort,
+              tag, message, title, subtitle)
     try:
         connection = _connect_for_writing(db_path)
     except Exception:
@@ -101,12 +129,14 @@ def append(db_path, logged_at, tag, message, session_id=None, agent_id=None,
 
 
 def _insert(connection, values):
-    """The row, creating the table first only if there turns out not to be one.
+    """The row, fixing the schema first only if there turns out to be a need.
 
-    The table is made on demand rather than on every connection because the
-    common case is a database that already has it, and a CREATE is a write
-    where an INSERT alone is enough. A brand new database fails the first
-    insert, gets its schema, and succeeds on the retry.
+    The schema is seen to on demand rather than on every connection because the
+    common case is a database that is already right, and a CREATE or an ALTER
+    is a write where an INSERT alone is enough. A brand new database fails the
+    first insert, gets its schema, and succeeds on the retry; so does one made
+    before a column was added, whose insert fails on the missing column and
+    whose retry follows the ALTER.
     """
     try:
         with connection:
@@ -204,9 +234,25 @@ def _enable_wal(connection):
 
 
 def _create_schema(connection):
+    """The table, its index, and any column added since this file was made."""
     with connection:
         connection.execute(_CREATE_TABLE)
         connection.execute(_CREATE_INDEX)
+        _add_missing_columns(connection)
+
+
+def _add_missing_columns(connection):
+    """ALTER in whichever of the later columns this table does not have yet.
+
+    SQLite has no ADD COLUMN IF NOT EXISTS, so the table is asked what it holds
+    first. Rows written before the column existed keep NULL for it, which reads
+    as "the writer never said", and is the right answer for a row written by a
+    version that could not have known.
+    """
+    present = {row[1] for row in connection.execute(_TABLE_INFO).fetchall()}
+    for column in _LATER_COLUMNS:
+        if column not in present:
+            connection.execute(_ADD_COLUMN.format(column))
 
 
 def _connect_for_reading(db_path):

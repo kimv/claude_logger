@@ -39,7 +39,10 @@ Bash (in child)  agent_id=a3b50380a25637db6  effort=None
 
 Effort does inherit between agents on the same model — a `sonnet` child of a
 `sonnet` parent reports the same level — which is exactly what makes the wrong
-version look right in testing. So the spawner's effort is never recorded.
+version look right in testing. So the spawner's effort is never recorded *as
+the child's*. It is the spawner's own, and goes in the spawner's own row's
+effort column, which is a different claim — see
+[[Model and effort as columns]].
 
 ## The child's own effort comes from `SubagentStop`
 
@@ -78,8 +81,9 @@ reason.
 value. Deciding that an unobserved effort should read as unknown rather than as
 the spawner's inherited level was Kim's call.
 
-## Still open
+## Where each of these ends up
 
-`Subagent Spawned` carries the placeholder message. Giving it the model of the
-agent being spawned is its own [[TODO]] item — its effort is not knowable at
-that point, for the reasons above.
+The two a subagent's own row asks for — its model and its effort — are that
+row's `model` and `effort` columns. `Subagent Spawned` is the exception: it
+fires inside the spawner, so its columns are the spawner's and the child's
+model stays in its message. That split is [[Model and effort as columns]].

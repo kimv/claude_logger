@@ -9,18 +9,22 @@ touches a database: a row is a namedtuple, so the formatter can be driven
 directly.
 
 A message line reads
-<time> | <session id> | <agent id> | <parent agent id>: <tag> -> <message>, so
-the tests assert on the suffix that starts at the session id, and on the time
-separately. The separators and the missing-id placeholders are coloured, so the
-expected strings below embed the escape codes.
+<time> | <session id> | <agent id> | <parent agent id> | <model> | <effort>:
+<tag> -> <message>, so the tests assert on the suffix that starts at the
+session id, and on the time separately. The separators and the placeholders
+that stand in for a NULL or an unobserved value are coloured, so the expected
+strings below embed the escape codes.
 """
 
 import log_format
-from log_store import Entry, UNKNOWN_PARENT_AGENT_ID
+from log_store import (Entry, UNKNOWN_EFFORT, UNKNOWN_MODEL,
+                       UNKNOWN_PARENT_AGENT_ID)
 
 SESSION_ID = "session-7"
 AGENT_ID = "agent-42"
 PARENT_AGENT_ID = "agent-1"
+MODEL = "claude-sonnet-5"
+EFFORT = "xhigh"
 LOGGED_AT = "2026-08-23T14:07:03.482516"
 LOGGED_AT_PRETTY = "23Aug26-14:07:03:482516"
 
@@ -41,22 +45,28 @@ MISSING_SESSION_ID = RED + "ERROR_MISSING_SESSION_ID" + RESET
 MISSING_AGENT_ID = RED + "ERROR_MISSING_AGENT_ID" + RESET
 MISSING_PARENT_AGENT_ID = GRAY + "null" + RESET
 UNRESOLVED_PARENT_AGENT_ID = RED + UNKNOWN_PARENT_AGENT_ID + RESET
+MISSING_MODEL = GRAY + "null" + RESET
+MISSING_EFFORT = GRAY + "null" + RESET
+UNOBSERVED_MODEL = RED + UNKNOWN_MODEL + RESET
+UNOBSERVED_EFFORT = RED + UNKNOWN_EFFORT + RESET
 
 
 def entry(message="Some message", session_id=SESSION_ID, agent_id=AGENT_ID,
-          parent_agent_id=PARENT_AGENT_ID, tag="INFO", title=None,
-          subtitle=None, logged_at=LOGGED_AT, id=1):
+          parent_agent_id=PARENT_AGENT_ID, model=MODEL, effort=EFFORT,
+          tag="INFO", title=None, subtitle=None, logged_at=LOGGED_AT, id=1):
     return Entry(id=id, logged_at=logged_at, session_id=session_id,
-                 agent_id=agent_id, parent_agent_id=parent_agent_id, tag=tag,
-                 message=message, title=title, subtitle=subtitle)
+                 agent_id=agent_id, parent_agent_id=parent_agent_id,
+                 model=model, effort=effort, tag=tag, message=message,
+                 title=title, subtitle=subtitle)
 
 
 def message_suffix(message, session_id=SESSION_ID, agent_id=AGENT_ID,
-                   parent_agent_id=PARENT_AGENT_ID, tag="INFO"):
+                   parent_agent_id=PARENT_AGENT_ID, model=MODEL, effort=EFFORT,
+                   tag="INFO"):
     """Everything a message line holds after the time."""
-    return "{}{}{}{}{}{}: {}{}{}".format(
+    return "{}{}{}{}{}{}{}{}{}{}: {}{}{}".format(
         SEPARATOR, session_id, SEPARATOR, agent_id, SEPARATOR, parent_agent_id,
-        tag, ARROW, message)
+        SEPARATOR, model, SEPARATOR, effort, tag, ARROW, message)
 
 
 def G_a_row_has_no_title_and_no_subtitle_W_it_is_formatted_T_it_prints_as_one_message_line():
@@ -71,7 +81,7 @@ def G_a_row_has_no_title_and_no_subtitle_W_it_is_formatted_T_it_prints_as_one_me
     assert lines[0].endswith(message_suffix("Some message"))
 
 
-def G_all_three_ids_are_present_W_the_row_is_formatted_T_they_sit_between_the_time_and_the_tag():
+def G_every_field_is_present_W_the_row_is_formatted_T_they_sit_between_the_time_and_the_tag():
     # given
     row = entry()
 
@@ -79,11 +89,13 @@ def G_all_three_ids_are_present_W_the_row_is_formatted_T_they_sit_between_the_ti
     line = log_format.format_message(row)
 
     # then
-    time, session_id, agent_id, rest = line.split(SEPARATOR)
+    time, session_id, agent_id, parent, model, rest = line.split(SEPARATOR)
     assert time == LOGGED_AT_PRETTY
     assert session_id == SESSION_ID
     assert agent_id == AGENT_ID
-    assert rest == "{}: INFO{}Some message".format(PARENT_AGENT_ID, ARROW)
+    assert parent == PARENT_AGENT_ID
+    assert model == MODEL
+    assert rest == "{}: INFO{}Some message".format(EFFORT, ARROW)
 
 
 def G_a_session_id_is_present_W_the_row_is_formatted_T_it_is_the_first_field_after_the_time():
@@ -162,6 +174,60 @@ def G_an_unresolved_and_an_absent_parent_W_both_are_formatted_T_the_unknown_mark
     assert "\033[38;5;244mnull\033[0m" in absent_line
 
 
+def G_the_model_and_effort_are_null_W_the_row_is_formatted_T_both_print_as_null():
+    # given a hand written entry, which says nothing about either
+    row = entry(model=None, effort=None)
+
+    # when
+    line = log_format.format_message(row)
+
+    # then
+    assert line.endswith(
+        message_suffix("Some message", model=MISSING_MODEL,
+                       effort=MISSING_EFFORT))
+
+
+def G_neither_the_model_nor_the_effort_was_observed_W_the_row_is_formatted_T_both_markers_print():
+    # given
+    row = entry(model=UNKNOWN_MODEL, effort=UNKNOWN_EFFORT)
+
+    # when
+    line = log_format.format_message(row)
+
+    # then
+    assert line.endswith(
+        message_suffix("Some message", model=UNOBSERVED_MODEL,
+                       effort=UNOBSERVED_EFFORT))
+
+
+def G_an_unobserved_and_an_absent_model_W_both_are_formatted_T_the_marker_is_red_and_the_absent_one_grey():
+    # given
+    unobserved = entry(model=UNKNOWN_MODEL, effort=UNKNOWN_EFFORT)
+    absent = entry(model=None, effort=None)
+
+    # when
+    unobserved_line = log_format.format_message(unobserved)
+    absent_line = log_format.format_message(absent)
+
+    # then
+    assert "\033[38;5;9mUNKNOWN_MODEL\033[0m" in unobserved_line
+    assert "\033[38;5;9mUNKNOWN_EFFORT\033[0m" in unobserved_line
+    assert "\033[38;5;244mnull\033[0m" not in unobserved_line
+    assert absent_line.count("\033[38;5;244mnull\033[0m") == 2
+
+
+def G_a_model_takes_no_effort_parameter_W_the_row_is_formatted_T_none_prints_uncoloured():
+    # given the stored answer for an agent whose model has no effort at all
+    row = entry(effort="none")
+
+    # when
+    line = log_format.format_message(row)
+
+    # then
+    assert line.endswith(message_suffix("Some message", effort="none"))
+    assert "\033[38;5;9mnone\033[0m" not in line
+
+
 def G_every_id_is_null_W_the_row_is_formatted_T_the_line_holds_both_errors_and_null():
     # given
     row = entry(session_id=None, agent_id=None, parent_agent_id=None)
@@ -197,7 +263,7 @@ def G_a_row_is_formatted_W_the_line_is_read_T_all_separators_are_dark_brown():
     line = log_format.format_message(row)
 
     # then
-    assert line.count("\033[38;5;94m | \033[0m") == 3
+    assert line.count("\033[38;5;94m | \033[0m") == 5
     assert line.count("\033[38;5;94m -> \033[0m") == 1
 
 
@@ -213,7 +279,7 @@ def G_every_id_is_present_W_the_row_is_formatted_T_the_ids_the_time_and_the_tag_
     assert "\033[" not in uncoloured
     assert uncoloured == (
         "23Aug26-14:07:03:482516 | session-7 | agent-42 | agent-1"
-        ": ERROR -> Some message")
+        " | claude-sonnet-5 | xhigh: ERROR -> Some message")
 
 
 def G_a_row_has_a_title_with_no_colour_W_it_is_formatted_T_the_title_is_wrapped_in_dashes_of_equal_length():

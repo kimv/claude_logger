@@ -42,11 +42,19 @@ different times:
              `effort.level`, which is why a subagent's effort is not known
              until it has finished.
 
-The effort on a spawner's payload is the spawner's and is not the child's: a
-`sonnet` parent at `xhigh` spawning a `haiku` child logs `xhigh` for a child
-running at no effort at all, because Haiku takes no effort parameter. So it is
-never read from there. `Subagent Start` therefore says `UNKNOWN_EFFORT`, and
-`Subagent Work Done` says what the agent actually ran at.
+The effort on a payload always belongs to the agent the hook fired inside, and
+never to any other agent that payload mentions: a `sonnet` parent at `xhigh`
+spawning a `haiku` child would log `xhigh` for a child running at no effort at
+all, because Haiku takes no effort parameter. So a spawner's effort is read as
+the spawner's own and never as its child's. `Subagent Start` therefore says
+`UNKNOWN_EFFORT` — nothing has observed the child yet — and `Subagent Work
+Done` says what the agent actually ran at.
+
+The main thread is the one agent the map cannot answer for, because nothing
+spawned it. Its effort is on its own payloads, wherever Claude Code sends one:
+`PreToolUse` and `Stop` carry it, `SessionStart` and `SessionEnd` do not. Its
+model is on no payload at all. Both come from its transcript instead, which is
+what answers the events that carry no effort of their own — see transcript.py.
 
 Anything nothing observed stays None, and the caller spells the gap out rather
 than filling it.
@@ -56,6 +64,7 @@ undocumented, and absent for most subagents, so nothing here opens it.
 """
 
 import lineage_store
+import transcript
 from logger import UNKNOWN_PARENT_AGENT_ID
 
 # Three dashes each side, so the main thread is unmistakable in the agent id
@@ -76,6 +85,7 @@ _TOOL_INPUT_FIELD = "tool_input"
 _TOOL_RESPONSE_FIELD = "tool_response"
 _TOOL_USE_ID_FIELD = "tool_use_id"
 _EFFORT_FIELD = "effort"
+_TRANSCRIPT_PATH_FIELD = "transcript_path"
 
 _SUBAGENT_TYPE_KEY = "subagent_type"
 _MODEL_KEY = "model"
@@ -87,6 +97,15 @@ _PRE_TOOL_USE_EVENT = "PreToolUse"
 _POST_TOOL_USE_EVENT = "PostToolUse"
 _SUBAGENT_START_EVENT = "SubagentStart"
 _SUBAGENT_STOP_EVENT = "SubagentStop"
+_STOP_EVENT = "Stop"
+
+# The events Claude Code puts an effort on, whenever the agent's model takes an
+# effort parameter at all. That makes an absent effort on one of these an
+# answer — this model has none — where on any other event it is only silence.
+# The session lifecycle events are the other kind: SessionStart, SessionEnd and
+# SubagentStart never carry one, whatever the model.
+_EFFORT_BEARING_EVENTS = (_PRE_TOOL_USE_EVENT, _POST_TOOL_USE_EVENT,
+                          _STOP_EVENT, _SUBAGENT_STOP_EVENT)
 
 
 def resolve_agent_id(payload):
@@ -118,23 +137,43 @@ def resolve_parent_agent_id(payload, lineage_root_path):
         return UNKNOWN_PARENT_AGENT_ID
 
 
-def resolve_spawn_details(payload, lineage_root_path):
+def resolve_details(payload, lineage_root_path):
     """The model and effort of the agent this hook fired inside.
 
-    A lineage_store.Details, either field None when nothing observed it, and
-    None for the main thread, which nothing spawned and which therefore has no
-    spawn to read. Every failure reads as unobserved rather than raising, the
-    same as everything else the lineage answers.
+    Always a lineage_store.Details, with either field None when nothing
+    observed it, so that the caller has one shape to spell gaps out of. Every
+    failure reads as unobserved rather than raising, the same as everything
+    else the lineage answers.
+
+    The two agents are answered from different places. For a subagent the map
+    holds both, from the spawn that started it and from its own stop. For the
+    main thread there is no spawn to read, so the model comes from its
+    transcript and the effort from this very payload.
+
+    An effort spelled out on this payload wins in both cases, because it is the
+    firing agent's own and is about the turn happening now. What was recorded
+    earlier comes next — the map for a subagent, the last completed turn for
+    the main thread, which is what answers a session ending. Only then comes
+    this payload's silence, which on an effort bearing event means the model
+    takes no effort parameter: an answer, but the weakest of the three.
     """
     try:
         agent_id = payload.get(_AGENT_ID_FIELD)
         if not agent_id:
-            return None
+            turn = transcript.resolve(payload.get(_TRANSCRIPT_PATH_FIELD))
+            return lineage_store.Details(
+                model=turn.model,
+                effort=(_resolve_effort_level(payload) or turn.effort
+                        or _own_effort(payload)))
 
         records = lineage_store.read(
             lineage_root_path, payload.get(_SESSION_ID_FIELD))
-        return lineage_store.fold_details(records).get(
+        known = lineage_store.fold_details(records).get(
             agent_id, lineage_store.Details(model=None, effort=None))
+        return lineage_store.Details(
+            model=known.model,
+            effort=(_resolve_effort_level(payload) or known.effort
+                    or _own_effort(payload)))
     except Exception:
         return lineage_store.Details(model=None, effort=None)
 
@@ -253,16 +292,29 @@ def _record_own_effort(payload, lineage_root_path, session_id):
         return
     lineage_store.record_detail(
         lineage_root_path, session_id, agent_id=agent_id,
-        effort=_resolve_effort_level(payload))
+        effort=_own_effort(payload))
+
+
+def _own_effort(payload):
+    """What this payload says the agent it fired in is running at, or None.
+
+    None means nothing was said, which is every event outside a tool use
+    context — SessionStart, SessionEnd and SubagentStart never carry an effort,
+    whatever the model. On an event that does carry one, an absent effort is
+    itself the answer and reads as NO_EFFORT: this agent's model takes no
+    effort parameter. Those two must not collapse into each other, since one is
+    a fact about the model and the other a gap in what was observed.
+    """
+    level = _resolve_effort_level(payload)
+    if level:
+        return level
+    if payload.get(_EVENT_NAME_FIELD) in _EFFORT_BEARING_EVENTS:
+        return lineage_store.NO_EFFORT
+    return None
 
 
 def _resolve_effort_level(payload):
-    """The effort the agent this hook fired in is running at, or None.
-
-    Claude Code omits it for the models that take no effort parameter, and for
-    the session lifecycle hooks — SubagentStart among them, which is why a
-    starting subagent's effort cannot be answered and its stop's can.
-    """
+    """The effort level on the payload, or None when it carries none."""
     effort = payload.get(_EFFORT_FIELD)
     if not isinstance(effort, dict):
         return None

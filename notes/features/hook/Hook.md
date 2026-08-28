@@ -31,15 +31,20 @@ carries the name of the skill that was run — the `skill` parameter of the
 `plugin:skill` prefix. A call naming no skill logs `UNKNOWN_SKILL_NAME` rather
 than something that reads like an ordinary message.
 
-`Subagent Spawned`, `Subagent Start` and `Subagent Work Done` carry
-`model=<model> effort=<level>`, always about the subagent the line is *about*.
-The spawn reads the model off the `Agent` call it is watching — a call naming
-none, or a `fork`, which inherits the parent's, logs `UNKNOWN_MODEL`. The other
-two read it back out of the lineage map, since it is not in their payloads — see
-[[Model and effort come from the spawn]]. A subagent's effort is only knowable
-once it has stopped, so both the spawn and the start line read `UNKNOWN_EFFORT`
-and the work done line reads what it ran at. A model that takes no effort logs
-`effort=none`.
+`Subagent Spawned` carries `model=<model> effort=<level>` about the child the
+`Agent` call is starting — the one thing a message says about an agent other
+than the line's own. A call naming no model, or a `fork`, which inherits the
+parent's, logs `UNKNOWN_MODEL`; a child's effort is never knowable at a spawn,
+so it always logs `UNKNOWN_EFFORT`.
+
+Every row also carries a `model` and an `effort` **column**, describing the
+agent in its own `agent_id` column and nothing else — see
+[[Model and effort as columns]]. A subagent's come from the lineage map, since
+no payload of its own names them
+([[Model and effort come from the spawn]]); the main thread's effort is on its
+own payload and its model off its transcript
+([[The main thread reads its own transcript]]). A model that takes no effort
+parameter reads `none`, which is an answer and not a gap.
 
 Every reason each of those markers can appear — `UNKNOWN_PARENT_AGENT_ID`,
 `UNKNOWN_MODEL`, `UNKNOWN_EFFORT`, `UNKNOWN_SKILL_NAME` — is catalogued in
@@ -73,8 +78,11 @@ Agent-identity bugs (parentAgentId, main agent id vs session id) moved to
 their own feature: [[Agent-ids]]. Both are fixed.
 
 ## Decisions
-- [[Model and effort come from the spawn]] — why the `Subagent Start` line
-  reads its model and effort out of the lineage map rather than its own payload
+- [[Model and effort come from the spawn]] — why a subagent's row reads its
+  model and effort out of the lineage map rather than its own payload
+- [[The main thread reads its own transcript]] — why the one agent the map
+  cannot answer for gets its model from a file rather than a payload, and which
+  lines that still leaves unanswerable
 
 ## Open work
 - [[Hook script not found via CLAUDE_PROJECT_DIR]] — bug; the wiring

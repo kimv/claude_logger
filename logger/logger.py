@@ -1,10 +1,11 @@
 """Writes one log entry per call to the log table.
 
 The logger records facts and nothing else. A call becomes a row in the `logs`
-table — a timestamp, three ids, a tag, a message, and optionally a title and a
-subtitle — with no colours, no separators and no banner, because none of those
-are things that happened. Turning a row back into the line a person reads is
-log_format.py's job, and printing it is log_tail.py's.
+table — a timestamp, three ids, the model and effort the agent was running as,
+a tag, a message, and optionally a title and a subtitle — with no colours, no
+separators and no banner, because none of those are things that happened.
+Turning a row back into the line a person reads is log_format.py's job, and
+printing it is log_tail.py's.
 
 That is also why nothing here echoes. A caller used to be able to ask for the
 line on stdout, which was convenient when the logger both formatted and wrote;
@@ -13,9 +14,9 @@ the log as it fills. It matters for the hooks too: Claude Code feeds a hook's
 stdout into the model's context, so a logger that cannot print is one less way
 to spend tokens by accident.
 
-UNKNOWN_PARENT_AGENT_ID is re-exported here because callers reach for it
-alongside Logger — it is defined in log_store.py, which owns what goes in the
-column.
+UNKNOWN_PARENT_AGENT_ID, UNKNOWN_MODEL and UNKNOWN_EFFORT are re-exported here
+because callers reach for them alongside Logger — they are defined in
+log_store.py, which owns what goes in the columns.
 """
 
 import configparser
@@ -23,6 +24,8 @@ import os
 
 import log_store
 import time_utils
+from log_store import UNKNOWN_EFFORT  # noqa: F401  (re-exported)
+from log_store import UNKNOWN_MODEL  # noqa: F401  (re-exported)
 from log_store import UNKNOWN_PARENT_AGENT_ID  # noqa: F401  (re-exported)
 
 _CONFIG_SECTION = "logs"
@@ -94,7 +97,7 @@ class Logger:
         self.time_utils = time_utils
 
     def log(self, message, sessionId=None, agentId=None, parentAgentId=None,
-            tag=None, title=None, subtitle=None):
+            model=None, effort=None, tag=None, title=None, subtitle=None):
         """One entry. Returns whether the row was written.
 
         Every id is optional here and stored as NULL when it is missing, which
@@ -103,6 +106,12 @@ class Logger:
         error. parentAgentId is genuinely optional, because a root agent has no
         parent; a parent that should exist but could not be resolved is passed
         in as UNKNOWN_PARENT_AGENT_ID so the two never read alike.
+
+        model and effort describe the agent named by agentId, not any agent the
+        message happens to be about. Both are optional in the same way: a
+        caller with nothing to say about them leaves them NULL, and one logging
+        a session event whose model or effort nothing observed passes
+        UNKNOWN_MODEL or UNKNOWN_EFFORT.
         """
         return log_store.append(
             self.db_path,
@@ -112,5 +121,7 @@ class Logger:
             session_id=sessionId,
             agent_id=agentId,
             parent_agent_id=parentAgentId,
+            model=model,
+            effort=effort,
             title=title,
             subtitle=subtitle)

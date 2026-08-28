@@ -12,6 +12,7 @@ Expected values are spelled out literally rather than imported from the module
 under test, so a changed message fails a test instead of being followed.
 """
 
+import json
 import os
 
 import guardrail_hook
@@ -68,10 +69,28 @@ class Session:
         return self.run({"hook_event_name": "SessionStart",
                          "session_id": session_id})
 
-    def stop(self, session_id=SESSION_ID, stop_hook_active=False):
-        return self.run({"hook_event_name": "Stop",
-                         "session_id": session_id,
-                         "stop_hook_active": stop_hook_active})
+    def stop(self, session_id=SESSION_ID, stop_hook_active=False,
+             effort=None, model=None):
+        """The Stop the guardrail compares on.
+
+        effort and model are what a real Stop payload makes knowable about the
+        agent stopping: the effort is on the payload itself, and the model is
+        on no payload at all, so a test that wants one writes a transcript for
+        the hook to find. Both default to absent, which is the shape every test
+        about the vault itself wants.
+        """
+        payload = {"hook_event_name": "Stop",
+                   "session_id": session_id,
+                   "stop_hook_active": stop_hook_active}
+        if effort is not None:
+            payload["effort"] = {"level": effort}
+        if model is not None:
+            transcript = self.tmp_path / "session.jsonl"
+            transcript.write_text(json.dumps(
+                {"type": "assistant", "isSidechain": False,
+                 "message": {"role": "assistant", "model": model}}) + "\n")
+            payload["transcript_path"] = str(transcript)
+        return self.run(payload)
 
     def run(self, payload):
         return guardrail_hook.handle(payload, vault=self.vault,
@@ -165,6 +184,24 @@ def G_a_removed_item_W_the_session_stops_T_a_violation_is_logged(tmp_path):
     assert rows[0].message == (
         "1 todo item(s) and 0 note(s) missing since session start")
     assert rows[0].subtitle == "stop blocked — restore before finishing"
+
+
+def G_a_removed_item_W_the_session_stops_T_the_violation_says_what_removed_it(tmp_path):
+    session = Session(tmp_path)
+    session.write_todo(TODO.replace(
+        "- [ ] Register the SessionEnd hook\n", ""))
+    session.stop(effort="xhigh", model="claude-opus-5")
+    row = session.log_rows()[0]
+    assert (row.model, row.effort) == ("claude-opus-5", "xhigh")
+
+
+def G_nothing_says_what_removed_an_item_W_the_session_stops_T_the_markers_are_logged(tmp_path):
+    session = Session(tmp_path)
+    session.write_todo(TODO.replace(
+        "- [ ] Register the SessionEnd hook\n", ""))
+    session.stop()
+    row = session.log_rows()[0]
+    assert (row.model, row.effort) == ("UNKNOWN_MODEL", "none")
 
 
 def G_a_session_with_no_snapshot_W_it_stops_T_the_stop_is_allowed(tmp_path):

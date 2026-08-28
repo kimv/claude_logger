@@ -55,6 +55,10 @@ SKILL_NAME = "notes"
 UNNAMED_SKILL = "UNKNOWN_SKILL_NAME"
 MODEL = "sonnet"
 RESOLVED_MODEL = "claude-sonnet-5"
+
+# What the agent doing the spawning is itself running on, which is a different
+# question from the model it asks for and is read off its transcript.
+SPAWNER_MODEL = "claude-opus-5"
 EFFORT = "xhigh"
 NO_EFFORT = "none"
 UNKNOWN_MODEL = "UNKNOWN_MODEL"
@@ -127,8 +131,31 @@ def spawn_payload(tool_use_id, spawner=None, model=None, effort=None):
 
 
 def started_with(model=UNKNOWN_MODEL, effort=UNKNOWN_EFFORT):
-    """The message a line about one subagent's model and effort carries."""
+    """The message a spawn line carries about the child it is starting.
+
+    Only a spawn says this. What an agent itself runs at is its own row's model
+    and effort columns, read back with ran_as below.
+    """
     return "model={} effort={}".format(model, effort)
+
+
+def ran_as(config, index=0):
+    """The model and effort columns of the nth row, as one pair."""
+    row = rows(config)[index]
+    return (row.model, row.effort)
+
+
+def write_transcript(tmp_path, model):
+    """A transcript holding one assistant turn, and the path to it.
+
+    The main thread's model is on no payload, so a test that expects one has to
+    put a transcript where the hook will look for it.
+    """
+    path = tmp_path / "session.jsonl"
+    path.write_text(json.dumps(
+        {"type": "assistant", "isSidechain": False,
+         "message": {"role": "assistant", "model": model}}) + "\n")
+    return str(path)
 
 
 def start_payload(agent_id):
@@ -323,48 +350,71 @@ def G_a_session_ends_for_a_reason_W_the_message_is_resolved_T_the_reason_is_not_
     assert message == TODO_MESSAGE
 
 
-def G_a_subagent_starts_W_the_message_is_resolved_T_it_names_its_model_but_not_its_effort(tmp_path):
+# --- The model and effort columns ------------------------------------------
+
+def G_a_subagent_starts_W_the_payload_is_handled_T_its_row_names_its_model_but_not_its_effort(tmp_path):
     # given
     config = create_test_config(tmp_path)
     claude_hook.handle(spawn_payload(TOOL_USE_ONE, model=MODEL, effort=EFFORT),
                        config)
-    payload = start_payload(AGENT_A)
-    claude_hook.handle(payload, config)
 
     # when
-    message = claude_hook.resolve_message(
-        ClaudeEvent.SUBAGENT_START, payload, config.lineage_root_path)
+    claude_hook.handle(start_payload(AGENT_A), config)
 
     # then
-    assert message == started_with(model=MODEL)
+    assert ran_as(config, index=1) == (MODEL, UNKNOWN_EFFORT)
 
 
-def G_a_subagent_has_stopped_W_the_message_is_resolved_T_it_names_the_effort_it_ran_at(tmp_path):
+def G_a_subagent_has_stopped_W_the_payload_is_handled_T_its_row_names_the_effort_it_ran_at(tmp_path):
     # given
     config = create_test_config(tmp_path)
     claude_hook.handle(spawn_payload(TOOL_USE_ONE, model=MODEL), config)
     claude_hook.handle(start_payload(AGENT_A), config)
-    payload = stop_payload(AGENT_A, effort=EFFORT)
+
+    # when
+    claude_hook.handle(stop_payload(AGENT_A, effort=EFFORT), config)
+
+    # then
+    assert ran_as(config, index=-1) == (MODEL, EFFORT)
+
+
+def G_nothing_observed_a_subagent_at_all_W_its_row_is_written_T_both_columns_are_the_unknown_markers(tmp_path):
+    # given
+    config = create_test_config(tmp_path)
+
+    # when
+    claude_hook.handle(start_payload(AGENT_A), config)
+
+    # then
+    assert ran_as(config) == (UNKNOWN_MODEL, UNKNOWN_EFFORT)
+
+
+def G_the_spawner_is_the_main_thread_W_a_spawn_is_logged_T_the_columns_are_its_own_and_the_message_the_childs(tmp_path):
+    # given a spawner at xhigh calling for a child on another model
+    config = create_test_config(tmp_path)
+    payload = spawn_payload(TOOL_USE_ONE, model=MODEL, effort=EFFORT)
+    payload["transcript_path"] = write_transcript(tmp_path, SPAWNER_MODEL)
+
+    # when
     claude_hook.handle(payload, config)
 
-    # when
-    message = claude_hook.resolve_message(
-        ClaudeEvent.SUBAGENT_WORK_DONE, payload, config.lineage_root_path)
-
     # then
-    assert message == started_with(model=MODEL, effort=EFFORT)
+    assert ran_as(config) == (SPAWNER_MODEL, EFFORT)
+    assert rows(config)[0].message == started_with(model=MODEL)
 
 
-def G_nothing_observed_a_subagent_at_all_W_the_message_is_resolved_T_both_are_the_unknown_markers(tmp_path):
+def G_a_skill_is_triggered_from_the_main_thread_W_it_is_logged_T_the_row_says_what_that_thread_runs_as(tmp_path):
     # given
-    payload = start_payload(AGENT_A)
+    config = create_test_config(tmp_path)
+    payload = skill_payload(SKILL_NAME)
+    payload["transcript_path"] = write_transcript(tmp_path, SPAWNER_MODEL)
+    payload["effort"] = {"level": EFFORT}
 
     # when
-    message = claude_hook.resolve_message(
-        ClaudeEvent.SUBAGENT_START, payload, str(tmp_path / "lineage"))
+    claude_hook.handle(payload, config)
 
     # then
-    assert message == started_with()
+    assert ran_as(config) == (SPAWNER_MODEL, EFFORT)
 
 
 # --- The whole path, payload to row in the table ---------------------------
@@ -445,11 +495,11 @@ def G_a_subagent_spawned_another_W_every_payload_is_handled_T_the_log_names_the_
     assert [row.title for row in written] == [
         "Subagent Spawned", "Subagent Start", "Subagent Spawned",
         "Subagent Start", "Subagent Work Done"]
-    assert logged(config, AGENT_A, MAIN_AGENT, started_with(model=MODEL),
-                  index=1)
-    assert logged(config, AGENT_B, AGENT_A, started_with(), index=3)
-    assert logged(config, AGENT_B, AGENT_A, started_with(effort=EFFORT),
-                  index=4)
+    assert logged(config, AGENT_A, MAIN_AGENT, index=1)
+    assert logged(config, AGENT_B, AGENT_A, index=3)
+    assert logged(config, AGENT_B, AGENT_A, index=4)
+    assert ran_as(config, index=1) == (MODEL, UNKNOWN_EFFORT)
+    assert ran_as(config, index=4) == (UNKNOWN_MODEL, EFFORT)
 
 
 def G_a_subagent_starts_under_a_session_W_both_rows_are_printed_T_the_subagent_takes_the_darker_green(tmp_path):
@@ -519,7 +569,7 @@ def G_two_spawns_disagree_on_the_spawner_W_a_subagent_starts_T_its_row_is_marked
     # then
     assert rows(config)[-1].subtitle == (
         "unconfirmed parent — ambiguous spawn claim")
-    assert logged(config, AGENT_B, MAIN_AGENT, started_with(), index=-1)
+    assert logged(config, AGENT_B, MAIN_AGENT, index=-1)
 
 
 def G_an_agent_nothing_saw_start_W_its_stop_is_handled_T_the_parent_is_the_unknown_marker(tmp_path):
@@ -530,8 +580,8 @@ def G_an_agent_nothing_saw_start_W_its_stop_is_handled_T_the_parent_is_the_unkno
     claude_hook.handle(stop_payload(AGENT_A), config)
 
     # then
-    assert logged(config, AGENT_A, UNRESOLVED_PARENT,
-                  started_with(effort=NO_EFFORT))
+    assert logged(config, AGENT_A, UNRESOLVED_PARENT)
+    assert ran_as(config) == (UNKNOWN_MODEL, NO_EFFORT)
 
 
 def G_the_agent_tool_has_returned_W_the_payload_is_handled_T_no_row_is_written(tmp_path):
@@ -572,7 +622,8 @@ def G_the_agent_tool_named_its_child_W_that_child_later_stops_T_the_row_names_th
     claude_hook.handle(stop_payload(AGENT_B, effort=EFFORT), config)
 
     # then
-    assert logged(config, AGENT_B, AGENT_A, started_with(effort=EFFORT))
+    assert logged(config, AGENT_B, AGENT_A)
+    assert ran_as(config) == (UNKNOWN_MODEL, EFFORT)
 
 
 def G_a_payload_that_is_logged_W_it_is_handled_T_nothing_is_printed(tmp_path, capsys):

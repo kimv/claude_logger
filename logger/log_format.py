@@ -5,7 +5,8 @@ looks like is here: the colours, the pipe separated line, the dashed title
 banner, the `+++ subtitle +++` marker, and what stands in for a value the table
 records as NULL.
 
-    <time> | <session id> | <agent id> | <parent agent id>: <tag> -> <message>
+    <time> | <session id> | <agent id> | <parent agent id> | <model> |
+    <effort>: <tag> -> <message>
 
 A title, when the entry has one, is a blank line, a rule of dashes, the title
 and another rule, printed above that line. The dashes are measured before the
@@ -25,7 +26,8 @@ from datetime import datetime
 
 import time_utils
 from claude_events import ClaudeEvent
-from log_store import UNKNOWN_PARENT_AGENT_ID
+from log_store import (UNKNOWN_EFFORT, UNKNOWN_MODEL,
+                       UNKNOWN_PARENT_AGENT_ID)
 
 _SUBTITLE_PREFIX = "+++ "
 _SUBTITLE_SUFFIX = " +++"
@@ -39,9 +41,17 @@ MISSING_SESSION_ID = "ERROR_MISSING_SESSION_ID"
 MISSING_AGENT_ID = "ERROR_MISSING_AGENT_ID"
 MISSING_PARENT_AGENT_ID = "null"
 
-# UNKNOWN_PARENT_AGENT_ID is a stored value rather than a rendering, so it is
-# log_store's to define; it is printed in red here so the gap it marks never
-# reads as a root agent that simply has no parent.
+# A model and an effort read the same way as a parent. A NULL is a caller that
+# said nothing about them at all — a hand written entry, or a row from before
+# the columns existed — rather than a session event whose model went
+# unobserved, which is the marker below.
+MISSING_MODEL = "null"
+MISSING_EFFORT = "null"
+
+# UNKNOWN_PARENT_AGENT_ID, UNKNOWN_MODEL and UNKNOWN_EFFORT are stored values
+# rather than renderings, so they are log_store's to define; all three are
+# printed in red here so a gap never reads as an answer — an unresolved parent
+# as a root agent that simply has no parent, an unobserved effort as none.
 
 # 256 colour codes: 9 is the terminal theme's bright red, 244 a mid grey that
 # stays readable on light and dark backgrounds, 94 a dark brown, 10 the theme's
@@ -94,17 +104,24 @@ def format_entry(entry):
 
 
 def format_message(entry):
-    """<time> | <session id> | <agent id> | <parent id>: <tag> -> <message>.
+    """The field region, then the tag, then the message.
 
-    The separators are dark brown; ids that are present, the time and the tag
-    keep the terminal's own colour. The three NULLs each print as their own
-    marker — see the constants above.
+    <time> | <session id> | <agent id> | <parent id> | <model> | <effort>:
+    <tag> -> <message>
+
+    The model and the effort are the agent in the agent id column's own, so
+    they sit with the ids rather than after the message. The separators are
+    dark brown; values that are present, the time and the tag keep the
+    terminal's own colour. Each NULL prints as its own marker — see the
+    constants above.
     """
-    return "{}{}{}{}{}{}{}: {}{}{}".format(
+    return "{}{}{}{}{}{}{}{}{}{}{}: {}{}{}".format(
         format_time(entry.logged_at),
         _separator(), _session_id(entry.session_id),
         _separator(), _agent_id(entry.agent_id),
         _separator(), _parent_agent_id(entry.parent_agent_id),
+        _separator(), _model(entry.model),
+        _separator(), _effort(entry.effort),
         entry.tag, _arrow(), entry.message)
 
 
@@ -158,6 +175,22 @@ def _parent_agent_id(parent_agent_id):
     if parent_agent_id == UNKNOWN_PARENT_AGENT_ID:
         return paint(UNKNOWN_PARENT_AGENT_ID, RED)
     return parent_agent_id
+
+
+def _model(model):
+    if model is None:
+        return paint(MISSING_MODEL, GRAY)
+    if model == UNKNOWN_MODEL:
+        return paint(UNKNOWN_MODEL, RED)
+    return model
+
+
+def _effort(effort):
+    if effort is None:
+        return paint(MISSING_EFFORT, GRAY)
+    if effort == UNKNOWN_EFFORT:
+        return paint(UNKNOWN_EFFORT, RED)
+    return effort
 
 
 def _separator():

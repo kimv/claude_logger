@@ -13,6 +13,9 @@ daily log file held, line for line. Code lives in `logger/`.
 
 ## Decisions
 - [[A table rather than a log file]] — why SQLite, and what changed with it
+- [[Model and effort as columns]] — why every row says what model wrote it and
+  at what effort, which agent those two describe, and how an older `app.db` is
+  brought up to the schema
 
 ## Related
 - [[Unknown log values]] — the `UNKNOWN_*` markers a row can hold, what each

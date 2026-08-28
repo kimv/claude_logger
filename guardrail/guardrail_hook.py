@@ -44,6 +44,7 @@ sys.path.insert(0, _LOGGER_DIR)
 import agent_ids  # noqa: E402
 import vault_state  # noqa: E402
 from claude_events import ClaudeEvent  # noqa: E402
+from logger import UNKNOWN_EFFORT, UNKNOWN_MODEL  # noqa: E402
 from logger import Logger, LogsConfig  # noqa: E402
 
 _EVENT_NAME_FIELD = "hook_event_name"
@@ -130,15 +131,24 @@ def _log_violation(payload, session_id, items, notes, blocked, config):
     The title is what makes it findable — log_format prints a guardrail
     violation in red, the one thing in the log that wants finding.
 
+    It carries the model and effort columns every other row does, resolved the
+    same way, so that "which model kept deleting notes" is a question the table
+    answers. A Stop payload carries the agent's own effort; its model comes
+    from the transcript, both by way of agent_ids.
+
     A failure to log is not a reason to let the removal through, so it is
     swallowed here rather than caught by the caller: the exit code above is
     what actually protects the vault.
     """
     try:
-        Logger(config or LogsConfig()).log(
+        config = config or LogsConfig()
+        details = agent_ids.resolve_details(payload, config.lineage_root_path)
+        Logger(config).log(
             message=_LOG_MESSAGE.format(len(items), len(notes)),
             sessionId=session_id,
             agentId=agent_ids.resolve_agent_id(payload),
+            model=details.model or UNKNOWN_MODEL,
+            effort=details.effort or UNKNOWN_EFFORT,
             title=ClaudeEvent.GUARDRAIL_VIOLATION.value,
             subtitle=_BLOCKED_SUBTITLE if blocked else _UNBLOCKED_SUBTITLE,
         )

@@ -13,6 +13,7 @@ about exactly that.
 """
 
 import os
+import sqlite3
 import subprocess
 import sys
 
@@ -32,6 +33,37 @@ def create_test_db(name):
         if os.path.exists(db_path + suffix):
             os.remove(db_path + suffix)
     return db_path
+
+
+def write_older_schema(db_path, message="An older message"):
+    """A database as an earlier version of this module left it, with one row.
+
+    Spelled out here rather than built by calling the module, because the point
+    is the schema this module no longer writes: no model column and no effort
+    column. A live app.db is exactly this, so the upgrade path has to be a real
+    one and not one the tests arrange for themselves.
+    """
+    connection = sqlite3.connect(db_path)
+    try:
+        with connection:
+            connection.execute("""
+                CREATE TABLE logs (
+                    id              INTEGER PRIMARY KEY AUTOINCREMENT,
+                    logged_at       TEXT NOT NULL,
+                    session_id      TEXT,
+                    agent_id        TEXT,
+                    parent_agent_id TEXT,
+                    tag             TEXT NOT NULL,
+                    message         TEXT NOT NULL,
+                    title           TEXT,
+                    subtitle        TEXT
+                )
+            """)
+            connection.execute(
+                "INSERT INTO logs (logged_at, tag, message) VALUES (?, ?, ?)",
+                (LOGGED_AT, "INFO", message))
+    finally:
+        connection.close()
 
 
 def append(db_path, message="Some message", **fields):
@@ -62,7 +94,8 @@ def G_every_field_is_given_W_an_entry_is_appended_T_all_of_them_are_read_back():
 
     # when
     append(db_path, "Some message", session_id="session-7",
-           agent_id="agent-42", parent_agent_id="agent-1", tag="ERROR",
+           agent_id="agent-42", parent_agent_id="agent-1",
+           model="claude-sonnet-5", effort="xhigh", tag="ERROR",
            title="Session Start", subtitle="A subtitle")
 
     # then
@@ -71,6 +104,8 @@ def G_every_field_is_given_W_an_entry_is_appended_T_all_of_them_are_read_back():
     assert row.session_id == "session-7"
     assert row.agent_id == "agent-42"
     assert row.parent_agent_id == "agent-1"
+    assert row.model == "claude-sonnet-5"
+    assert row.effort == "xhigh"
     assert row.tag == "ERROR"
     assert row.message == "Some message"
     assert row.title == "Session Start"
@@ -89,8 +124,29 @@ def G_the_optional_fields_are_absent_W_an_entry_is_appended_T_they_are_stored_as
     assert row.session_id is None
     assert row.agent_id is None
     assert row.parent_agent_id is None
+    assert row.model is None
+    assert row.effort is None
     assert row.title is None
     assert row.subtitle is None
+
+
+def G_a_table_from_before_the_columns_existed_W_an_entry_is_appended_T_the_columns_are_added_and_it_is_stored():
+    # given a database with the schema this module shipped before model and
+    # effort, holding a row written under it
+    db_path = create_test_db("older_schema")
+    write_older_schema(db_path)
+
+    # when
+    written = append(db_path, "A newer message", model="claude-sonnet-5",
+                     effort="xhigh")
+
+    # then
+    assert written is True
+    older, newer = log_store.read_since(db_path, 0)
+    assert (newer.model, newer.effort) == ("claude-sonnet-5", "xhigh")
+    assert newer.message == "A newer message"
+    assert older.message == "An older message"
+    assert (older.model, older.effort) == (None, None)
 
 
 def G_a_parent_that_could_not_be_resolved_W_an_entry_is_appended_T_the_marker_is_stored_rather_than_a_null():

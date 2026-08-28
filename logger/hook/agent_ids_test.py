@@ -8,8 +8,11 @@ calls the hook makes: observe() to record what an event revealed, then
 resolve_parent_agent_id() to read it back. Records go to a real lineage root
 under pytest's tmp_path.
 
-The last section covers the other thing the same records answer: the model and
-effort a subagent was started with, which no payload of its own carries.
+The last two sections cover the other thing a log line needs: the model and
+effort the agent it came from was running as. For a subagent those are what the
+same records answer, since no payload of its own carries them. For the main
+thread there are no records — nothing spawned it — so the effort comes off its
+own payload and the model off its transcript.
 
 The suite these replace stayed green while the feature resolved nothing, so
 these assert a real agent id as a parent wherever a scenario has one, and the
@@ -31,6 +34,10 @@ UNKNOWN = "UNKNOWN_PARENT_AGENT_ID"
 GENERAL_PURPOSE = "general-purpose"
 EFFORT = "xhigh"
 RESOLVED_MODEL = "claude-sonnet-5"
+
+# A model that takes no effort parameter, so that "there is none" and "nothing
+# observed it" have a scenario each rather than one standing in for both.
+HAIKU = "claude-haiku-4-5-20251001"
 
 # A spawner, its child, and the others spawned alongside them.
 AGENT_A = "a1111111111111111"
@@ -123,6 +130,37 @@ def skill_payload(agent_id):
         "tool_input": {"command": "notes"},
         "agent_id": agent_id,
     }
+
+
+def assistant_turn(model, sidechain=False, effort=None):
+    """One assistant record as Claude Code writes it into a transcript."""
+    record = {"type": "assistant", "isSidechain": sidechain,
+              "message": {"role": "assistant", "model": model}}
+    if effort is not None:
+        record["effort"] = effort
+    return record
+
+
+def main_thread_payload(tmp_path, effort=None, turns=()):
+    """A PreToolUse from the main thread, over a transcript holding turns.
+
+    No agent_id, which is what identifies the main thread, and a real file at
+    transcript_path, because that is the only place its model is written down.
+    """
+    transcript_path = tmp_path / "session.jsonl"
+    transcript_path.write_text(
+        "".join(json.dumps(turn) + "\n" for turn in turns))
+    payload = {
+        "hook_event_name": "PreToolUse",
+        "session_id": SESSION_ID,
+        "tool_name": "Skill",
+        "tool_use_id": "toolu_01skillskillskillskill",
+        "tool_input": {"skill": "notes"},
+        "transcript_path": str(transcript_path),
+    }
+    if effort is not None:
+        payload["effort"] = {"level": effort}
+    return payload
 
 
 def observe_all(payloads, root):
@@ -414,7 +452,7 @@ def G_a_spawn_named_a_model_W_the_child_starts_T_the_model_is_known_and_the_effo
                  start_payload(AGENT_A)], root)
 
     # when
-    details = agent_ids.resolve_spawn_details(start_payload(AGENT_A), root)
+    details = agent_ids.resolve_details(start_payload(AGENT_A), root)
 
     # then
     assert (details.model, details.effort) == ("sonnet", None)
@@ -428,7 +466,7 @@ def G_the_spawning_turn_had_an_effort_W_the_child_starts_T_the_child_does_not_bo
                  start_payload(AGENT_A)], root)
 
     # when
-    details = agent_ids.resolve_spawn_details(start_payload(AGENT_A), root)
+    details = agent_ids.resolve_details(start_payload(AGENT_A), root)
 
     # then
     assert details.effort != EFFORT
@@ -445,7 +483,7 @@ def G_a_subagent_has_stopped_W_its_details_are_resolved_T_its_own_effort_is_know
     observe_all(payloads, root)
 
     # when
-    details = agent_ids.resolve_spawn_details(stop_payload(AGENT_A), root)
+    details = agent_ids.resolve_details(stop_payload(AGENT_A), root)
 
     # then
     assert (details.model, details.effort) == ("sonnet", EFFORT)
@@ -460,7 +498,7 @@ def G_a_subagents_model_takes_no_effort_W_it_stops_T_that_is_recorded_rather_tha
                  stop_payload(AGENT_A)], root)
 
     # when
-    details = agent_ids.resolve_spawn_details(stop_payload(AGENT_A), root)
+    details = agent_ids.resolve_details(stop_payload(AGENT_A), root)
 
     # then
     assert (details.model, details.effort) == ("haiku", lineage_store.NO_EFFORT)
@@ -476,7 +514,7 @@ def G_the_tool_result_has_landed_W_the_details_are_resolved_T_the_model_is_the_r
                                      resolved_model=RESOLVED_MODEL)], root)
 
     # when
-    details = agent_ids.resolve_spawn_details(stop_payload(AGENT_A), root)
+    details = agent_ids.resolve_details(stop_payload(AGENT_A), root)
 
     # then
     assert details.model == RESOLVED_MODEL
@@ -489,7 +527,7 @@ def G_the_call_named_no_model_W_the_child_starts_T_neither_field_is_known(tmp_pa
                  start_payload(AGENT_A)], root)
 
     # when
-    details = agent_ids.resolve_spawn_details(start_payload(AGENT_A), root)
+    details = agent_ids.resolve_details(start_payload(AGENT_A), root)
 
     # then
     assert (details.model, details.effort) == (None, None)
@@ -500,21 +538,10 @@ def G_an_agent_nothing_saw_start_W_its_details_are_resolved_T_neither_is_known(t
     root = lineage_root(tmp_path)
 
     # when
-    details = agent_ids.resolve_spawn_details(start_payload(AGENT_A), root)
+    details = agent_ids.resolve_details(start_payload(AGENT_A), root)
 
     # then
     assert (details.model, details.effort) == (None, None)
-
-
-def G_the_hook_fired_in_the_main_thread_W_the_details_are_resolved_T_there_are_none(tmp_path):
-    # given
-    payload = {"hook_event_name": "SessionStart", "session_id": SESSION_ID}
-
-    # when
-    details = agent_ids.resolve_spawn_details(payload, lineage_root(tmp_path))
-
-    # then
-    assert details is None
 
 
 def G_the_lineage_root_cannot_be_read_W_the_details_are_resolved_T_neither_is_known(tmp_path):
@@ -523,7 +550,85 @@ def G_the_lineage_root_cannot_be_read_W_the_details_are_resolved_T_neither_is_kn
     root.write_text("")
 
     # when
-    details = agent_ids.resolve_spawn_details(start_payload(AGENT_A), str(root))
+    details = agent_ids.resolve_details(start_payload(AGENT_A), str(root))
+
+    # then
+    assert (details.model, details.effort) == (None, None)
+
+
+# --- What the main thread runs at -----------------------------------------
+
+def G_the_main_thread_has_written_a_turn_W_its_details_are_resolved_T_the_model_is_off_its_transcript(tmp_path):
+    # given
+    payload = main_thread_payload(
+        tmp_path, effort=EFFORT, turns=[assistant_turn(RESOLVED_MODEL)])
+
+    # when
+    details = agent_ids.resolve_details(payload, lineage_root(tmp_path))
+
+    # then
+    assert (details.model, details.effort) == (RESOLVED_MODEL, EFFORT)
+
+
+def G_a_subagent_wrote_the_last_turn_W_the_main_threads_details_are_resolved_T_the_sidechain_is_skipped(tmp_path):
+    # given a subagent on another model, whose turn lands after the parent's
+    payload = main_thread_payload(
+        tmp_path, effort=EFFORT,
+        turns=[assistant_turn(RESOLVED_MODEL),
+               assistant_turn(HAIKU, sidechain=True)])
+
+    # when
+    details = agent_ids.resolve_details(payload, lineage_root(tmp_path))
+
+    # then
+    assert details.model == RESOLVED_MODEL
+
+
+def G_the_main_threads_model_takes_no_effort_W_its_details_are_resolved_T_that_is_the_answer(tmp_path):
+    # given a PreToolUse, which carries an effort whenever there is one to carry
+    payload = main_thread_payload(tmp_path, turns=[assistant_turn(HAIKU)])
+
+    # when
+    details = agent_ids.resolve_details(payload, lineage_root(tmp_path))
+
+    # then
+    assert details.effort == lineage_store.NO_EFFORT
+
+
+def G_a_session_is_ending_W_its_details_are_resolved_T_the_last_turn_answers_both(tmp_path):
+    # given a SessionEnd, which carries no effort of its own
+    payload = main_thread_payload(
+        tmp_path, turns=[assistant_turn(RESOLVED_MODEL, effort=EFFORT)])
+    payload["hook_event_name"] = "SessionEnd"
+    payload.pop("tool_name")
+
+    # when
+    details = agent_ids.resolve_details(payload, lineage_root(tmp_path))
+
+    # then
+    assert (details.model, details.effort) == (RESOLVED_MODEL, EFFORT)
+
+
+def G_the_payload_and_the_last_turn_disagree_W_the_details_are_resolved_T_the_payload_wins(tmp_path):
+    # given a turn written at low, and a tool call happening now at xhigh
+    payload = main_thread_payload(
+        tmp_path, effort=EFFORT,
+        turns=[assistant_turn(RESOLVED_MODEL, effort="low")])
+
+    # when
+    details = agent_ids.resolve_details(payload, lineage_root(tmp_path))
+
+    # then
+    assert details.effort == EFFORT
+
+
+def G_a_session_is_only_starting_W_its_details_are_resolved_T_neither_is_known(tmp_path):
+    # given a SessionStart, which carries no effort and precedes every turn
+    payload = {"hook_event_name": "SessionStart", "session_id": SESSION_ID,
+               "transcript_path": str(tmp_path / "never-written.jsonl")}
+
+    # when
+    details = agent_ids.resolve_details(payload, lineage_root(tmp_path))
 
     # then
     assert (details.model, details.effort) == (None, None)
