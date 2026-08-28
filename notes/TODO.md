@@ -26,14 +26,14 @@ note to find the detail.
 - [x] The guardrail against todo items being removed by claude should not live in vault.py -> it should be a Start+End hook enforcing it by comparing file states; The guardrail's behaviour must change so that Claude is allowed to check items, move them to the test section or add items. It must never remove them. — [[Guardrail]]
 
 ## Features
-- [ ] Document all possible reasons for UNKNOWN_PARENT_AGENT_ID, UNKNOWN_MODEL, and UNKNOWN_EFFORT; make a note to document all future reasons for unknown values
+- [ ] Document all possible reasons for UNKNOWN_PARENT_AGENT_ID, UNKNOWN_MODEL, and UNKNOWN_EFFORT; make a note to document all future reasons for unknown values; Check if it's already documented first
 - [ ] all unknown values must be logged with red: UNKNOWN_PARENT_AGENT_ID, UNKNOWN_MODEL, and UNKNOWN_EFFORT and any future logs as well
 - [ ] Register the `SessionEnd` hook — nothing logs a session ending today, title should be black — [[Hook]]
 - [ ] Can I log when an agent finished a turn?
 - [ ] Make the Skill invocation log title yellow
 - [ ] Deferred v1 trigger points — [[Hook]]
 - [ ] keep track of how many tokens Claude uses per feature build relative to complexity of feature
-- [ ] Save to db table instead of file. Script listening to updates + formats output?  
+- [ ] Save to sql db table instead of file. Create a script that checks for a new row every second and prints the new row to the terminal.  Each field (title, agentId, parentAgentId, timestamp, etc) would be stored as a field in a table and the current formatting would be stripped. The polling script should poll every second to see if there's a new log. The output of the script must have the same formatting as the current output
 - [ ] try to keep the context under 120k -> nothing active to do for now on this except log things 
 - [ ] rename project to `claude_playground`
 - [ ] add to github
