@@ -39,6 +39,7 @@ README's agents table for the exact values and why they differ.
 - [ ] enforce soft fails until test is over -> then report all failures; make it an architectural decision
 
 # TODO
+- [ ] add an optional -env parameter to the log_tail.py script -> default=dev(has the current value of the logs db path) and test(points to the test db) 
 - [ ] think what a skill might look like for tests to test a log is created when skill is invoked -> very lightweight + 100% assurance it triggers + absolute minimal context usage 
 - [ ] create test for skill invocation log for main agent; add it to the existing file testing the main agent as a new test
 - [ ] create tests for children agents main fields
