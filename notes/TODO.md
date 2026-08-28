@@ -11,7 +11,7 @@ note to find the detail.
 ## Bugs
 - [ ] Logger hooks fail when `CLAUDE_PROJECT_DIR` is not the repo root — [[Hook]]
 - [ ] Double check: main session ending logs as "Subagent work done"
-- [ ] Why is "subagent work done" being logged 3 times?
+- [x] Why is "subagent work done" being logged 3 times?
 - [ ] Guardrail blames Claude for Kim's own edits: the snapshot is written once per session, so anything Kim removes or rewords after it (a `/clear` does not refresh it) reads as a removal at the next Stop — [[Guardrail]]
 
 # To test
