@@ -88,6 +88,14 @@ project rather than the code. If an item looks stale or already done, say so and
 leave it. Ticking an item off (`- [x]`), moving one to another section and adding
 new items are all yours to do.
 
+**Exception — finishing a TODO item.** The moment you finish working on a TODO
+item: move it (don't just tick it) from wherever it was into `## To test`. If it
+came from `## Bugs` and there is a note file documenting that bug, delete that
+note file as part of the same cleanup — the note existed to describe a bug that
+no longer needs describing once the fix is in. This is the one case where
+deleting a note file is yours to do, not Kim's; it is scoped to bug notes tied to
+an item you just finished, never to a note you merely judge stale.
+
 This is enforced outside `check`, by the guardrail hooks in `guardrail/`: the
 vault is snapshotted at `SessionStart` and compared at every `Stop`, and a
 removal exits 2, which lands back in your context and refuses to let the turn

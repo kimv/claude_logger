@@ -15,6 +15,7 @@ note to find the detail.
 - [ ] Guardrail blames Claude for Kim's own edits: the snapshot is written once per session, so anything Kim removes or rewords after it (a `/clear` does not refresh it) reads as a removal at the next Stop — [[Guardrail]]
 
 # To test
+- [ ] instructions for claude: move done items from todo to "to test" and delete the note if it was a bug item after finishing working on the task
 - [ ] Be more specific with unknown values in logs -> instead of UNKNOWN_PARENT_AGENT_ID use `The claim found no match`, `The claim was contradicted`, etc
 - [ ] Update the adhd skill loader hook to be able to take an array of skills to load
 - [ ] ADHD skill should load on every session start — [[Skills]]
@@ -33,7 +34,6 @@ note to find the detail.
 ## Automatic cleanup
 - [ ] enforce few items in todo; periodically check for stale items to keep the list moving and up to date - is this a regular_cleanup.py script?
 - [ ] Script to check for files that do not adhere to the vault's standards
-- [ ] instructions for claude: move done items from todo to "to test" and delete the note if it was a bug item after finishing working on the task
 - [ ] add a "date added" field in the TODO list for each item; it should only contain the day. if you find an item that doesn't have the day then look at the commit history and add it yourself
 
 ## Cleanup
