@@ -15,9 +15,9 @@ stdout into the model's context, so a logger that cannot print is one less way
 to spend tokens by accident.
 
 UNKNOWN_PARENT_AGENT_ID, PARENT_CLAIM_NOT_FOUND, PARENT_CLAIM_CONTRADICTED,
-UNKNOWN_MODEL and UNKNOWN_EFFORT are re-exported here because callers reach for
-them alongside Logger — they are defined in log_store.py, which owns what goes
-in the columns.
+UNKNOWN_MODEL, UNKNOWN_EFFORT and MAIN_AGENT_ID are re-exported here because
+callers reach for them alongside Logger — they are defined in log_store.py,
+which owns what goes in the columns.
 """
 
 import configparser
@@ -25,6 +25,7 @@ import os
 
 import log_store
 import time_utils
+from log_store import MAIN_AGENT_ID  # noqa: F401  (re-exported)
 from log_store import PARENT_CLAIM_CONTRADICTED  # noqa: F401  (re-exported)
 from log_store import PARENT_CLAIM_NOT_FOUND  # noqa: F401  (re-exported)
 from log_store import UNKNOWN_EFFORT  # noqa: F401  (re-exported)

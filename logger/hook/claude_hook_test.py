@@ -78,6 +78,10 @@ DARK_GREEN = "\033[38;5;28m"
 GRAY = "\033[38;5;244m"
 BLACK = "\033[38;5;16m"
 
+# One level of the indent a subagent's row takes, spelled out for the same
+# reason as the palette above.
+INDENT = "    "
+
 
 def create_test_config(tmp_path):
     """A config with a log database and a lineage root of this test's own."""
@@ -573,7 +577,7 @@ def G_a_subagent_starts_under_a_session_W_both_rows_are_printed_T_the_subagent_t
     assert log_format.format_entry(written[0])[2] == (
         GREEN + "Session Start" + RESET)
     assert log_format.format_entry(written[1])[2] == (
-        DARK_GREEN + "Subagent Start" + RESET)
+        INDENT + DARK_GREEN + "Subagent Start" + RESET)
 
 
 def G_the_main_thread_spawns_a_subagent_W_the_payload_is_handled_T_the_row_is_the_main_agent_with_no_parent(tmp_path):

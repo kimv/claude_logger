@@ -15,6 +15,11 @@ colour is applied, so an escape code never widens them.
 Main Agent Work Done shares Subagent Work Done's grey: both mark a turn
 finishing, one level apart, and depth already reads off the agent id column.
 
+Every line a row prints is also indented by that same depth: none for the main
+agent, one level for a direct subagent, two for a subagent of a subagent.
+Depth is read from parent_agent_id alone, the same column the colour above
+reads — see _depth.
+
 The colour a title takes is decided here rather than by whoever wrote the
 entry, because it is a property of how the log reads and not of the event. It
 is looked up by the title itself: the titles are the ClaudeEvent values, and an
@@ -29,13 +34,20 @@ from datetime import datetime
 
 import time_utils
 from claude_events import ClaudeEvent
-from log_store import (UNKNOWN_EFFORT, UNKNOWN_MODEL,
+from log_store import (MAIN_AGENT_ID, UNKNOWN_EFFORT, UNKNOWN_MODEL,
                        UNRESOLVED_PARENT_MARKERS)
 
 _SUBTITLE_PREFIX = "+++ "
 _SUBTITLE_SUFFIX = " +++"
 _FIELD_SEPARATOR = " | "
 _MESSAGE_SEPARATOR = " -> "
+
+# One level of nesting, applied per depth: a direct child of the main agent
+# once, a grandchild twice. Depth reads off parent_agent_id alone — a row never
+# needs its neighbours to know how deep it is: no parent is the main agent
+# itself, the main agent's own id as parent is a direct child, and anything
+# else is at least a grandchild.
+_INDENT_UNIT = "    "
 
 # What is printed in place of a NULL. A session id and an agent id are supposed
 # to be there, so their absence is an error and reads as one; a parent may
@@ -107,7 +119,34 @@ def format_entry(entry):
     if entry.subtitle is not None:
         lines.append(format_subtitle(entry.subtitle))
     lines.append(format_message(entry))
-    return lines
+    return _indent(lines, _depth(entry.parent_agent_id))
+
+
+def _depth(parent_agent_id):
+    """How many agents spawned this one, capped at two: root, child, grandchild.
+
+    Read off parent_agent_id alone, since that already says which case a row
+    is in without needing to see the rest of the table. An unresolved marker
+    counts as a direct child rather than a grandchild: per
+    notes/Unknown log values.md, its most common cause by far is a subagent
+    Claude Code started internally, which never emitted a PreToolUse spawn for
+    any hook to see — "the expected, permanent case" for an ordinary child, not
+    a sign of extra depth. Only an actual agent id as the parent — this row's
+    own spawner naming itself, confirmed by a claim or a tool result — means a
+    subagent spawned this one, which is what makes it a grandchild.
+    """
+    if parent_agent_id is None:
+        return 0
+    if (parent_agent_id == MAIN_AGENT_ID
+            or parent_agent_id in UNRESOLVED_PARENT_MARKERS):
+        return 1
+    return 2
+
+
+def _indent(lines, entry_depth):
+    """Every non-blank line prefixed by depth; a blank line stays blank."""
+    prefix = _INDENT_UNIT * entry_depth
+    return [prefix + line if line else line for line in lines]
 
 
 def format_message(entry):

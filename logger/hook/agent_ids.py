@@ -68,12 +68,8 @@ undocumented, and absent for most subagents, so nothing here opens it.
 
 import lineage_store
 import transcript
-from logger import (PARENT_CLAIM_CONTRADICTED, PARENT_CLAIM_NOT_FOUND,
-                    UNKNOWN_PARENT_AGENT_ID)
-
-# Three dashes each side, so the main thread is unmistakable in the agent id
-# column next to the hex ids of the subagents under it.
-MAIN_AGENT_ID = "---MAIN AGENT---"
+from logger import (MAIN_AGENT_ID, PARENT_CLAIM_CONTRADICTED,
+                    PARENT_CLAIM_NOT_FOUND, UNKNOWN_PARENT_AGENT_ID)
 
 # The tool Claude Code spawns a subagent through, and the agent type it means
 # when the call does not say.

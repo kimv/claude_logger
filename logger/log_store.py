@@ -76,6 +76,15 @@ UNKNOWN_EFFORT = "UNKNOWN_EFFORT"
 UNRESOLVED_PARENT_MARKERS = (UNKNOWN_PARENT_AGENT_ID, PARENT_CLAIM_NOT_FOUND,
                              PARENT_CLAIM_CONTRADICTED)
 
+# What agent_id holds for the main thread, and what parent_agent_id holds for
+# a subagent the main thread spawned directly. Defined here rather than in the
+# hook that resolves it, because it is a value stored in a column, like the
+# markers above, and log_format reads it too — to tell a direct child of the
+# main agent apart from a grandchild when indenting. Three dashes each side, so
+# the main thread is unmistakable in the agent id column next to the hex ids of
+# the subagents under it.
+MAIN_AGENT_ID = "---MAIN AGENT---"
+
 _COLUMNS = ("id, logged_at, session_id, agent_id, parent_agent_id, model, "
             "effort, tag, message, title, subtitle")
 

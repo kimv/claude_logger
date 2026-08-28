@@ -17,7 +17,7 @@ strings below embed the escape codes.
 """
 
 import log_format
-from log_store import (Entry, PARENT_CLAIM_CONTRADICTED,
+from log_store import (Entry, MAIN_AGENT_ID, PARENT_CLAIM_CONTRADICTED,
                        PARENT_CLAIM_NOT_FOUND, UNKNOWN_EFFORT, UNKNOWN_MODEL,
                        UNKNOWN_PARENT_AGENT_ID)
 
@@ -41,6 +41,7 @@ GREEN = "\033[38;5;10m"
 DARK_GREEN = "\033[38;5;28m"
 BLACK = "\033[38;5;16m"
 YELLOW = "\033[38;5;11m"
+INDENT = "    "
 SEPARATOR = DARK_BROWN + " | " + RESET
 ARROW = DARK_BROWN + " -> " + RESET
 MISSING_SESSION_ID = RED + "ERROR_MISSING_SESSION_ID" + RESET
@@ -300,9 +301,10 @@ def G_every_id_is_present_W_the_row_is_formatted_T_the_ids_the_time_and_the_tag_
 
 
 def G_a_row_has_a_title_with_no_colour_W_it_is_formatted_T_the_title_is_wrapped_in_dashes_of_equal_length():
-    # given
+    # given a root row, so indentation stays out of a test that is about the
+    # dashes rather than depth
     title = "My Title Yes"
-    row = entry(title=title)
+    row = entry(title=title, parent_agent_id=None)
 
     # when
     lines = log_format.format_entry(row)
@@ -312,12 +314,15 @@ def G_a_row_has_a_title_with_no_colour_W_it_is_formatted_T_the_title_is_wrapped_
     assert lines[1] == "-" * len(title)
     assert lines[2] == title
     assert lines[3] == "-" * len(title)
-    assert lines[4].endswith(message_suffix("Some message"))
+    assert lines[4].endswith(
+        message_suffix("Some message",
+                       parent_agent_id=MISSING_PARENT_AGENT_ID))
 
 
 def G_a_title_this_project_gives_no_colour_W_it_is_formatted_T_the_block_stays_uncoloured():
-    # given
-    row = entry(title="Subagent Spawned")
+    # given a root row, so indentation stays out of a test that is about
+    # colour rather than depth
+    row = entry(title="Subagent Spawned", parent_agent_id=None)
 
     # when
     lines = log_format.format_entry(row)
@@ -328,9 +333,10 @@ def G_a_title_this_project_gives_no_colour_W_it_is_formatted_T_the_block_stays_u
 
 
 def G_a_title_has_a_colour_W_it_is_formatted_T_the_title_and_both_rules_of_dashes_are_painted():
-    # given
+    # given a root row, so indentation stays out of a test that is about
+    # colour rather than depth
     title = "Session Start"
-    row = entry(title=title)
+    row = entry(title=title, parent_agent_id=None)
 
     # when
     lines = log_format.format_entry(row)
@@ -343,9 +349,10 @@ def G_a_title_has_a_colour_W_it_is_formatted_T_the_title_and_both_rules_of_dashe
 
 
 def G_a_title_has_a_colour_W_it_is_formatted_T_the_escape_codes_do_not_widen_the_dashes():
-    # given
+    # given a root row, so indentation stays out of a test that is about the
+    # dashes rather than depth
     title = "Session Start"
-    row = entry(title=title)
+    row = entry(title=title, parent_agent_id=None)
 
     # when
     lines = log_format.format_entry(row)
@@ -355,9 +362,9 @@ def G_a_title_has_a_colour_W_it_is_formatted_T_the_escape_codes_do_not_widen_the
 
 
 def G_a_session_opening_and_a_subagent_opening_W_both_are_formatted_T_the_subagent_takes_the_darker_green():
-    # given
-    session = entry(title="Session Start")
-    subagent = entry(title="Subagent Start")
+    # given a session start at the root and a subagent start one level under it
+    session = entry(title="Session Start", parent_agent_id=None)
+    subagent = entry(title="Subagent Start", parent_agent_id=MAIN_AGENT_ID)
 
     # when
     session_lines = log_format.format_entry(session)
@@ -365,13 +372,14 @@ def G_a_session_opening_and_a_subagent_opening_W_both_are_formatted_T_the_subage
 
     # then
     assert session_lines[2] == GREEN + "Session Start" + RESET
-    assert subagent_lines[2] == DARK_GREEN + "Subagent Start" + RESET
+    assert subagent_lines[2] == INDENT + DARK_GREEN + "Subagent Start" + RESET
 
 
 def G_work_finishing_and_a_guardrail_violation_W_both_are_formatted_T_one_is_grey_and_the_other_red():
-    # given
-    done = entry(title="Subagent Work Done")
-    violation = entry(title="Guardrail Violation")
+    # given root rows, so indentation stays out of a test that is about
+    # colour rather than depth
+    done = entry(title="Subagent Work Done", parent_agent_id=None)
+    violation = entry(title="Guardrail Violation", parent_agent_id=None)
 
     # when
     done_lines = log_format.format_entry(done)
@@ -383,9 +391,10 @@ def G_work_finishing_and_a_guardrail_violation_W_both_are_formatted_T_one_is_gre
 
 
 def G_a_subagent_and_the_main_agent_finishing_a_turn_W_both_are_formatted_T_both_are_grey():
-    # given
-    subagent = entry(title="Subagent Work Done")
-    main_agent = entry(title="Main Agent Work Done")
+    # given root rows, so indentation stays out of a test that is about
+    # colour rather than depth
+    subagent = entry(title="Subagent Work Done", parent_agent_id=None)
+    main_agent = entry(title="Main Agent Work Done", parent_agent_id=None)
 
     # when
     subagent_lines = log_format.format_entry(subagent)
@@ -397,8 +406,9 @@ def G_a_subagent_and_the_main_agent_finishing_a_turn_W_both_are_formatted_T_both
 
 
 def G_a_skill_invocation_W_it_is_formatted_T_the_title_is_yellow():
-    # given
-    row = entry(title="Skill Triggered")
+    # given a root row, so indentation stays out of a test that is about
+    # colour rather than depth
+    row = entry(title="Skill Triggered", parent_agent_id=None)
 
     # when
     lines = log_format.format_entry(row)
@@ -408,9 +418,10 @@ def G_a_skill_invocation_W_it_is_formatted_T_the_title_is_yellow():
 
 
 def G_a_session_opening_and_the_same_session_ending_W_both_are_formatted_T_one_is_green_and_the_other_black():
-    # given
-    start = entry(title="Session Start")
-    end = entry(title="Session End")
+    # given root rows, so indentation stays out of a test that is about
+    # colour rather than depth
+    start = entry(title="Session Start", parent_agent_id=None)
+    end = entry(title="Session End", parent_agent_id=None)
 
     # when
     start_lines = log_format.format_entry(start)
@@ -422,8 +433,9 @@ def G_a_session_opening_and_the_same_session_ending_W_both_are_formatted_T_one_i
 
 
 def G_a_session_ending_W_it_is_formatted_T_both_rules_of_dashes_are_black_too():
-    # given
-    row = entry(title="Session End")
+    # given a root row, so indentation stays out of a test that is about the
+    # dashes rather than depth
+    row = entry(title="Session End", parent_agent_id=None)
 
     # when
     lines = log_format.format_entry(row)
@@ -435,8 +447,9 @@ def G_a_session_ending_W_it_is_formatted_T_both_rules_of_dashes_are_black_too():
 
 
 def G_a_row_has_a_subtitle_and_no_title_W_it_is_formatted_T_the_subtitle_is_written_with_plus_markers():
-    # given
-    row = entry(subtitle="A subtitle")
+    # given a root row, so indentation stays out of a test that is about the
+    # subtitle marker rather than depth
+    row = entry(subtitle="A subtitle", parent_agent_id=None)
 
     # when
     lines = log_format.format_entry(row)
@@ -444,19 +457,24 @@ def G_a_row_has_a_subtitle_and_no_title_W_it_is_formatted_T_the_subtitle_is_writ
     # then
     assert len(lines) == 2
     assert lines[0] == "+++ A subtitle +++"
-    assert lines[1].endswith(message_suffix("Some message"))
+    assert lines[1].endswith(
+        message_suffix("Some message",
+                       parent_agent_id=MISSING_PARENT_AGENT_ID))
 
 
 def G_a_row_has_a_title_and_a_subtitle_W_it_is_formatted_T_both_blocks_precede_the_message_line():
-    # given
-    row = entry(title="Title", subtitle="Subtitle")
+    # given a root row, so indentation stays out of a test that is about
+    # block ordering rather than depth
+    row = entry(title="Title", subtitle="Subtitle", parent_agent_id=None)
 
     # when
     lines = log_format.format_entry(row)
 
     # then
     assert lines[:5] == ["", "-----", "Title", "-----", "+++ Subtitle +++"]
-    assert lines[5].endswith(message_suffix("Some message"))
+    assert lines[5].endswith(
+        message_suffix("Some message",
+                       parent_agent_id=MISSING_PARENT_AGENT_ID))
 
 
 def G_a_custom_tag_is_on_the_row_W_it_is_formatted_T_the_line_uses_that_tag():

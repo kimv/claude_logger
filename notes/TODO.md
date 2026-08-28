@@ -29,10 +29,10 @@ Error: This session is isolated in the worktree /home/kim/dev/claude_harness/.cl
 - [ ] Check the notes and determine if anything should be moved to skills instead or whether a skill should reference any notes directly
 - [ ] Check for inconsistencies or conflicting instructions within the notes, skills and between them
 - [ ] Tests should be more E2E -> manually run a claude command on sonnet/low -> do an action -> assert item was added to db
+- [ ] Formatter: Indent child agents in logs; Indent grandchild agents twice
 
 ## Features
 - [ ] Formatter: create note page
-- [ ] Formatter: Indent child agents in logs; Indent grandchild agents twice
 - [ ] Log permission requests for agents -> whenever a permission is requested, a hook must be used for that; only write tests for main agent, add a todo in tests to test subagents;
 - [ ] Log permission used (even if not requested, ex: when already approved)
 - [ ] Log file reads -> separate table, link to agent id

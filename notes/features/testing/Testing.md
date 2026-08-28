@@ -29,6 +29,15 @@ Haiku is the case worth knowing about — it is why the test holds two agents'
 effort columns apart rather than asserting one shared shape. See the
 README's agents table for the exact values and why they differ.
 
+**`log_format`'s indentation is exempt from both this suite and the unit-test
+ban.** [[Logger]]'s Formatter indents a row by how many agents spawned it,
+read off `parent_agent_id` — but that only ever shows up in the printed line,
+and this suite asserts on DB rows via `log_reader.py`, never on `log_tail.py`'s
+output, and today spawns no subagent at all. Reaching it would need new
+subagent-spawning E2E infra, which is what [[TODO]]'s open "create tests for
+children agents" items are for. Until then, indentation has no automated
+coverage — verified by hand instead.
+
 ## Decisions
 - [[E2E over unit tests]] — no new unit tests get written; this suite is the
   default going forward
