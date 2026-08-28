@@ -45,10 +45,12 @@ holds them apart.
 - [x] make the commands use `--disable-slash-commands`, `--strict-mcp-config`
 
 # TODO - next step
-- [ ] remove the pytest.mark.skipif check -> tests must fail loudly
 - [ ] should the tests have a readme file? should it be that big? should it not live under notes?
 - [ ] update the command line section of these notes because it already uses  the --disable-slash-commands and --strict-mcp-config
 - [ ] update the notes -> is anything mentioned in the notes that is already implemented or is implemented differently?
+
+# To test
+- [ ] remove the pytest.mark.skipif check -> tests must fail loudly
 
 # TODO - future iterations
 - [ ] enforce soft fails until test is over -> then report all failures

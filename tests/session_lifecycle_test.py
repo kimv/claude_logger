@@ -53,10 +53,6 @@ MAIN_AGENT_WORK_DONE = ClaudeEvent.MAIN_AGENT_WORK_DONE.value
 SESSION_END = ClaudeEvent.SESSION_END.value
 LIFECYCLE_TITLES = (SESSION_START, MAIN_AGENT_WORK_DONE, SESSION_END)
 
-pytestmark = pytest.mark.skipif(
-    not claude_runner.claude_is_available(),
-    reason="claude is not on PATH; there is no session to drive")
-
 
 @pytest.mark.parametrize("agent", agents.AGENTS, ids=agents.NAMES)
 def G_a_repo_with_logging_hooks_W_a_session_runs_as_an_agent_T_its_start_its_turn_and_its_end_are_logged(agent, tmp_path):

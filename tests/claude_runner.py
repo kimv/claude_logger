@@ -27,7 +27,6 @@ somebody runs these tests on purpose.
 
 import json
 import os
-import shutil
 import subprocess
 
 import project_paths
@@ -43,11 +42,6 @@ RUN_TIMEOUT_SECONDS = 300
 # bypassPermissions: these prompts ask for no tool at all, so the narrower mode
 # is enough and a prompt cannot silently block the run.
 PERMISSION_MODE = "acceptEdits"
-
-
-def claude_is_available():
-    """Whether there is a claude on PATH to drive. Scenarios skip when there is not."""
-    return shutil.which("claude") is not None
 
 
 def build_command(prompt, model, effort):
