@@ -12,11 +12,17 @@ both take that same path. Spawning a subagent arrives the same way, through a
 tool named "Agent", and is logged from inside the spawner.
 
 The message on a line is the placeholder, except for a triggered skill, which
-carries the skill's own name read off the tool call, and for the two subagent
-lines, which carry the model and effort that subagent runs at. Neither is in
-the payload; both are read back out of the lineage map — see agent_ids.py. A
-starting subagent's effort is not knowable yet and reads as UNKNOWN_EFFORT; by
-the time it stops, its own stop payload has said what it ran at.
+carries the skill's own name read off the tool call, and for the three subagent
+lines, which carry the model and effort of the subagent they are about. A spawn
+reads them off the Agent call it is watching; a start and a stop read them back
+out of the lineage map, since neither is in those payloads — see agent_ids.py.
+Effort is not knowable until an agent has finished, so both a spawn and a start
+read UNKNOWN_EFFORT; by the time it stops, its own stop payload has said what
+it ran at.
+
+The title above the line is painted in the colour claude_events gives that
+event, so the shape of a session — opened, opened deeper, finished — is legible
+before the line itself is read.
 
 Three ids go on every line. session_id holds the same value at every depth: a
 subagent shares the session id of the Claude Code window that started it, so it
@@ -46,6 +52,7 @@ _LOGGER_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, _LOGGER_DIR)
 
 import agent_ids  # noqa: E402
+import claude_events  # noqa: E402
 from claude_events import ClaudeEvent  # noqa: E402
 from logger import Logger, LogsConfig  # noqa: E402
 
@@ -56,6 +63,9 @@ _TOOL_INPUT_FIELD = "tool_input"
 _PRE_TOOL_USE_EVENT = "PreToolUse"
 _SKILL_TOOL_NAME = "Skill"
 _SKILL_NAME_KEY = "skill"
+_MODEL_KEY = "model"
+_SUBAGENT_TYPE_KEY = "subagent_type"
+
 _TODO_MESSAGE = "TODO message goes here"
 _FAILURE_PREFIX = "claude-hook logger failed: "
 
@@ -72,7 +82,14 @@ _UNKNOWN_MODEL = "UNKNOWN_MODEL"
 _UNKNOWN_EFFORT = "UNKNOWN_EFFORT"
 _SUBAGENT_MESSAGE = "model={} effort={}"
 
-# The two events whose line says what the subagent it is about runs at.
+# The one agent type whose model the spawning call cannot name: a fork runs on
+# the parent's model, and a model argument on that call is ignored.
+_FORK_AGENT_TYPE = "fork"
+
+# The two events whose line says what the subagent the hook fired inside runs
+# at, read back out of the lineage map. SUBAGENT_SPAWNED is not one of them: it
+# fires inside the spawner, so the lineage would answer with the spawner's own
+# model and effort rather than with the child's.
 _SUBAGENT_EVENTS = (ClaudeEvent.SUBAGENT_START, ClaudeEvent.SUBAGENT_WORK_DONE)
 
 # Said above the line whose parent came from a spawn claim that had more than
@@ -125,17 +142,45 @@ def resolve_message(event, payload, lineage_root_path=None):
     ("plugin:skill") and a directory scoped one ("apps/web:deploy") arrive
     spelled the way they were called, and are logged that way.
 
-    A subagent starting or finishing says the model and effort it runs at.
-    Every other event still carries the placeholder.
+    A subagent starting or finishing says the model and effort it runs at, and
+    so does a spawn — about the child being spawned, not about the spawner the
+    hook fired inside. Every other event still carries the placeholder.
     """
     if event is ClaudeEvent.SKILL_TRIGGERED:
-        tool_input = payload.get(_TOOL_INPUT_FIELD)
-        if not isinstance(tool_input, dict):
-            tool_input = {}
-        return tool_input.get(_SKILL_NAME_KEY) or _UNNAMED_SKILL
+        return _tool_input(payload).get(_SKILL_NAME_KEY) or _UNNAMED_SKILL
+    if event is ClaudeEvent.SUBAGENT_SPAWNED:
+        return _spawned_message(payload)
     if event in _SUBAGENT_EVENTS:
         return _subagent_message(payload, lineage_root_path)
     return _TODO_MESSAGE
+
+
+def _tool_input(payload):
+    """The tool call's arguments, or an empty dict when it carries none."""
+    tool_input = payload.get(_TOOL_INPUT_FIELD)
+    return tool_input if isinstance(tool_input, dict) else {}
+
+
+def _spawned_message(payload):
+    """model=<model> effort=<level> for the child an Agent call is starting.
+
+    The only thing that has said anything about that child yet is the call
+    itself, so the model is the one it asked for — a call that named none is
+    answered by Claude Code with the parent's, which is not knowable here and
+    reads as UNKNOWN_MODEL. A fork ignores a named model and inherits the
+    parent's, so it is not read either.
+
+    Effort is never knowable at a spawn: only the child says what it ran at,
+    and it says so on the way out. The spawner's own effort sits on this very
+    payload and is deliberately not used — see agent_ids.py.
+    """
+    tool_input = _tool_input(payload)
+    model = None if _is_fork(tool_input) else tool_input.get(_MODEL_KEY)
+    return _SUBAGENT_MESSAGE.format(model or _UNKNOWN_MODEL, _UNKNOWN_EFFORT)
+
+
+def _is_fork(tool_input):
+    return tool_input.get(_SUBAGENT_TYPE_KEY) == _FORK_AGENT_TYPE
 
 
 def _subagent_message(payload, lineage_root_path):
@@ -156,6 +201,10 @@ def _subagent_message(payload, lineage_root_path):
 def log_event(event, payload, config, ambiguous_parent=False):
     """One entry: the event name as a title, over the event's own message.
 
+    The title is painted in the colour claude_events gives that event, so a
+    session opening, a subagent opening under it and work finishing are told
+    apart before a word of the line is read.
+
     echo=False because this process's stdout is the model's context, not a
     terminal someone is watching.
     """
@@ -166,6 +215,7 @@ def log_event(event, payload, config, ambiguous_parent=False):
         parentAgentId=agent_ids.resolve_parent_agent_id(
             payload, config.lineage_root_path),
         title=event.value,
+        titleColor=claude_events.title_color(event),
         subtitle=_AMBIGUOUS_CLAIM_SUBTITLE if ambiguous_parent else None,
     )
 

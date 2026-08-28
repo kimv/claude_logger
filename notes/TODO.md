@@ -24,6 +24,7 @@ note to find the detail.
 - [ ] Subagent Spawned log event event must contain model and effort of the newly created agent
 - [ ] Subagent Start log event must contain model and effort
 - [ ] SessionStart title should be green; SubagentStart title should be a darker green; SessionEnd title should be Black; SubagentWorkDone should be grey 
+- [ ] Register the `SessionEnd` hook — nothing logs a session ending today, so the black title above has nowhere to land — [[Hook]]
 - [ ] Deferred v1 trigger points — [[Hook]]
 - [ ] keep track of how many tokens Claude uses per feature build relative to complexity of feature
 - [ ] Save to db table instead of file. Script listening to updates?  

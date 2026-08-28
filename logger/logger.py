@@ -1,7 +1,9 @@
 """File logger with daily rotation and optional title / subtitle blocks.
 
-Message lines carry ANSI colour, and the escape codes are written to the log
-file as well as to stdout, so `cat` and `tail -f` on a log file show the
+Message lines carry ANSI colour, and a title block carries whatever colour the
+caller asked for — the logger publishes a small palette to name one by, and
+picks none itself. The escape codes are written to the log file as well as to
+stdout, so `cat` and `tail -f` on a log file show the
 colours too. Tools that do not decode escapes (grep, less without -R) see the
 raw sequences.
 
@@ -46,6 +48,16 @@ _ANSI_RESET = "\033[0m"
 _ANSI_RED = "\033[38;5;9m"
 _ANSI_GRAY = "\033[38;5;244m"
 _ANSI_DARK_BROWN = "\033[38;5;94m"
+
+# The palette a caller may paint a title with. Public, because which colour a
+# title takes is the caller's decision — the logger knows nothing about the
+# events it is titling — and naming a colour beats passing an escape code in.
+# 10 is the theme's bright green, 28 a green dark enough to read as a step down
+# from it, 16 a true black, and grey is the same 244 the null parent uses.
+GREEN = "\033[38;5;10m"
+DARK_GREEN = "\033[38;5;28m"
+BLACK = "\033[38;5;16m"
+GRAY = _ANSI_GRAY
 
 
 def paint(text, color):
@@ -150,22 +162,31 @@ class Logger:
             time, separator, session, separator, agent, separator, parent,
             tag, arrow, message)
 
-    def create_title_lines(self, title):
-        """Blank line, dashes, the title, dashes. Dashes match the title."""
+    def create_title_lines(self, title, color=None):
+        """Blank line, dashes, the title, dashes. Dashes match the title.
+
+        A colour paints the title and both rules of dashes, so the whole block
+        reads as one. The dashes are measured before painting, so an escape
+        code never widens them. color=None leaves the block in the terminal's
+        own colour, which is what a caller with no palette of its own gets.
+        """
         dashes = "-" * len(title)
-        return ["", dashes, title, dashes]
+        if color is None:
+            return ["", dashes, title, dashes]
+        return ["", paint(dashes, color), paint(title, color),
+                paint(dashes, color)]
 
     def create_subtitle_line(self, subtitle):
         return "{}{}{}".format(_SUBTITLE_PREFIX, subtitle, _SUBTITLE_SUFFIX)
 
     def log(self, message, sessionId=None, agentId=None, parentAgentId=None,
-            tag=None, title=None, subtitle=None):
+            tag=None, title=None, subtitle=None, titleColor=None):
         if tag is None:
             tag = self.default_tag
 
         lines = []
         if title is not None:
-            lines.extend(self.create_title_lines(title))
+            lines.extend(self.create_title_lines(title, titleColor))
         if subtitle is not None:
             lines.append(self.create_subtitle_line(subtitle))
         lines.append(self.create_log_message(message, tag, sessionId, agentId,

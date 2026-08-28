@@ -19,11 +19,24 @@ carries the name of the skill that was run — the `skill` parameter of the
 `plugin:skill` prefix. A call naming no skill logs `UNKNOWN_SKILL_NAME` rather
 than something that reads like an ordinary message.
 
-`Subagent Start` and `Subagent Work Done` carry `model=<model> effort=<level>`.
-Neither is in their payloads, so both are read back out of the lineage map — see
+`Subagent Spawned`, `Subagent Start` and `Subagent Work Done` carry
+`model=<model> effort=<level>`, always about the subagent the line is *about*.
+The spawn reads the model off the `Agent` call it is watching — a call naming
+none, or a `fork`, which inherits the parent's, logs `UNKNOWN_MODEL`. The other
+two read it back out of the lineage map, since it is not in their payloads — see
 [[Model and effort come from the spawn]]. A subagent's effort is only knowable
-once it has stopped, so the start line reads `UNKNOWN_EFFORT` and the work done
-line reads what it ran at. A model that takes no effort logs `effort=none`.
+once it has stopped, so both the spawn and the start line read `UNKNOWN_EFFORT`
+and the work done line reads what it ran at. A model that takes no effort logs
+`effort=none`.
+
+Title banners are coloured by event: `Session Start` green, `Subagent Start` a
+darker green under it, `Subagent Work Done` grey, so a log scrolls as openings
+first and depth reads off the shade. `Skill Triggered` and `Subagent Spawned`
+stay uncoloured — they punctuate a session rather than bound it. The palette is
+published by `logger.py`; which event takes which colour is
+`claude_events.TITLE_COLORS`. A session *ending* is meant to be black, but no
+`SessionEnd` event is registered yet, so nothing carries that colour — see
+[[TODO]].
 
 The hook writes to the log file and prints nothing. Claude Code reads a hook's
 stdout back into the model's context, so a printed log line costs tokens at

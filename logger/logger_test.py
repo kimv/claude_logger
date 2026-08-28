@@ -37,6 +37,7 @@ RESET = "\033[0m"
 RED = "\033[38;5;9m"
 GRAY = "\033[38;5;244m"
 DARK_BROWN = "\033[38;5;94m"
+GREEN = "\033[38;5;10m"
 SEPARATOR = DARK_BROWN + " | " + RESET
 ARROW = DARK_BROWN + " -> " + RESET
 MISSING_SESSION_ID = RED + "ERROR_MISSING_SESSION_ID" + RESET
@@ -282,6 +283,41 @@ def G_log_has_a_title_W_log_is_called_T_the_title_is_wrapped_in_dashes_of_equal_
     assert lines[2] == title
     assert lines[3] == "-" * len(title)
     assert lines[4].endswith(message_suffix("Some message"))
+
+
+def G_a_title_has_a_colour_W_log_is_called_T_the_title_and_both_rules_of_dashes_are_painted():
+    # given
+    logger, path = create_test_logger()
+    title = "Session Start"
+    offset = count_lines(path)
+
+    # when
+    logger.log(message="Some message", sessionId=SESSION_ID, agentId=AGENT_ID,
+               parentAgentId=PARENT_AGENT_ID, title=title,
+               titleColor=GREEN)
+
+    # then
+    lines = read_lines_written_after(path, offset)
+    dashes = "-" * len(title)
+    assert lines[1] == GREEN + dashes + RESET
+    assert lines[2] == GREEN + title + RESET
+    assert lines[3] == GREEN + dashes + RESET
+
+
+def G_a_title_has_a_colour_W_log_is_called_T_the_escape_codes_do_not_widen_the_dashes():
+    # given
+    logger, path = create_test_logger()
+    title = "Session Start"
+    offset = count_lines(path)
+
+    # when
+    logger.log(message="Some message", sessionId=SESSION_ID, agentId=AGENT_ID,
+               parentAgentId=PARENT_AGENT_ID, title=title,
+               titleColor=GREEN)
+
+    # then
+    lines = read_lines_written_after(path, offset)
+    assert lines[1].replace(GREEN, "").replace(RESET, "") == "-" * len(title)
 
 
 def G_log_has_a_subtitle_and_no_title_W_log_is_called_T_the_subtitle_is_written_with_plus_markers():

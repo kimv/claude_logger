@@ -40,7 +40,7 @@ that one.
 | `logger/logs.config` | Log file name, log and lineage roots, default tag. |
 | `logger/logs_manual_tester.py` | Logs a line every 2 seconds; run it to see output by hand. |
 | `logger/hook/claude_hook.py` | The single entry point every registered hook runs. |
-| `logger/hook/claude_events.py` | `ClaudeEvent` — the events that get logged, and their log titles. |
+| `logger/hook/claude_events.py` | `ClaudeEvent` — the events that get logged, their log titles and the colour each title takes. |
 | `logger/hook/agent_ids.py` | The agent and parent agent ids, and which event reveals which lineage edge. |
 | `logger/hook/lineage_store.py` | The append-only lineage records, one file per session. |
 | `logger/hook/live_lineage_check.py` | Drives real headless sessions to check the parents they log. Costs tokens; run by hand. |
@@ -80,7 +80,7 @@ was swallowed, not that nothing fired.
 ## Test it
 
 ```bash
-cd logger && python3 -m pytest        # 71 tests, both packages
+cd logger && python3 -m pytest        # 104 tests, both packages
 ```
 
 The wiring itself only a real session can prove, so there is a second, manual

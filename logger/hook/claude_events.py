@@ -1,7 +1,10 @@
-"""The Claude Code events this hook logs, named as the log file spells them.
+"""The Claude Code events this hook logs, named and coloured as the log spells
+them.
 
 Each value is the human readable name handed to the title parameter of
 Logger.log, which renders it as a dashed banner above the message line.
+TITLE_COLORS says what colour that banner takes, so the two facts about how an
+event appears in the log sit together, next to each other.
 
 Five of the six are registered: SESSION_START, SKILL_TRIGGERED,
 SUBAGENT_SPAWNED, SUBAGENT_START and SUBAGENT_WORK_DONE. PERMISSION_REQUEST is
@@ -17,6 +20,8 @@ SUBAGENT_START line once it exists.
 
 from enum import Enum
 
+import logger
+
 
 class ClaudeEvent(Enum):
     SESSION_START = "Session Start"
@@ -25,3 +30,21 @@ class ClaudeEvent(Enum):
     SUBAGENT_START = "Subagent Start"
     SUBAGENT_WORK_DONE = "Subagent Work Done"
     PERMISSION_REQUEST = "Permission Request"
+
+
+# The colour each title banner is painted in. A session opening is green and a
+# subagent opening under it a darker green, so depth reads off the colour; work
+# finishing is grey, so a scroll of a log shows the openings first. An event
+# missing from this map is titled in the terminal's own colour, which is what
+# the two that stand in for tool calls get: they punctuate a session rather
+# than bound it.
+TITLE_COLORS = {
+    ClaudeEvent.SESSION_START: logger.GREEN,
+    ClaudeEvent.SUBAGENT_START: logger.DARK_GREEN,
+    ClaudeEvent.SUBAGENT_WORK_DONE: logger.GRAY,
+}
+
+
+def title_color(event):
+    """The colour this event's title banner takes, or None for no colour."""
+    return TITLE_COLORS.get(event)

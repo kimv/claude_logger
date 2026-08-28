@@ -66,6 +66,8 @@ RESET = "\033[0m"
 RED = "\033[38;5;9m"
 GRAY = "\033[38;5;244m"
 DARK_BROWN = "\033[38;5;94m"
+GREEN = "\033[38;5;10m"
+DARK_GREEN = "\033[38;5;28m"
 SEPARATOR = DARK_BROWN + " | " + RESET
 ARROW = DARK_BROWN + " -> " + RESET
 NO_PARENT = GRAY + "null" + RESET
@@ -107,6 +109,12 @@ def entry(lines, index):
     return lines[start + TITLE_OFFSET], lines[start + MESSAGE_OFFSET]
 
 
+def titled(title, color=None):
+    """A title as it lands in the file: painted, unless the event takes no
+    colour."""
+    return title if color is None else color + title + RESET
+
+
 def message_line(agent_id, parent_agent_id, message=TODO_MESSAGE):
     """The part of a line from the session id on, which no clock affects."""
     return "{}{}{}{}{}: INFO{}{}".format(
@@ -144,7 +152,7 @@ def spawn_payload(tool_use_id, spawner=None, model=None, effort=None):
 
 
 def started_with(model=UNKNOWN_MODEL, effort=UNKNOWN_EFFORT):
-    """The message a Subagent Start line carries."""
+    """The message a line about one subagent's model and effort carries."""
     return "model={} effort={}".format(model, effort)
 
 
@@ -363,9 +371,26 @@ def G_the_main_thread_triggers_a_skill_W_the_payload_is_handled_T_the_line_names
     title, message = entry(
         read_lines_written_after(config.file_name, written_before), 0)
     assert event is ClaudeEvent.SKILL_TRIGGERED
-    assert title == "Skill Triggered"
+    assert title == titled("Skill Triggered")
     assert message.endswith(
         message_line(MAIN_AGENT, NO_PARENT, message=SKILL_NAME))
+
+
+def G_a_session_starts_W_the_payload_is_handled_T_its_title_and_the_dashes_around_it_are_green(tmp_path):
+    # given
+    config = create_test_config(tmp_path)
+    written_before = count_lines(config.file_name)
+    payload = {"hook_event_name": "SessionStart", "session_id": SESSION_ID}
+
+    # when
+    claude_hook.handle(payload, config)
+
+    # then
+    lines = read_lines_written_after(config.file_name, written_before)
+    dashes = "-" * len("Session Start")
+    assert lines[1] == titled(dashes, GREEN)
+    assert lines[2] == titled("Session Start", GREEN)
+    assert lines[3] == titled(dashes, GREEN)
 
 def G_a_subagent_spawned_another_W_every_payload_is_handled_T_the_log_names_the_spawning_agent(tmp_path):
     # given
@@ -386,7 +411,9 @@ def G_a_subagent_spawned_another_W_every_payload_is_handled_T_the_log_names_the_
     b_started, b_start_line = entry(lines, 3)
     b_stopped, b_stop_line = entry(lines, 4)
     assert (a_started, b_started, b_stopped) == (
-        "Subagent Start", "Subagent Start", "Subagent Work Done")
+        titled("Subagent Start", DARK_GREEN),
+        titled("Subagent Start", DARK_GREEN),
+        titled("Subagent Work Done", GRAY))
     assert a_start_line.endswith(message_line(
         AGENT_A, MAIN_AGENT, started_with(model=MODEL)))
     assert b_start_line.endswith(message_line(
@@ -408,7 +435,41 @@ def G_the_main_thread_spawns_a_subagent_W_the_payload_is_handled_T_the_line_is_t
         read_lines_written_after(config.file_name, written_before), 0)
     assert event is ClaudeEvent.SUBAGENT_SPAWNED
     assert title == "Subagent Spawned"
-    assert message.endswith(message_line(MAIN_AGENT, NO_PARENT))
+    assert message.endswith(message_line(
+        MAIN_AGENT, NO_PARENT, started_with()))
+
+
+def G_the_spawning_call_names_a_model_W_the_payload_is_handled_T_the_line_says_that_model(tmp_path):
+    # given
+    config = create_test_config(tmp_path)
+    written_before = count_lines(config.file_name)
+
+    # when
+    claude_hook.handle(
+        spawn_payload(TOOL_USE_ONE, model=MODEL, effort=EFFORT), config)
+
+    # then
+    _, message = entry(
+        read_lines_written_after(config.file_name, written_before), 0)
+    assert message.endswith(message_line(
+        MAIN_AGENT, NO_PARENT, started_with(model=MODEL)))
+
+
+def G_a_fork_is_spawned_with_a_model_W_the_payload_is_handled_T_the_model_is_the_unknown_marker(tmp_path):
+    # given
+    config = create_test_config(tmp_path)
+    written_before = count_lines(config.file_name)
+    payload = spawn_payload(TOOL_USE_ONE, model=MODEL)
+    payload["tool_input"]["subagent_type"] = "fork"
+
+    # when
+    claude_hook.handle(payload, config)
+
+    # then
+    _, message = entry(
+        read_lines_written_after(config.file_name, written_before), 0)
+    assert message.endswith(message_line(MAIN_AGENT, NO_PARENT,
+                                         started_with()))
 
 
 def G_two_spawns_disagree_on_the_spawner_W_a_subagent_starts_T_its_line_is_marked_unconfirmed(tmp_path):
