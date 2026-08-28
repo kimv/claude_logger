@@ -11,9 +11,12 @@ that string. A skill Claude picks by itself and one typed as a slash command
 both take that same path. Spawning a subagent arrives the same way, through a
 tool named "Agent", and is logged from inside the spawner.
 
-The message on a line is the placeholder, except for a triggered skill, where it
-is the skill's own name read off the tool call — that is the one thing about a
-skill event the payload says and the title does not.
+The message on a line is the placeholder, except for a triggered skill, which
+carries the skill's own name read off the tool call, and for the two subagent
+lines, which carry the model and effort that subagent runs at. Neither is in
+the payload; both are read back out of the lineage map — see agent_ids.py. A
+starting subagent's effort is not knowable yet and reads as UNKNOWN_EFFORT; by
+the time it stops, its own stop payload has said what it ran at.
 
 Three ids go on every line. session_id holds the same value at every depth: a
 subagent shares the session id of the Claude Code window that started it, so it
@@ -61,6 +64,17 @@ _FAILURE_PREFIX = "claude-hook logger failed: "
 # than left to read as an ordinary message.
 _UNNAMED_SKILL = "UNKNOWN_SKILL_NAME"
 
+# Written in place of the model or the effort a starting subagent runs at when
+# nothing observed it: a call that named no model and whose tool result has not
+# landed yet, or a model that takes no effort parameter. Spelled out for the
+# same reason as the skill above — a blank would read as a value.
+_UNKNOWN_MODEL = "UNKNOWN_MODEL"
+_UNKNOWN_EFFORT = "UNKNOWN_EFFORT"
+_SUBAGENT_MESSAGE = "model={} effort={}"
+
+# The two events whose line says what the subagent it is about runs at.
+_SUBAGENT_EVENTS = (ClaudeEvent.SUBAGENT_START, ClaudeEvent.SUBAGENT_WORK_DONE)
+
 # Said above the line whose parent came from a spawn claim that had more than
 # one possible spawner. The map keeps the same fact as guess: true, and a later
 # PostToolUse corrects it there; this line was already written by then.
@@ -103,21 +117,40 @@ def resolve_session_id(payload):
     return payload.get(_SESSION_ID_FIELD)
 
 
-def resolve_message(event, payload):
+def resolve_message(event, payload, lineage_root_path=None):
     """What the line says under its title.
 
-    Only a triggered skill has anything to say yet: the name Claude Code was
-    asked to run, which is the skill parameter of the Skill tool call. Both a
-    plugin skill ("plugin:skill") and a directory scoped one ("apps/web:deploy")
-    arrive spelled the way they were called, and are logged that way. Every
-    other event still carries the placeholder.
+    A triggered skill says the name Claude Code was asked to run, which is the
+    skill parameter of the Skill tool call. Both a plugin skill
+    ("plugin:skill") and a directory scoped one ("apps/web:deploy") arrive
+    spelled the way they were called, and are logged that way.
+
+    A subagent starting or finishing says the model and effort it runs at.
+    Every other event still carries the placeholder.
     """
-    if event is not ClaudeEvent.SKILL_TRIGGERED:
-        return _TODO_MESSAGE
-    tool_input = payload.get(_TOOL_INPUT_FIELD)
-    if not isinstance(tool_input, dict):
-        tool_input = {}
-    return tool_input.get(_SKILL_NAME_KEY) or _UNNAMED_SKILL
+    if event is ClaudeEvent.SKILL_TRIGGERED:
+        tool_input = payload.get(_TOOL_INPUT_FIELD)
+        if not isinstance(tool_input, dict):
+            tool_input = {}
+        return tool_input.get(_SKILL_NAME_KEY) or _UNNAMED_SKILL
+    if event in _SUBAGENT_EVENTS:
+        return _subagent_message(payload, lineage_root_path)
+    return _TODO_MESSAGE
+
+
+def _subagent_message(payload, lineage_root_path):
+    """model=<model> effort=<level>, with a marker for either one unobserved.
+
+    Neither is in the payload. Both come from the lineage map, and what
+    agent_ids.observe recorded a moment ago is what makes them readable here —
+    the spawn claim on the way in, the agent's own effort on the way out. A
+    starting subagent has no effort recorded yet, so its line says so.
+    """
+    details = agent_ids.resolve_spawn_details(payload, lineage_root_path)
+    model = getattr(details, "model", None)
+    effort = getattr(details, "effort", None)
+    return _SUBAGENT_MESSAGE.format(model or _UNKNOWN_MODEL,
+                                    effort or _UNKNOWN_EFFORT)
 
 
 def log_event(event, payload, config, ambiguous_parent=False):
@@ -127,7 +160,7 @@ def log_event(event, payload, config, ambiguous_parent=False):
     terminal someone is watching.
     """
     Logger(config, echo=False).log(
-        message=resolve_message(event, payload),
+        message=resolve_message(event, payload, config.lineage_root_path),
         sessionId=resolve_session_id(payload),
         agentId=agent_ids.resolve_agent_id(payload),
         parentAgentId=agent_ids.resolve_parent_agent_id(

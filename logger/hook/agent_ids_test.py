@@ -8,6 +8,9 @@ calls the hook makes: observe() to record what an event revealed, then
 resolve_parent_agent_id() to read it back. Records go to a real lineage root
 under pytest's tmp_path.
 
+The last section covers the other thing the same records answer: the model and
+effort a subagent was started with, which no payload of its own carries.
+
 The suite these replace stayed green while the feature resolved nothing, so
 these assert a real agent id as a parent wherever a scenario has one, and the
 unknown marker only where the scenario says the answer is genuinely unknown.
@@ -26,6 +29,8 @@ SESSION_ID = "session-7"
 MAIN_AGENT = "---MAIN AGENT---"
 UNKNOWN = "UNKNOWN_PARENT_AGENT_ID"
 GENERAL_PURPOSE = "general-purpose"
+EFFORT = "xhigh"
+RESOLVED_MODEL = "claude-sonnet-5"
 
 # A spawner, its child, and the others spawned alongside them.
 AGENT_A = "a1111111111111111"
@@ -41,8 +46,14 @@ def lineage_root(tmp_path):
     return str(tmp_path / "lineage")
 
 
-def spawn_payload(tool_use_id, spawner=None, subagent_type=None, model=None):
-    """PreToolUse on the Agent tool: the spawner calling for a subagent."""
+def spawn_payload(tool_use_id, spawner=None, subagent_type=None, model=None,
+                  effort=None):
+    """PreToolUse on the Agent tool: the spawner calling for a subagent.
+
+    effort sits beside the tool call rather than inside it, because it is the
+    spawning turn's. Nothing reads it from here — it is the spawner's, not the
+    child's — and one test exists to hold that.
+    """
     tool_input = {}
     if subagent_type is not None:
         tool_input["subagent_type"] = subagent_type
@@ -57,18 +68,24 @@ def spawn_payload(tool_use_id, spawner=None, subagent_type=None, model=None):
     }
     if spawner is not None:
         payload["agent_id"] = spawner
+    if effort is not None:
+        payload["effort"] = {"level": effort}
     return payload
 
 
-def tool_result_payload(tool_use_id, child_agent_id, spawner=None):
+def tool_result_payload(tool_use_id, child_agent_id, spawner=None,
+                        resolved_model=None):
     """PostToolUse on the Agent tool: the tool handing back the child's id."""
+    tool_response = {"agentId": child_agent_id, "status": "completed"}
+    if resolved_model is not None:
+        tool_response["resolvedModel"] = resolved_model
     payload = {
         "hook_event_name": "PostToolUse",
         "session_id": SESSION_ID,
         "tool_name": "Agent",
         "tool_use_id": tool_use_id,
         "tool_input": {},
-        "tool_response": {"agentId": child_agent_id, "status": "completed"},
+        "tool_response": tool_response,
     }
     if spawner is not None:
         payload["agent_id"] = spawner
@@ -84,13 +101,17 @@ def start_payload(agent_id, agent_type=GENERAL_PURPOSE):
     }
 
 
-def stop_payload(agent_id, agent_type=GENERAL_PURPOSE):
-    return {
+def stop_payload(agent_id, agent_type=GENERAL_PURPOSE, effort=None):
+    """SubagentStop: the only payload that carries the subagent's own effort."""
+    payload = {
         "hook_event_name": "SubagentStop",
         "session_id": SESSION_ID,
         "agent_id": agent_id,
         "agent_type": agent_type,
     }
+    if effort is not None:
+        payload["effort"] = {"level": effort}
+    return payload
 
 
 def skill_payload(agent_id):
@@ -381,6 +402,131 @@ def G_nothing_ever_saw_an_agent_start_W_its_stop_line_is_written_T_the_parent_is
 
     # then
     assert parent == UNKNOWN
+
+
+# --- What a subagent runs at ----------------------------------------------
+
+def G_a_spawn_named_a_model_W_the_child_starts_T_the_model_is_known_and_the_effort_is_not(tmp_path):
+    # given
+    root = lineage_root(tmp_path)
+    observe_all([spawn_payload(TOOL_USE_ONE, subagent_type=GENERAL_PURPOSE,
+                               model="sonnet", effort=EFFORT),
+                 start_payload(AGENT_A)], root)
+
+    # when
+    details = agent_ids.resolve_spawn_details(start_payload(AGENT_A), root)
+
+    # then
+    assert (details.model, details.effort) == ("sonnet", None)
+
+
+def G_the_spawning_turn_had_an_effort_W_the_child_starts_T_the_child_does_not_borrow_it(tmp_path):
+    # given a sonnet parent at xhigh spawning a haiku child, which runs at none
+    root = lineage_root(tmp_path)
+    observe_all([spawn_payload(TOOL_USE_ONE, subagent_type=GENERAL_PURPOSE,
+                               model="haiku", effort=EFFORT),
+                 start_payload(AGENT_A)], root)
+
+    # when
+    details = agent_ids.resolve_spawn_details(start_payload(AGENT_A), root)
+
+    # then
+    assert details.effort != EFFORT
+    assert details.effort is None
+
+
+def G_a_subagent_has_stopped_W_its_details_are_resolved_T_its_own_effort_is_known(tmp_path):
+    # given
+    root = lineage_root(tmp_path)
+    payloads = [spawn_payload(TOOL_USE_ONE, subagent_type=GENERAL_PURPOSE,
+                              model="sonnet"),
+                start_payload(AGENT_A),
+                stop_payload(AGENT_A, effort=EFFORT)]
+    observe_all(payloads, root)
+
+    # when
+    details = agent_ids.resolve_spawn_details(stop_payload(AGENT_A), root)
+
+    # then
+    assert (details.model, details.effort) == ("sonnet", EFFORT)
+
+
+def G_a_subagents_model_takes_no_effort_W_it_stops_T_that_is_recorded_rather_than_left_unknown(tmp_path):
+    # given
+    root = lineage_root(tmp_path)
+    observe_all([spawn_payload(TOOL_USE_ONE, subagent_type=GENERAL_PURPOSE,
+                               model="haiku", effort=EFFORT),
+                 start_payload(AGENT_A),
+                 stop_payload(AGENT_A)], root)
+
+    # when
+    details = agent_ids.resolve_spawn_details(stop_payload(AGENT_A), root)
+
+    # then
+    assert (details.model, details.effort) == ("haiku", lineage_store.NO_EFFORT)
+
+
+def G_the_tool_result_has_landed_W_the_details_are_resolved_T_the_model_is_the_resolved_one(tmp_path):
+    # given
+    root = lineage_root(tmp_path)
+    observe_all([spawn_payload(TOOL_USE_ONE, subagent_type=GENERAL_PURPOSE,
+                               model="sonnet"),
+                 start_payload(AGENT_A),
+                 tool_result_payload(TOOL_USE_ONE, AGENT_A,
+                                     resolved_model=RESOLVED_MODEL)], root)
+
+    # when
+    details = agent_ids.resolve_spawn_details(stop_payload(AGENT_A), root)
+
+    # then
+    assert details.model == RESOLVED_MODEL
+
+
+def G_the_call_named_no_model_W_the_child_starts_T_neither_field_is_known(tmp_path):
+    # given
+    root = lineage_root(tmp_path)
+    observe_all([spawn_payload(TOOL_USE_ONE, subagent_type=GENERAL_PURPOSE),
+                 start_payload(AGENT_A)], root)
+
+    # when
+    details = agent_ids.resolve_spawn_details(start_payload(AGENT_A), root)
+
+    # then
+    assert (details.model, details.effort) == (None, None)
+
+
+def G_an_agent_nothing_saw_start_W_its_details_are_resolved_T_neither_is_known(tmp_path):
+    # given
+    root = lineage_root(tmp_path)
+
+    # when
+    details = agent_ids.resolve_spawn_details(start_payload(AGENT_A), root)
+
+    # then
+    assert (details.model, details.effort) == (None, None)
+
+
+def G_the_hook_fired_in_the_main_thread_W_the_details_are_resolved_T_there_are_none(tmp_path):
+    # given
+    payload = {"hook_event_name": "SessionStart", "session_id": SESSION_ID}
+
+    # when
+    details = agent_ids.resolve_spawn_details(payload, lineage_root(tmp_path))
+
+    # then
+    assert details is None
+
+
+def G_the_lineage_root_cannot_be_read_W_the_details_are_resolved_T_neither_is_known(tmp_path):
+    # given
+    root = tmp_path / "root-is-a-file"
+    root.write_text("")
+
+    # when
+    details = agent_ids.resolve_spawn_details(start_payload(AGENT_A), str(root))
+
+    # then
+    assert (details.model, details.effort) == (None, None)
 
 
 # --- Robustness -----------------------------------------------------------

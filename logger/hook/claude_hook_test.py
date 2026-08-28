@@ -48,6 +48,12 @@ TOOL_USE_TWO = "toolu_01bbbbbbbbbbbbbbbbbbbbbb"
 TODO_MESSAGE = "TODO message goes here"
 SKILL_NAME = "notes"
 UNNAMED_SKILL = "UNKNOWN_SKILL_NAME"
+MODEL = "sonnet"
+RESOLVED_MODEL = "claude-sonnet-5"
+EFFORT = "xhigh"
+NO_EFFORT = "none"
+UNKNOWN_MODEL = "UNKNOWN_MODEL"
+UNKNOWN_EFFORT = "UNKNOWN_EFFORT"
 
 # An entry is a blank line, dashes, the title, dashes, the message.
 LINES_PER_ENTRY = 5
@@ -119,17 +125,27 @@ def skill_payload(skill_name=None):
     }
 
 
-def spawn_payload(tool_use_id, spawner=None):
+def spawn_payload(tool_use_id, spawner=None, model=None, effort=None):
+    tool_input = {"subagent_type": "general-purpose"}
+    if model is not None:
+        tool_input["model"] = model
     payload = {
         "hook_event_name": "PreToolUse",
         "session_id": SESSION_ID,
         "tool_name": "Agent",
         "tool_use_id": tool_use_id,
-        "tool_input": {"subagent_type": "general-purpose"},
+        "tool_input": tool_input,
     }
     if spawner is not None:
         payload["agent_id"] = spawner
+    if effort is not None:
+        payload["effort"] = {"level": effort}
     return payload
+
+
+def started_with(model=UNKNOWN_MODEL, effort=UNKNOWN_EFFORT):
+    """The message a Subagent Start line carries."""
+    return "model={} effort={}".format(model, effort)
 
 
 def start_payload(agent_id):
@@ -141,13 +157,16 @@ def start_payload(agent_id):
     }
 
 
-def stop_payload(agent_id):
-    return {
+def stop_payload(agent_id, effort=None):
+    payload = {
         "hook_event_name": "SubagentStop",
         "session_id": SESSION_ID,
         "agent_id": agent_id,
         "agent_type": "general-purpose",
     }
+    if effort is not None:
+        payload["effort"] = {"level": effort}
+    return payload
 
 
 # --- Which event a payload describes --------------------------------------
@@ -277,13 +296,57 @@ def G_a_skill_call_names_no_skill_W_the_message_is_resolved_T_it_is_the_unknown_
 
 def G_another_event_arrives_W_the_message_is_resolved_T_it_is_still_the_placeholder():
     # given
-    payload = start_payload(AGENT_A)
+    payload = {"hook_event_name": "SessionStart", "session_id": SESSION_ID}
 
     # when
-    message = claude_hook.resolve_message(ClaudeEvent.SUBAGENT_START, payload)
+    message = claude_hook.resolve_message(ClaudeEvent.SESSION_START, payload)
 
     # then
     assert message == TODO_MESSAGE
+
+
+def G_a_subagent_starts_W_the_message_is_resolved_T_it_names_its_model_but_not_its_effort(tmp_path):
+    # given
+    config = create_test_config(tmp_path)
+    claude_hook.handle(spawn_payload(TOOL_USE_ONE, model=MODEL, effort=EFFORT),
+                       config)
+    payload = start_payload(AGENT_A)
+    claude_hook.handle(payload, config)
+
+    # when
+    message = claude_hook.resolve_message(
+        ClaudeEvent.SUBAGENT_START, payload, config.lineage_root_path)
+
+    # then
+    assert message == started_with(model=MODEL)
+
+
+def G_a_subagent_has_stopped_W_the_message_is_resolved_T_it_names_the_effort_it_ran_at(tmp_path):
+    # given
+    config = create_test_config(tmp_path)
+    claude_hook.handle(spawn_payload(TOOL_USE_ONE, model=MODEL), config)
+    claude_hook.handle(start_payload(AGENT_A), config)
+    payload = stop_payload(AGENT_A, effort=EFFORT)
+    claude_hook.handle(payload, config)
+
+    # when
+    message = claude_hook.resolve_message(
+        ClaudeEvent.SUBAGENT_WORK_DONE, payload, config.lineage_root_path)
+
+    # then
+    assert message == started_with(model=MODEL, effort=EFFORT)
+
+
+def G_nothing_observed_a_subagent_at_all_W_the_message_is_resolved_T_both_are_the_unknown_markers(tmp_path):
+    # given
+    payload = start_payload(AGENT_A)
+
+    # when
+    message = claude_hook.resolve_message(
+        ClaudeEvent.SUBAGENT_START, payload, str(tmp_path / "lineage"))
+
+    # then
+    assert message == started_with()
 
 
 # --- The whole path, payload to line on disk ------------------------------
@@ -310,11 +373,12 @@ def G_a_subagent_spawned_another_W_every_payload_is_handled_T_the_log_names_the_
     written_before = count_lines(config.file_name)
 
     # when
-    claude_hook.handle(spawn_payload(TOOL_USE_ONE), config)
+    claude_hook.handle(
+        spawn_payload(TOOL_USE_ONE, model=MODEL, effort=EFFORT), config)
     claude_hook.handle(start_payload(AGENT_A), config)
     claude_hook.handle(spawn_payload(TOOL_USE_TWO, spawner=AGENT_A), config)
     claude_hook.handle(start_payload(AGENT_B), config)
-    claude_hook.handle(stop_payload(AGENT_B), config)
+    claude_hook.handle(stop_payload(AGENT_B, effort=EFFORT), config)
 
     # then
     lines = read_lines_written_after(config.file_name, written_before)
@@ -323,9 +387,12 @@ def G_a_subagent_spawned_another_W_every_payload_is_handled_T_the_log_names_the_
     b_stopped, b_stop_line = entry(lines, 4)
     assert (a_started, b_started, b_stopped) == (
         "Subagent Start", "Subagent Start", "Subagent Work Done")
-    assert a_start_line.endswith(message_line(AGENT_A, MAIN_AGENT))
-    assert b_start_line.endswith(message_line(AGENT_B, AGENT_A))
-    assert b_stop_line.endswith(message_line(AGENT_B, AGENT_A))
+    assert a_start_line.endswith(message_line(
+        AGENT_A, MAIN_AGENT, started_with(model=MODEL)))
+    assert b_start_line.endswith(message_line(
+        AGENT_B, AGENT_A, started_with()))
+    assert b_stop_line.endswith(message_line(
+        AGENT_B, AGENT_A, started_with(effort=EFFORT)))
 
 
 def G_the_main_thread_spawns_a_subagent_W_the_payload_is_handled_T_the_line_is_the_main_agent_with_no_parent(tmp_path):
@@ -357,7 +424,8 @@ def G_two_spawns_disagree_on_the_spawner_W_a_subagent_starts_T_its_line_is_marke
     # then
     lines = read_lines_written_after(config.file_name, written_before)
     assert "+++ unconfirmed parent — ambiguous spawn claim +++" in lines
-    assert lines[-1].endswith(message_line(AGENT_B, MAIN_AGENT))
+    assert lines[-1].endswith(
+        message_line(AGENT_B, MAIN_AGENT, started_with()))
 
 
 def G_an_agent_nothing_saw_start_W_its_stop_is_handled_T_the_parent_is_the_unknown_marker(tmp_path):
@@ -371,7 +439,8 @@ def G_an_agent_nothing_saw_start_W_its_stop_is_handled_T_the_parent_is_the_unkno
     # then
     _, message = entry(
         read_lines_written_after(config.file_name, written_before), 0)
-    assert message.endswith(message_line(AGENT_A, UNRESOLVED_PARENT))
+    assert message.endswith(message_line(
+        AGENT_A, UNRESOLVED_PARENT, started_with(effort=NO_EFFORT)))
 
 
 def G_the_agent_tool_has_returned_W_the_payload_is_handled_T_no_line_is_written(tmp_path):
@@ -411,12 +480,13 @@ def G_the_agent_tool_named_its_child_W_that_child_later_stops_T_the_line_names_t
 
     # when
     claude_hook.handle(returned, config)
-    claude_hook.handle(stop_payload(AGENT_B), config)
+    claude_hook.handle(stop_payload(AGENT_B, effort=EFFORT), config)
 
     # then
     _, message = entry(
         read_lines_written_after(config.file_name, written_before), 0)
-    assert message.endswith(message_line(AGENT_B, AGENT_A))
+    assert message.endswith(message_line(
+        AGENT_B, AGENT_A, started_with(effort=EFFORT)))
 
 
 def G_a_payload_that_is_logged_W_it_is_handled_T_nothing_is_printed(tmp_path, capsys):

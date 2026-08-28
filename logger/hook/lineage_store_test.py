@@ -27,6 +27,8 @@ AGENT_C = "c3333333333333333"
 TOOL_USE_ONE = "toolu_01aaaaaaaaaaaaaaaaaaaaaa"
 TOOL_USE_TWO = "toolu_01bbbbbbbbbbbbbbbbbbbbbb"
 GENERAL_PURPOSE = "general-purpose"
+EFFORT = "xhigh"
+RESOLVED_MODEL = "claude-sonnet-5"
 MAX_RECORD_BYTES = 1024
 
 # One append per process, which is what a real pair of concurrent hooks does,
@@ -163,6 +165,136 @@ def G_a_claim_took_a_spawn_the_tool_result_gave_elsewhere_W_the_records_are_fold
 
     # then
     assert edges == {AGENT_C: AGENT_A}
+
+
+def G_a_claimed_spawn_named_a_model_W_the_details_are_folded_T_the_child_carries_it(tmp_path):
+    # given
+    lineage_store.record_spawn(str(tmp_path), SESSION_ID, TOOL_USE_ONE,
+                               spawner=None, agent_type=GENERAL_PURPOSE,
+                               model="sonnet")
+    lineage_store.record_edge(str(tmp_path), SESSION_ID, agent_id=AGENT_B,
+                              parent=None, tool_use_id=TOOL_USE_ONE,
+                              source=lineage_store.SOURCE_CLAIM)
+    lineage_store.record_detail(str(tmp_path), SESSION_ID, agent_id=AGENT_B,
+                                effort=EFFORT)
+
+    # when
+    details = lineage_store.fold_details(
+        lineage_store.read(str(tmp_path), SESSION_ID))
+
+    # then
+    assert details == {AGENT_B: lineage_store.Details(model="sonnet",
+                                                      effort=EFFORT)}
+
+
+def G_the_tool_result_resolved_a_model_W_the_details_are_folded_T_it_beats_the_one_asked_for(tmp_path):
+    # given
+    lineage_store.record_spawn(str(tmp_path), SESSION_ID, TOOL_USE_ONE,
+                               spawner=None, agent_type=GENERAL_PURPOSE,
+                               model="sonnet")
+    lineage_store.record_edge(str(tmp_path), SESSION_ID, agent_id=AGENT_B,
+                              parent=None, tool_use_id=TOOL_USE_ONE,
+                              source=lineage_store.SOURCE_CLAIM)
+    lineage_store.record_edge(str(tmp_path), SESSION_ID, agent_id=AGENT_B,
+                              parent=None, tool_use_id=TOOL_USE_ONE,
+                              source=lineage_store.SOURCE_TOOL_RESULT,
+                              model=RESOLVED_MODEL)
+    lineage_store.record_detail(str(tmp_path), SESSION_ID, agent_id=AGENT_B,
+                                effort=EFFORT)
+
+    # when
+    details = lineage_store.fold_details(
+        lineage_store.read(str(tmp_path), SESSION_ID))
+
+    # then
+    assert details == {AGENT_B: lineage_store.Details(model=RESOLVED_MODEL,
+                                                      effort=EFFORT)}
+
+
+def G_the_call_named_no_model_W_the_details_are_folded_T_the_model_is_none_and_the_effort_stands(tmp_path):
+    # given
+    lineage_store.record_spawn(str(tmp_path), SESSION_ID, TOOL_USE_ONE,
+                               spawner=None, agent_type=GENERAL_PURPOSE)
+    lineage_store.record_edge(str(tmp_path), SESSION_ID, agent_id=AGENT_B,
+                              parent=None, tool_use_id=TOOL_USE_ONE,
+                              source=lineage_store.SOURCE_CLAIM)
+    lineage_store.record_detail(str(tmp_path), SESSION_ID, agent_id=AGENT_B,
+                                effort=EFFORT)
+
+    # when
+    details = lineage_store.fold_details(
+        lineage_store.read(str(tmp_path), SESSION_ID))
+
+    # then
+    assert details == {AGENT_B: lineage_store.Details(model=None,
+                                                      effort=EFFORT)}
+
+
+def G_the_agents_model_takes_no_effort_W_a_detail_is_recorded_T_that_is_kept_apart_from_unobserved(tmp_path):
+    # given
+    lineage_store.record_detail(str(tmp_path), SESSION_ID, agent_id=AGENT_B,
+                                effort=None)
+
+    # when
+    details = lineage_store.fold_details(
+        lineage_store.read(str(tmp_path), SESSION_ID))
+
+    # then
+    assert details == {AGENT_B: lineage_store.Details(
+        model=None, effort=lineage_store.NO_EFFORT)}
+    assert lineage_store.NO_EFFORT is not None
+
+
+def G_nothing_saw_an_agents_spawn_W_its_effort_is_recorded_T_it_still_folds(tmp_path):
+    # given
+    lineage_store.record_detail(str(tmp_path), SESSION_ID, agent_id=AGENT_B,
+                                effort=EFFORT)
+
+    # when
+    details = lineage_store.fold_details(
+        lineage_store.read(str(tmp_path), SESSION_ID))
+
+    # then
+    assert details == {AGENT_B: lineage_store.Details(model=None,
+                                                      effort=EFFORT)}
+
+
+def G_an_edge_has_no_spawn_behind_it_W_the_details_are_folded_T_both_fields_are_none(tmp_path):
+    # given
+    lineage_store.record_edge(str(tmp_path), SESSION_ID, agent_id=AGENT_B,
+                              parent=AGENT_A, tool_use_id=TOOL_USE_ONE,
+                              source=lineage_store.SOURCE_CLAIM)
+
+    # when
+    details = lineage_store.fold_details(
+        lineage_store.read(str(tmp_path), SESSION_ID))
+
+    # then
+    assert details == {AGENT_B: lineage_store.Details(model=None, effort=None)}
+
+
+def G_a_claim_took_a_spawn_the_tool_result_gave_elsewhere_W_the_details_are_folded_T_that_claim_is_dropped(tmp_path):
+    # given
+    lineage_store.record_spawn(str(tmp_path), SESSION_ID, TOOL_USE_ONE,
+                               spawner=AGENT_A, agent_type=GENERAL_PURPOSE,
+                               model="sonnet")
+    lineage_store.record_edge(str(tmp_path), SESSION_ID, agent_id=AGENT_B,
+                              parent=None, tool_use_id=TOOL_USE_ONE,
+                              source=lineage_store.SOURCE_CLAIM, guess=True)
+    lineage_store.record_edge(str(tmp_path), SESSION_ID, agent_id=AGENT_C,
+                              parent=AGENT_A, tool_use_id=TOOL_USE_ONE,
+                              source=lineage_store.SOURCE_TOOL_RESULT,
+                              model=RESOLVED_MODEL)
+    lineage_store.record_detail(str(tmp_path), SESSION_ID, agent_id=AGENT_C,
+                                effort=EFFORT)
+
+    # when
+    details = lineage_store.fold_details(
+        lineage_store.read(str(tmp_path), SESSION_ID))
+
+    # then
+    assert details == {AGENT_C: lineage_store.Details(model=RESOLVED_MODEL,
+                                                      effort=EFFORT)}
 
 
 def G_the_last_line_is_half_written_W_the_records_are_read_T_the_whole_ones_are_still_returned(tmp_path):
