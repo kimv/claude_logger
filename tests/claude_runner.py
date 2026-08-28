@@ -45,7 +45,8 @@ def build_command(prompt, model, effort):
     if effort:
         command += ["--effort", effort]
     command += ["--output-format", "json",
-                "--permission-mode", PERMISSION_MODE]
+                "--permission-mode", PERMISSION_MODE,
+                "--disable-slash-commands", "--strict-mcp-config"]
     return command
 
 
