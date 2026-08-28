@@ -9,24 +9,21 @@ Titles only. Each item links to the feature it belongs to — open that feature'
 note to find the detail.
 
 ## Bugs
+- [ ] Skills are not logged if they are manually invoked by the user with the `/` command
 - [ ] Logger hooks fail when `CLAUDE_PROJECT_DIR` is not the repo root — [[Hook]]
 - [ ] Double check: main session ending logs as "Subagent work done"
 - [ ] Guardrail blames Claude for Kim's own edits: the snapshot is written once per session, so anything Kim removes or rewords after it (a `/clear` does not refresh it) reads as a removal at the next Stop — [[Guardrail]]
 
 # To test
-- [ ] Can I log when an agent finished a turn? 
+- [ ] Be more specific with unknown values in logs -> instead of UNKNOWN_PARENT_AGENT_ID use `The claim found no match`, `The claim was contradicted`, etc
+- [ ] Update the adhd skill loader hook to be able to take an array of skills to load
 - [ ] ADHD skill should load on every session start — [[Skills]]
 - [ ] Stop loading notes and code files that aren't relevant — Reading rules in [[Notes standards]], "Read only what the task needs" in the notes skill, glosses on entry-note links
 - [ ] `live_lineage_check.py` still reports the right parents now that it reads rows instead of parsing lines — [[Agent-ids]]
-- [ ] A real session ending writes one `Session End` row, black banner, for every reason Claude Code can end on — [[Hook]]
-- [ ] Test the worktree skill
 
 ## Features
-- [ ] Update the adhd skill loader hook to be able to take an array of skills to load
 - [ ] Tests should be more E2E -> manually run a claude command on sonnet/low -> do an action -> assert item was added to db
-- [ ] Be more specific with unknown values in logs -> instead of UNKNOWN_PARENT_AGENT_ID use `The claim found no match`, `The claim was contradicted`, etc
 - [ ] Ability to check logs by specific sessionId
-- [ ] Make it clear that SubagentSpawned is coming from the parent -> rename it to make it clear?
 - [ ] Deferred v1 trigger points — [[Hook]]
 - [ ] keep track of how many tokens Claude uses per feature build relative to complexity of feature
 - [ ] try to keep the context under 120k -> nothing active to do for now on this except log things 
