@@ -101,6 +101,7 @@ _EVENTS_BY_HOOK_NAME = {
     "SessionEnd": ClaudeEvent.SESSION_END,
     "SubagentStart": ClaudeEvent.SUBAGENT_START,
     "SubagentStop": ClaudeEvent.SUBAGENT_WORK_DONE,
+    "Stop": ClaudeEvent.MAIN_AGENT_WORK_DONE,
     # "PermissionRequest": ClaudeEvent.PERMISSION_REQUEST,
 }
 

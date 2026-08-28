@@ -12,6 +12,9 @@ A title, when the entry has one, is a blank line, a rule of dashes, the title
 and another rule, printed above that line. The dashes are measured before the
 colour is applied, so an escape code never widens them.
 
+Main Agent Work Done shares Subagent Work Done's grey: both mark a turn
+finishing, one level apart, and depth already reads off the agent id column.
+
 The colour a title takes is decided here rather than by whoever wrote the
 entry, because it is a property of how the log reads and not of the event. It
 is looked up by the title itself: the titles are the ClaudeEvent values, and an
@@ -79,6 +82,7 @@ TITLE_COLORS = {
     ClaudeEvent.SESSION_START.value: GREEN,
     ClaudeEvent.SUBAGENT_START.value: DARK_GREEN,
     ClaudeEvent.SUBAGENT_WORK_DONE.value: GRAY,
+    ClaudeEvent.MAIN_AGENT_WORK_DONE.value: GRAY,
     ClaudeEvent.SESSION_END.value: BLACK,
     ClaudeEvent.GUARDRAIL_VIOLATION.value: RED,
     ClaudeEvent.SKILL_TRIGGERED.value: YELLOW,

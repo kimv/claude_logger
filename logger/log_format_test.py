@@ -366,6 +366,20 @@ def G_work_finishing_and_a_guardrail_violation_W_both_are_formatted_T_one_is_gre
     assert violation_lines[2] == RED + "Guardrail Violation" + RESET
 
 
+def G_a_subagent_and_the_main_agent_finishing_a_turn_W_both_are_formatted_T_both_are_grey():
+    # given
+    subagent = entry(title="Subagent Work Done")
+    main_agent = entry(title="Main Agent Work Done")
+
+    # when
+    subagent_lines = log_format.format_entry(subagent)
+    main_agent_lines = log_format.format_entry(main_agent)
+
+    # then
+    assert subagent_lines[2] == GRAY + "Subagent Work Done" + RESET
+    assert main_agent_lines[2] == GRAY + "Main Agent Work Done" + RESET
+
+
 def G_a_skill_invocation_W_it_is_formatted_T_the_title_is_yellow():
     # given
     row = entry(title="Skill Triggered")

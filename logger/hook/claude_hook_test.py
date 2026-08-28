@@ -75,6 +75,7 @@ UNRESOLVED_PARENT = "UNKNOWN_PARENT_AGENT_ID"
 RESET = "\033[0m"
 GREEN = "\033[38;5;10m"
 DARK_GREEN = "\033[38;5;28m"
+GRAY = "\033[38;5;244m"
 BLACK = "\033[38;5;16m"
 
 
@@ -192,6 +193,20 @@ def stop_payload(agent_id, effort=None):
     return payload
 
 
+def main_stop_payload(effort=None, transcript_path=None):
+    """What Claude Code sends when the main thread finishes a turn.
+
+    No agent_id: Stop fires on the main thread only, the same shape as
+    SessionEnd's.
+    """
+    payload = {"hook_event_name": "Stop", "session_id": SESSION_ID}
+    if effort is not None:
+        payload["effort"] = {"level": effort}
+    if transcript_path is not None:
+        payload["transcript_path"] = transcript_path
+    return payload
+
+
 # --- Which event a payload describes --------------------------------------
 
 def G_the_payload_names_a_session_W_the_session_id_is_resolved_T_that_id_is_returned():
@@ -236,6 +251,17 @@ def G_a_subagent_stop_arrives_W_the_event_is_resolved_T_it_is_the_subagent_work_
 
     # then
     assert event is ClaudeEvent.SUBAGENT_WORK_DONE
+
+
+def G_a_stop_event_arrives_W_the_event_is_resolved_T_it_is_the_main_agent_work_done_event():
+    # given
+    payload = {"hook_event_name": "Stop"}
+
+    # when
+    event = claude_hook.resolve_event(payload)
+
+    # then
+    assert event is ClaudeEvent.MAIN_AGENT_WORK_DONE
 
 
 def G_a_skill_tool_use_arrives_W_the_event_is_resolved_T_it_is_the_skill_triggered_event():
@@ -446,6 +472,37 @@ def G_a_session_starts_W_the_payload_is_handled_T_the_row_it_writes_still_prints
     assert lines[1] == GREEN + dashes + RESET
     assert lines[2] == GREEN + "Session Start" + RESET
     assert lines[3] == GREEN + dashes + RESET
+
+
+def G_the_main_thread_finishes_a_turn_W_the_payload_is_handled_T_the_row_is_the_main_agent_with_no_parent(tmp_path):
+    # given
+    config = create_test_config(tmp_path)
+    payload = main_stop_payload(
+        effort=EFFORT, transcript_path=write_transcript(tmp_path, SPAWNER_MODEL))
+
+    # when
+    event = claude_hook.handle(payload, config)
+
+    # then
+    assert event is ClaudeEvent.MAIN_AGENT_WORK_DONE
+    assert rows(config)[0].title == "Main Agent Work Done"
+    assert logged(config, MAIN_AGENT, None)
+    assert ran_as(config) == (SPAWNER_MODEL, EFFORT)
+
+
+def G_a_session_opened_and_the_main_thread_finished_a_turn_W_both_payloads_are_handled_T_the_turn_row_prints_grey(tmp_path):
+    # given
+    config = create_test_config(tmp_path)
+
+    # when
+    claude_hook.handle(
+        {"hook_event_name": "SessionStart", "session_id": SESSION_ID}, config)
+    claude_hook.handle(main_stop_payload(), config)
+
+    # then
+    written = rows(config)
+    assert log_format.format_entry(written[1])[2] == (
+        GRAY + "Main Agent Work Done" + RESET)
 
 
 def G_a_session_ends_W_the_payload_is_handled_T_the_row_is_the_main_agent_with_no_parent(tmp_path):

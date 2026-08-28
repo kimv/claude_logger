@@ -15,6 +15,7 @@ note to find the detail.
 - [ ] Guardrail blames Claude for Kim's own edits: the snapshot is written once per session, so anything Kim removes or rewords after it (a `/clear` does not refresh it) reads as a removal at the next Stop — [[Guardrail]]
 
 # To test
+- [ ] Can I log when an agent finished a turn? 
 - [ ] Test if main agent work done gets logged
 - [ ] ADHD skill should load on every session start — [[Skills]]
 - [ ] Stop loading notes and code files that aren't relevant — Reading rules in [[Notes standards]], "Read only what the task needs" in the notes skill, glosses on entry-note links
@@ -36,7 +37,6 @@ note to find the detail.
 - [ ] Tests should be more E2E -> manually run a claude command on sonnet/low -> do an action -> assert item was added to db
 - [ ] Be more specific with unknown values in logs -> instead of UNKNOWN_PARENT_AGENT_ID use `The claim found no match`, `The claim was contradicted`, etc
 - [ ] Ability to check logs by specific sessionId
-- [ ] Can I log when an agent finished a turn? 
 - [ ] Make it clear that SubagentSpawned is coming from the parent -> rename it to make it clear?
 - [ ] Deferred v1 trigger points — [[Hook]]
 - [ ] keep track of how many tokens Claude uses per feature build relative to complexity of feature
