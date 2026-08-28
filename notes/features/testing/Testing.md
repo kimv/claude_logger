@@ -11,10 +11,18 @@ logging hooks wrote. The code is in `tests/`, which has its own
 [README](../../../tests/README.md); what each file holds and why there is no
 data isolation yet is there rather than here.
 
-The first iteration is done: one scenario, `session_start_test.py`, proving that
-a started session logs its id, the main agent tag and a timestamp. The unit
-suites under [[Logger]] and [[Hook]] prove the same code against payloads this
-project wrote itself; only a driven session proves the wiring.
+Three iterations are done. One scenario, `session_lifecycle_test.py`, proves
+that a session logs its start, its finished turn and its end — naming the
+session, tagging the main agent, carrying a time, and saying what it ran as. It
+runs once per agent in `tests/agents.py`: haiku, sonnet at low, and sonnet at
+medium. The unit suites under [[Logger]] and [[Hook]] prove the same code
+against payloads this project wrote itself; only a driven session proves the
+wiring.
+
+Haiku is the case worth knowing about. It takes no effort parameter, so its
+`Main Agent Work Done` row reads `none` — an answer — while its `Session End`
+row reads `UNKNOWN_EFFORT` — a gap. The two must not read alike, and the test
+holds them apart.
 
 # TODO - first iteration
 - [x] create given when then scenarios, start small -> 1 test: WHEN session is started THEN id, main agent tag, timestamp,  are recorded, etc
@@ -25,11 +33,16 @@ project wrote itself; only a driven session proves the wiring.
 - [x] create sonnet subagents to search online how to create the command -> can i run a claude agent with specific instructions and clear context from cmd line, like `claude --model sonnet --effort low --barebones(no useless context like project files) --prompt "Hello!"`
 
 # TODO - 2nd iteration
-- [ ] Add more assertions to the existing test -> test it also produced SessionEnd and MainAgentWorkDone entries
+- [x] Add more assertions to the existing test -> test it also produced SessionEnd and MainAgentWorkDone entries
 
 # TODO - 3rd iteration
-- [ ] create params to test against [haiku, sonnet-low, sonnet-medium]
-- [ ] run test with multiple parameters
+- [x] create params to test against [haiku, sonnet-low, sonnet-medium]
+- [x] run test with multiple parameters
+
+# TODO - 4th iteration
+- [ ] tests must write to separate db -> what are my options for changing the db the logger writes to in tests?
+# TODO - 5th iteration
+- [ ] make the commands use `--disable-slash-commands`, `--strict-mcp-config`
 
 # TODO - future iterations
 - [ ] spike: can I run test subjects in sandbox

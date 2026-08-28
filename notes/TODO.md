@@ -30,6 +30,9 @@ Error: This session is isolated in the worktree /home/kim/dev/claude_harness/.cl
 
 ## Features
 - [ ] Formatter: create note page
+- [ ] Formatter: Indent child agents in logs; Indent grandchild agents twice
+- [ ] Log permission requests
+- [ ] Log permission used (even if not requested, ex: when already approved)
 - [ ] Log file reads -> separate table, link to agent id
 - [ ] Ability to check logs by specific sessionId
 - [ ] Deferred v1 trigger points — [[Hook]]
@@ -44,7 +47,8 @@ Error: This session is isolated in the worktree /home/kim/dev/claude_harness/.cl
 - [ ] add a "date added" field in the TODO list for each item; it should only contain the day. if you find an item that doesn't have the day then look at the commit history and add it yourself
 
 ## Cleanup
-- [ ] no more .gitkeep in empty folder; also remove from enforcing the existance of empty folders
+- [ ] no more .gitkeep in empty folder; also remove from enforcing the existence of empty folders
+- [ ] check comments don't duplicate notes 
 - [ ] Split up the hook script — [[Hook]]
 - [ ] Move hook config into settings.json — [[Hook]]
 - [ ] Split up the logger — [[Logger]]

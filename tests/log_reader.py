@@ -14,7 +14,9 @@ through the same read-only functions, and skips the formatting entirely.
 
 Rows are waited for rather than read once. Every hook is its own short lived
 process, so `claude -p` returning means the session ended, not that the last
-hook has finished its write.
+hook has finished its write. A scenario asserting on several events waits for
+all of them together rather than one at a time: the events are ordered, but the
+processes writing them are not, so the last row is not reliably the last write.
 """
 
 import time
@@ -61,18 +63,39 @@ def rows_for_session(last_id, session_id):
             if row.session_id == session_id]
 
 
-def wait_for_title(last_id, session_id, title,
-                   timeout=_WAIT_TIMEOUT_SECONDS):
-    """The first row with this title from this session, or None if it never came.
+def wait_for_titles(last_id, session_id, titles,
+                    timeout=_WAIT_TIMEOUT_SECONDS):
+    """This session's rows, once every one of these titles has appeared.
 
-    Polls, because the hook that writes the row is a separate process that may
-    still be running when the session it belongs to has already exited.
+    Returns what it has when the timeout runs out rather than nothing at all,
+    so a scenario that timed out can say which titles did land — a session that
+    started and never finished and a hook that is not registered look nothing
+    alike in a failure message, and both look like None.
     """
+    wanted = set(titles)
     deadline = time.monotonic() + timeout
     while True:
-        for row in rows_for_session(last_id, session_id):
-            if row.title == title:
-                return row
+        rows = rows_for_session(last_id, session_id)
+        if wanted <= {row.title for row in rows}:
+            return rows
         if time.monotonic() >= deadline:
-            return None
+            return rows
         time.sleep(_POLL_INTERVAL_SECONDS)
+
+
+def first_with_title(rows, title):
+    """The earliest of these rows with this title, or None if there is none."""
+    for row in rows:
+        if row.title == title:
+            return row
+    return None
+
+
+def count_with_title(rows, title):
+    """How many of these rows carry this title.
+
+    A session logs exactly one Session Start and one Session End, and one Main
+    Agent Work Done per turn, so a count is an assertion in its own right and
+    not merely a way to find a row.
+    """
+    return sum(1 for row in rows if row.title == title)
