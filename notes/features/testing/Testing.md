@@ -62,7 +62,7 @@ SDK-only and not a flag on this CLI.
 So it is verified by hand instead: run `python3 logger/log_tail.py`, trigger a
 permission prompt in an interactive session, and watch the orange banner
 arrive. Closing that gap needs a runner that can drive an interactive session —
-the first `# TODO` item below.
+see [[testingTODO]].
 
 ## Decisions
 - [[E2E over unit tests]] — no new unit tests get written; this suite is the
@@ -70,18 +70,8 @@ the first `# TODO` item below.
 - [[Soft fail until the test is over]] — a scenario collects every check and
   reports them all together, instead of stopping at the first failure
 
-## To test
-- [ ] enforce soft fails until test is over -> then report all failures; make it an architectural decision
-
-# TODO
-- [ ] build a runner that drives an interactive claude session (a pty), so permission prompts can be answered and `Permission Request` rows asserted for the main agent; actually, find a way to do it through CLI first
-- [ ] create test for permission request logs for child agents, once that runner exists
-- [ ] add an optional -env parameter to the log_tail.py script -> default=dev(has the current value of the logs db path) and test(points to the test db) 
-- [ ] think what a skill might look like for tests to test a log is created when skill is invoked -> very lightweight + 100% assurance it triggers + absolute minimal context usage 
-- [ ] create test for skill invocation log for main agent; add it to the existing file testing the main agent as a new test
-- [ ] create tests for children agents main fields
-- [ ] create tests for child agents invoking skills
-- [ ] spike: can I run test subjects in sandbox
+## Open work
+See [[testingTODO]].
 
 # Test structure
 ## Naming
