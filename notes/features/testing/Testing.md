@@ -32,37 +32,12 @@ README's agents table for the exact values and why they differ.
 ## Decisions
 - [[E2E over unit tests]] — no new unit tests get written; this suite is the
   default going forward
-
-# TODO - first iteration
-- [x] create given when then scenarios, start small -> 1 test: WHEN session is started THEN id, main agent tag, timestamp,  are recorded, etc
-- [x] centralise the test files
-- [x] do not touch the old tests
-- [x] do not touch production code
-- [x] scripts over direct ai usage -> I must be able to run from the command line
-- [x] create sonnet subagents to search online how to create the command -> can i run a claude agent with specific instructions and clear context from cmd line, like `claude --model sonnet --effort low --barebones(no useless context like project files) --prompt "Hello!"`
-
-# TODO - 2nd iteration
-- [x] Add more assertions to the existing test -> test it also produced SessionEnd and MainAgentWorkDone entries
-
-# TODO - 3rd iteration
-- [x] create params to test against [haiku, sonnet-low, sonnet-medium]
-- [x] run test with multiple parameters
-
-# TODO - 4th iteration
-- [x] tests must write to separate db -> what are my options for changing the db the logger writes to in tests?
-# TODO - 5th iteration
-- [x] make the commands use `--disable-slash-commands`, `--strict-mcp-config`
-
 # TODO - next step
-- [x] remove the pytest.mark.skipif check -> tests must fail loudly
-- [x] should the tests/README.md file be that big? and should it not live under notes instead? it's likely that some of the information in there is already in notes -> no: it stays code-adjacent so a developer running the suite doesn't need the vault; trimmed the real duplication instead — this note no longer repeats the agents-table explanation or the command-line flags
-- [x] update the command line section of these notes because it already uses  the --disable-slash-commands and --strict-mcp-config -> done, the example command and its flag list now match `claude_runner.build_command`
-- [x] update the notes -> is anything mentioned in the notes that is already implemented or is implemented differently? -> audited against `tests/*.py`; the command line section was the one drifted spot, now fixed
+- [ ] enforce soft fails until test is over -> then report all failures; make it an architectural decision
 
-# TODO - future iterations
-- [ ] enforce soft fails until test is over -> then report all failures
+# TODO
 - [ ] think what a skill might look like for tests to test a log is created when skill is invoked -> very lightweight + 100% assurance it triggers + absolute minimal context usage 
-- [ ] create test for skill invocation log for main agent
+- [ ] create test for skill invocation log for main agent; add it to the existing file testing the main agent as a new test
 - [ ] create tests for children agents main fields
 - [ ] create tests for child agents invoking skills
 - [ ] spike: can I run test subjects in sandbox
