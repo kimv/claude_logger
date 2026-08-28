@@ -50,14 +50,18 @@ break the suite.
 `G_<given>_W_<when>_T_<then>`, matching `logger/`. `pytest.ini` sets
 `python_functions = G_*`, so a function without the prefix is not collected.
 
-## No isolation yet, on purpose
+## Isolation
 
 Sessions run in the repo itself, against the real
-`.claude/settings.local.json`, and write to `logger/logs_output/app.db`
-alongside every other session. A test separates itself by noting the last row id
-before it starts and filtering what appears after by the session id the run
-reported — not by a database of its own. Data separation for the test
-environment is a later iteration; see `notes/features/testing/Testing.md`.
+`.claude/settings.local.json`, so the hooks under test are the ones a normal
+session fires. But each test hands `claude_runner.run()` a `tmp_path`-derived
+`logs_root` (and `lineage_root`), which becomes `CLAUDE_HARNESS_LOGS_ROOT` /
+`CLAUDE_HARNESS_LINEAGE_ROOT` for that subprocess only, so the run writes to a
+database of its own rather than to `logger/logs_output/app.db`.
+`log_reader.py` takes the same `logs_root` on every call, so a scenario reads
+back only what its own run wrote — not a second test running beside it, and not
+Kim's own session. Passing no `logs_root` at all still falls back to the repo's
+real database, which is what a manual `claude -p` run does.
 
 `--bare` and `--safe-mode` would give a session a clean context, but both skip
 hooks, which would leave nothing to assert on.

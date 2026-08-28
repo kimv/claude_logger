@@ -59,20 +59,23 @@ pytestmark = pytest.mark.skipif(
 
 
 @pytest.mark.parametrize("agent", agents.AGENTS, ids=agents.NAMES)
-def G_a_repo_with_logging_hooks_W_a_session_runs_as_an_agent_T_its_start_its_turn_and_its_end_are_logged(agent):
+def G_a_repo_with_logging_hooks_W_a_session_runs_as_an_agent_T_its_start_its_turn_and_its_end_are_logged(agent, tmp_path):
     # given
-    last_id_before_run = log_reader.latest_id()
+    logs_root = tmp_path / "logs"
+    lineage_root = tmp_path / "lineage"
+    last_id_before_run = log_reader.latest_id(logs_root)
     started_at = datetime.now()
 
     # when
     session_id, completed = claude_runner.run(
-        TRIVIAL_PROMPT, model=agent.model, effort=agent.effort)
+        TRIVIAL_PROMPT, model=agent.model, effort=agent.effort,
+        logs_root=logs_root, lineage_root=lineage_root)
 
     # then
     assert session_id, claude_runner.failure_detail(completed)
 
     rows = log_reader.wait_for_titles(
-        last_id_before_run, session_id, LIFECYCLE_TITLES)
+        last_id_before_run, session_id, LIFECYCLE_TITLES, logs_root=logs_root)
     assert {row.title for row in rows} >= set(LIFECYCLE_TITLES), (
         "session {} logged {}, wanted {}; {}".format(
             session_id, [row.title for row in rows], list(LIFECYCLE_TITLES),

@@ -8,10 +8,17 @@ instructions from the command line": -p makes it non-interactive, --model and
 object carrying the session id, which is what ties a run to the rows it caused.
 
 The session runs in this repo, against the real .claude/settings.local.json, so
-the hooks under test are the ones a normal session fires and the rows land in
-the real database. It therefore also loads this project's CLAUDE.md and skills.
-That is deliberate for now: --bare and --safe-mode would strip that context but
-they also skip hooks, which would leave nothing to assert on.
+the hooks under test are the ones a normal session fires. It therefore also
+loads this project's CLAUDE.md and skills. That is deliberate for now: --bare
+and --safe-mode would strip that context but they also skip hooks, which would
+leave nothing to assert on.
+
+Where it writes is not shared, though. A caller passes logs_root (and
+lineage_root, if a test cares about parent resolution) and those become
+CLAUDE_HARNESS_LOGS_ROOT / CLAUDE_HARNESS_LINEAGE_ROOT for the subprocess only —
+the same two env vars logger.LogsConfig already reads for a hook that cannot be
+passed an argument. Omit them and the session falls back to the repo's real
+database, which is what a manual `claude -p` run still does.
 
 Every run costs tokens. Nothing here is imported by the logger or guardrail
 suites, and pytest only reaches it from tests/, so the cost is paid when
@@ -19,10 +26,14 @@ somebody runs these tests on purpose.
 """
 
 import json
+import os
 import shutil
 import subprocess
 
 import project_paths
+
+_LOGS_ROOT_ENV = "CLAUDE_HARNESS_LOGS_ROOT"
+_LINEAGE_ROOT_ENV = "CLAUDE_HARNESS_LINEAGE_ROOT"
 
 # A session that has not finished in this long is stuck, not slow. Well above
 # what a one word reply takes, well below leaving a suite hanging for a person.
@@ -50,18 +61,29 @@ def build_command(prompt, model, effort):
     return command
 
 
-def run(prompt, model="sonnet", effort="low"):
+def run(prompt, model="sonnet", effort="low", logs_root=None, lineage_root=None):
     """One headless session. Returns (session id, the completed process).
+
+    logs_root and lineage_root, when given, point the session's hooks at a
+    database and a lineage store of the caller's choosing instead of the
+    repo's real ones — see the module docstring. Both are plain paths; the env
+    var names are an implementation detail of how a subprocess is told.
 
     The session id is None when the run produced no parseable result object —
     a crash, a timeout kill, or a claude that printed something else. A caller
     treats that as a failed run rather than as a missing row, because without
     an id there is no way to tell which rows were this run's.
     """
+    environment = dict(os.environ)
+    if logs_root:
+        environment[_LOGS_ROOT_ENV] = str(logs_root)
+    if lineage_root:
+        environment[_LINEAGE_ROOT_ENV] = str(lineage_root)
+
     completed = subprocess.run(
         build_command(prompt, model, effort),
-        cwd=project_paths.REPO_DIR, capture_output=True, text=True,
-        timeout=RUN_TIMEOUT_SECONDS)
+        cwd=project_paths.REPO_DIR, env=environment,
+        capture_output=True, text=True, timeout=RUN_TIMEOUT_SECONDS)
     return session_id_of(completed), completed
 
 

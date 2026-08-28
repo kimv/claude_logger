@@ -8,10 +8,10 @@ status: active
 
 End to end tests: drive a real `claude` command, then assert on the rows the
 logging hooks wrote. The code is in `tests/`, which has its own
-[README](../../../tests/README.md); what each file holds and why there is no
-data isolation yet is there rather than here.
+[README](../../../tests/README.md); what each file holds, and how each run
+gets a database of its own, is there rather than here.
 
-Three iterations are done. One scenario, `session_lifecycle_test.py`, proves
+Five iterations are done. One scenario, `session_lifecycle_test.py`, proves
 that a session logs its start, its finished turn and its end — naming the
 session, tagging the main agent, carrying a time, and saying what it ran as. It
 runs once per agent in `tests/agents.py`: haiku, sonnet at low, and sonnet at
@@ -40,13 +40,14 @@ holds them apart.
 - [x] run test with multiple parameters
 
 # TODO - 4th iteration
-- [ ] tests must write to separate db -> what are my options for changing the db the logger writes to in tests?
+- [x] tests must write to separate db -> what are my options for changing the db the logger writes to in tests?
 # TODO - 5th iteration
 - [x] make the commands use `--disable-slash-commands`, `--strict-mcp-config`
 
 # TODO - future iterations
 - [ ] spike: can I run test subjects in sandbox
-- [ ] what's up with the .shutil thing?
+- [ ] update the command line section of these notes because it already uses 
+- [ ] remove the pytest.mark.skipif check -> tests must fail loudly
 - [ ] should the tests have a readme file? should it be that big? should it not live under notes?
 
 # Test structure
@@ -72,7 +73,11 @@ def G_initial_state_W_action_happens_T_assertion():
 ## Parameters to test against
 agents
 ## Assertions
-Assertions are done via the log_tail.py script -> write directly to the DB. Don't worry about mixing data. Data separation for the testing environment will be implemented in the future.  
+Assertions are done via `log_reader.py`, which reads the DB directly rather
+than parsing `log_tail.py`'s printed lines. Each run gets its own database: a
+scenario hands `claude_runner.run()` a `tmp_path`-derived `logs_root`, which
+becomes `CLAUDE_HARNESS_LOGS_ROOT` for that session only, and passes the same
+root to every `log_reader.py` call so it reads back only what that run wrote.
 
 # Running a session from the command line
 

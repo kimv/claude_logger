@@ -2,10 +2,11 @@
 
 This is the assertion side of an end to end test. A scenario notes the last row
 id before it starts a session, runs one, and then asks here for what landed
-after that id and under that session's id — which is what keeps a run's
-assertions clear of every other session writing to the same database. The note
-that asked for these tests defers data separation to a later iteration, so the
-tests share the live database and separate themselves by session id instead.
+after that id and under that session's id. Every function here takes the same
+logs_root a scenario passed to claude_runner.run: pass none and this reads the
+repo's real database, the same one log_tail.py prints; pass the isolated root a
+test built and this reads only what that one run wrote, so a second test
+running beside it, or Kim's own session, cannot appear in the rows.
 
 Nothing here parses a printed line. log_tail.py renders rows for a person to
 read, colours and separators included; a test wants the fields, and log_store
@@ -32,39 +33,41 @@ _WAIT_TIMEOUT_SECONDS = 10.0
 _POLL_INTERVAL_SECONDS = 0.25
 
 
-def db_path():
-    """The database a live session writes to.
+def db_path(logs_root=None):
+    """The database a session with this logs_root writes to.
 
-    LogsConfig resolves logs.config's relative roots against logger/, not
-    against the caller's cwd, so this is the same file the hooks write and
-    log_tail.py prints — no matter where pytest was started from.
+    LogsConfig resolves a relative root against logger/, not against the
+    caller's cwd, so this is right no matter where pytest was started from.
+    logs_root=None resolves to the repo's real database, matching a
+    claude_runner.run() call made without one.
     """
-    return LogsConfig().db_path
+    return LogsConfig(root_path_override=logs_root).db_path
 
 
-def latest_id():
+def latest_id(logs_root=None):
     """The last row id already in the table. Where a scenario starts reading."""
-    return log_store.latest_id(db_path())
+    return log_store.latest_id(db_path(logs_root))
 
 
-def rows_since(last_id):
+def rows_since(last_id, logs_root=None):
     """Every row written after last_id, oldest first."""
-    return log_store.read_since(db_path(), last_id)
+    return log_store.read_since(db_path(logs_root), last_id)
 
 
-def rows_for_session(last_id, session_id):
+def rows_for_session(last_id, session_id, logs_root=None):
     """Rows written after last_id by one session, oldest first.
 
     The session id comes from the driven run itself, so this is narrower than
     "what appeared while the test ran": a row from Kim's own session, or from a
-    second test running beside this one, is not this run's evidence.
+    second test running beside this one, is not this run's evidence. With an
+    isolated logs_root neither could appear here in the first place.
     """
-    return [row for row in rows_since(last_id)
+    return [row for row in rows_since(last_id, logs_root)
             if row.session_id == session_id]
 
 
 def wait_for_titles(last_id, session_id, titles,
-                    timeout=_WAIT_TIMEOUT_SECONDS):
+                    logs_root=None, timeout=_WAIT_TIMEOUT_SECONDS):
     """This session's rows, once every one of these titles has appeared.
 
     Returns what it has when the timeout runs out rather than nothing at all,
@@ -75,7 +78,7 @@ def wait_for_titles(last_id, session_id, titles,
     wanted = set(titles)
     deadline = time.monotonic() + timeout
     while True:
-        rows = rows_for_session(last_id, session_id)
+        rows = rows_for_session(last_id, session_id, logs_root)
         if wanted <= {row.title for row in rows}:
             return rows
         if time.monotonic() >= deadline:
