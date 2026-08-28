@@ -30,6 +30,7 @@ Error: This session is isolated in the worktree /home/kim/dev/claude_harness/.cl
 
 ## Features
 - [ ] Formatter: create note folder for formatter 
+- [ ] Spike: can I get context size when an agent's or a subagent's turn is finished and when they end?
 - [ ] Log permission used (even if not requested, ex: when already approved)
 - [ ] Log permission denied
 - [ ] Log file reads -> separate table, link to agent id
