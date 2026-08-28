@@ -12,7 +12,8 @@ How to get around your own notes. Conventions are in [[Notes standards]].
 - [[TODO]] — everything open, one line each. Your landing page. Claude may tick
   items off, move them between sections and add new ones; removing an item and
   deleting a note file are yours alone, and the [[Guardrail]] hooks enforce that
-  rather than trusting anyone to remember it.
+  rather than trusting anyone to remember it. The one exception is the note
+  behind a bug Claude has just fixed — see [[Notes standards]] → Writing rules.
 - [[Project overview]] — what the code does, where it lives, how to run and test
   it. Written for me, but it is the fastest way back into the project.
 - Each item links to a feature entry note: [[Logger]], [[Hook]], [[Agent-ids]],

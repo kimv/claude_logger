@@ -73,8 +73,8 @@ means: an opening event reads as a shade of green, work finishing as grey, a
 problem worth finding as red, and an event that only punctuates a session
 (rather than bounding one) as uncoloured, matching the scheme above.
 
-The hook writes to the log file and prints nothing. Claude Code reads a hook's
-stdout back into the model's context, so a printed log line costs tokens at
+The hook writes its row to the table and prints nothing. Claude Code reads a
+hook's stdout back into the model's context, so a printed log line costs tokens at
 every session start — see [[Log output spills into context]], fixed. Only a
 failure is printed. `Logger` still echoes by default for anyone running it by
 hand; the hook passes `echo=False`.

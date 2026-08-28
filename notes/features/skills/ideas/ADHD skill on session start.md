@@ -11,8 +11,9 @@ The i-have-adhd ruleset should apply to every session for this project without
 Kim typing `/i-have-adhd` first.
 
 Wired as a second `SessionStart` entry in `.claude/settings.local.json` calling
-`.claude/hooks/adhd-mode-session-start.sh`, which reads the plugin's `SKILL.md`,
-strips the frontmatter and prints the body. That hook is registered with an
+`.claude/hooks/adhd-mode-session-start.py`, which reads each named plugin's
+`SKILL.md`, strips the frontmatter and prints the body. The skills to load are
+arguments, so the hook is not tied to this one. That hook is registered with an
 absolute path rather than a `${CLAUDE_PROJECT_DIR}`-relative one, which is what
 the logger hooks use — see
 [[Hook script not found via CLAUDE_PROJECT_DIR]].

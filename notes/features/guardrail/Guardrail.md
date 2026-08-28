@@ -19,6 +19,12 @@ to edit.
 | Move an item to another section | Delete a note file |
 | Add items, edit note bodies | — |
 
+One exception is written into the `notes` skill and [[Notes standards]]: the
+note documenting a **Bugs** item Claude has just finished is Claude's to delete,
+in the same change that moves the item to **To test**. The hook does not
+implement it — the deletion is caught like any other and the turn is blocked.
+Until that is reconciled, the skill asks for something the guardrail refuses.
+
 Removing an item or deleting a note says a piece of work is no longer worth
 tracking. That is a judgement about the project's direction, so it is Kim's.
 The same rule is stated for a reader in [[Notes standards]] → Writing rules;
@@ -37,7 +43,7 @@ A hook pair, wired in `.claude/settings.local.json` alongside the logging
 - `Stop` → the same script rebuilds that state and compares. Anything in the
   snapshot that is not in the vault is a violation: it exits 2, which hands the
   message back to Claude and refuses to let the turn end until the item is
-  restored. A red `Guardrail Violation` line also goes to the daily log.
+  restored. A red `Guardrail Violation` line also goes to the log table.
 
 An item is identified by its text with whitespace collapsed. The checkbox is
 stripped and the section is not recorded, which is why ticking and moving are

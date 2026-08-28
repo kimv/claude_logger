@@ -87,6 +87,13 @@ let a reader skip a note without opening it.
   (`- [x]`), moving one to another section and adding new ones are all fine.
   The [[Guardrail]] hooks enforce this — a removal is caught at the end of the
   turn that made it.
+- **One exception: the note behind a bug item Claude just finished.** On
+  finishing a [[TODO]] item, Claude moves it into **To test**; if it came from
+  **Bugs** and a note file documents that bug, Claude deletes that note in the
+  same change — the note existed to describe a bug that no longer needs
+  describing. This is scoped to a bug note tied to an item just finished, never
+  to a note merely judged stale. The [[Guardrail]] does not know about this
+  exception yet and will block the turn, so say what you deleted and why.
 - **Do not reword an existing TODO item, not even to add a link.** The
   [[Guardrail]] compares item *text*, so an edited item reads as one removed
   and one added, and the stop is blocked. This catches out the gloss rule

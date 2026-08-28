@@ -1,0 +1,55 @@
+---
+type: decision
+feature: skills
+status: active
+audience: claude
+---
+
+# What belongs in a skill and what belongs in a note
+
+Settled while auditing the vault against `.claude/skills/` for the two Cleanup
+items about moving content between them. The short answer is that **nothing
+should move**, and the reason is worth writing down because the question
+recurs every time a rule turns out to be written in two places.
+
+## The split
+
+A **note** states what is true about this project and why. A **skill** states
+what to do, and only loads when its trigger fires. They are not two places to
+put the same content; they answer different questions.
+
+So the test is not "is this duplicated" but "would a reader with only one of
+them get this wrong":
+
+- A rule Claude must obey *before* it thinks to open a note has to be in the
+  skill. [[Guardrail]] records how that lesson was learned — the never-delete
+  rule sat in [[Vault guide]], a page the notes skill tells Claude not to read,
+  then in a command Claude had to remember to run, and only then in a hook.
+- The reasoning behind that rule belongs in a note, because a skill that
+  explains itself at length is a skill nobody finishes reading.
+- Anything a skill restates from a note must say which note is authoritative,
+  so drift is resolvable rather than a standoff.
+
+## Duplication that is correct
+
+Three rules appear in both places on purpose. Each is load-bearing in the skill
+and explained in the vault:
+
+| Rule | Skill | Note |
+| --- | --- | --- |
+| Read only what the task needs | `notes` skill | [[Notes standards]] → Reading rules |
+| Never remove a TODO item or delete a note | `notes`, `worktree` | [[Notes standards]] → Writing rules, [[Guardrail]] |
+| Move a finished item to **To test** byte-for-byte | `notes`, `worktree` | [[Notes standards]] → Writing rules |
+
+## Duplication that had already drifted
+
+The audit found the restatement failing exactly where it was unglossed. The
+`worktree` skill's merge-back step said "never delete a TODO item or a note"
+flat, while the `notes` skill had since gained an exception for the note behind
+a finished bug. Two skills, opposite instructions, and neither named a note as
+the authority. Fixed by pointing that step at [[Notes standards]].
+
+That is the failure mode to watch for: a skill restating a rule without naming
+its source ages into a contradiction silently, because nothing checks it.
+
+Part of [[Skills]].

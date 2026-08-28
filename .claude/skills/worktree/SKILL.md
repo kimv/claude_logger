@@ -207,8 +207,11 @@ Then move each TODO item this work completed from **Features** (or **Bugs**) int
 the **To test** section of `notes/TODO.md`. **Move the line byte-for-byte** — do not
 append a `[[Feature]]` link or reword it while moving. The guardrail matches item
 text verbatim against the session-start snapshot, so an edited line reads as a
-removal and the `Stop` hook refuses to end the turn. Never delete a TODO item or a
-note — removing one is Kim's call. See the `notes` skill for the full rules.
+removal and the `Stop` hook refuses to end the turn. Never delete a TODO item, and
+never delete a note except the one case the `notes` skill carves out: the note
+documenting a **Bugs** item this branch just finished. Everything else is Kim's
+call. The rules are `notes/notes_management/Notes standards.md` → Writing rules;
+the `notes` skill is how you apply them.
 
 ### 9. Remove the worktree, keep the branch
 
