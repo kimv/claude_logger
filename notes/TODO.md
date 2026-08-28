@@ -16,16 +16,17 @@ note to find the detail.
 
 # To test
 - [ ] Can I log when an agent finished a turn? 
-- [ ] Test if main agent work done gets logged
+- [x] Test if main agent work done gets logged
 - [ ] ADHD skill should load on every session start — [[Skills]]
 - [ ] Stop loading notes and code files that aren't relevant — Reading rules in [[Notes standards]], "Read only what the task needs" in the notes skill, glosses on entry-note links
-- [ ] Subagents don't have the correct parentAgentId field set — resolved from a lineage map this project records, [[Parent lineage without the sidecar]]
-- [ ] Subagent Spawned log event event must contain model and effort of the newly created agent
-- [ ] Subagent Start log event must contain model and effort
-- [ ] A live session's hooks write rows to `logger/logs_output/app.db`, and `log_tail.py` prints them within a second, coloured — [[A table rather than a log file]]
+- [x] Check a 3rd level subagent has the parent agent id set to the 2nd level subagent that spawned it. 
+- [x] Subagents don't have the correct parentAgentId field set — resolved from a lineage map this project records, [[Parent lineage without the sidecar]]
+- [x] Subagent Spawned log event event must contain model and effort of the newly created agent
+- [x] Subagent Start log event must contain model and effort
+- [x] A live session's hooks write rows to `logger/logs_output/app.db`, and `log_tail.py` prints them within a second, coloured — [[A table rather than a log file]]
 - [ ] `live_lineage_check.py` still reports the right parents now that it reads rows instead of parsing lines — [[Agent-ids]]
 - [ ] A real session ending writes one `Session End` row, black banner, for every reason Claude Code can end on — [[Hook]]
-- [ ] Check SessionEnd hook works
+- [x] Check SessionEnd hook works
 - [ ] The live `app.db` gains the model and effort columns on the next write without losing a row — [[Model and effort as columns]]
 - [ ] All three column markers print red in a live tail, and `effort=none` does not — [[Unknown log values]]
 - [ ] Create a skill to work on worktrees, new branch, and checking if there were updates made to the parent branch before merging the work back in; if there were updates, address the conflicts, which can be git conflicts, contextual conflicts within the notes or skills, or implementation conflicts; mention that the user might have uncommited changes that they made themselves
