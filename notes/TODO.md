@@ -11,7 +11,7 @@ note to find the detail.
 ## Bugs
 - [ ] Logger hooks fail when `CLAUDE_PROJECT_DIR` is not the repo root — [[Hook]]
 - [ ] Double check: main session ending logs as "Subagent work done"
-- [ ] Do not remove items from the todo list -> that is a user's job. It's already mentioned but it didn't work. Also, don't delete the note file.
+- [x] Do not remove items from the todo list -> that is a user's job. It's already mentioned but it didn't work. Also, don't delete the note file.
 
 # To test
 - [ ] ADHD skill should load on every session start — [[Skills]]
