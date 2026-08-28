@@ -4,24 +4,29 @@ Naming: G_<premise>_W_<action>_T_<assert>, as in logger_test.py.
 
 Two things are tested here. Which ClaudeEvent a payload describes, which is a
 lookup on the hook name and, for the two tools that stand in for events of
-their own, on the tool name. And handle(), the whole path from payload to a
-line on disk — the part that has to be exercised end to end, because the suite
-this replaces stayed green on a feature that resolved no parent at all. Those
-tests spawn a subagent that spawns another, then read the log file back and
-assert the literal spawning agent's id in the parent column.
+their own, on the tool name. And handle(), the whole path from payload to a row
+in the log table — the part that has to be exercised end to end, because the
+suite this replaces stayed green on a feature that resolved no parent at all.
+Those tests spawn a subagent that spawns another, then read the table back and
+assert the literal spawning agent's id in the parent_agent_id column.
 
 Resolving the ids themselves lives in agent_ids_test.py, and the records behind
 the parent in lineage_store_test.py.
 
-Log lines go to ./test_logs, under the same _test_<ddMMMYYhhmmss> name
-logger_test.py uses, and the lineage records go to pytest's tmp_path, so
-nothing here touches the roots a live session writes to.
+Assertions are on stored fields, not on printed lines: the hook decides what a
+row says and nothing about how it looks. What a row prints as belongs to
+log_format and is tested in log_format_test.py, so only the two tests that care
+whether a colour survives the whole path format a row here.
 
-The last two tests guard the hook's stdout rather than its log file. Claude
-Code reads that stdout back into the model's context, so a line printed there
-is a line the model pays for at every session start. One of them runs the
-script the way Claude Code does, as a subprocess fed JSON on stdin, because
-that is the only place the guarantee actually holds.
+Both the log database and the lineage records go to pytest's tmp_path, so
+nothing here touches the roots a live session writes to and no two tests share
+a table.
+
+The last two tests guard the hook's stdout rather than its log. Claude Code
+reads that stdout back into the model's context, so a line printed there is a
+line the model pays for at every session start. One of them runs the script the
+way Claude Code does, as a subprocess fed JSON on stdin, because that is the
+only place the guarantee actually holds.
 
 Expected values are spelled out literally rather than imported from the module
 under test, so that a changed constant fails a test instead of being followed.
@@ -32,13 +37,13 @@ import os
 import subprocess
 import sys
 
-import time_utils
+import log_format
+import log_store
 from logger import LogsConfig
 
 import claude_hook
 from claude_events import ClaudeEvent
 
-TEST_LOGS_ROOT = "./test_logs"
 SESSION_ID = "session-7"
 MAIN_AGENT = "---MAIN AGENT---"
 AGENT_A = "a1111111111111111"
@@ -55,71 +60,40 @@ NO_EFFORT = "none"
 UNKNOWN_MODEL = "UNKNOWN_MODEL"
 UNKNOWN_EFFORT = "UNKNOWN_EFFORT"
 
-# An entry is a blank line, dashes, the title, dashes, the message.
-LINES_PER_ENTRY = 5
-TITLE_OFFSET = 2
-MESSAGE_OFFSET = 4
+# A parent that should exist but could not be worked out. Spelled out rather
+# than imported for the same reason as everything else here.
+UNRESOLVED_PARENT = "UNKNOWN_PARENT_AGENT_ID"
 
-# The palette is spelled out here rather than imported from logger, so that a
-# changed colour fails these tests instead of being followed.
+# The palette is spelled out here rather than imported from log_format, so that
+# a changed colour fails these tests instead of being followed. Only the two
+# tests that follow a colour all the way from a payload to a printed line use
+# it.
 RESET = "\033[0m"
-RED = "\033[38;5;9m"
-GRAY = "\033[38;5;244m"
-DARK_BROWN = "\033[38;5;94m"
 GREEN = "\033[38;5;10m"
 DARK_GREEN = "\033[38;5;28m"
-SEPARATOR = DARK_BROWN + " | " + RESET
-ARROW = DARK_BROWN + " -> " + RESET
-NO_PARENT = GRAY + "null" + RESET
-UNRESOLVED_PARENT = RED + "UNKNOWN_PARENT_AGENT_ID" + RESET
 
 
 def create_test_config(tmp_path):
-    """A config writing its log beside logger_test's, its lineage in tmp_path."""
-    base_config = LogsConfig()
-    test_name = "{}_test_{}".format(
-        base_config.default_log_file_name,
-        time_utils.current_timestamp_compact(),
-    )
-    return LogsConfig(file_name_override=test_name,
-                      root_path_override=TEST_LOGS_ROOT,
+    """A config with a log database and a lineage root of this test's own."""
+    return LogsConfig(root_path_override=str(tmp_path / "logs"),
                       lineage_root_override=str(tmp_path / "lineage"))
 
 
-def count_lines(path):
-    try:
-        with open(path) as log_file:
-            return len(log_file.read().splitlines())
-    except FileNotFoundError:
-        return 0
+def rows(config):
+    """Every row this test's hook calls have written, oldest first."""
+    return log_store.read_since(config.db_path, 0)
 
 
-def read_lines_written_after(path, offset):
-    with open(path) as log_file:
-        return log_file.read().splitlines()[offset:]
+def logged(config, agent_id, parent_agent_id, message=TODO_MESSAGE, index=0):
+    """Whether the nth row says what it should about one agent.
 
-
-def entry(lines, index):
-    """The title and message line of the nth entry written.
-
-    Logger.log writes an entry as a blank line, dashes, the title, dashes and
-    then the message, so entries sit at a fixed stride.
+    Bundled into one assertion because these four fields are the point of the
+    hook: who logged, under whom, and what about.
     """
-    start = index * LINES_PER_ENTRY
-    return lines[start + TITLE_OFFSET], lines[start + MESSAGE_OFFSET]
-
-
-def titled(title, color=None):
-    """A title as it lands in the file: painted, unless the event takes no
-    colour."""
-    return title if color is None else color + title + RESET
-
-
-def message_line(agent_id, parent_agent_id, message=TODO_MESSAGE):
-    """The part of a line from the session id on, which no clock affects."""
-    return "{}{}{}{}{}: INFO{}{}".format(
-        SESSION_ID, SEPARATOR, agent_id, SEPARATOR, parent_agent_id, ARROW,
-        message)
+    row = rows(config)[index]
+    return (row.session_id, row.agent_id, row.parent_agent_id, row.tag,
+            row.message) == (SESSION_ID, agent_id, parent_agent_id, "INFO",
+                             message)
 
 
 def skill_payload(skill_name=None):
@@ -357,45 +331,40 @@ def G_nothing_observed_a_subagent_at_all_W_the_message_is_resolved_T_both_are_th
     assert message == started_with()
 
 
-# --- The whole path, payload to line on disk ------------------------------
+# --- The whole path, payload to row in the table ---------------------------
 
-def G_the_main_thread_triggers_a_skill_W_the_payload_is_handled_T_the_line_names_that_skill(tmp_path):
+def G_the_main_thread_triggers_a_skill_W_the_payload_is_handled_T_the_row_names_that_skill(tmp_path):
     # given
     config = create_test_config(tmp_path)
-    written_before = count_lines(config.file_name)
 
     # when
     event = claude_hook.handle(skill_payload(SKILL_NAME), config)
 
     # then
-    title, message = entry(
-        read_lines_written_after(config.file_name, written_before), 0)
     assert event is ClaudeEvent.SKILL_TRIGGERED
-    assert title == titled("Skill Triggered")
-    assert message.endswith(
-        message_line(MAIN_AGENT, NO_PARENT, message=SKILL_NAME))
+    assert rows(config)[0].title == "Skill Triggered"
+    assert logged(config, MAIN_AGENT, None, message=SKILL_NAME)
 
 
-def G_a_session_starts_W_the_payload_is_handled_T_its_title_and_the_dashes_around_it_are_green(tmp_path):
+def G_a_session_starts_W_the_payload_is_handled_T_the_row_it_writes_still_prints_a_green_banner(tmp_path):
     # given
     config = create_test_config(tmp_path)
-    written_before = count_lines(config.file_name)
     payload = {"hook_event_name": "SessionStart", "session_id": SESSION_ID}
 
     # when
     claude_hook.handle(payload, config)
 
     # then
-    lines = read_lines_written_after(config.file_name, written_before)
+    lines = log_format.format_entry(rows(config)[0])
     dashes = "-" * len("Session Start")
-    assert lines[1] == titled(dashes, GREEN)
-    assert lines[2] == titled("Session Start", GREEN)
-    assert lines[3] == titled(dashes, GREEN)
+    assert lines[1] == GREEN + dashes + RESET
+    assert lines[2] == GREEN + "Session Start" + RESET
+    assert lines[3] == GREEN + dashes + RESET
+
 
 def G_a_subagent_spawned_another_W_every_payload_is_handled_T_the_log_names_the_spawning_agent(tmp_path):
     # given
     config = create_test_config(tmp_path)
-    written_before = count_lines(config.file_name)
 
     # when
     claude_hook.handle(
@@ -406,59 +375,62 @@ def G_a_subagent_spawned_another_W_every_payload_is_handled_T_the_log_names_the_
     claude_hook.handle(stop_payload(AGENT_B, effort=EFFORT), config)
 
     # then
-    lines = read_lines_written_after(config.file_name, written_before)
-    a_started, a_start_line = entry(lines, 1)
-    b_started, b_start_line = entry(lines, 3)
-    b_stopped, b_stop_line = entry(lines, 4)
-    assert (a_started, b_started, b_stopped) == (
-        titled("Subagent Start", DARK_GREEN),
-        titled("Subagent Start", DARK_GREEN),
-        titled("Subagent Work Done", GRAY))
-    assert a_start_line.endswith(message_line(
-        AGENT_A, MAIN_AGENT, started_with(model=MODEL)))
-    assert b_start_line.endswith(message_line(
-        AGENT_B, AGENT_A, started_with()))
-    assert b_stop_line.endswith(message_line(
-        AGENT_B, AGENT_A, started_with(effort=EFFORT)))
+    written = rows(config)
+    assert [row.title for row in written] == [
+        "Subagent Spawned", "Subagent Start", "Subagent Spawned",
+        "Subagent Start", "Subagent Work Done"]
+    assert logged(config, AGENT_A, MAIN_AGENT, started_with(model=MODEL),
+                  index=1)
+    assert logged(config, AGENT_B, AGENT_A, started_with(), index=3)
+    assert logged(config, AGENT_B, AGENT_A, started_with(effort=EFFORT),
+                  index=4)
 
 
-def G_the_main_thread_spawns_a_subagent_W_the_payload_is_handled_T_the_line_is_the_main_agent_with_no_parent(tmp_path):
+def G_a_subagent_starts_under_a_session_W_both_rows_are_printed_T_the_subagent_takes_the_darker_green(tmp_path):
     # given
     config = create_test_config(tmp_path)
-    written_before = count_lines(config.file_name)
+
+    # when
+    claude_hook.handle(
+        {"hook_event_name": "SessionStart", "session_id": SESSION_ID}, config)
+    claude_hook.handle(start_payload(AGENT_A), config)
+
+    # then
+    written = rows(config)
+    assert log_format.format_entry(written[0])[2] == (
+        GREEN + "Session Start" + RESET)
+    assert log_format.format_entry(written[1])[2] == (
+        DARK_GREEN + "Subagent Start" + RESET)
+
+
+def G_the_main_thread_spawns_a_subagent_W_the_payload_is_handled_T_the_row_is_the_main_agent_with_no_parent(tmp_path):
+    # given
+    config = create_test_config(tmp_path)
 
     # when
     event = claude_hook.handle(spawn_payload(TOOL_USE_ONE), config)
 
     # then
-    title, message = entry(
-        read_lines_written_after(config.file_name, written_before), 0)
     assert event is ClaudeEvent.SUBAGENT_SPAWNED
-    assert title == "Subagent Spawned"
-    assert message.endswith(message_line(
-        MAIN_AGENT, NO_PARENT, started_with()))
+    assert rows(config)[0].title == "Subagent Spawned"
+    assert logged(config, MAIN_AGENT, None, started_with())
 
 
-def G_the_spawning_call_names_a_model_W_the_payload_is_handled_T_the_line_says_that_model(tmp_path):
+def G_the_spawning_call_names_a_model_W_the_payload_is_handled_T_the_row_says_that_model(tmp_path):
     # given
     config = create_test_config(tmp_path)
-    written_before = count_lines(config.file_name)
 
     # when
     claude_hook.handle(
         spawn_payload(TOOL_USE_ONE, model=MODEL, effort=EFFORT), config)
 
     # then
-    _, message = entry(
-        read_lines_written_after(config.file_name, written_before), 0)
-    assert message.endswith(message_line(
-        MAIN_AGENT, NO_PARENT, started_with(model=MODEL)))
+    assert logged(config, MAIN_AGENT, None, started_with(model=MODEL))
 
 
 def G_a_fork_is_spawned_with_a_model_W_the_payload_is_handled_T_the_model_is_the_unknown_marker(tmp_path):
     # given
     config = create_test_config(tmp_path)
-    written_before = count_lines(config.file_name)
     payload = spawn_payload(TOOL_USE_ONE, model=MODEL)
     payload["tool_input"]["subagent_type"] = "fork"
 
@@ -466,16 +438,12 @@ def G_a_fork_is_spawned_with_a_model_W_the_payload_is_handled_T_the_model_is_the
     claude_hook.handle(payload, config)
 
     # then
-    _, message = entry(
-        read_lines_written_after(config.file_name, written_before), 0)
-    assert message.endswith(message_line(MAIN_AGENT, NO_PARENT,
-                                         started_with()))
+    assert logged(config, MAIN_AGENT, None, started_with())
 
 
-def G_two_spawns_disagree_on_the_spawner_W_a_subagent_starts_T_its_line_is_marked_unconfirmed(tmp_path):
+def G_two_spawns_disagree_on_the_spawner_W_a_subagent_starts_T_its_row_is_marked_unconfirmed(tmp_path):
     # given
     config = create_test_config(tmp_path)
-    written_before = count_lines(config.file_name)
 
     # when
     claude_hook.handle(spawn_payload(TOOL_USE_ONE), config)
@@ -483,31 +451,26 @@ def G_two_spawns_disagree_on_the_spawner_W_a_subagent_starts_T_its_line_is_marke
     claude_hook.handle(start_payload(AGENT_B), config)
 
     # then
-    lines = read_lines_written_after(config.file_name, written_before)
-    assert "+++ unconfirmed parent — ambiguous spawn claim +++" in lines
-    assert lines[-1].endswith(
-        message_line(AGENT_B, MAIN_AGENT, started_with()))
+    assert rows(config)[-1].subtitle == (
+        "unconfirmed parent — ambiguous spawn claim")
+    assert logged(config, AGENT_B, MAIN_AGENT, started_with(), index=-1)
 
 
 def G_an_agent_nothing_saw_start_W_its_stop_is_handled_T_the_parent_is_the_unknown_marker(tmp_path):
     # given
     config = create_test_config(tmp_path)
-    written_before = count_lines(config.file_name)
 
     # when
     claude_hook.handle(stop_payload(AGENT_A), config)
 
     # then
-    _, message = entry(
-        read_lines_written_after(config.file_name, written_before), 0)
-    assert message.endswith(message_line(
-        AGENT_A, UNRESOLVED_PARENT, started_with(effort=NO_EFFORT)))
+    assert logged(config, AGENT_A, UNRESOLVED_PARENT,
+                  started_with(effort=NO_EFFORT))
 
 
-def G_the_agent_tool_has_returned_W_the_payload_is_handled_T_no_line_is_written(tmp_path):
+def G_the_agent_tool_has_returned_W_the_payload_is_handled_T_no_row_is_written(tmp_path):
     # given
     config = create_test_config(tmp_path)
-    written_before = count_lines(config.file_name)
     payload = {
         "hook_event_name": "PostToolUse",
         "session_id": SESSION_ID,
@@ -522,13 +485,12 @@ def G_the_agent_tool_has_returned_W_the_payload_is_handled_T_no_line_is_written(
 
     # then
     assert event is None
-    assert count_lines(config.file_name) == written_before
+    assert rows(config) == []
 
 
-def G_the_agent_tool_named_its_child_W_that_child_later_stops_T_the_line_names_the_spawner(tmp_path):
+def G_the_agent_tool_named_its_child_W_that_child_later_stops_T_the_row_names_the_spawner(tmp_path):
     # given
     config = create_test_config(tmp_path)
-    written_before = count_lines(config.file_name)
     returned = {
         "hook_event_name": "PostToolUse",
         "session_id": SESSION_ID,
@@ -544,23 +506,19 @@ def G_the_agent_tool_named_its_child_W_that_child_later_stops_T_the_line_names_t
     claude_hook.handle(stop_payload(AGENT_B, effort=EFFORT), config)
 
     # then
-    _, message = entry(
-        read_lines_written_after(config.file_name, written_before), 0)
-    assert message.endswith(message_line(
-        AGENT_B, AGENT_A, started_with(effort=EFFORT)))
+    assert logged(config, AGENT_B, AGENT_A, started_with(effort=EFFORT))
 
 
 def G_a_payload_that_is_logged_W_it_is_handled_T_nothing_is_printed(tmp_path, capsys):
     # given
     config = create_test_config(tmp_path)
-    written_before = count_lines(config.file_name)
 
     # when
     claude_hook.handle(start_payload(AGENT_A), config)
 
     # then
     assert capsys.readouterr().out == ""
-    assert count_lines(config.file_name) > written_before
+    assert len(rows(config)) == 1
 
 
 def G_the_hook_runs_as_claude_code_runs_it_W_a_session_starts_T_its_stdout_is_empty(tmp_path):
@@ -581,6 +539,6 @@ def G_the_hook_runs_as_claude_code_runs_it_W_a_session_starts_T_its_stdout_is_em
     # then
     assert completed.stdout == ""
     assert completed.returncode == 0
-    log_files = list((tmp_path / "logs").iterdir())
-    assert len(log_files) == 1
-    assert TODO_MESSAGE in log_files[0].read_text()
+    written = rows(config)
+    assert len(written) == 1
+    assert written[0].message == TODO_MESSAGE

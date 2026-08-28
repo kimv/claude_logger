@@ -1,0 +1,166 @@
+"""How a row from the log table is printed.
+
+The table holds facts and no formatting, so everything about what a log entry
+looks like is here: the colours, the pipe separated line, the dashed title
+banner, the `+++ subtitle +++` marker, and what stands in for a value the table
+records as NULL.
+
+    <time> | <session id> | <agent id> | <parent agent id>: <tag> -> <message>
+
+A title, when the entry has one, is a blank line, a rule of dashes, the title
+and another rule, printed above that line. The dashes are measured before the
+colour is applied, so an escape code never widens them.
+
+The colour a title takes is decided here rather than by whoever wrote the
+entry, because it is a property of how the log reads and not of the event. It
+is looked up by the title itself: the titles are the ClaudeEvent values, and an
+event this map says nothing about is printed in the terminal's own colour.
+
+Colour is written straight into the printed line as an ANSI escape, so `tail`
+and `less -R` show it. Nothing coloured is ever stored — that was the point of
+moving to a table.
+"""
+
+from datetime import datetime
+
+import time_utils
+from claude_events import ClaudeEvent
+from log_store import UNKNOWN_PARENT_AGENT_ID
+
+_SUBTITLE_PREFIX = "+++ "
+_SUBTITLE_SUFFIX = " +++"
+_FIELD_SEPARATOR = " | "
+_MESSAGE_SEPARATOR = " -> "
+
+# What is printed in place of a NULL. A session id and an agent id are supposed
+# to be there, so their absence is an error and reads as one; a parent may
+# legitimately be absent, so it reads as a quiet null.
+MISSING_SESSION_ID = "ERROR_MISSING_SESSION_ID"
+MISSING_AGENT_ID = "ERROR_MISSING_AGENT_ID"
+MISSING_PARENT_AGENT_ID = "null"
+
+# UNKNOWN_PARENT_AGENT_ID is a stored value rather than a rendering, so it is
+# log_store's to define; it is printed in red here so the gap it marks never
+# reads as a root agent that simply has no parent.
+
+# 256 colour codes: 9 is the terminal theme's bright red, 244 a mid grey that
+# stays readable on light and dark backgrounds, 94 a dark brown, 10 the theme's
+# bright green, 28 a green dark enough to read as a step down from it, and 16 a
+# true black.
+_ANSI_RESET = "\033[0m"
+RED = "\033[38;5;9m"
+GRAY = "\033[38;5;244m"
+DARK_BROWN = "\033[38;5;94m"
+GREEN = "\033[38;5;10m"
+DARK_GREEN = "\033[38;5;28m"
+BLACK = "\033[38;5;16m"
+
+# The colour each title banner is painted in, keyed by the title as it is
+# written to the table. A session opening is green and a subagent opening under
+# it a darker green, so depth reads off the colour; work finishing is grey, so
+# a scroll of the log shows the openings first. A guardrail violation is red,
+# the one thing in the log that wants finding. A title missing from this map is
+# printed in the terminal's own colour, which is what the two events standing
+# in for tool calls get: they punctuate a session rather than bound it.
+TITLE_COLORS = {
+    ClaudeEvent.SESSION_START.value: GREEN,
+    ClaudeEvent.SUBAGENT_START.value: DARK_GREEN,
+    ClaudeEvent.SUBAGENT_WORK_DONE.value: GRAY,
+    ClaudeEvent.GUARDRAIL_VIOLATION.value: RED,
+}
+
+
+def paint(text, color):
+    """Wrap text in an ANSI colour, closing it again with a reset."""
+    return "{}{}{}".format(color, text, _ANSI_RESET)
+
+
+def title_color(title):
+    """The colour this title's banner takes, or None for no colour."""
+    return TITLE_COLORS.get(title)
+
+
+def format_entry(entry):
+    """One row as the lines it prints, title and subtitle blocks included."""
+    lines = []
+    if entry.title is not None:
+        lines.extend(format_title(entry.title))
+    if entry.subtitle is not None:
+        lines.append(format_subtitle(entry.subtitle))
+    lines.append(format_message(entry))
+    return lines
+
+
+def format_message(entry):
+    """<time> | <session id> | <agent id> | <parent id>: <tag> -> <message>.
+
+    The separators are dark brown; ids that are present, the time and the tag
+    keep the terminal's own colour. The three NULLs each print as their own
+    marker — see the constants above.
+    """
+    return "{}{}{}{}{}{}{}: {}{}{}".format(
+        format_time(entry.logged_at),
+        _separator(), _session_id(entry.session_id),
+        _separator(), _agent_id(entry.agent_id),
+        _separator(), _parent_agent_id(entry.parent_agent_id),
+        entry.tag, _arrow(), entry.message)
+
+
+def format_title(title):
+    """Blank line, dashes, the title, dashes. Dashes match the title.
+
+    A colour paints the title and both rules of dashes, so the whole block
+    reads as one. The dashes are measured before painting, so an escape code
+    never widens them.
+    """
+    color = title_color(title)
+    dashes = "-" * len(title)
+    if color is None:
+        return ["", dashes, title, dashes]
+    return ["", paint(dashes, color), paint(title, color), paint(dashes, color)]
+
+
+def format_subtitle(subtitle):
+    return "{}{}{}".format(_SUBTITLE_PREFIX, subtitle, _SUBTITLE_SUFFIX)
+
+
+def format_time(logged_at):
+    """The stored ISO timestamp as ddMMMYY-hh:mm:ss:ms.
+
+    The table stores ISO because that sorts and parses; the log has always read
+    in the project's own format, so it still does. A timestamp that will not
+    parse is printed as it was stored rather than dropped — an odd looking time
+    is more use than a line that never appears.
+    """
+    try:
+        return time_utils.current_time_pretty(datetime.fromisoformat(logged_at))
+    except Exception:
+        return logged_at
+
+
+def _session_id(session_id):
+    if session_id is None:
+        return paint(MISSING_SESSION_ID, RED)
+    return session_id
+
+
+def _agent_id(agent_id):
+    if agent_id is None:
+        return paint(MISSING_AGENT_ID, RED)
+    return agent_id
+
+
+def _parent_agent_id(parent_agent_id):
+    if parent_agent_id is None:
+        return paint(MISSING_PARENT_AGENT_ID, GRAY)
+    if parent_agent_id == UNKNOWN_PARENT_AGENT_ID:
+        return paint(UNKNOWN_PARENT_AGENT_ID, RED)
+    return parent_agent_id
+
+
+def _separator():
+    return paint(_FIELD_SEPARATOR, DARK_BROWN)
+
+
+def _arrow():
+    return paint(_MESSAGE_SEPARATOR, DARK_BROWN)

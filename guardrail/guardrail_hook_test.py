@@ -5,8 +5,8 @@ Naming: G_<premise>_W_<action>_T_<assert>, as in the logger's tests.
 Each test drives handle() with a real little vault and a real snapshot root
 under pytest's tmp_path, since what is being tested is the decision the hook
 makes about files: what a snapshot taken at session start says about the vault
-at the end of a turn. The log is written to tmp_path too, so a violation can be
-read back without touching the daily log.
+at the end of a turn. The log table is written under tmp_path too, so a
+violation can be read back without touching the log a live session writes.
 
 Expected values are spelled out literally rather than imported from the module
 under test, so a changed message fails a test instead of being followed.
@@ -15,6 +15,7 @@ under test, so a changed message fails a test instead of being followed.
 import os
 
 import guardrail_hook
+import log_store
 import vault_state
 from logger import LogsConfig
 
@@ -48,9 +49,8 @@ def make_vault(tmp_path, todo=TODO):
 
 
 def create_test_config(tmp_path):
-    """A config writing its log and its lineage inside tmp_path."""
-    return LogsConfig(file_name_override="guardrail_test",
-                      root_path_override=str(tmp_path / "logs"),
+    """A config writing its log table and its lineage inside tmp_path."""
+    return LogsConfig(root_path_override=str(tmp_path / "logs"),
                       lineage_root_override=str(tmp_path / "lineage"))
 
 
@@ -82,12 +82,8 @@ class Session:
         with open(os.path.join(self.vault, "TODO.md"), "w") as todo:
             todo.write(text)
 
-    def log_lines(self):
-        try:
-            with open(self.config.file_name) as log_file:
-                return log_file.read().splitlines()
-        except IOError:
-            return []
+    def log_rows(self):
+        return log_store.read_since(self.config.db_path, 0)
 
 
 def G_a_session_starting_W_the_hook_runs_T_the_vault_is_snapshotted(tmp_path):
@@ -163,10 +159,12 @@ def G_a_removed_item_W_the_session_stops_T_a_violation_is_logged(tmp_path):
     session.write_todo(TODO.replace(
         "- [ ] Register the SessionEnd hook\n", ""))
     session.stop()
-    log = "\n".join(session.log_lines())
-    assert "Guardrail Violation" in log
-    assert "1 todo item(s) and 0 note(s) missing since session start" in log
-    assert "stop blocked" in log
+    rows = session.log_rows()
+    assert len(rows) == 1
+    assert rows[0].title == "Guardrail Violation"
+    assert rows[0].message == (
+        "1 todo item(s) and 0 note(s) missing since session start")
+    assert rows[0].subtitle == "stop blocked — restore before finishing"
 
 
 def G_a_session_with_no_snapshot_W_it_stops_T_the_stop_is_allowed(tmp_path):

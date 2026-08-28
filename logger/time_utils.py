@@ -39,6 +39,16 @@ def current_date_pretty(moment=None):
     return _date_part(moment or datetime.now())
 
 
+def current_iso(moment=None):
+    """ISO-8601 local time with microseconds, e.g. 2026-08-28T14:07:03.482516.
+
+    What the log table stores. It sorts as text, round-trips through
+    datetime.fromisoformat, and carries the same precision the printed format
+    shows, so a stored row renders exactly as the old log line did.
+    """
+    return (moment or datetime.now()).isoformat()
+
+
 def current_timestamp_compact(moment=None):
     """ddMMMYYhhmmss, e.g. 23Aug26140703. Used for test file names."""
     moment = moment or datetime.now()

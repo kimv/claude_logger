@@ -21,6 +21,8 @@ note to find the detail.
 - [ ] Subagents don't have the correct parentAgentId field set — resolved from a lineage map this project records, [[Parent lineage without the sidecar]]
 - [ ] Subagent Spawned log event event must contain model and effort of the newly created agent
 - [ ] Subagent Start log event must contain model and effort
+- [ ] A live session's hooks write rows to `logger/logs_output/app.db`, and `log_tail.py` prints them within a second, coloured — [[A table rather than a log file]]
+- [ ] `live_lineage_check.py` still reports the right parents now that it reads rows instead of parsing lines — [[Agent-ids]]
 - [x] SessionStart title should be green; SubagentStart title should be a darker green; SubagentWorkDone should be grey 
 - [x] Guardrail blocks a stop after a TODO item is removed or a note is deleted, and lets a tick-off or a move through — [[Guardrail]]
 - [x] The guardrail against todo items being removed by claude should not live in vault.py -> it should be a Start+End hook enforcing it by comparing file states; The guardrail's behaviour must change so that Claude is allowed to check items, move them to the test section or add items. It must never remove them. — [[Guardrail]]
@@ -33,7 +35,7 @@ note to find the detail.
 - [ ] Make the Skill invocation log title yellow
 - [ ] Deferred v1 trigger points — [[Hook]]
 - [ ] keep track of how many tokens Claude uses per feature build relative to complexity of feature
-- [ ] Save to sql db table instead of file. Create a script that checks for a new row every second and prints the new row to the terminal.  Each field (title, agentId, parentAgentId, timestamp, etc) would be stored as a field in a table and the current formatting would be stripped. The polling script should poll every second to see if there's a new log. The output of the script must have the same formatting as the current output
+- [x] Save to sql db table instead of file. Create a script that checks for a new row every second and prints the new row to the terminal.  Each field (title, agentId, parentAgentId, timestamp, etc) would be stored as a field in a table and the current formatting would be stripped. The polling script should poll every second to see if there's a new log. The output of the script must have the same formatting as the current output
 - [ ] try to keep the context under 120k -> nothing active to do for now on this except log things 
 - [ ] rename project to `claude_playground`
 - [ ] add to github

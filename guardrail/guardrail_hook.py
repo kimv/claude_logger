@@ -33,15 +33,15 @@ import json
 import os
 import sys
 
-# logger.py imports time_utils as a top level module, and claude_events imports
-# logger, so both directories have to be importable before either is imported.
+# logger.py and claude_events.py live in logger/ and import their neighbours as
+# top level modules, and agent_ids.py lives in logger/hook/, so both
+# directories have to be importable before any of the three is imported.
 _REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 _LOGGER_DIR = os.path.join(_REPO, "logger")
 sys.path.insert(0, os.path.join(_LOGGER_DIR, "hook"))
 sys.path.insert(0, _LOGGER_DIR)
 
 import agent_ids  # noqa: E402
-import claude_events  # noqa: E402
 import vault_state  # noqa: E402
 from claude_events import ClaudeEvent  # noqa: E402
 from logger import Logger, LogsConfig  # noqa: E402
@@ -125,20 +125,21 @@ def _violation_message(items, notes):
 
 
 def _log_violation(payload, session_id, items, notes, blocked, config):
-    """One red titled line in the daily log, so a violation outlives the turn.
+    """One titled row in the log, so a violation outlives the turn.
+
+    The title is what makes it findable — log_format prints a guardrail
+    violation in red, the one thing in the log that wants finding.
 
     A failure to log is not a reason to let the removal through, so it is
     swallowed here rather than caught by the caller: the exit code above is
     what actually protects the vault.
     """
     try:
-        Logger(config or LogsConfig(), echo=False).log(
+        Logger(config or LogsConfig()).log(
             message=_LOG_MESSAGE.format(len(items), len(notes)),
             sessionId=session_id,
             agentId=agent_ids.resolve_agent_id(payload),
             title=ClaudeEvent.GUARDRAIL_VIOLATION.value,
-            titleColor=claude_events.title_color(
-                ClaudeEvent.GUARDRAIL_VIOLATION),
             subtitle=_BLOCKED_SUBTITLE if blocked else _UNBLOCKED_SUBTITLE,
         )
     except Exception as error:

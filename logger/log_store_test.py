@@ -1,0 +1,270 @@
+"""Tests for log_store: the SQLite table log entries are written to.
+
+Naming: G_<premise>_W_<action>_T_<assert>.
+
+Every test writes a real database under ./test_logs and asserts on what is read
+back out of it, in the style the rest of the suite uses for real files. Each
+gets a database of its own, named after the test, so a row from one never turns
+up in another's read and the order of the suite does not matter.
+
+Nothing here may raise. The store is called from hooks that must not disrupt a
+session, so a failure is a False or an empty list, and several tests below are
+about exactly that.
+"""
+
+import os
+import subprocess
+import sys
+
+import log_store
+from log_store import UNKNOWN_PARENT_AGENT_ID
+
+TEST_LOGS_ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)),
+                              "test_logs")
+LOGGED_AT = "2026-08-23T14:07:03.482516"
+
+
+def create_test_db(name):
+    """A fresh database path of this test's own, with nothing in it."""
+    os.makedirs(TEST_LOGS_ROOT, exist_ok=True)
+    db_path = os.path.join(TEST_LOGS_ROOT, "{}.db".format(name))
+    for suffix in ("", "-wal", "-shm"):
+        if os.path.exists(db_path + suffix):
+            os.remove(db_path + suffix)
+    return db_path
+
+
+def append(db_path, message="Some message", **fields):
+    return log_store.append(db_path, logged_at=fields.pop("logged_at",
+                                                          LOGGED_AT),
+                            tag=fields.pop("tag", "INFO"), message=message,
+                            **fields)
+
+
+def G_a_database_that_does_not_exist_W_an_entry_is_appended_T_the_table_is_created_and_holds_it():
+    # given
+    db_path = create_test_db("creates_table")
+
+    # when
+    written = append(db_path, "Some message")
+
+    # then
+    assert written is True
+    assert os.path.exists(db_path)
+    rows = log_store.read_since(db_path, 0)
+    assert len(rows) == 1
+    assert rows[0].message == "Some message"
+
+
+def G_every_field_is_given_W_an_entry_is_appended_T_all_of_them_are_read_back():
+    # given
+    db_path = create_test_db("every_field")
+
+    # when
+    append(db_path, "Some message", session_id="session-7",
+           agent_id="agent-42", parent_agent_id="agent-1", tag="ERROR",
+           title="Session Start", subtitle="A subtitle")
+
+    # then
+    row = log_store.read_since(db_path, 0)[0]
+    assert row.logged_at == LOGGED_AT
+    assert row.session_id == "session-7"
+    assert row.agent_id == "agent-42"
+    assert row.parent_agent_id == "agent-1"
+    assert row.tag == "ERROR"
+    assert row.message == "Some message"
+    assert row.title == "Session Start"
+    assert row.subtitle == "A subtitle"
+
+
+def G_the_optional_fields_are_absent_W_an_entry_is_appended_T_they_are_stored_as_nulls():
+    # given
+    db_path = create_test_db("nulls")
+
+    # when
+    append(db_path, "Some message")
+
+    # then
+    row = log_store.read_since(db_path, 0)[0]
+    assert row.session_id is None
+    assert row.agent_id is None
+    assert row.parent_agent_id is None
+    assert row.title is None
+    assert row.subtitle is None
+
+
+def G_a_parent_that_could_not_be_resolved_W_an_entry_is_appended_T_the_marker_is_stored_rather_than_a_null():
+    # given
+    db_path = create_test_db("unknown_parent")
+
+    # when
+    append(db_path, "Some message", parent_agent_id=UNKNOWN_PARENT_AGENT_ID)
+
+    # then
+    row = log_store.read_since(db_path, 0)[0]
+    assert row.parent_agent_id == UNKNOWN_PARENT_AGENT_ID
+
+
+def G_nothing_is_stored_W_an_entry_is_appended_T_no_escape_code_reaches_any_column():
+    # given
+    db_path = create_test_db("no_formatting")
+
+    # when
+    append(db_path, "Some message", session_id="session-7",
+           title="Session Start")
+
+    # then
+    row = log_store.read_since(db_path, 0)[0]
+    assert not any("\033" in str(field) for field in row)
+
+
+def G_three_entries_are_appended_W_the_table_is_read_T_they_come_back_oldest_first_with_rising_ids():
+    # given
+    db_path = create_test_db("order")
+
+    # when
+    append(db_path, "first")
+    append(db_path, "second")
+    append(db_path, "third")
+
+    # then
+    rows = log_store.read_since(db_path, 0)
+    assert [row.message for row in rows] == ["first", "second", "third"]
+    assert [row.id for row in rows] == sorted(row.id for row in rows)
+
+
+def G_some_entries_have_been_read_W_read_since_is_given_the_last_id_T_only_the_newer_ones_come_back():
+    # given
+    db_path = create_test_db("read_since")
+    append(db_path, "already seen")
+    last_id = log_store.read_since(db_path, 0)[-1].id
+
+    # when
+    append(db_path, "new")
+    rows = log_store.read_since(db_path, last_id)
+
+    # then
+    assert [row.message for row in rows] == ["new"]
+
+
+def G_nothing_has_been_appended_since_W_read_since_is_given_the_last_id_T_it_reads_nothing():
+    # given
+    db_path = create_test_db("read_since_empty")
+    append(db_path, "only entry")
+    last_id = log_store.read_since(db_path, 0)[-1].id
+
+    # when
+    rows = log_store.read_since(db_path, last_id)
+
+    # then
+    assert rows == []
+
+
+def G_a_table_with_entries_W_latest_id_is_asked_T_it_is_the_id_of_the_last_one():
+    # given
+    db_path = create_test_db("latest_id")
+    append(db_path, "first")
+    append(db_path, "second")
+
+    # when
+    latest = log_store.latest_id(db_path)
+
+    # then
+    assert latest == log_store.read_since(db_path, 0)[-1].id
+
+
+def G_a_database_that_does_not_exist_W_latest_id_is_asked_T_it_is_zero():
+    # given
+    db_path = create_test_db("latest_id_missing")
+
+    # when
+    latest = log_store.latest_id(db_path)
+
+    # then
+    assert latest == 0
+
+
+def G_a_database_that_does_not_exist_W_it_is_read_T_nothing_comes_back_and_nothing_raises():
+    # given
+    db_path = create_test_db("read_missing")
+
+    # when
+    rows = log_store.read_since(db_path, 0)
+
+    # then
+    assert rows == []
+
+
+def G_a_reader_ran_first_W_an_entry_is_appended_T_the_read_did_not_create_the_file():
+    # given
+    db_path = create_test_db("read_only_reader")
+
+    # when
+    log_store.read_since(db_path, 0)
+
+    # then
+    assert not os.path.exists(db_path)
+
+
+def G_a_path_that_cannot_be_written_W_an_entry_is_appended_T_it_reports_failure_rather_than_raising():
+    # given
+    # A plain file standing where the database's directory would have to go,
+    # so creating the root fails before SQLite is ever reached.
+    os.makedirs(TEST_LOGS_ROOT, exist_ok=True)
+    blocking_file = os.path.join(TEST_LOGS_ROOT, "unwritable_root")
+    with open(blocking_file, "w") as blocker:
+        blocker.write("not a directory")
+    db_path = os.path.join(blocking_file, "app.db")
+
+    # when
+    written = append(db_path, "Some message")
+
+    # then
+    assert written is False
+
+
+def G_a_file_that_is_not_a_database_W_an_entry_is_appended_T_it_reports_failure_rather_than_raising():
+    # given
+    db_path = create_test_db("not_a_database")
+    with open(db_path, "w") as corrupt:
+        corrupt.write("this is not a SQLite file")
+
+    # when
+    written = append(db_path, "Some message")
+
+    # then
+    assert written is False
+
+
+def G_two_processes_append_at_once_W_the_table_is_read_T_every_entry_landed():
+    # given
+    db_path = create_test_db("concurrent")
+    entries_per_process = 20
+
+    # when
+    processes = [_append_in_subprocess(db_path, name, entries_per_process)
+                 for name in ("one", "two")]
+    for process in processes:
+        assert process.wait(timeout=60) == 0, process.stderr.read()
+
+    # then
+    messages = [row.message for row in log_store.read_since(db_path, 0)]
+    assert len(messages) == 2 * entries_per_process
+    for name in ("one", "two"):
+        assert sum(1 for message in messages if message.startswith(name)) == \
+            entries_per_process
+
+
+def _append_in_subprocess(db_path, name, count):
+    """A second process appending to the same database, as two hooks would."""
+    script = (
+        "import sys; sys.path.insert(0, {logger!r})\n"
+        "import log_store\n"
+        "for index in range({count}):\n"
+        "    assert log_store.append({db!r}, logged_at={at!r}, tag='INFO',\n"
+        "                            message='{name}-%d' % index)\n"
+    ).format(logger=os.path.dirname(os.path.abspath(__file__)), count=count,
+             db=db_path, at=LOGGED_AT, name=name)
+    return subprocess.Popen([sys.executable, "-c", script],
+                            stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+                            text=True)

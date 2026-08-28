@@ -1,4 +1,11 @@
-"""Logs "I am logging at <date and time>" every 2 seconds until interrupted."""
+"""Logs "I am logging at <date and time>" every 2 seconds until interrupted.
+
+It prints nothing itself: the logger writes rows and never formats. To watch
+what this writes, run log_tail.py in a second terminal.
+
+    cd logger && python3 logs_manual_tester.py
+    python3 logger/log_tail.py
+"""
 
 import time
 from datetime import datetime

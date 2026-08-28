@@ -6,11 +6,18 @@ status: active
 
 # Logger
 
-Python logging for the harness. Writes timestamped, pipe-delimited lines to a
-daily log file. Code lives in `logger/`.
+Python logging for the harness. Writes one row per entry to a SQLite table,
+with no formatting stored — see [[A table rather than a log file]]. Reading it
+back is `logger/log_tail.py`, which polls once a second and prints what the old
+daily log file held, line for line. Code lives in `logger/`.
+
+## Decisions
+- [[A table rather than a log file]] — why SQLite, and what changed with it
 
 ## Open work
-- [[Split up the logger]] — cleanup; `logger.py` does too much
+- [[Split up the logger]] — cleanup; `logger.py` does too much. Mostly done as
+  a side effect of the table: storage, formatting and reading are three modules
+  now
 - [[Collapse tests into patterns]] — uncertain, may not be worth doing
 
 See [[TODO]] for everything currently open.

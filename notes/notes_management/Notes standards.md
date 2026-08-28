@@ -86,6 +86,12 @@ let a reader skip a note without opening it.
   (`- [x]`), moving one to another section and adding new ones are all fine.
   The [[Guardrail]] hooks enforce this — a removal is caught at the end of the
   turn that made it.
+- **Do not reword an existing TODO item, not even to add a link.** The
+  [[Guardrail]] compares item *text*, so an edited item reads as one removed
+  and one added, and the stop is blocked. This catches out the gloss rule
+  above, which otherwise invites appending `— [[Some note]]` to an item on the
+  way past. Leave the wording alone and put the link in the feature's entry
+  note instead.
 - Show literal Obsidian syntax inside code fences, otherwise the example becomes
   a real link or embed.
 - Filenames: no `* " \ / < > : | ? # ^ [ ]`. Keep names unique across the whole

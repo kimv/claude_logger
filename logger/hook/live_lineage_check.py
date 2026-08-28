@@ -52,21 +52,26 @@ import sys
 import tempfile
 from collections import namedtuple
 
+# logger.py imports its neighbours as top level modules, so the directory
+# holding them has to be importable before log_store itself is.
+_LOGGER_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, _LOGGER_DIR)
+
+import log_store  # noqa: E402
+
 _HOOK_PATH = os.path.abspath(__file__).replace(
     "live_lineage_check.py", "claude_hook.py")
 
 MAIN_AGENT = "---MAIN AGENT---"
-UNKNOWN_PARENT = "UNKNOWN_PARENT_AGENT_ID"
-NO_PARENT = "null"
+UNKNOWN_PARENT = log_store.UNKNOWN_PARENT_AGENT_ID
+# A root agent's parent is a NULL in the table, not a marker string.
+NO_PARENT = None
 DEFAULT_MODELS = ("sonnet", "haiku")
 RUN_TIMEOUT_SECONDS = 600
 
-_ANSI = re.compile(r"\033\[[0-9;]*m")
-_MESSAGE_LINE = re.compile(
-    r"^\d{2}[A-Za-z]{3}\d{2}-[\d:]+ \| (?P<session>[^|]*) \| "
-    r"(?P<agent>[^|]*) \| (?P<parent>[^:]*): \S+ -> ")
-_DASHES = re.compile(r"^-+$")
-_SUBTITLE = re.compile(r"^\+\+\+ .* \+\+\+$")
+# The database each throwaway run writes to, under its own logs root. It has to
+# match logs.config, which the hook subprocess reads for itself.
+DB_FILE_NAME = "app.db"
 
 Entry = namedtuple("Entry", "title session agent parent")
 Outcome = namedtuple("Outcome", "case model verdict detail")
@@ -145,31 +150,17 @@ def run_claude(project_dir, prompt, model):
 
 
 def read_entries(project_dir):
-    """Every logged entry, as (title, session, agent, parent)."""
-    logs_root = os.path.join(project_dir, "logs")
-    if not os.path.isdir(logs_root):
-        return []
+    """Every logged entry, as (title, session, agent, parent).
 
-    lines = []
-    for name in sorted(os.listdir(logs_root)):
-        with open(os.path.join(logs_root, name)) as log_file:
-            lines.extend(log_file.read().splitlines())
-
-    entries = []
-    title = None
-    for line in lines:
-        plain = _ANSI.sub("", line)
-        if not plain or _DASHES.match(plain) or _SUBTITLE.match(plain):
-            continue
-        match = _MESSAGE_LINE.match(plain)
-        if match is None:
-            title = plain
-            continue
-        entries.append(Entry(title=title,
-                             session=match.group("session"),
-                             agent=match.group("agent"),
-                             parent=match.group("parent")))
-    return entries
+    Straight out of the log table this run wrote: every field the check needs
+    is a column, so there is nothing to parse and no colour to strip.
+    """
+    db_path = os.path.join(project_dir, "logs", DB_FILE_NAME)
+    return [Entry(title=row.title,
+                  session=row.session_id,
+                  agent=row.agent_id,
+                  parent=row.parent_agent_id)
+            for row in log_store.read_since(db_path, 0)]
 
 
 # --- What each case expects -----------------------------------------------

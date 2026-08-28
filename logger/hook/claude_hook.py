@@ -20,9 +20,9 @@ Effort is not knowable until an agent has finished, so both a spawn and a start
 read UNKNOWN_EFFORT; by the time it stops, its own stop payload has said what
 it ran at.
 
-The title above the line is painted in the colour claude_events gives that
-event, so the shape of a session — opened, opened deeper, finished — is legible
-before the line itself is read.
+Each entry carries the event's name as its title, which is what the shape of a
+session — opened, opened deeper, finished — is read off later: log_format gives
+each title a colour when the row is printed.
 
 Three ids go on every line. session_id holds the same value at every depth: a
 subagent shares the session id of the Claude Code window that started it, so it
@@ -34,9 +34,9 @@ confirm the edge a starting subagent had to claim, so a later line for that
 subagent carries the confirmed parent.
 
 Claude Code feeds a hook's stdout back into the model's context, so this script
-keeps stdout empty: the logger is asked not to echo, and a log line goes to the
-file alone. Only a failure is printed, because a hook that broke is worth the
-tokens it costs to say so.
+keeps stdout empty: an entry becomes a row in the log table and nothing else.
+Only a failure is printed, because a hook that broke is worth the tokens it
+costs to say so.
 
 Nothing here may disrupt a session, so every failure is caught, reported on one
 line, and exited from with status 0.
@@ -52,7 +52,6 @@ _LOGGER_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, _LOGGER_DIR)
 
 import agent_ids  # noqa: E402
-import claude_events  # noqa: E402
 from claude_events import ClaudeEvent  # noqa: E402
 from logger import Logger, LogsConfig  # noqa: E402
 
@@ -199,23 +198,20 @@ def _subagent_message(payload, lineage_root_path):
 
 
 def log_event(event, payload, config, ambiguous_parent=False):
-    """One entry: the event name as a title, over the event's own message.
+    """One row: the event name as its title, over the event's own message.
 
-    The title is painted in the colour claude_events gives that event, so a
-    session opening, a subagent opening under it and work finishing are told
-    apart before a word of the line is read.
-
-    echo=False because this process's stdout is the model's context, not a
-    terminal someone is watching.
+    The colour that title is read in is not decided here. The table stores no
+    formatting, so log_format picks a colour off the title when the row is
+    printed — which is also why a session opening, a subagent opening under it
+    and work finishing still read apart in a terminal.
     """
-    Logger(config, echo=False).log(
+    Logger(config).log(
         message=resolve_message(event, payload, config.lineage_root_path),
         sessionId=resolve_session_id(payload),
         agentId=agent_ids.resolve_agent_id(payload),
         parentAgentId=agent_ids.resolve_parent_agent_id(
             payload, config.lineage_root_path),
         title=event.value,
-        titleColor=claude_events.title_color(event),
         subtitle=_AMBIGUOUS_CLAIM_SUBTITLE if ambiguous_parent else None,
     )
 

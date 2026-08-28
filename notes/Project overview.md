@@ -13,20 +13,23 @@ in [[Notes standards]]; the human-facing map is [[Vault guide]].
 ## What it does
 
 A logging harness for Claude Code. Claude Code fires [[Hook]] scripts on
-session and subagent events; each one writes a single line through the
-[[Logger]] to a daily log file, so a session and the subagents under it can be
-read back afterwards. Every line carries three ids — session, agent, parent
+session and subagent events; each one writes a single row through the
+[[Logger]] to a SQLite table, so a session and the subagents under it can be
+read back afterwards. Every row carries three ids — session, agent, parent
 agent — which is what [[Agent-ids]] is about.
 
-Log lines look like:
+The table stores facts and no formatting, one column per field. Printing it is
+`logger/log_tail.py`, which polls once a second and renders each new row:
 
 ```
 <time> | <session id> | <agent id> | <parent agent id>: <tag> -> <message>
 ```
 
-`Logger.log` prints as well as writing, and Claude Code feeds a `SessionStart`
-hook's stdout back into the model's context, so these lines also land in the
-session. That is deliberate — but see [[Log output spills into context]].
+Nothing else prints a log line. The logger used to echo to stdout, and Claude
+Code feeds a `SessionStart` hook's stdout back into the model's context, so
+those lines landed in the session as well —
+see [[Log output spills into context]]. Why the table replaced the daily log
+file is [[A table rather than a log file]].
 
 ## Where things are
 
@@ -35,12 +38,15 @@ that one.
 
 | Path | Holds |
 | --- | --- |
-| `logger/logger.py` | `Logger` and `LogsConfig` — line format, colours, file writing. |
-| `logger/time_utils.py` | Date and time formats (`ddMMMYY-hh:mm:ss:ms`). |
-| `logger/logs.config` | Log file name, log and lineage roots, default tag. |
-| `logger/logs_manual_tester.py` | Logs a line every 2 seconds; run it to see output by hand. |
+| `logger/logger.py` | `Logger` and `LogsConfig` — a call in, a row out. No formatting. |
+| `logger/log_store.py` | The `logs` table: schema, append, read since an id, and the SQLite settings that let concurrent hooks write. |
+| `logger/log_format.py` | The palette and every rendering decision — what a row prints as, including which colour a title takes. |
+| `logger/log_tail.py` | Polls the table once a second and prints new rows. The only thing that prints a log line. |
+| `logger/time_utils.py` | Date and time formats (`ddMMMYY-hh:mm:ss:ms`, and the ISO the table stores). |
+| `logger/logs.config` | Database file name, log and lineage roots, default tag. |
+| `logger/logs_manual_tester.py` | Logs every 2 seconds; run it beside `log_tail.py` to see output by hand. |
+| `logger/claude_events.py` | `ClaudeEvent` — the events that get logged and their log titles. |
 | `logger/hook/claude_hook.py` | The single entry point every registered hook runs. |
-| `logger/hook/claude_events.py` | `ClaudeEvent` — the events that get logged, their log titles and the colour each title takes. |
 | `logger/hook/agent_ids.py` | The agent and parent agent ids, and which event reveals which lineage edge. |
 | `logger/hook/lineage_store.py` | The append-only lineage records, one file per session. |
 | `logger/hook/live_lineage_check.py` | Drives real headless sessions to check the parents they log. Costs tokens; run by hand. |
@@ -51,19 +57,28 @@ that one.
 | `.claude/skills/` | Skills. `notes/SKILL.md` and `notes/vault.py` drive this vault. |
 | `notes/` | This vault. The product owner: [[Notes standards]]. |
 
-Written output is gitignored: `logger/logs_output/app_<ddMMMYY>.log` for real
-runs, `logger/test_logs/` for tests, and `logger/lineage/<session id>.jsonl` for
-the records behind the parent agent id — see [[Agent-ids]]. Both roots can be
-pointed elsewhere with `CLAUDE_HARNESS_LOGS_ROOT` and
-`CLAUDE_HARNESS_LINEAGE_ROOT`, which is how the live check isolates itself.
+Written output is gitignored: `logger/logs_output/app.db` for real runs (plus
+the `-wal` and `-shm` files SQLite keeps beside it), `logger/test_logs/` for
+tests, and `logger/lineage/<session id>.jsonl` for the records behind the
+parent agent id — see [[Agent-ids]]. Both roots can be pointed elsewhere with
+`CLAUDE_HARNESS_LOGS_ROOT` and `CLAUDE_HARNESS_LINEAGE_ROOT`, which is how the
+live check isolates itself. The `app_<ddMMMYY>.log` files still sitting in
+`logs_output/` are what the logger wrote before the table; nothing reads them
+now.
 
 ## Run it
 
 The hook runs itself — it is already wired into `.claude/settings.local.json`
 for `SessionStart`, `SubagentStart`, `SubagentStop`, `PreToolUse` on the `Skill`
-and `Agent` tools and `PostToolUse` on `Agent`, and its banner appears at the
-top of every session. The [[Guardrail]] rides on the same file, on
-`SessionStart` and `Stop`. To exercise the logger directly instead:
+and `Agent` tools and `PostToolUse` on `Agent`. The [[Guardrail]] rides on the
+same file, on `SessionStart` and `Stop`. To watch what a session writes:
+
+```bash
+python3 logger/log_tail.py                        # Ctrl+C to stop
+python3 logger/log_tail.py --from-start           # replay the table first
+```
+
+To exercise the logger directly instead, in a second terminal:
 
 ```bash
 cd logger && python3 logs_manual_tester.py        # Ctrl+C to stop
@@ -83,7 +98,7 @@ was swallowed, not that nothing fired.
 ## Test it
 
 ```bash
-cd logger    && python3 -m pytest     # 104 tests, logger and hook
+cd logger    && python3 -m pytest     # 143 tests, logger and hook
 cd guardrail && python3 -m pytest     # 32 tests, the vault guardrail
 ```
 
@@ -98,9 +113,9 @@ python3 logger/hook/live_lineage_check.py --model sonnet --model haiku
 runs. `logger/pytest.ini` is the other, so run from `logger/`: it sets
 `python_files = *_test.py` and `python_functions = G_*`, and lets the hook
 tests import `logger` and `claude_hook` as top level modules. Test names are
-`G_<premise>_W_<action>_T_<assert>`. Tests write real files under
-`logger/test_logs/` and assert on what is read back, rather than mocking the
-filesystem.
+`G_<premise>_W_<action>_T_<assert>`. Tests write real databases under
+`logger/test_logs/` or pytest's `tmp_path` and assert on what is read back,
+rather than mocking storage.
 
 ## Open work
 
