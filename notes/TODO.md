@@ -42,12 +42,11 @@ Error: This session is isolated in the worktree /home/kim/dev/claude_harness/.cl
 - [ ] add to github
 
 ## Automatic cleanup
-- [ ] enforce few items in todo; periodically check for stale items to keep the list moving and up to date - is this a regular_cleanup.py script?
 - [ ] Script to check for files that do not adhere to the vault's standards
 - [ ] add a "date added" field in the TODO list for each item; it should only contain the day. if you find an item that doesn't have the day then look at the commit history and add it yourself
 
 ## Cleanup
-- [ ] no more .gitkeep in empty folder; also remove from enforcing the existence of empty folders
+- [ ] no more .gitkeep in empty folder + do not enforce the existence of empty folders
 - [ ] check comments don't duplicate notes 
 - [ ] Split up the hook script — [[Hook]]
 - [ ] Move hook config into settings.json — [[Hook]]

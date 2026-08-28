@@ -45,12 +45,12 @@ holds them apart.
 - [x] make the commands use `--disable-slash-commands`, `--strict-mcp-config`
 
 # TODO - next step
-- [ ] should the tests have a readme file? should it be that big? should it not live under notes?
-- [ ] update the command line section of these notes because it already uses  the --disable-slash-commands and --strict-mcp-config
-- [ ] update the notes -> is anything mentioned in the notes that is already implemented or is implemented differently?
 
 # To test
-- [ ] remove the pytest.mark.skipif check -> tests must fail loudly
+- [x] remove the pytest.mark.skipif check -> tests must fail loudly
+- [ ] should the tests have a readme file? should it be that big? should it not live under notes? -> it already has one, `tests/README.md`, 68 lines, outside notes
+- [ ] update the command line section of these notes because it already uses  the --disable-slash-commands and --strict-mcp-config -> done, the example command and its flag list now match `claude_runner.build_command`
+- [ ] update the notes -> is anything mentioned in the notes that is already implemented or is implemented differently? -> audited against `tests/*.py`; the command line section was the one drifted spot, now fixed
 
 # TODO - future iterations
 - [ ] enforce soft fails until test is over -> then report all failures
@@ -92,10 +92,12 @@ root to every `log_reader.py` call so it reads back only what that run wrote.
 # Running a session from the command line
 
 Answered from `claude --help` on the installed version, which is more current
-than anything a web search would return.
+than anything a web search would return. This is the command `claude_runner.py`
+actually builds, not a starting point still to be tightened.
 
 ```bash
-claude -p "Hello!" --model sonnet --effort low --output-format json
+claude -p "Hello!" --model sonnet --effort low --output-format json \
+  --permission-mode acceptEdits --disable-slash-commands --strict-mcp-config
 ```
 
 - `-p` / `--print` — non-interactive: run the prompt, print, exit.
@@ -104,10 +106,15 @@ claude -p "Hello!" --model sonnet --effort low --output-format json
 - `--output-format json` — the result object carries `session_id`, which is what
   ties a run to the rows it caused. `logger/hook/live_lineage_check.py` already
   reads it the same way.
+- `--permission-mode acceptEdits` — the driven prompts ask for no tool at all, so
+  this is enough to keep a stray prompt from silently blocking the run.
+- `--disable-slash-commands`, `--strict-mcp-config` — narrow the context without
+  skipping hooks, unlike `--bare` below.
 
 **`--bare` is not the barebones flag to reach for.** It does strip context, but
 it also skips hooks, so a session run under it logs nothing and there is nothing
-left to assert on. `--safe-mode` disables hooks too. If a cleaner context is
-wanted later, it is `--disable-slash-commands`, `--strict-mcp-config` and a
-throwaway working directory — see `write_settings` in `live_lineage_check.py`
-for a project directory built that way.
+left to assert on. `--safe-mode` disables hooks too. A throwaway working
+directory would narrow the context further still — see `write_settings` in
+`live_lineage_check.py` for a project directory built that way — but the tests
+run in the repo itself instead, deliberately: see Isolation in the
+[README](../../../tests/README.md).
