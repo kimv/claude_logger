@@ -42,7 +42,7 @@ holds them apart.
 # TODO - 4th iteration
 - [ ] tests must write to separate db -> what are my options for changing the db the logger writes to in tests?
 # TODO - 5th iteration
-- [ ] make the commands use `--disable-slash-commands`, `--strict-mcp-config`
+- [x] make the commands use `--disable-slash-commands`, `--strict-mcp-config`
 
 # TODO - future iterations
 - [ ] spike: can I run test subjects in sandbox
