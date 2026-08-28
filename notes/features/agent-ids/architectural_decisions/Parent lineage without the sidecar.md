@@ -38,8 +38,10 @@ covers concurrent spawns at one depth and at several. When they disagree, the
 line says `+++ unconfirmed parent — ambiguous spawn claim +++` and the map is
 corrected once the tool result lands.
 
-An agent nothing saw spawn still reads `UNKNOWN_PARENT_AGENT_ID`, never a guess,
-so a gap stays distinguishable from a genuine root's `null`.
+An agent nothing saw spawn still reads `PARENT_CLAIM_NOT_FOUND`, never a guess,
+so a gap stays distinguishable from a genuine root's `null`. See
+[[Unknown log values]] for the other two markers a parent can resolve to and
+what each one means.
 
 Storage is `logger/hook/lineage_store.py`, policy is
 `logger/hook/agent_ids.py` — see [[Agent-ids]].

@@ -17,7 +17,8 @@ strings below embed the escape codes.
 """
 
 import log_format
-from log_store import (Entry, UNKNOWN_EFFORT, UNKNOWN_MODEL,
+from log_store import (Entry, PARENT_CLAIM_CONTRADICTED,
+                       PARENT_CLAIM_NOT_FOUND, UNKNOWN_EFFORT, UNKNOWN_MODEL,
                        UNKNOWN_PARENT_AGENT_ID)
 
 SESSION_ID = "session-7"
@@ -158,6 +159,21 @@ def G_the_parent_agent_id_is_the_unknown_marker_W_the_row_is_formatted_T_it_prin
     assert line.endswith(
         message_suffix("Some message",
                        parent_agent_id=UNRESOLVED_PARENT_AGENT_ID))
+
+
+def G_the_parent_agent_id_names_a_specific_unknown_cause_W_the_row_is_formatted_T_it_prints_that_cause_in_red():
+    # given the two markers that name why the claim came up empty, rather than
+    # collapsing every cause into the one generic marker
+    claim_not_found = entry(parent_agent_id=PARENT_CLAIM_NOT_FOUND)
+    claim_contradicted = entry(parent_agent_id=PARENT_CLAIM_CONTRADICTED)
+
+    # when
+    not_found_line = log_format.format_message(claim_not_found)
+    contradicted_line = log_format.format_message(claim_contradicted)
+
+    # then
+    assert RED + PARENT_CLAIM_NOT_FOUND + RESET in not_found_line
+    assert RED + PARENT_CLAIM_CONTRADICTED + RESET in contradicted_line
 
 
 def G_an_unresolved_and_an_absent_parent_W_both_are_formatted_T_the_unknown_marker_is_red_and_the_absent_parent_grey():

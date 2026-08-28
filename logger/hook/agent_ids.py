@@ -27,8 +27,11 @@ line already written keeps a subtitle saying it was unconfirmed.
 Claiming happens before the line is written, so `Subagent Start` names the
 parent rather than a marker. An agent whose spawn was never observable — Claude
 Code's own internal agents, which no registerable hook sees start — claims
-nothing and reads `UNKNOWN_PARENT_AGENT_ID`. That gap must stay distinguishable
-from a genuine root's null, so it is never filled with a guess.
+nothing and reads `PARENT_CLAIM_NOT_FOUND`, the same marker a claim reads when
+every unclaimed spawn belongs to a different agent type. A claim that did match
+something, but a later tool result proved it wrong, reads
+`PARENT_CLAIM_CONTRADICTED` instead. Either way the gap must stay
+distinguishable from a genuine root's null, so it is never filled with a guess.
 
 No payload about a subagent says what model or effort it runs at either — a
 `SubagentStart` carries an id and an agent type and nothing else — so those
@@ -65,7 +68,8 @@ undocumented, and absent for most subagents, so nothing here opens it.
 
 import lineage_store
 import transcript
-from logger import UNKNOWN_PARENT_AGENT_ID
+from logger import (PARENT_CLAIM_CONTRADICTED, PARENT_CLAIM_NOT_FOUND,
+                    UNKNOWN_PARENT_AGENT_ID)
 
 # Three dashes each side, so the main thread is unmistakable in the agent id
 # column next to the hex ids of the subagents under it.
@@ -119,7 +123,13 @@ def resolve_parent_agent_id(payload, lineage_root_path):
     None for the main thread, which is a root and has no parent. For a subagent
     it is whatever the lineage map holds, with a null parent — the main thread
     spawned it — read back as the main thread's label. An agent the map does
-    not know resolves to UNKNOWN_PARENT_AGENT_ID rather than to a guess.
+    not know resolves to one of two markers naming why, rather than to a
+    guess: PARENT_CLAIM_CONTRADICTED when SubagentStart did claim a spawn but a
+    later tool result proved that claim wrong, PARENT_CLAIM_NOT_FOUND when it
+    never had anything to claim in the first place — including every subagent
+    Claude Code starts internally, which no registerable hook ever sees spawn.
+    UNKNOWN_PARENT_AGENT_ID is the fallback for a failure neither of those two
+    explains.
     """
     try:
         agent_id = payload.get(_AGENT_ID_FIELD)
@@ -129,10 +139,12 @@ def resolve_parent_agent_id(payload, lineage_root_path):
         records = lineage_store.read(
             lineage_root_path, payload.get(_SESSION_ID_FIELD))
         edges = lineage_store.fold_edges(records)
-        if agent_id not in edges:
-            return UNKNOWN_PARENT_AGENT_ID
-        parent = edges[agent_id]
-        return MAIN_AGENT_ID if parent is None else parent
+        if agent_id in edges:
+            parent = edges[agent_id]
+            return MAIN_AGENT_ID if parent is None else parent
+        if agent_id in lineage_store.contradicted_agents(records):
+            return PARENT_CLAIM_CONTRADICTED
+        return PARENT_CLAIM_NOT_FOUND
     except Exception:
         return UNKNOWN_PARENT_AGENT_ID
 

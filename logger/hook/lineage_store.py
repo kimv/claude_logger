@@ -279,11 +279,28 @@ def _fold_efforts(records):
     return efforts
 
 
-def _fold(records):
-    """The edge records collapsed to {agent id: _Edge}, tool results winning.
+def contradicted_agents(records):
+    """Agent ids whose SubagentStart claim a later tool result gave to someone else.
 
-    The one walk behind both fold_edges and fold_details, so the two can never
-    disagree about which edge an agent ended up with.
+    Distinct from an agent with no claim at all: this one happened and is
+    provably wrong, rather than there being nothing to fold in the first
+    place. A caller that only needs the surviving parents wants fold_edges;
+    this is for one that also wants to say why a dropped claim is missing.
+    """
+    try:
+        claims, _, owner_of_spawn = _fold_parts(records)
+        return {agent_id for agent_id, edge in claims.items()
+                if owner_of_spawn.get(edge.tool_use_id, agent_id) != agent_id}
+    except Exception:
+        return set()
+
+
+def _fold_parts(records):
+    """One walk over the edge records: claims, confirmed edges, and which
+    agent a tool result gave each spawn to.
+
+    Shared by _fold and contradicted_agents so the two can never disagree
+    about which claim a tool result proved wrong.
     """
     claims = {}
     confirmed = {}
@@ -303,7 +320,16 @@ def _fold(records):
                 owner_of_spawn[edge.tool_use_id] = agent_id
         else:
             claims[agent_id] = edge
+    return claims, confirmed, owner_of_spawn
 
+
+def _fold(records):
+    """The edge records collapsed to {agent id: _Edge}, tool results winning.
+
+    The one walk behind both fold_edges and fold_details, so the two can never
+    disagree about which edge an agent ended up with.
+    """
+    claims, confirmed, owner_of_spawn = _fold_parts(records)
     folded = {}
     for agent_id, edge in claims.items():
         if owner_of_spawn.get(edge.tool_use_id, agent_id) != agent_id:

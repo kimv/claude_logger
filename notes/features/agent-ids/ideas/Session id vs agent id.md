@@ -19,8 +19,9 @@ missing `agent_id`. It is labelled `---MAIN AGENT---` —
 
 Every subagent line used to log `UNKNOWN_PARENT_AGENT_ID`. Cause and
 replacement: [[Parent lineage without the sidecar]]. Only the agents Claude
-Code spawns internally still read the marker, which is the honest answer —
-nothing registerable sees them start.
+Code spawns internally still read a marker instead of a real parent — now
+`PARENT_CLAIM_NOT_FOUND`, which is the honest answer — nothing registerable
+sees them start.
 
 ## The open question, answered
 

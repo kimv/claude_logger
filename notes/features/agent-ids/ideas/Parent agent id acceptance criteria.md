@@ -116,7 +116,7 @@ session's records outlive the agent.
 Given `SubagentStop` arrives for an agent id no spawn record and no
 `SubagentStart` ever named
 When the line is written
-Then `parentAgentId` is `UNKNOWN_PARENT_AGENT_ID` in red — never `null`, and
+Then `parentAgentId` is `PARENT_CLAIM_NOT_FOUND` in red — never `null`, and
 never a guessed parent.
 *This is the honest outcome for the internal agents in the premises, not a
 failure of the feature. A gap must stay distinguishable from a genuine root.*
@@ -132,7 +132,7 @@ source.
 **10 — Nothing may break a session**
 Given the lineage map is missing, unreadable, corrupt, or half-written
 When any hook runs
-Then it logs `UNKNOWN_PARENT_AGENT_ID`, writes no traceback into the session,
+Then it logs `PARENT_CLAIM_NOT_FOUND`, writes no traceback into the session,
 and exits 0.
 
 **11 — Concurrent hooks do not lose edges**

@@ -66,7 +66,7 @@ UNKNOWN_EFFORT = "UNKNOWN_EFFORT"
 
 # A parent that should exist but could not be worked out. Spelled out rather
 # than imported for the same reason as everything else here.
-UNRESOLVED_PARENT = "UNKNOWN_PARENT_AGENT_ID"
+UNRESOLVED_PARENT = "The claim found no match"
 
 # The palette is spelled out here rather than imported from log_format, so that
 # a changed colour fails these tests instead of being followed. Only the two
@@ -629,7 +629,7 @@ def G_two_spawns_disagree_on_the_spawner_W_a_subagent_starts_T_its_row_is_marked
     assert logged(config, AGENT_B, MAIN_AGENT, index=-1)
 
 
-def G_an_agent_nothing_saw_start_W_its_stop_is_handled_T_the_parent_is_the_unknown_marker(tmp_path):
+def G_an_agent_nothing_saw_start_W_its_stop_is_handled_T_the_parent_is_the_claim_not_found_marker(tmp_path):
     # given
     config = create_test_config(tmp_path)
 

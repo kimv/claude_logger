@@ -31,6 +31,8 @@ import lineage_store
 SESSION_ID = "session-7"
 MAIN_AGENT = "---MAIN AGENT---"
 UNKNOWN = "UNKNOWN_PARENT_AGENT_ID"
+CLAIM_NOT_FOUND = "The claim found no match"
+CLAIM_CONTRADICTED = "The claim was contradicted"
 GENERAL_PURPOSE = "general-purpose"
 EFFORT = "xhigh"
 RESOLVED_MODEL = "claude-sonnet-5"
@@ -315,7 +317,7 @@ def G_the_spawn_named_a_subagent_type_W_a_different_type_starts_T_it_claims_noth
     parent = agent_ids.resolve_parent_agent_id(stop_payload(AGENT_A), root)
 
     # then
-    assert parent == UNKNOWN
+    assert parent == CLAIM_NOT_FOUND
 
 
 def G_the_spawn_named_no_subagent_type_W_a_general_purpose_agent_starts_T_it_claims_that_spawn(tmp_path):
@@ -349,7 +351,7 @@ def G_a_claim_named_the_wrong_spawner_W_the_tool_result_arrives_T_the_parent_is_
     assert parent == AGENT_A
 
 
-def G_a_claim_took_a_spawn_that_started_another_agent_W_the_tool_result_arrives_T_the_claimant_reads_unknown(tmp_path):
+def G_a_claim_took_a_spawn_that_started_another_agent_W_the_tool_result_arrives_T_the_claimant_reads_contradicted(tmp_path):
     # given
     root = lineage_root(tmp_path)
     observe_all([spawn_payload(TOOL_USE_ONE, spawner=AGENT_A),
@@ -362,7 +364,7 @@ def G_a_claim_took_a_spawn_that_started_another_agent_W_the_tool_result_arrives_
     real_child = agent_ids.resolve_parent_agent_id(stop_payload(AGENT_C), root)
 
     # then
-    assert claimant == UNKNOWN
+    assert claimant == CLAIM_CONTRADICTED
     assert real_child == AGENT_A
 
 
@@ -430,7 +432,7 @@ def G_a_subagent_already_stopped_W_it_is_resumed_and_logs_again_T_the_map_still_
 
 # --- Subagents whose spawn was never observable ---------------------------
 
-def G_nothing_ever_saw_an_agent_start_W_its_stop_line_is_written_T_the_parent_is_the_unknown_marker(tmp_path):
+def G_nothing_ever_saw_an_agent_start_W_its_stop_line_is_written_T_the_parent_is_the_claim_not_found_marker(tmp_path):
     # given
     root = lineage_root(tmp_path)
     agent_ids.observe(stop_payload(AGENT_A), root)
@@ -439,7 +441,7 @@ def G_nothing_ever_saw_an_agent_start_W_its_stop_line_is_written_T_the_parent_is
     parent = agent_ids.resolve_parent_agent_id(stop_payload(AGENT_A), root)
 
     # then
-    assert parent == UNKNOWN
+    assert parent == CLAIM_NOT_FOUND
 
 
 # --- What a subagent runs at ----------------------------------------------
@@ -661,11 +663,11 @@ def G_claude_codes_own_sidecar_names_a_parent_W_the_parent_is_resolved_T_it_is_n
     parent = agent_ids.resolve_parent_agent_id(payload, lineage_root(tmp_path))
 
     # then
-    assert parent == UNKNOWN
+    assert parent == CLAIM_NOT_FOUND
     assert [path for path in opened if path.endswith(".meta.json")] == []
 
 
-def G_the_lineage_map_is_corrupt_W_the_parent_is_resolved_T_it_is_unknown_and_nothing_raises(tmp_path):
+def G_the_lineage_map_is_corrupt_W_the_parent_is_resolved_T_it_is_the_claim_not_found_marker_and_nothing_raises(tmp_path):
     # given
     root = tmp_path / "lineage"
     root.mkdir()
@@ -673,6 +675,25 @@ def G_the_lineage_map_is_corrupt_W_the_parent_is_resolved_T_it_is_unknown_and_no
 
     # when
     parent = agent_ids.resolve_parent_agent_id(stop_payload(AGENT_B), str(root))
+
+    # then
+    assert parent == CLAIM_NOT_FOUND
+
+
+def G_resolving_the_parent_raises_W_the_parent_is_resolved_T_it_is_the_unknown_marker(tmp_path, monkeypatch):
+    # given a failure neither claim marker explains, unlike a merely unreadable
+    # or empty map
+    root = lineage_root(tmp_path)
+    observe_all([spawn_payload(TOOL_USE_ONE, spawner=AGENT_A),
+                 start_payload(AGENT_B)], root)
+
+    def raises(records):
+        raise RuntimeError("boom")
+
+    monkeypatch.setattr(lineage_store, "fold_edges", raises)
+
+    # when
+    parent = agent_ids.resolve_parent_agent_id(stop_payload(AGENT_B), root)
 
     # then
     assert parent == UNKNOWN

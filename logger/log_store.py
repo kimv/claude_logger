@@ -7,10 +7,10 @@ does with those fields is log_format.py's business, and log_tail.py's.
 
 A missing value is a NULL rather than a marker. session_id and agent_id are
 mandatory to a caller and NULL only when one was not passed; parent_agent_id is
-NULL for an agent that has no parent, and holds the literal
-UNKNOWN_PARENT_AGENT_ID for one whose parent should exist but could not be
-worked out. Those three cases print differently and are read back apart, which
-is why the distinction lives in the data rather than in a rendered string.
+NULL for an agent that has no parent, and holds one of UNRESOLVED_PARENT_MARKERS
+for one whose parent should exist but could not be worked out. Those three
+cases print differently and are read back apart, which is why the distinction
+lives in the data rather than in a rendered string.
 
 model and effort say what the agent named in agent_id was running as, on every
 row rather than only on the subagent ones — that is what makes "which model
@@ -56,9 +56,25 @@ Entry = namedtuple(
 # columns: callers store them rather than inventing their own markers, and
 # log_format prints all three in red. Every reason each one can appear is
 # catalogued in notes/Unknown log values.md.
+#
+# parent_agent_id gets one of three, depending on why the lineage map has no
+# edge for the agent, rather than one marker standing in for every cause:
+# PARENT_CLAIM_NOT_FOUND when SubagentStart had nothing unclaimed to match
+# itself to, PARENT_CLAIM_CONTRADICTED when it did claim a spawn but a later
+# tool result proved the claim wrong, and UNKNOWN_PARENT_AGENT_ID as the
+# fallback for a genuinely unexpected failure while resolving either.
 UNKNOWN_PARENT_AGENT_ID = "UNKNOWN_PARENT_AGENT_ID"
+PARENT_CLAIM_NOT_FOUND = "The claim found no match"
+PARENT_CLAIM_CONTRADICTED = "The claim was contradicted"
 UNKNOWN_MODEL = "UNKNOWN_MODEL"
 UNKNOWN_EFFORT = "UNKNOWN_EFFORT"
+
+# Every value parent_agent_id can hold when the lineage map could not name a
+# parent, as opposed to NULL for a genuine root. log_format checks membership
+# in this rather than equality to one literal, so each cause paints red
+# without every caller having to enumerate them by hand.
+UNRESOLVED_PARENT_MARKERS = (UNKNOWN_PARENT_AGENT_ID, PARENT_CLAIM_NOT_FOUND,
+                             PARENT_CLAIM_CONTRADICTED)
 
 _COLUMNS = ("id, logged_at, session_id, agent_id, parent_agent_id, model, "
             "effort, tag, message, title, subtitle")

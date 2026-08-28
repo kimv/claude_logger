@@ -30,7 +30,7 @@ from datetime import datetime
 import time_utils
 from claude_events import ClaudeEvent
 from log_store import (UNKNOWN_EFFORT, UNKNOWN_MODEL,
-                       UNKNOWN_PARENT_AGENT_ID)
+                       UNRESOLVED_PARENT_MARKERS)
 
 _SUBTITLE_PREFIX = "+++ "
 _SUBTITLE_SUFFIX = " +++"
@@ -51,10 +51,10 @@ MISSING_PARENT_AGENT_ID = "null"
 MISSING_MODEL = "null"
 MISSING_EFFORT = "null"
 
-# UNKNOWN_PARENT_AGENT_ID, UNKNOWN_MODEL and UNKNOWN_EFFORT are stored values
-# rather than renderings, so they are log_store's to define; all three are
-# printed in red here so a gap never reads as an answer — an unresolved parent
-# as a root agent that simply has no parent, an unobserved effort as none.
+# UNRESOLVED_PARENT_MARKERS, UNKNOWN_MODEL and UNKNOWN_EFFORT are stored values
+# rather than renderings, so they are log_store's to define; all are printed in
+# red here so a gap never reads as an answer — an unresolved parent as a root
+# agent that simply has no parent, an unobserved effort as none.
 
 # 256 colour codes: 9 is the terminal theme's bright red, 244 a mid grey that
 # stays readable on light and dark backgrounds, 94 a dark brown, 10 the theme's
@@ -179,8 +179,8 @@ def _agent_id(agent_id):
 def _parent_agent_id(parent_agent_id):
     if parent_agent_id is None:
         return paint(MISSING_PARENT_AGENT_ID, GRAY)
-    if parent_agent_id == UNKNOWN_PARENT_AGENT_ID:
-        return paint(UNKNOWN_PARENT_AGENT_ID, RED)
+    if parent_agent_id in UNRESOLVED_PARENT_MARKERS:
+        return paint(parent_agent_id, RED)
     return parent_agent_id
 
 

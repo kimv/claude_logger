@@ -162,9 +162,26 @@ def G_a_claim_took_a_spawn_the_tool_result_gave_elsewhere_W_the_records_are_fold
     # when
     edges = lineage_store.fold_edges(
         lineage_store.read(str(tmp_path), SESSION_ID))
+    contradicted = lineage_store.contradicted_agents(
+        lineage_store.read(str(tmp_path), SESSION_ID))
 
     # then
     assert edges == {AGENT_C: AGENT_A}
+    assert contradicted == {AGENT_B}
+
+
+def G_a_claim_was_never_contradicted_W_the_records_are_checked_T_it_is_not_reported_as_one(tmp_path):
+    # given
+    lineage_store.record_edge(str(tmp_path), SESSION_ID, agent_id=AGENT_B,
+                              parent=None, tool_use_id=TOOL_USE_ONE,
+                              source=lineage_store.SOURCE_CLAIM)
+
+    # when
+    contradicted = lineage_store.contradicted_agents(
+        lineage_store.read(str(tmp_path), SESSION_ID))
+
+    # then
+    assert contradicted == set()
 
 
 def G_a_claimed_spawn_named_a_model_W_the_details_are_folded_T_the_child_carries_it(tmp_path):

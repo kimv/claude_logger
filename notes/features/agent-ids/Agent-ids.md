@@ -36,8 +36,8 @@ the agent that spawned it at any depth.
   its `SubagentStart` question is now answered there.
 - [[Agent ids logging]] (logger) — the log method's `agentId`/`parentAgentId`
   columns and their colours.
-- [[Unknown log values]] — every reason `parentAgentId` resolves to
-  `UNKNOWN_PARENT_AGENT_ID`, and why a root's `null` is not one of them.
+- [[Unknown log values]] — every reason `parentAgentId` resolves to one of its
+  three unknown markers, and why a root's `null` is not one of them.
 
 ## Open work
 None. See [[TODO]] for everything currently open.
