@@ -50,16 +50,17 @@ in the reply and let Kim decide.
 
 ## Design decisions worth knowing
 
-- **`Stop`, not `SessionEnd`.** `SessionEnd` cannot stop anything; by the time
-  it runs there is nothing left to correct. `Stop` is the only end-of-turn hook
-  that can put the violation back in front of Claude.
-- **A snapshot, not `git diff HEAD`.** The guard used to live in
-  `vault.py check` and diff against `HEAD`, which flagged Kim's own removals and
-  only ran when someone remembered to run it.
-- **A payload carrying `stop_hook_active` is never blocked again**, so a
-  violation Claude cannot fix reports itself instead of trapping the session.
-- **Never disrupts.** Every failure is caught and exited from with status 0,
-  and stdout stays empty because Claude Code feeds it into the model's context.
+- [[Stop rather than SessionEnd]] — only `Stop` can refuse a turn, so only
+  `Stop` can make a removal get undone; and how it avoids trapping a session.
+- [[A snapshot rather than a git diff]] — why the baseline is the vault as
+  Claude found it, why it is written once, and the one false positive that
+  stays.
+
+Both are downstream of the same history: the rule was written in [[Vault guide]]
+first, a page the notes skill tells Claude not to read; then in `vault.py check`,
+a command Claude had to remember to run; and only then in something that runs by
+itself. A rule aimed at Claude has to sit where Claude actually reads, and be
+enforced by something Claude does not have to invoke.
 
 ## Where the code is
 

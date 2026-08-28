@@ -13,6 +13,10 @@ Registered: `SessionStart`, `SubagentStart`, `SubagentStop`, and `PreToolUse`
 on the `Skill` and `Agent` tools. `PostToolUse` on `Agent` is registered too but
 logs nothing — it only confirms a lineage edge.
 
+`Stop` is registered in the same file and is not one of these: it runs
+`guardrail/guardrail_hook.py`, which guards the vault rather than logging a
+session — see [[Guardrail]]. `SessionStart` runs both.
+
 Every line still carries the placeholder message, except two. `Skill Triggered`
 carries the name of the skill that was run — the `skill` parameter of the
 `Skill` tool call, spelled the way it was called, so a plugin skill keeps its
