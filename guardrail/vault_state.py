@@ -1,9 +1,10 @@
 """What the vault held, and what went missing from it.
 
-The guardrail protects two things Kim owns and Claude does not: an item on
-`notes/TODO.md`, and a note file. Claude may tick an item off, move it to
-another section and add new ones; it may not make one disappear, and it may not
-delete a note.
+The guardrail protects two things Kim owns and Claude does not: an item on any
+TODO file in the vault — `notes/TODO.md` or a feature's own
+`<feature>TODO.md` — and a note file. Claude may tick an item off, move it to
+another section or another TODO file, and add new ones; it may not make one
+disappear, and it may not delete a note.
 
 That permission set is what decides how state is compared here. A state is a
 set of TODO item texts and a set of note paths — nothing else. The checkbox is
@@ -69,23 +70,37 @@ def todo_items(text):
     return items
 
 
+def _is_todo_file(name):
+    """`TODO.md` at the vault root, or `<feature>TODO.md` in a feature folder —
+    both end in `TODO.md`. See Notes standards.md for why the per-feature file
+    isn't also plain `TODO.md`."""
+    return name.endswith(_TODO_FILE)
+
+
 def read_state(vault=None):
     """The two sets this guard compares: TODO item texts, and note paths.
 
+    Item texts are pooled from every TODO file in the vault — the root one and
+    each feature's own — not just the root, so a feature TODO gets the same
+    protection once items start living there instead of only at the root.
+
     Note paths are vault relative and sorted, so a snapshot does not depend on
-    the order the filesystem happened to walk in. A missing TODO.md reads as no
-    items rather than raising: an empty old state simply never accuses anyone.
+    the order the filesystem happened to walk in. A vault with no TODO file
+    reads as no items rather than raising: an empty old state simply never
+    accuses anyone.
     """
     vault = vault or vault_path()
-    try:
-        with open(os.path.join(vault, _TODO_FILE), encoding="utf-8") as todo:
-            items = todo_items(todo.read())
-    except IOError:
-        items = []
+    items = []
     notes = []
     for root, dirs, files in os.walk(vault):
         dirs[:] = [d for d in dirs if not d.startswith(".")]
-        for name in files:
+        for name in sorted(files):
+            if _is_todo_file(name):
+                try:
+                    with open(os.path.join(root, name), encoding="utf-8") as todo:
+                        items.extend(todo_items(todo.read()))
+                except IOError:
+                    pass
             if name.endswith(_NOTE_EXTENSION):
                 notes.append(os.path.relpath(
                     os.path.join(root, name), vault).replace(os.sep, "/"))

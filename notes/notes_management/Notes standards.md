@@ -26,7 +26,8 @@ sessions and that no project doc already carries.
 
 | Path | Holds |
 | --- | --- |
-| `TODO.md` | Titles of open work only. One line each, linking to a feature. No detail. |
+| `TODO.md` | Titles of open work that doesn't belong to one feature. One line each. No detail. |
+| `features/<feature>/<feature>TODO.md` | Titles of open work scoped to that feature. Same rules as the root `TODO.md`. Filename is the feature slug camelCased (`agent-ids` → `agentIdsTODO.md`) with `TODO.md` appended, no separator. |
 | `Project overview.md` | What the project is, where the code lives, how to run and test it. |
 | Other top-level notes | Cross-feature references no single feature owns, e.g. [[Unknown log values]]. Rare — belonging to one feature is the default. |
 | `features/<feature>/<Feature>.md` | Feature entry note. What it is, links to its notes and open work. |
@@ -137,6 +138,38 @@ distinction that matters is **decided vs not decided**, not what kind of work it
 is: `architectural_decisions/` is settled, `ideas/` is not. Use the optional
 `kind:` property to tell them apart. This keeps the three subfolders as
 originally specified rather than growing a folder per work type.
+
+### A feature's TODO file is `<feature>TODO.md`, not `TODO.md`
+Wikilinks resolve by basename, and names must be unique vault-wide — so a
+per-feature TODO file cannot also be called `TODO.md`, or every `[[TODO]]` link
+in the vault (there are many, one in every entry note) becomes ambiguous
+between the root file and whichever feature's file the index happened to list
+first. `<feature>TODO.md` — the feature slug camelCased, `TODO.md` appended
+directly, e.g. `hookTODO.md`, `agentIdsTODO.md` — keeps every basename unique.
+An entry note's `## Open work` section links to it rather than repeating its
+items.
+
+### Every TODO item is tagged
+Whichever TODO file an item lives in, its line starts with one tag right after
+the checkbox: `[bug]`, `[feat]`, `[chore]`, `[manual-test]` or
+`[automated-test]` — e.g. `- [ ] [bug] Guardrail blames Claude for Kim's own
+edits`. `manual-test` and `automated-test` are for an item already implemented
+and sitting in a **To test** section awaiting confirmation; pick whichever
+matches how it will be verified. The tag is what lets an item be judged at a
+glance without opening the feature it belongs to.
+
+### The guardrail protects every TODO file, not just the root one
+[[Guardrail]] pools item text from `notes/TODO.md` and every
+`features/*/<feature>TODO.md` before comparing snapshots, so an item is
+protected the same way regardless of which TODO file it lives in — see
+`guardrail/vault_state.py`'s `_is_todo_file`.
+
+### Adding the mandatory tag to an existing item trips the guardrail, expectedly
+[[Guardrail]] matches an item by its exact text, so prepending `[bug]` etc. to
+an item that predates this convention reads as the old line removed and a new
+one added — the same false positive documented for a renamed note. Do it
+anyway; say so in the reply, the way a rename does, rather than leaving the
+item untagged to dodge the check.
 
 ## Check your work
 Run `python3 .claude/skills/notes/vault.py check` from the repo root after

@@ -114,11 +114,4 @@ No new unit tests get added to `logger/hook/*_test.py` — see
 [[E2E over unit tests]]. New coverage goes into [[Testing]]'s e2e suite.
 
 ## Open work
-- [[Hook script not found via CLAUDE_PROJECT_DIR]] — bug; the wiring
-  breaks when the project dir is not the repo root
-- [[Deferred v1 trigger points]] — events left out of v1, some since shipped
-- [[Split up the hook script]] — cleanup; `claude_hook.py` does too much
-- [[Move hook config into settings.json]] — share the wiring instead of
-  gitignoring it
-
-See [[TODO]] for everything currently open.
+See [[hookTODO]].

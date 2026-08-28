@@ -79,6 +79,24 @@ def G_a_vault_with_a_dot_folder_W_its_state_is_read_T_the_dot_folder_is_skipped(
                                                       "TODO.md"]
 
 
+def G_a_feature_todo_file_W_its_state_is_read_T_its_items_join_the_root_ones(tmp_path):
+    vault = make_vault(tmp_path)
+    hook_todo = os.path.join(vault, "features", "hook", "hookTODO.md")
+    with open(hook_todo, "w") as fh:
+        fh.write("---\ntype: index\n---\n\n## Bugs\n- [ ] [bug] wiring breaks\n")
+    state = vault_state.read_state(vault)
+    assert state["todo_items"] == ITEMS + ["[bug] wiring breaks"]
+    assert "features/hook/hookTODO.md" in state["notes"]
+
+
+def G_a_note_whose_name_only_mentions_todo_W_its_state_is_read_T_it_is_not_treated_as_a_todo_file(tmp_path):
+    vault = make_vault(tmp_path)
+    (tmp_path / "notes" / "Todoist notes.md").write_text(
+        "---\ntype: guide\n---\n\n- [ ] not counted\n")
+    state = vault_state.read_state(str(tmp_path / "notes"))
+    assert state["todo_items"] == ITEMS
+
+
 def G_a_vault_without_a_todo_file_W_its_state_is_read_T_it_holds_no_items(tmp_path):
     vault = str(tmp_path / "empty")
     os.mkdir(vault)

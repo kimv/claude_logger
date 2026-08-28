@@ -21,6 +21,13 @@ VAULT = os.environ.get("VAULT_DIR") or os.path.join(REPO, "notes")
 
 FEATURES = "features"
 SUBFOLDERS = ("architectural_decisions", "ideas", "prompts_for_claude")
+
+
+def camel(slug):
+    """Feature slug to camelCase: `agent-ids` -> `agentIds`. Used for the
+    per-feature TODO filename, `<camel(slug)>TODO.md`."""
+    head, *rest = slug.split("-")
+    return head + "".join(p.capitalize() for p in rest)
 # Obsidian rejects these in note filenames.
 ILLEGAL = set('*"\\/<>:|?#^[]')
 
@@ -136,8 +143,14 @@ def cmd_map(notes):
     feats = sorted({n.feature for n in notes if n.feature})
     for feat in feats:
         fn = [n for n in notes if n.feature == feat]
-        entry = next((n for n in fn if len(n.rel.split(os.sep)) == 3), None)
-        print("── features/%s ──%s" % (feat, "  entry: [[%s]]" % entry.name if entry else "  (NO ENTRY NOTE)"))
+        entry = next((n for n in fn if len(n.rel.split(os.sep)) == 3
+                      and n.name == feat.capitalize()), None)
+        todo = next((n for n in fn if len(n.rel.split(os.sep)) == 3
+                     and n.name == camel(feat) + "TODO"), None)
+        tag = "  entry: [[%s]]" % entry.name if entry else "  (NO ENTRY NOTE)"
+        if todo:
+            tag += "  todo: [[%s]]" % todo.name
+        print("── features/%s ──%s" % (feat, tag))
         for sub in SUBFOLDERS:
             got = sorted([n for n in fn if ("%s%s%s" % (os.sep, sub, os.sep)) in n.rel], key=lambda n: n.rel)
             print("   %s/%s" % (sub, "" if got else "  (empty)"))
@@ -182,9 +195,11 @@ def cmd_check(notes):
         # structure
         parts = n.rel.split(os.sep)
         if parts[0] == FEATURES:
-            if len(parts) == 3 and parts[2] != parts[1].capitalize() + ".md":
-                warns.append("%s: note at feature root is not the entry note (expected %s.md)"
-                             % (n.rel, parts[1].capitalize()))
+            if len(parts) == 3 and parts[2] not in (
+                    parts[1].capitalize() + ".md", camel(parts[1]) + "TODO.md"):
+                warns.append("%s: note at feature root is neither the entry note nor "
+                             "the feature TODO (expected %s.md or %sTODO.md)"
+                             % (n.rel, parts[1].capitalize(), camel(parts[1])))
             elif len(parts) == 4 and parts[2] not in SUBFOLDERS:
                 errors.append("%s: unknown subfolder %r (allowed: %s)"
                               % (n.rel, parts[2], ", ".join(SUBFOLDERS)))
@@ -205,27 +220,30 @@ def cmd_check(notes):
 
 
 def cmd_todo(notes):
-    todo = next((n for n in notes if n.name.lower() == "todo"), None)
-    if not todo:
+    todos = [n for n in notes if n.name.lower() == "todo" or n.name.lower().endswith("todo")]
+    if not todos:
         print("no TODO.md in vault root")
         return 1
     idx = index(notes)
-    section = ""
-    for line in todo.body.split("\n"):
-        if line.startswith("#"):
-            section = line.lstrip("# ").strip()
-        m = re.match(r"\s*- \[( |x)\]\s*(.+)", line)
-        if not m:
-            continue
-        done, text = m.group(1) == "x", m.group(2)
-        targets = [t.strip() for t in re.findall(r"\[\[([^\]\|#]+)", text)]
-        where = []
-        for t in targets:
-            hit = idx.get(t.lower())
-            where.append(hit[0].rel.rsplit(os.sep, 1)[0] + os.sep if hit else "?? UNRESOLVED")
-        title = re.sub(r"\s*[—-]\s*\[\[.*", "", text).strip()
-        print("[%s] %-16s %-46s -> %s" % ("x" if done else " ", section, title,
-                                          ", ".join(where) or "(no link)"))
+    for todo in sorted(todos, key=lambda n: n.rel):
+        section = ""
+        for line in todo.body.split("\n"):
+            if line.startswith("#"):
+                section = line.lstrip("# ").strip()
+            m = re.match(r"\s*- \[( |x)\]\s*(.+)", line)
+            if not m:
+                continue
+            done, text = m.group(1) == "x", m.group(2)
+            targets = [t.strip() for t in re.findall(r"\[\[([^\]\|#]+)", text)]
+            where = []
+            for t in targets:
+                hit = idx.get(t.lower())
+                where.append(hit[0].rel.rsplit(os.sep, 1)[0] + os.sep if hit else "?? UNRESOLVED")
+            if not where and todo.feature:
+                where = ["features/%s/" % todo.feature]
+            title = re.sub(r"\s*[—-]\s*\[\[.*", "", text).strip()
+            print("[%s] %-16s %-46s -> %s" % ("x" if done else " ", section, title,
+                                              ", ".join(where) or "(no link)"))
     return 0
 
 

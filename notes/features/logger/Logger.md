@@ -25,8 +25,4 @@ No new unit tests get added to `logger/*_test.py` — see
 [[E2E over unit tests]]. New coverage goes into [[Testing]]'s e2e suite.
 
 ## Open work
-- [[Split up the logger]] — cleanup; `logger.py` does too much. Mostly done as
-  a side effect of the table: storage, formatting and reading are three modules
-  now
-
-See [[TODO]] for everything currently open.
+See [[loggerTODO]].

@@ -8,8 +8,8 @@ audience: claude
 # Guardrail
 
 Stops Claude removing work Kim owns from this vault. Two things are protected:
-an item on [[TODO]], and a note file. Everything else about a note is Claude's
-to edit.
+an item on [[TODO]] or a feature's own `<feature>TODO.md`, and a note file.
+Everything else about a note is Claude's to edit.
 
 ## What Claude may and may not do
 
@@ -67,6 +67,9 @@ first, a page the notes skill tells Claude not to read; then in `vault.py check`
 a command Claude had to remember to run; and only then in something that runs by
 itself. A rule aimed at Claude has to sit where Claude actually reads, and be
 enforced by something Claude does not have to invoke.
+
+## Open work
+See [[guardrailTODO]].
 
 ## Where the code is
 

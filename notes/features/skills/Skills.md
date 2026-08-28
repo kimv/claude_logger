@@ -30,7 +30,4 @@ SessionStart hook that loads a plugin skill without Kim invoking it.
   between the two, and which duplication is deliberate
 
 ## Open work
-- [[ADHD skill on session start]] — bug; the ruleset should load every session
-  without a manual `/i-have-adhd`
-
-See [[TODO]] for everything currently open.
+See [[skillsTODO]].
