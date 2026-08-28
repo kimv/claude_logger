@@ -12,6 +12,7 @@ note to find the detail.
 - [ ] Logger hooks fail when `CLAUDE_PROJECT_DIR` is not the repo root — [[Hook]]
 - [ ] Double check: main session ending logs as "Subagent work done"
 - [ ] Why is "subagent work done" being logged 3 times?
+- [ ] Guardrail blames Claude for Kim's own edits: the snapshot is written once per session, so anything Kim removes or rewords after it (a `/clear` does not refresh it) reads as a removal at the next Stop — [[Guardrail]]
 
 # To test
 - [ ] Test if main agent work done gets logged
@@ -25,10 +26,11 @@ note to find the detail.
 - [ ] `live_lineage_check.py` still reports the right parents now that it reads rows instead of parsing lines — [[Agent-ids]]
 
 ## Features
-- [ ] Check if they're already documented first -> Document all possible reasons for UNKNOWN_PARENT_AGENT_ID, UNKNOWN_MODEL, and UNKNOWN_EFFORT; make a note to document all future reasons for unknown values; 
+- [x] Check if they're already documented first -> Document all possible reasons for UNKNOWN_PARENT_AGENT_ID, UNKNOWN_MODEL, and UNKNOWN_EFFORT; make a note to document all future reasons for unknown values; 
 - [ ] all unknown values must be logged with red: UNKNOWN_PARENT_AGENT_ID, UNKNOWN_MODEL, and UNKNOWN_EFFORT and any future logs as well
 - [ ] Register the `SessionEnd` hook — nothing logs a session ending today, title should be black — [[Hook]]
 - [ ] Log the model and effort as a separate field for all logs -> new fields in the db table: model, effort; 
+- [ ] Tests should be more E2E -> manually run a claude command on sonnet/low -> do an action -> assert item was added to db
 - [ ] Can I log when an agent finished a turn? 
 - [ ] Make the Skill invocation log title yellow
 - [ ] Deferred v1 trigger points — [[Hook]]
@@ -44,6 +46,7 @@ note to find the detail.
 - [ ] add a "date added" field in the TODO list for each item; it should only contain the day. if you find an item that doesn't have the day then look at the commit history and add it yourself
 
 ## Cleanup
+- [ ] Check the notes and determine if anything should be moved to skills instead or whether a skill should reference any notes directly
 - [ ] Split up the hook script — [[Hook]]
 - [ ] Move hook config into settings.json — [[Hook]]
 - [ ] Split up the logger — [[Logger]]

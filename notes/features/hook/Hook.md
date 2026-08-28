@@ -33,6 +33,12 @@ once it has stopped, so both the spawn and the start line read `UNKNOWN_EFFORT`
 and the work done line reads what it ran at. A model that takes no effort logs
 `effort=none`.
 
+Every reason each of those markers can appear — `UNKNOWN_PARENT_AGENT_ID`,
+`UNKNOWN_MODEL`, `UNKNOWN_EFFORT`, `UNKNOWN_SKILL_NAME` — is catalogued in
+[[Unknown log values]], along with the renderings that look like gaps but are
+not. **When adding a new unknown marker, or on finding a new cause for an
+existing one, write it into that note in the same change.**
+
 Title banners are coloured by event: `Session Start` green, `Subagent Start` a
 darker green under it, `Subagent Work Done` grey, so a log scrolls as openings
 first and depth reads off the shade. `Skill Triggered` and `Subagent Spawned`

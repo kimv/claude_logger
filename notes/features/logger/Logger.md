@@ -14,6 +14,10 @@ daily log file held, line for line. Code lives in `logger/`.
 ## Decisions
 - [[A table rather than a log file]] — why SQLite, and what changed with it
 
+## Related
+- [[Unknown log values]] — the `UNKNOWN_*` markers a row can hold, what each
+  one means, and which renderings only look like gaps
+
 ## Open work
 - [[Split up the logger]] — cleanup; `logger.py` does too much. Mostly done as
   a side effect of the table: storage, formatting and reading are three modules
