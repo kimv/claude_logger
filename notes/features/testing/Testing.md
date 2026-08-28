@@ -24,9 +24,14 @@ project wrote itself; only a driven session proves the wiring.
 - [x] scripts over direct ai usage -> I must be able to run from the command line
 - [x] create sonnet subagents to search online how to create the command -> can i run a claude agent with specific instructions and clear context from cmd line, like `claude --model sonnet --effort low --barebones(no useless context like project files) --prompt "Hello!"`
 
+# TODO - 2nd iteration
+- [ ] Add more assertions to the existing test -> test it also produced SessionEnd and MainAgentWorkDone entries
+
+# TODO - 3rd iteration
+- [ ] create params to test against [haiku, sonnet-low, sonnet-medium]
+- [ ] run test with multiple parameters
+
 # TODO - future iterations
-- [ ] create the necessary note files
-- [ ] create params to test against [haiku, sonnet-low, sonnet-medium]; run tests with multiple parameters
 - [ ] spike: can I run test subjects in sandbox
 - [ ] what's up with the .shutil thing?
 - [ ] should the tests have a readme file? should it be that big? should it not live under notes?
