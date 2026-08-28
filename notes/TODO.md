@@ -19,19 +19,24 @@ Error: This session is isolated in the worktree /home/kim/dev/claude_harness/.cl
 
 ## To test
 - [ ] [chore] move all todos from this file to a new TODO.md file in their respective feature folder. make it a vault standard. leave the ones that don't belong in a general category in this file; inside the TODO.md file group the todo items if it makes sense; mark all todo items as [bug], [feat], or [chore], [manual-test], [automated-test]
+- [ ] [automated-test] Log permission requests for agents -> whenever a permission is requested, a hook must be used for that; only write tests for main agent, add a todo in tests to test subagents; -> move to loggerTODO.md
 - [ ] [automated-test] Log permission requests for agents -> whenever a permission is requested, a hook must be used for that; only write tests for main agent, add a todo in tests to test subagents;
 - [ ] [manual-test] no more .gitkeep in empty folder + do not enforce the existence of empty folders
 - [ ] [manual-test] instructions for claude: move done items from todo to "to test" and delete the note if it was a bug item after finishing working on the task
+- [ ] [manual-test] Be more specific with unknown values in logs -> instead of UNKNOWN_PARENT_AGENT_ID use `The claim found no match`, `The claim was contradicted`, etc -> move to loggerTODO.md
 - [ ] [manual-test] Be more specific with unknown values in logs -> instead of UNKNOWN_PARENT_AGENT_ID use `The claim found no match`, `The claim was contradicted`, etc
+- [ ] [manual-test] Update the adhd skill loader hook to be able to take an array of skills to load -> move to skillsTODO.md
 - [ ] [manual-test] Update the adhd skill loader hook to be able to take an array of skills to load
 - [ ] [manual-test] Stop loading notes and code files that aren't relevant — Reading rules in [[Notes standards]], "Read only what the task needs" in the notes skill, glosses on entry-note links
 
 ## Features
 - [ ] [feat] Spike: can I get context size when an agent's or a subagent's turn is finished and when they end?
-- [ ] [feat] Log permission used (even if not requested, ex: when already approved)
-- [ ] [feat] Log permission denied
-- [ ] [feat] Log file reads -> separate table, link to agent id
-- [ ] [feat] Ability to check logs by specific sessionId
+- [ ] [feat] new feature: vaultDoctor -> scripts and docs to maintain vault standards. ex: check...
+- [ ] [feat] spike: refactor the notes to have a more programmatic setup to reflect software architecture -> data types section with one source of truth, suggest todos when the code doesn't adhere to the standards, notes contain given-when-then UACs for both features and bugs(Claude expand here). Use sonnet subagents running on high effort to search online for top-rated repositories that do something similar. Have the subagents report back to you with a summary of their findings. Force the subagents to use /i-have-adhd. Then come up with a plan. The plan must be simple, no complicated findings, just 3-5 architectural decisions meant for a small to medium sized project.
+- [ ] [feat] Log permission used (even if not requested, ex: when already approved) -> move to loggerTODO.md
+- [ ] [feat] Log permission denied -> move to loggerTODO.md
+- [ ] [feat] Log file reads -> separate table, link to agent id -> move to loggerTODO.md
+- [ ] [feat] Ability to check logs by specific sessionId -> move to loggerTODO.md
 - [ ] [feat] keep track of how many tokens Claude uses per feature build relative to complexity of feature
 - [ ] [feat] try to keep the context under 120k -> nothing active to do for now on this except log things
 - [ ] [feat] rename project to `claude_playground`
