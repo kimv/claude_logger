@@ -165,10 +165,7 @@ exists, rather than naming a step to take.
 3. **`vault.py` ignores fenced blocks, inline code and `%%comments%%`** when
    extracting links, matching what Obsidian actually renders. That is what lets
    the standards docs show literal `[[…]]` examples without tripping `check`.
-4. **Git does not track empty directories.** A feature scaffolded with an empty
-   `architectural_decisions/` loses that folder on a fresh clone, and `check`
-   then reports it missing. Drop a `.gitkeep` in any subfolder you create empty.
-5. **`notes/.obsidian/` is gitignored**, so vault settings — enabled core
+4. **`notes/.obsidian/` is gitignored**, so vault settings — enabled core
    plugins, appearance — are local-only and do not travel with a clone.
 
 ## Troubleshooting

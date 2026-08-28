@@ -196,10 +196,6 @@ def cmd_check(notes):
         want = os.path.join(FEATURES, feat, feat.capitalize() + ".md")
         if not any(n.rel == want for n in notes):
             errors.append("features/%s: missing entry note %s" % (feat, feat.capitalize() + ".md"))
-        for sub in SUBFOLDERS:
-            d = os.path.join(VAULT, FEATURES, feat, sub)
-            if not os.path.isdir(d):
-                errors.append("features/%s: missing subfolder %s/" % (feat, sub))
     for e in errors:
         print("ERROR  %s" % e)
     for w in warns:

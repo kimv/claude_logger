@@ -18,6 +18,7 @@ Error: This session is isolated in the worktree /home/kim/dev/claude_harness/.cl
 - [ ] Guardrail blocks the one note deletion the notes skill asks for: finishing a Bugs item should let Claude delete that bug's note, but the hook sees any missing note path as a violation — [[Guardrail]]
 
 ## To test
+- [ ] no more .gitkeep in empty folder + do not enforce the existence of empty folders
 - [ ] instructions for claude: move done items from todo to "to test" and delete the note if it was a bug item after finishing working on the task
 - [ ] Be more specific with unknown values in logs -> instead of UNKNOWN_PARENT_AGENT_ID use `The claim found no match`, `The claim was contradicted`, etc
 - [ ] Update the adhd skill loader hook to be able to take an array of skills to load
@@ -46,7 +47,6 @@ Error: This session is isolated in the worktree /home/kim/dev/claude_harness/.cl
 - [ ] add a "date added" field in the TODO list for each item; it should only contain the day. if you find an item that doesn't have the day then look at the commit history and add it yourself
 
 ## Cleanup
-- [ ] no more .gitkeep in empty folder + do not enforce the existence of empty folders
 - [ ] check comments don't duplicate notes 
 - [ ] Split up the hook script — [[Hook]]
 - [ ] Move hook config into settings.json — [[Hook]]
