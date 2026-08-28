@@ -31,9 +31,8 @@ note to find the detail.
 - [ ] Create a skill to work on worktrees, new branch, and checking if there were updates made to the parent branch before merging the work back in; if there were updates, address the conflicts, which can be git conflicts, contextual conflicts within the notes or skills, or implementation conflicts; mention that the user might have uncommited changes that they made themselves
 
 ## Features
-- [ ] Worktree skill: if there's a skill/notes conflict during the merge with the parent branch then delegate the merge conflict to a subagent - Maybe??????
 - [ ] Worktree skill: replace any mentions of the master/develop branch with parent branch -> branching off and merging back in can be done on any branch, not just master/develop 
-- [ ] Worktree skill: squash commits
+- [ ] Worktree skill: squash commits when merging back + do multiple, smaller commits if the work is large; individual commits on the worktree branch should be fast to read
 - [ ] Tests should be more E2E -> manually run a claude command on sonnet/low -> do an action -> assert item was added to db
 - [ ] Be more specific with unknown values in logs -> instead of UNKNOWN_PARENT_AGENT_ID use `The claim found no match`, `The claim was contradicted`, etc
 - [ ] Ability to check logs by specific sessionId
