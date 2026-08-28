@@ -6,11 +6,15 @@ the message line. What colour that banner takes is log_format.py's decision,
 looked up by the title: the table stores no formatting, so nothing about how an
 event appears can live here any more.
 
-Five of these are registered to the logging hook: SESSION_START,
+Six of these are registered to the logging hook: SESSION_START, SESSION_END,
 SKILL_TRIGGERED, SUBAGENT_SPAWNED, SUBAGENT_START and SUBAGENT_WORK_DONE.
 PERMISSION_REQUEST is not. Claude Code does emit a PermissionRequest event, but
 its payload has never been observed here, so it is kept defined and left
 unregistered rather than logged on an unchecked shape.
+
+SESSION_END closes what SESSION_START opened, and is the one event Claude Code
+gives a deadline: every SessionEnd hook in the settings shares a 1.5 second
+budget, so what runs there has to be a single row and nothing more.
 
 GUARDRAIL_VIOLATION is the odd one out: it names no Claude Code event at all,
 and is written by the guardrail hook (guardrail/guardrail_hook.py) when
@@ -37,5 +41,6 @@ class ClaudeEvent(Enum):
     SUBAGENT_SPAWNED = "Subagent Spawned"
     SUBAGENT_START = "Subagent Start"
     SUBAGENT_WORK_DONE = "Subagent Work Done"
+    SESSION_END = "Session End"
     PERMISSION_REQUEST = "Permission Request"
     GUARDRAIL_VIOLATION = "Guardrail Violation"

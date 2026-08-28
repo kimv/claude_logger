@@ -24,11 +24,12 @@ note to find the detail.
 - [ ] Subagent Start log event must contain model and effort
 - [ ] A live session's hooks write rows to `logger/logs_output/app.db`, and `log_tail.py` prints them within a second, coloured — [[A table rather than a log file]]
 - [ ] `live_lineage_check.py` still reports the right parents now that it reads rows instead of parsing lines — [[Agent-ids]]
+- [ ] A real session ending writes one `Session End` row, black banner, for every reason Claude Code can end on — [[Hook]]
 
 ## Features
 - [x] Check if they're already documented first -> Document all possible reasons for UNKNOWN_PARENT_AGENT_ID, UNKNOWN_MODEL, and UNKNOWN_EFFORT; make a note to document all future reasons for unknown values; 
 - [ ] all unknown values must be logged with red: UNKNOWN_PARENT_AGENT_ID, UNKNOWN_MODEL, and UNKNOWN_EFFORT and any future logs as well
-- [ ] Register the `SessionEnd` hook — nothing logs a session ending today, title should be black — [[Hook]]
+- [x] Register the `SessionEnd` hook — nothing logs a session ending today, title should be black — [[Hook]]
 - [ ] Log the model and effort as a separate field for all logs -> new fields in the db table: model, effort; 
 - [ ] Tests should be more E2E -> manually run a claude command on sonnet/low -> do an action -> assert item was added to db
 - [ ] Can I log when an agent finished a turn? 

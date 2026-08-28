@@ -71,6 +71,7 @@ UNRESOLVED_PARENT = "UNKNOWN_PARENT_AGENT_ID"
 RESET = "\033[0m"
 GREEN = "\033[38;5;10m"
 DARK_GREEN = "\033[38;5;28m"
+BLACK = "\033[38;5;16m"
 
 
 def create_test_config(tmp_path):
@@ -139,6 +140,19 @@ def start_payload(agent_id):
     }
 
 
+def session_end_payload(reason="other"):
+    """What Claude Code sends when the session itself ends.
+
+    No agent_id: SessionEnd fires on the main thread only, so the row it writes
+    is the main agent's with no parent, the same shape as SessionStart's.
+    """
+    return {
+        "hook_event_name": "SessionEnd",
+        "session_id": SESSION_ID,
+        "reason": reason,
+    }
+
+
 def stop_payload(agent_id, effort=None):
     payload = {
         "hook_event_name": "SubagentStop",
@@ -162,6 +176,17 @@ def G_the_payload_names_a_session_W_the_session_id_is_resolved_T_that_id_is_retu
 
     # then
     assert session_id == SESSION_ID
+
+
+def G_a_session_end_arrives_W_the_event_is_resolved_T_it_is_the_session_end_event():
+    # given
+    payload = {"hook_event_name": "SessionEnd", "reason": "clear"}
+
+    # when
+    event = claude_hook.resolve_event(payload)
+
+    # then
+    assert event is ClaudeEvent.SESSION_END
 
 
 def G_a_subagent_start_arrives_W_the_event_is_resolved_T_it_is_the_subagent_start_event():
@@ -287,6 +312,17 @@ def G_another_event_arrives_W_the_message_is_resolved_T_it_is_still_the_placehol
     assert message == TODO_MESSAGE
 
 
+def G_a_session_ends_for_a_reason_W_the_message_is_resolved_T_the_reason_is_not_on_the_line():
+    # given
+    payload = session_end_payload(reason="prompt_input_exit")
+
+    # when
+    message = claude_hook.resolve_message(ClaudeEvent.SESSION_END, payload)
+
+    # then
+    assert message == TODO_MESSAGE
+
+
 def G_a_subagent_starts_W_the_message_is_resolved_T_it_names_its_model_but_not_its_effort(tmp_path):
     # given
     config = create_test_config(tmp_path)
@@ -360,6 +396,36 @@ def G_a_session_starts_W_the_payload_is_handled_T_the_row_it_writes_still_prints
     assert lines[1] == GREEN + dashes + RESET
     assert lines[2] == GREEN + "Session Start" + RESET
     assert lines[3] == GREEN + dashes + RESET
+
+
+def G_a_session_ends_W_the_payload_is_handled_T_the_row_is_the_main_agent_with_no_parent(tmp_path):
+    # given
+    config = create_test_config(tmp_path)
+
+    # when
+    event = claude_hook.handle(session_end_payload(reason="clear"), config)
+
+    # then
+    assert event is ClaudeEvent.SESSION_END
+    assert rows(config)[0].title == "Session End"
+    assert logged(config, MAIN_AGENT, None)
+
+
+def G_a_session_opened_and_closed_W_both_payloads_are_handled_T_the_ending_row_prints_a_black_banner(tmp_path):
+    # given
+    config = create_test_config(tmp_path)
+
+    # when
+    claude_hook.handle(
+        {"hook_event_name": "SessionStart", "session_id": SESSION_ID}, config)
+    claude_hook.handle(session_end_payload(), config)
+
+    # then
+    written = rows(config)
+    assert log_format.format_entry(written[0])[2] == (
+        GREEN + "Session Start" + RESET)
+    assert log_format.format_entry(written[1])[2] == (
+        BLACK + "Session End" + RESET)
 
 
 def G_a_subagent_spawned_another_W_every_payload_is_handled_T_the_log_names_the_spawning_agent(tmp_path):

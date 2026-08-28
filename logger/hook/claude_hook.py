@@ -101,6 +101,7 @@ _AMBIGUOUS_CLAIM_SUBTITLE = "unconfirmed parent — ambiguous spawn claim"
 # never been seen here, so registering it would log a shape nothing has checked.
 _EVENTS_BY_HOOK_NAME = {
     "SessionStart": ClaudeEvent.SESSION_START,
+    "SessionEnd": ClaudeEvent.SESSION_END,
     "SubagentStart": ClaudeEvent.SUBAGENT_START,
     "SubagentStop": ClaudeEvent.SUBAGENT_WORK_DONE,
     # "PermissionRequest": ClaudeEvent.PERMISSION_REQUEST,

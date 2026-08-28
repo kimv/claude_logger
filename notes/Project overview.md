@@ -69,9 +69,10 @@ now.
 ## Run it
 
 The hook runs itself — it is already wired into `.claude/settings.local.json`
-for `SessionStart`, `SubagentStart`, `SubagentStop`, `PreToolUse` on the `Skill`
-and `Agent` tools and `PostToolUse` on `Agent`. The [[Guardrail]] rides on the
-same file, on `SessionStart` and `Stop`. To watch what a session writes:
+for `SessionStart`, `SessionEnd`, `SubagentStart`, `SubagentStop`, `PreToolUse`
+on the `Skill` and `Agent` tools and `PostToolUse` on `Agent`. The [[Guardrail]]
+rides on the same file, on `SessionStart` and `Stop`. To watch what a session
+writes:
 
 ```bash
 python3 logger/log_tail.py                        # Ctrl+C to stop
@@ -98,7 +99,7 @@ was swallowed, not that nothing fired.
 ## Test it
 
 ```bash
-cd logger    && python3 -m pytest     # 143 tests, logger and hook
+cd logger    && python3 -m pytest     # 149 tests, logger and hook
 cd guardrail && python3 -m pytest     # 32 tests, the vault guardrail
 ```
 

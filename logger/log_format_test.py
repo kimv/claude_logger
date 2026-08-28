@@ -34,6 +34,7 @@ GRAY = "\033[38;5;244m"
 DARK_BROWN = "\033[38;5;94m"
 GREEN = "\033[38;5;10m"
 DARK_GREEN = "\033[38;5;28m"
+BLACK = "\033[38;5;16m"
 SEPARATOR = DARK_BROWN + " | " + RESET
 ARROW = DARK_BROWN + " -> " + RESET
 MISSING_SESSION_ID = RED + "ERROR_MISSING_SESSION_ID" + RESET
@@ -296,6 +297,33 @@ def G_work_finishing_and_a_guardrail_violation_W_both_are_formatted_T_one_is_gre
     # then
     assert done_lines[2] == GRAY + "Subagent Work Done" + RESET
     assert violation_lines[2] == RED + "Guardrail Violation" + RESET
+
+
+def G_a_session_opening_and_the_same_session_ending_W_both_are_formatted_T_one_is_green_and_the_other_black():
+    # given
+    start = entry(title="Session Start")
+    end = entry(title="Session End")
+
+    # when
+    start_lines = log_format.format_entry(start)
+    end_lines = log_format.format_entry(end)
+
+    # then
+    assert start_lines[2] == GREEN + "Session Start" + RESET
+    assert end_lines[2] == BLACK + "Session End" + RESET
+
+
+def G_a_session_ending_W_it_is_formatted_T_both_rules_of_dashes_are_black_too():
+    # given
+    row = entry(title="Session End")
+
+    # when
+    lines = log_format.format_entry(row)
+
+    # then
+    dashes = "-" * len("Session End")
+    assert lines[1] == BLACK + dashes + RESET
+    assert lines[3] == BLACK + dashes + RESET
 
 
 def G_a_row_has_a_subtitle_and_no_title_W_it_is_formatted_T_the_subtitle_is_written_with_plus_markers():

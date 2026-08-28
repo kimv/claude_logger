@@ -58,14 +58,16 @@ BLACK = "\033[38;5;16m"
 # The colour each title banner is painted in, keyed by the title as it is
 # written to the table. A session opening is green and a subagent opening under
 # it a darker green, so depth reads off the colour; work finishing is grey, so
-# a scroll of the log shows the openings first. A guardrail violation is red,
-# the one thing in the log that wants finding. A title missing from this map is
-# printed in the terminal's own colour, which is what the two events standing
-# in for tool calls get: they punctuate a session rather than bound it.
+# a scroll of the log shows the openings first, and a session ending is black,
+# the far end of that scale. A guardrail violation is red, the one thing in the
+# log that wants finding. A title missing from this map is printed in the
+# terminal's own colour, which is what the two events standing in for tool
+# calls get: they punctuate a session rather than bound it.
 TITLE_COLORS = {
     ClaudeEvent.SESSION_START.value: GREEN,
     ClaudeEvent.SUBAGENT_START.value: DARK_GREEN,
     ClaudeEvent.SUBAGENT_WORK_DONE.value: GRAY,
+    ClaudeEvent.SESSION_END.value: BLACK,
     ClaudeEvent.GUARDRAIL_VIOLATION.value: RED,
 }
 

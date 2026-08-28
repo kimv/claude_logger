@@ -9,9 +9,17 @@ status: active
 Claude Code hooks that feed session events into the [[Logger]]. Code lives in
 `logger/hook/`, wiring lives in `.claude/settings.local.json`.
 
-Registered: `SessionStart`, `SubagentStart`, `SubagentStop`, and `PreToolUse`
-on the `Skill` and `Agent` tools. `PostToolUse` on `Agent` is registered too but
-logs nothing — it only confirms a lineage edge.
+Registered: `SessionStart`, `SessionEnd`, `SubagentStart`, `SubagentStop`, and
+`PreToolUse` on the `Skill` and `Agent` tools. `PostToolUse` on `Agent` is
+registered too but logs nothing — it only confirms a lineage edge.
+
+`SessionEnd` is registered without a matcher, so it fires however the session
+ended — `clear`, `resume`, `logout`, `prompt_input_exit` or `other`. The reason
+is on the payload and is deliberately not logged: the line carries the
+placeholder message like every other lifecycle line, and no field holds a reason
+yet. Claude Code gives every `SessionEnd` hook in the settings a shared 1.5
+second budget and lets none of them block, so this one may only ever write its
+one row.
 
 `Stop` is registered in the same file and is not one of these: it runs
 `guardrail/guardrail_hook.py`, which guards the vault rather than logging a
@@ -40,13 +48,13 @@ not. **When adding a new unknown marker, or on finding a new cause for an
 existing one, write it into that note in the same change.**
 
 Title banners are coloured by event: `Session Start` green, `Subagent Start` a
-darker green under it, `Subagent Work Done` grey, so a log scrolls as openings
-first and depth reads off the shade. `Skill Triggered` and `Subagent Spawned`
-stay uncoloured — they punctuate a session rather than bound it. The palette is
-published by `logger.py`; which event takes which colour is
-`claude_events.TITLE_COLORS`. A session *ending* is meant to be black, but no
-`SessionEnd` event is registered yet, so nothing carries that colour — see
-[[TODO]].
+darker green under it, `Subagent Work Done` grey and `Session End` black, so a
+log scrolls as openings first, depth reads off the shade, and the two ends of a
+session are the two ends of the scale. `Skill Triggered` and `Subagent Spawned`
+stay uncoloured — they punctuate a session rather than bound it. Both the
+palette and the map of event to colour live in `logger/log_format.py`, as
+`TITLE_COLORS` — the table stores no formatting, so nothing about a colour is
+decided here.
 
 **When adding a new `ClaudeEvent`**, always ask Kim whether they want a
 specific colour for its title banner, and suggest one — do not silently pick a
