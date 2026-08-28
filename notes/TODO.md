@@ -11,6 +11,7 @@ note to find the detail.
 ## Bugs
 - [ ] Logger hooks fail when `CLAUDE_PROJECT_DIR` is not the repo root — [[Hook]]
 - [ ] Double check: main session ending logs as "Subagent work done"
+- [ ] Why is "subagent work done" being logged 3 times?
 - [x] Do not remove items from the todo list -> that is a user's job. It's already mentioned but it didn't work. Also, don't delete the note file.
 
 # To test
@@ -18,12 +19,12 @@ note to find the detail.
 - [ ] Stop loading notes and code files that aren't relevant — Reading rules in [[Notes standards]], "Read only what the task needs" in the notes skill, glosses on entry-note links
 - [ ] Subagents don't have the correct parentAgentId field set — resolved from a lineage map this project records, [[Parent lineage without the sidecar]]
 - [ ] Test if main agent work done gets logged
-
-## Features
-- [ ] The guardrail against todo items being removed by claude should not live in vault.py -> it should be Start+End hook enforcing it by comparing file states
 - [ ] Subagent Spawned log event event must contain model and effort of the newly created agent
 - [ ] Subagent Start log event must contain model and effort
 - [ ] SessionStart title should be green; SubagentStart title should be a darker green; SessionEnd title should be Black; SubagentWorkDone should be grey 
+
+## Features
+- [ ] The guardrail against todo items being removed by claude should not live in vault.py -> it should be a Start+End hook enforcing it by comparing file states; The guardrail's behaviour must change so that Claude is allowed to check items, move them to the test section or add items. It must never remove them.
 - [ ] Register the `SessionEnd` hook — nothing logs a session ending today, so the black title above has nowhere to land — [[Hook]]
 - [ ] Deferred v1 trigger points — [[Hook]]
 - [ ] keep track of how many tokens Claude uses per feature build relative to complexity of feature
