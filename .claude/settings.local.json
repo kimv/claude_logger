@@ -3,6 +3,9 @@
     "allow": [
       "Bash(python3 .claude/skills/notes/vault.py check)",
       "Bash(echo \"--- exit $? ---\")"
+    ],
+    "ask": [
+      "Read(.gitignore)"
     ]
   },
   "hooks": {
