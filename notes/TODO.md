@@ -28,6 +28,7 @@ note to find the detail.
 - [ ] Document all possible reasons for UNKNOWN_PARENT_AGENT_ID, UNKNOWN_MODEL, and UNKNOWN_EFFORT
 - [ ] Register the `SessionEnd` hook — make it black — [[Hook]]
 - [ ] Can I log when an agent finished a turn?
+- [ ] Make the Skill invocation log title yellow
 - [ ] Deferred v1 trigger points — [[Hook]]
 - [ ] keep track of how many tokens Claude uses per feature build relative to complexity of feature
 - [ ] Save to db table instead of file. Script listening to updates + formats output?  
