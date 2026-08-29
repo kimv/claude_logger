@@ -16,8 +16,14 @@ SessionStart hook that loads a plugin skill without Kim invoking it.
   [[Testing]] can assert that a skill the model chose for itself is logged, so
   it is kept as small as a skill can be: its description is context every
   session in this repo pays for.
-- `notes` — drives this vault; `SKILL.md` plus `vault.py`. Conventions live in
+- `notes` — drives this vault; `SKILL.md`, `vault.py`, and a `reference/` folder
+  for writing notes and for troubleshooting. Conventions live in
   [[Notes standards]].
+- `todo` — Kim-invoked, `/todo <feature> <item(s)>`. Creates the worktree from
+  Kim's words before reading anything, finds the item in that feature's TODO
+  file, picks a mode — implement, spike, plan or verify — does the work, moves
+  or annotates the item, and stops without merging. Why it is ordered that way
+  is [[The worktree comes before the lookup]].
 - `worktree` — Kim-invoked, two phases. Start creates `.claude/worktrees/<name>/`
   on branch `worktree-<name>`, off whatever branch is checked out, and records that
   parent in git config; Finish rebases onto the recorded parent, checks for git,
@@ -37,6 +43,8 @@ SessionStart hook that loads a plugin skill without Kim invoking it.
   between the two, and which duplication is deliberate
 - [[One worktree, one commit]] — why the `worktree` skill squashes a branch into
   exactly one commit, and skips the squash when there already is one
+- [[The worktree comes before the lookup]] — why `/todo` worktrees first and
+  reads second, where its fourth `verify` mode came from, and why it never merges
 
 ## Open work
 See [[skillsTODO]].
