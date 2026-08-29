@@ -160,7 +160,6 @@ def handle(payload, config=None, check_script=None, attempts_root=None):
     is what lets this be driven without a subprocess, a real check or a real
     log.
     """
-    return _ALLOW
     if payload.get(_EVENT_NAME_FIELD) != _PRE_TOOL_USE_EVENT:
         return _ALLOW
     if payload.get(_TOOL_NAME_FIELD) != _BASH_TOOL_NAME:
