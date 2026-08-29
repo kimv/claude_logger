@@ -484,9 +484,7 @@ def G_a_session_starts_W_the_payload_is_handled_T_the_row_it_writes_still_prints
 
     # then
     lines = log_format.format_entry(rows(config)[0])
-    assert_banner_line(lines[1], GREEN, "Session Start")
-    inner = lines[1][len(GREEN):-len(RESET)]
-    assert lines[2] == GREEN + "-" * len(inner) + RESET
+    assert_banner_line(lines[0], GREEN, "Session Start")
 
 
 def G_the_main_thread_finishes_a_turn_W_the_payload_is_handled_T_the_row_is_the_main_agent_with_no_parent(tmp_path):
@@ -517,7 +515,7 @@ def G_a_session_opened_and_the_main_thread_finished_a_turn_W_both_payloads_are_h
     # then
     written = rows(config)
     assert_banner_line(
-        log_format.format_entry(written[1])[1], GRAY, "Main Agent Work Done")
+        log_format.format_entry(written[1])[0], GRAY, "Main Agent Work Done")
 
 
 def G_a_session_ends_W_the_payload_is_handled_T_the_row_is_the_main_agent_with_no_parent(tmp_path):
@@ -545,9 +543,9 @@ def G_a_session_opened_and_closed_W_both_payloads_are_handled_T_the_ending_row_p
     # then
     written = rows(config)
     assert_banner_line(
-        log_format.format_entry(written[0])[1], GREEN, "Session Start")
+        log_format.format_entry(written[0])[0], GREEN, "Session Start")
     assert_banner_line(
-        log_format.format_entry(written[1])[1], BLACK, "Session End")
+        log_format.format_entry(written[1])[0], BLACK, "Session End")
 
 
 def G_a_subagent_spawned_another_W_every_payload_is_handled_T_the_log_names_the_spawning_agent(tmp_path):
@@ -586,9 +584,9 @@ def G_a_subagent_starts_under_a_session_W_both_rows_are_printed_T_the_subagent_t
     # then
     written = rows(config)
     assert_banner_line(
-        log_format.format_entry(written[0])[1], GREEN, "Session Start")
+        log_format.format_entry(written[0])[0], GREEN, "Session Start")
     assert_banner_line(
-        log_format.format_entry(written[1])[1], DARK_GREEN, "Subagent Start",
+        log_format.format_entry(written[1])[0], DARK_GREEN, "Subagent Start",
         indent=INDENT)
 
 

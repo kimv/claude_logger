@@ -12,12 +12,15 @@ vault-wide and cross-feature items.
 
 ## To test
 - [ ] [manual-test] Formatter: Indent child agents in logs; Indent grandchild agents twice
-- [ ] [chore] formatter update: log timestamp before the title, one the same line; log agent ids on the next line like this: `id={currentAgentId} | session={sessionId} | parent={parentAgentId}`; the tag and the message go on a new line; the indents apply to all lines
-- [ ] remove the id=, session=, parent=, model=, effort= prefixes
-- [ ] shorten the error names and camelCase them: UNKNOWN_MODEL = nullModel, The claim found no match = noMatch, etc
-- [ ] INFO becomes I
-- [ ] change `TODO message goes here` to `noPayload`
-- [ ] remove the line separator above each title
+- [x] [chore] formatter update: log timestamp before the title, one the same line; log agent ids on the next line like this: `id={currentAgentId} | session={sessionId} | parent={parentAgentId}`; the tag and the message go on a new line; the indents apply to all lines
+- [x] remove the id=, session=, parent=, model=, effort= prefixes
+- [x] shorten the error names and camelCase them: UNKNOWN_MODEL = nullModel, The claim found no match = noMatch, etc
+- [x] INFO becomes I
+- [x] change `TODO message goes here` to `noPayload`
+- [x] remove the line separator above each title
+- [x] remove the line separator below each title
+- [x] collapse every id box to its last 4 characters (`---MAIN AGENT---` → `agt0`, null stays null)
+- [x] remove the blank line the title's separator left behind between entries
 
 ## Formatter
 ### Tidy up

@@ -29,11 +29,14 @@ The table stores facts and no formatting, one column per field. Printing it is
 ```
 
 The id line is unlabelled — the five fields are always in that order, so
-position says what an `id=` style prefix would. A title, when the row has one,
-joins the time on the first line with a rule of dashes under it. The long
-markers a column can hold print short: `UNKNOWN_MODEL` as `nullModel`,
-`The claim found no match` as `noMatch`, and the default `INFO` tag as `I` —
-the stored values are unchanged, only the rendering. See
+position says what an `id=` style prefix would. Each of the three ids is
+boxed to its last four characters, so the column lines up the same way on
+every row; the main agent marker prints as the fixed `agt0` instead, since it
+has no generated tail to cut down. A title, when the row has one, joins the
+time on the first line — nothing separates it from the entry before or
+after. The long markers a column can hold print short: `UNKNOWN_MODEL` as
+`nullModel`, `The claim found no match` as `noMatch`, and the default `INFO`
+tag as `I` — the stored values are unchanged, only the rendering. See
 [[Unknown log values#How the markers print]].
 
 Nothing else prints a log line. The logger used to echo to stdout, and Claude

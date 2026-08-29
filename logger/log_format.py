@@ -1,9 +1,9 @@
 """How a row from the log table is printed.
 
 The table holds facts and no formatting, so everything about what a log entry
-looks like is here: the colours, the three line layout, the dashed rule under a
-title, the `+++ subtitle +++` marker, and what stands in for a value the table
-records as NULL or as one of its unknown-value markers.
+looks like is here: the colours, the three line layout, the `+++ subtitle +++`
+marker, and what stands in for a value the table records as NULL or as one of
+its unknown-value markers.
 
 Every entry prints as three lines, in this order:
 
@@ -13,11 +13,19 @@ Every entry prints as three lines, in this order:
 
 The id line is positional: the fields always appear in that order, so they are
 printed bare rather than each behind an `id=` style prefix. A title, when the
-entry has one, joins the time on that first line, with a blank line above it
-and a rule of dashes under it. The dashes are measured against the time+title
-text before the colour is applied, so an escape code never widens them. A
-subtitle, when present, prints as its own `+++ text +++` line between the title
-rule (or the bare time line, if there is no title) and the ids line.
+entry has one, joins the time on that first line; nothing separates it from
+the entry before or after, so the log stays as dense as the ids line under it.
+A subtitle, when present, prints as its own `+++ text +++` line between the
+time(+title) line and the ids line.
+
+Each of the three ids on that line is boxed to exactly four characters, so the
+column lines up the same way on every row: the last four characters of
+whatever the table holds, since that is the part that still tells two ids
+apart once the shared prefix a generator gives them is cut away. The main
+agent marker is the one id-shaped value with no useful tail of its own — it
+reads the same however you slice it — so it gets a fixed short form, `agt0`,
+instead. A NULL parent already prints as the four-character `null`, so it is
+untouched.
 
 Short names stand in for the long markers the table stores. UNKNOWN_MODEL
 prints as `nullModel`, PARENT_CLAIM_NOT_FOUND as `noMatch`, and so on — see
@@ -66,10 +74,18 @@ _INDENT_UNIT = "    "
 
 # What is printed in place of a NULL. A session id and an agent id are supposed
 # to be there, so their absence is an error and reads as one — in red, below;
-# a parent may legitimately be absent, so it reads as a quiet null.
+# a parent may legitimately be absent, so it reads as a quiet null. These are
+# boxed to four characters the same way a real id is — see _last4 — so an
+# error id is exactly as wide as the one it replaces.
 MISSING_SESSION_ID = "noSession"
 MISSING_AGENT_ID = "noAgent"
 MISSING_PARENT_AGENT_ID = "null"
+
+# The main agent's parent slot names it with a marker rather than a real id
+# (see log_store.MAIN_AGENT_ID), so there is no generated tail to box down to
+# four characters the way _last4 does everywhere else — the marker reads the
+# same however you slice it. It gets a fixed short form instead.
+MAIN_AGENT_ID_SHORT = "agt0"
 
 # A model and an effort read the same way as a parent. A NULL is a caller that
 # said nothing about them at all — a hand written entry, or a row from before
@@ -201,7 +217,9 @@ def format_ids(entry):
     one level below the time and title. The fields are unlabelled: they are
     always these five in this order, so a prefix on each repeats on every line
     of the log to say what position already says. The separators are dark
-    brown; each NULL prints as its own marker — see the constants above.
+    brown; each NULL prints as its own marker — see the constants above. The
+    three ids are boxed to exactly four characters — see _last4 — model and
+    effort are not, since they read as words rather than ids.
     """
     fields = [
         _agent_id(entry.agent_id),
@@ -223,26 +241,22 @@ def format_tag_message(entry):
 
 
 def format_time_and_title(logged_at, title):
-    """The time alone, or the time and title over a dashed rule.
+    """The time alone, or the time and title on one line.
 
     With no title this is just the printed time. With a title, the time and
-    title share one line — "<time> <title>" — with a blank line above it and
-    a rule of dashes under it, sized to that combined text so an escape code
-    never widens them. The rule underlines the title rather than boxing it: a
-    second rule above only repeats what the blank line already does, and two
-    rules per title is most of what a scroll of the log is made of. A colour,
-    when the title has one, paints line and rule together so they read as one
-    block.
+    title share one line — "<time> <title>". Nothing else marks it off: no
+    blank line above and no rule below, so entries run straight into each
+    other and the log stays as dense as the ids line under them. A colour,
+    when the title has one, paints that line.
     """
     time = format_time(logged_at)
     if title is None:
         return [time]
     text = "{} {}".format(time, title)
     color = title_color(title)
-    dashes = "-" * len(text)
     if color is None:
-        return ["", text, dashes]
-    return ["", paint(text, color), paint(dashes, color)]
+        return [text]
+    return [paint(text, color)]
 
 
 def format_subtitle(subtitle):
@@ -263,24 +277,36 @@ def format_time(logged_at):
         return logged_at
 
 
+def _last4(id_str):
+    """The last four characters of an id, so every id box is the same width.
+
+    The last four rather than the first: a generator's ids typically share a
+    prefix, so the tail is the part that still tells two of them apart at a
+    glance.
+    """
+    return id_str[-4:]
+
+
 def _session_id(session_id):
     if session_id is None:
-        return paint(MISSING_SESSION_ID, RED)
-    return session_id
+        return paint(_last4(MISSING_SESSION_ID), RED)
+    return _last4(session_id)
 
 
 def _agent_id(agent_id):
     if agent_id is None:
-        return paint(MISSING_AGENT_ID, RED)
-    return agent_id
+        return paint(_last4(MISSING_AGENT_ID), RED)
+    return _last4(agent_id)
 
 
 def _parent_agent_id(parent_agent_id):
     if parent_agent_id is None:
         return paint(MISSING_PARENT_AGENT_ID, GRAY)
+    if parent_agent_id == MAIN_AGENT_ID:
+        return MAIN_AGENT_ID_SHORT
     if parent_agent_id in UNRESOLVED_PARENT_MARKERS:
-        return paint(_short(parent_agent_id), RED)
-    return parent_agent_id
+        return paint(_last4(_short(parent_agent_id)), RED)
+    return _last4(parent_agent_id)
 
 
 def _model(model):
