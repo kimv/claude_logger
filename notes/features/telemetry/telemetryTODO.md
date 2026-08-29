@@ -16,3 +16,4 @@ Answers live in: [[Telemetry]] · [[Data types]]
 - [ ] [feat] Spike: can I get context size when an agent's or a subagent's turn is finished and when they end?
 - [ ] [feat] keep track of how many tokens Claude uses per feature build relative to complexity of feature
 - [ ] [feat] try to keep the context under 120k -> nothing active to do for now on this except log things
+- [ ] [feat]
