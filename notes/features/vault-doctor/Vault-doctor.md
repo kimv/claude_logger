@@ -38,18 +38,18 @@ python3 vault_doctor/token_estimate.py <dir>    # any other folder of notes
     "features": {
         "agent-ids": {
             "ideas": {
-                "Session id vs agent id": {"sonn": 309, "opus": 229}
+                "Session id vs agent id": {"sonn": 309, "opus": 417}
             },
-            "Agent-ids": {"sonn": 476, "opus": 352}
+            "Agent-ids": {"sonn": 476, "opus": 642}
         }
     },
-    "Unknown log values": {"sonn": 3130, "opus": 2318}
+    "Unknown log values": {"sonn": 3130, "opus": 4225}
 }
 ```
 
-Where the two factors come from, and why `opus` is the lower figure of the pair,
-is [[Tokens estimated per character]] — the output ranks which notes are
-expensive to read, it does not measure them.
+Where the two factors come from, and why `opus` is always the higher figure of
+the pair, is [[Tokens estimated per character]] — the output ranks which notes
+are expensive to read, it does not measure them.
 
 ## Open work
 See [[vaultDoctorTODO]].

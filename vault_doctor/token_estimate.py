@@ -12,7 +12,7 @@ import os
 import sys
 
 SONNET_CHARS_PER_TOKEN = 4
-OPUS_CHARS_PER_TOKEN = 5.4
+OPUS_TOKENIZER_FACTOR = 1.35
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 VAULT = os.path.join(os.path.dirname(HERE), "notes")
@@ -24,8 +24,9 @@ def characters(path):
 
 
 def estimate(character_count):
-    return {"sonn": round(character_count / SONNET_CHARS_PER_TOKEN),
-            "opus": round(character_count / OPUS_CHARS_PER_TOKEN)}
+    sonnet = character_count / SONNET_CHARS_PER_TOKEN
+    return {"sonn": round(sonnet),
+            "opus": round(sonnet * OPUS_TOKENIZER_FACTOR)}
 
 
 def tree(folder):
