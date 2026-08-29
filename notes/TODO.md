@@ -26,8 +26,6 @@ Answers live in: [[Notes standards]] · [[Vault guide]] · `.claude/skills/notes
 
 ## Features
 Answers live in: [[Project overview]]
-- [ ] [feat] rename project to `claude_playground`
-- [ ] [feat] add this repo to github
 
 ---
 What this project is: [[Project overview]] · Conventions: [[Notes standards]] ·
