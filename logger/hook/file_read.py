@@ -46,6 +46,16 @@ id of whoever made the call, so a read traces back to the exact agent — main
 thread or a subagent at any depth — without a lookup. The `logs` row for the
 same read is still written, by claude_hook: that one is part of the shape of
 the session, this one is the measurement.
+
+It carries the parent agent id too, resolved the same way the log line's is.
+Two ids say which agent read; the third is what lets those agents be arranged
+into a tree — which is what `session_panel.py` draws, off `file_reads` alone
+and without joining to `logs`. It is resolved here rather than passed in from
+claude_hook, which worked it out moments earlier for the log row: this function
+is written to stand on its own, and `agent_ids.observe()` has already run by
+the time either call is made, so the two cannot disagree about what the lineage
+map says. The cost is one more open of an append-only file the hook has already
+opened once.
 """
 
 import os
@@ -147,6 +157,8 @@ def record(payload, config):
             read_at=time_utils.current_iso(),
             session_id=payload.get(_SESSION_ID_FIELD),
             agent_id=agent_ids.resolve_agent_id(payload),
+            parent_agent_id=agent_ids.resolve_parent_agent_id(
+                payload, config.lineage_root_path),
             tool_name=payload.get(_TOOL_NAME_FIELD),
             file_path=named_path,
             sonnet_tokens=sonnet_tokens,

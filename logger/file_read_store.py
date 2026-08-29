@@ -18,6 +18,18 @@ it happened in and to the exact agent — main thread or a subagent at any depth
 — that made it, without a lookup. They are the two columns file_read_tail
 filters on.
 
+parent_agent_id came later, and holds what the `logs` column of the same name
+holds for the same agent: NULL for the main thread, which has no spawner, one
+of log_store.UNRESOLVED_PARENT_MARKERS when a parent should exist and the
+lineage map could not name it, and otherwise the id of the agent that spawned
+this one. Two ids say which agent read; the third is what lets those agents be
+arranged into the tree session_panel.py draws, without joining to `logs`.
+
+A row written before that column existed holds NULL for it, which is
+indistinguishable from the main thread's genuine NULL by the column alone —
+so nothing reads the main thread off this column. It is read off agent_id,
+which holds MAIN_AGENT_ID and always did. See session_tree.py.
+
 sonnet_tokens and opus_tokens are an estimate of what the file costs to read,
 from vault_doctor/token_estimate.py, and they are INTEGER because that is what
 an estimate rounds to. Both are NULL together when no file could be measured —
@@ -43,11 +55,25 @@ import sqlite_store
 # SQL — the same shape log_store.Entry has, for the same reason.
 Entry = namedtuple(
     "Entry",
-    "id read_at session_id agent_id tool_name file_path sonnet_tokens "
-    "opus_tokens")
+    "id read_at session_id agent_id parent_agent_id tool_name file_path "
+    "sonnet_tokens opus_tokens")
 
-_COLUMNS = ("id, read_at, session_id, agent_id, tool_name, file_path, "
-            "sonnet_tokens, opus_tokens")
+# What each agent in one session read, and what it cost — one row per agent
+# rather than one per read. This is what session_panel.py polls; the Entry
+# above is what file_read_tail.py walks. Two shapes because they are two
+# questions: a tail asks what happened next, a panel asks what the total is.
+#
+# `unmeasured` counts the reads under this agent that carried no estimate, so
+# a total can say it is a floor rather than silently reading as the whole cost.
+# One counter covers both models, because the two estimates are NULL together
+# and never apart.
+AgentTotals = namedtuple(
+    "AgentTotals",
+    "agent_id parent_agent_id files sonnet_tokens opus_tokens unmeasured "
+    "first_id last_read_at")
+
+_COLUMNS = ("id, read_at, session_id, agent_id, parent_agent_id, tool_name, "
+            "file_path, sonnet_tokens, opus_tokens")
 
 _CREATE_TABLE = """
 CREATE TABLE IF NOT EXISTS file_reads (
@@ -55,6 +81,7 @@ CREATE TABLE IF NOT EXISTS file_reads (
     read_at       TEXT NOT NULL,
     session_id    TEXT,
     agent_id      TEXT,
+    parent_agent_id TEXT,
     tool_name     TEXT,
     file_path     TEXT,
     sonnet_tokens INTEGER,
@@ -68,28 +95,77 @@ CREATE TABLE IF NOT EXISTS file_reads (
 _CREATE_INDEX = ("CREATE INDEX IF NOT EXISTS file_reads_by_session "
                  "ON file_reads(session_id)")
 
+# Columns added after the table already existed in the wild. A database made
+# before they did has every other column and none of these, so the schema step
+# adds whichever are missing rather than assuming a fresh file — the same
+# treatment log_store.py gives `model` and `effort`, for the same reason.
+# Names are module constants and never come from a caller, so interpolating
+# them into the statement is safe where a value never would be.
+_LATER_COLUMNS = ("parent_agent_id",)
+_TABLE_INFO = "PRAGMA table_info(file_reads)"
+_ADD_COLUMN = "ALTER TABLE file_reads ADD COLUMN {} TEXT"
+
 _INSERT = """
-INSERT INTO file_reads (read_at, session_id, agent_id, tool_name, file_path,
-                        sonnet_tokens, opus_tokens)
-VALUES (?, ?, ?, ?, ?, ?, ?)
+INSERT INTO file_reads (read_at, session_id, agent_id, parent_agent_id,
+                        tool_name, file_path, sonnet_tokens, opus_tokens)
+VALUES (?, ?, ?, ?, ?, ?, ?, ?)
 """
 
 _SELECT_SINCE = ("SELECT {} FROM file_reads WHERE id > ? ORDER BY id".format(
     _COLUMNS))
 _SELECT_LATEST_ID = "SELECT MAX(id) FROM file_reads"
 
+# One session's reads, folded to one row per agent. Grouped by the parent as
+# well as the agent, rather than by the agent alone, because one agent can
+# legitimately have rows disagreeing about its parent: rows written before
+# parent_agent_id existed hold NULL, rows written after hold whatever the
+# lineage map could name at the time, and a claim that read as unresolved
+# early in a session can resolve later. Which of those groups wins is a
+# judgement, so the SQL does not make it — session_tree.py folds them.
+#
+# The two SUMs skip NULLs, which is exactly the trap: three measured reads and
+# two unmeasured ones sum to the three, silently, as though the other two had
+# cost nothing. The third SUM counts them, so a total can say so. A SUM over
+# nothing but NULLs is itself NULL rather than 0, and that is kept — "nothing
+# here was measured" is not "measured as nothing", the same distinction the
+# columns themselves draw.
+#
+# A NULL or empty agent_id is dropped: a row that cannot say who read is a row
+# the tree has nowhere to put. A NULL session_id is dropped by the equality
+# alone, since NULL equals nothing.
+_SELECT_TOTALS_BY_AGENT = """
+SELECT agent_id,
+       parent_agent_id,
+       COUNT(*),
+       SUM(sonnet_tokens),
+       SUM(opus_tokens),
+       SUM(CASE WHEN sonnet_tokens IS NULL THEN 1 ELSE 0 END),
+       MIN(id),
+       MAX(read_at)
+FROM file_reads
+WHERE session_id = ? AND agent_id IS NOT NULL AND agent_id <> ''
+GROUP BY agent_id, parent_agent_id
+ORDER BY MIN(id)
+"""
 
-def append(db_path, read_at, session_id=None, agent_id=None, tool_name=None,
-           file_path=None, sonnet_tokens=None, opus_tokens=None):
+
+def append(db_path, read_at, session_id=None, agent_id=None,
+           parent_agent_id=None, tool_name=None, file_path=None,
+           sonnet_tokens=None, opus_tokens=None):
     """One read, as a row. Returns whether it was written.
 
     read_at is the only field a row cannot do without. Everything else is
     stored as NULL when absent, because a read this could say less about is
     still a read that happened, and a row saying which agent read something
     unnameable is worth more than no row at all.
+
+    parent_agent_id is optional in a second sense as well: the main thread has
+    no parent, so NULL there is the answer rather than a gap. An agent whose
+    parent should exist and could not be resolved passes a marker instead —
+    see log_store.UNRESOLVED_PARENT_MARKERS — so the two never read alike.
     """
-    values = (read_at, session_id, agent_id, tool_name, file_path,
-              sonnet_tokens, opus_tokens)
+    values = (read_at, session_id, agent_id, parent_agent_id, tool_name,
+              file_path, sonnet_tokens, opus_tokens)
     return sqlite_store.insert(db_path, _INSERT, values, _create_schema)
 
 
@@ -115,6 +191,29 @@ def latest_id(db_path):
                              _first_value_or_zero, 0)
 
 
+def totals_by_agent(db_path, session_id):
+    """What each agent in one session read, and what it cost.
+
+    A list of AgentTotals, oldest agent first — ordered by the id of each
+    group's first read, which is the order a person watching saw those agents
+    start. A new agent therefore appears below its siblings rather than pushing
+    into the middle of a panel that is being redrawn.
+
+    Re-aggregated in full on every call rather than kept as a running total
+    from a cursor. The table is small — a busy session is a few hundred reads,
+    and the whole aggregate costs under a millisecond against the index
+    `file_reads_by_session` already provides — and a count that is recomputed
+    cannot drift from the rows it describes.
+
+    A database that cannot be read is no agents, the same as everywhere else
+    here: a panel that cannot reach the table draws an empty session, and a
+    session that never ran and a database that is momentarily busy look alike
+    for the one second until the next poll.
+    """
+    return sqlite_store.read(db_path, _SELECT_TOTALS_BY_AGENT, (session_id,),
+                             _rows_to_totals, [])
+
+
 def _rows_to_entries(rows):
     return [Entry(*row) for row in rows]
 
@@ -126,7 +225,15 @@ def _first_value_or_zero(rows):
     return rows[0][0]
 
 
+def _rows_to_totals(rows):
+    return [AgentTotals(*row) for row in rows]
+
+
 def _create_schema(connection):
+    """The table, its index, and any column added since this file was made."""
     with connection:
         connection.execute(_CREATE_TABLE)
         connection.execute(_CREATE_INDEX)
+        for column in sqlite_store.missing_columns(
+                connection, _TABLE_INFO, _LATER_COLUMNS):
+            connection.execute(_ADD_COLUMN.format(column))

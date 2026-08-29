@@ -96,7 +96,7 @@ _INDENT_UNIT = "    "
 # What is printed in place of a NULL. A session id and an agent id are supposed
 # to be there, so their absence is an error and reads as one — in red, below;
 # a parent may legitimately be absent, so it reads as a quiet null. These are
-# boxed to four characters the same way a real id is — see _last4 — so an
+# boxed to four characters the same way a real id is — see last4 — so an
 # error id is exactly as wide as the one it replaces.
 MISSING_SESSION_ID = "noSession"
 MISSING_AGENT_ID = "noAgent"
@@ -104,7 +104,7 @@ MISSING_PARENT_AGENT_ID = "null"
 
 # The main agent's parent slot names it with a marker rather than a real id
 # (see log_store.MAIN_AGENT_ID), so there is no generated tail to box down to
-# four characters the way _last4 does everywhere else — the marker reads the
+# four characters the way last4 does everywhere else — the marker reads the
 # same however you slice it. It gets a fixed short form instead.
 MAIN_AGENT_ID_SHORT = "agt0"
 
@@ -259,7 +259,7 @@ def format_ids(entry):
     fields are dark brown; model and effort are close enough kin to read as one
     field, so they are joined by a bare `/` instead, with no spaces around it.
     Each NULL prints as its own marker — see the constants above. The agent id
-    and parent agent id are boxed to exactly four characters — see _last4 —
+    and parent agent id are boxed to exactly four characters — see last4 —
     the session id prints in full, and model and effort are not boxed at all,
     since they read as words rather than ids.
     """
@@ -319,12 +319,17 @@ def format_time(logged_at):
         return logged_at
 
 
-def _last4(id_str):
+def last4(id_str):
     """The last four characters of an id, so every id box is the same width.
 
     The last four rather than the first: a generator's ids typically share a
     prefix, so the tail is the part that still tells two of them apart at a
     glance.
+
+    Public, unlike the rest of the helpers here, because
+    session_panel_format.py boxes its ids the same way and this is the rule
+    saying how. How an id is shown is one of the decisions this module owns; a
+    second copy of the rule in a second module is how the two come to disagree.
     """
     return id_str[-4:]
 
@@ -337,10 +342,10 @@ def _session_id(session_id):
 
 def _agent_id(agent_id):
     if agent_id is None:
-        return paint(_last4(MISSING_AGENT_ID), RED)
+        return paint(last4(MISSING_AGENT_ID), RED)
     if agent_id == MAIN_AGENT_ID:
         return MAIN_AGENT_ID_SHORT
-    return _last4(agent_id)
+    return last4(agent_id)
 
 
 def _parent_agent_id(parent_agent_id):
@@ -349,8 +354,8 @@ def _parent_agent_id(parent_agent_id):
     if parent_agent_id == MAIN_AGENT_ID:
         return MAIN_AGENT_ID_SHORT
     if parent_agent_id in UNRESOLVED_PARENT_MARKERS:
-        return paint(_last4(_short(parent_agent_id)), RED)
-    return _last4(parent_agent_id)
+        return paint(last4(_short(parent_agent_id)), RED)
+    return last4(parent_agent_id)
 
 
 def _model(model):

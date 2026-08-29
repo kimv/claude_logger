@@ -73,6 +73,14 @@ short form here is only an intermediate step before that cut. `nullModel` and
 Grepping the log for a cause now means grepping for that final four-character
 form; grepping the table still means the stored one.
 
+The three parent markers reach a second column now — `file_reads.parent_agent_id`
+— and a second reader with a rendering of its own. `logger/session_panel.py`
+does not shorten them at all: an agent whose parent is any of the three is
+drawn directly under the session with a red `?` beside it, and which marker it
+was is spelled out in full on the page a click on that id opens. The panel is
+the glance and the page is the detail — see
+[[Where an agent with no parent hangs]].
+
 ## The parent markers: PARENT_CLAIM_NOT_FOUND, PARENT_CLAIM_CONTRADICTED, UNKNOWN_PARENT_AGENT_ID
 
 Resolved in `logger/hook/agent_ids.py`, constants in `logger/log_store.py`,

@@ -26,8 +26,6 @@ Answers live in: [[Unknown log values]] · [[Data types]] · [[What each event's
 Answers live in: [[What each event's message carries]] · [[What the e2e suite cannot reach]] for why a driven session never sees a permission prompt · [[Data types]] · [[Log levels]]
 - [ ] [feat] Log permission used (even if not requested, ex: when already approved)
 - [ ] [feat] Log permission denied
-- [ ] [feat] Log file reads -> separate table, link to agent id
-- [ ] [feat] Ability to check logs by specific sessionId
 
 ## Cleanup
 Answers live in: [[Split up the logger]]

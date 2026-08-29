@@ -86,6 +86,7 @@ of its own is [[A read is measured in its own table]]. Rows are never deleted.
 | `read_at` | TEXT NOT NULL | ISO timestamp — the same format `logged_at` uses |
 | `session_id` | TEXT | The Claude Code session. What `file_read_tail.py` takes as its optional argument, and prints in full as a column |
 | `agent_id` | TEXT | The agent that read. `MAIN_AGENT_ID` for the main thread, which is what `--main-only` matches |
+| `parent_agent_id` | TEXT | The spawner of the agent in `agent_id`. NULL for the main thread, a marker when unresolved — the same three-way distinction `logs` draws. What `session_panel.py` builds its tree from |
 | `tool_name` | TEXT | `Read`, `Grep`, `Glob` or `Bash` |
 | `file_path` | TEXT | The file as the call named it, or NULL when none could be picked out |
 | `sonnet_tokens` | INTEGER | Estimated Sonnet cost of the whole file, or NULL when unmeasured |
@@ -94,6 +95,12 @@ of its own is [[A read is measured in its own table]]. Rows are never deleted.
 The two estimates are NULL together and never apart: NULL is "not measured",
 never "measured as nothing". Both come from `vault_doctor/token_estimate.py`
 — [[Tokens estimated per character]].
+
+`parent_agent_id` is added by `_LATER_COLUMNS` to a database that predates it,
+the same way `logs` gains `model` and `effort`. A row written before it existed
+holds NULL, which the column alone cannot tell from the main thread's genuine
+NULL — so the main thread is identified by `agent_id` and never by this column.
+See [[Where an agent with no parent hangs]].
 
 ### `ClaudeEvent` members
 
@@ -180,7 +187,7 @@ naming code that is gone, is drift.
 | Feature | Code |
 | --- | --- |
 | `logger` | `logger/logger.py`, `log_store.py`, `sqlite_store.py`, `log_format.py`, `log_tail.py`, `claude_events.py`, `log_levels.py`, `time_utils.py` |
-| `telemetry` | `logger/file_read_store.py`, `logger/file_read_tail.py`, `logger/hook/file_read.py` |
+| `telemetry` | `logger/file_read_store.py`, `logger/file_read_tail.py`, `logger/hook/file_read.py`, `logger/session_panel.py`, `logger/session_tree.py`, `logger/session_panel_format.py`, `logger/session_page.py` |
 | `hook` | `logger/hook/claude_hook.py`, `logger/hook/transcript.py` |
 | `agent-ids` | `logger/hook/agent_ids.py`, `logger/hook/lineage_store.py`, `logger/hook/live_lineage_check.py` |
 | `guardrail` | `guardrail/commit_guard_hook.py`, `guardrail/git_commands.py`, `guardrail/attempts.py` |

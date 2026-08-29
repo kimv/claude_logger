@@ -49,6 +49,29 @@ The split follows the feature boundary [[Telemetry]] was created on. The log
 narrates a session; this measures one, and the two answer separate questions
 even when they describe the same event.
 
+## The parent agent id came later
+
+The table shipped with `session_id` and `agent_id` and no parent. Two ids say
+which agent read; a third is what lets those agents be arranged into a tree,
+which is what [[A panel owns its pane]] draws — so `parent_agent_id` was added,
+holding exactly what the `logs` column of the same name holds, resolved by the
+same `agent_ids.resolve_parent_agent_id`.
+
+Databases already existed without it, so it is migrated rather than refused:
+`_LATER_COLUMNS` and an `ALTER`, the same treatment `logs` gives `model` and
+`effort` ([[Model and effort as columns]]). One consequence is worth knowing,
+because it looks like a bug. Until a hook writes once, every read of the table
+fails on the missing column and comes back as no rows — so a panel opened on an
+old database before any session has run since shows an empty session rather
+than an error. The panel's empty state names that cause. Forcing the migration
+from the reader was rejected outright: a reader taking a write lock on the file
+a live session depends on is the one thing `sqlite_store.py` exists to prevent.
+
+`file_read_tail.py` stores the column and does not print it. Its row is
+documented as seven fields in a fixed order, and `cut -d'|' -f5` is the file;
+an eighth field would break every caller for a value that tailer has no use for,
+since a scrolling list of reads never has to know which agent spawned which.
+
 ## Related
 - [[Telemetry]] — the feature this belongs to
 - [[Data types]] — the `file_reads` columns, as the authority states them

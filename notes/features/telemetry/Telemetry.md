@@ -1,6 +1,6 @@
 ---
 type: feature
-description: How much context and how many tokens a session actually costs. The file read log is built — one `file_reads` row per read, with a per-model token estimate — and the OTEL route to a real per-turn figure is still open.
+description: How much context and how many tokens a session actually costs. The file read log and the live session panel are built — one `file_reads` row per read with a per-model token estimate, read back as a scrolling tail or as `session_panel.py`'s self-updating agent tree — and the OTEL route to a real per-turn figure is still open.
 feature: telemetry
 status: active
 ---
@@ -29,6 +29,11 @@ prices it with `vault_doctor/token_estimate.py`, the same estimator
 — a Glob, a Grep across a directory, a command this cannot pick a file out of —
 records the read with NULL for both estimates rather than a guess.
 
+Every row also carries `parent_agent_id`, resolved the same way the log line's
+is. That is the column the panel below builds its tree from — why it came later
+and how the database is migrated for it is in
+[[A read is measured in its own table#The parent agent id came later]].
+
 Reading it back is `logger/file_read_tail.py`, which polls the way
 `log_tail.py` does but prints a row as its values joined by `" | "` and nothing
 else. The session id is optional: naming one narrows the tail to that session,
@@ -43,6 +48,41 @@ python3 logger/file_read_tail.py                  # every session
 python3 logger/file_read_tail.py <session id>     # just that one
 python3 logger/file_read_tail.py --from-start --main-only
 ```
+
+### The session panel
+
+`logger/session_panel.py` is the other reader over the same table, and answers
+the question a scrolling list cannot: how much has this session spent so far,
+and which agent spent it. It takes a session id — required, because a tree of
+every session at once would not be a tree — polls once a second, and redraws
+one non-scrolling frame:
+
+```bash
+python3 logger/session_panel.py <session id>
+```
+
+```
+session 0ccf              142 files    1,204,318 sonnet    1,605,758 opus
+├─ 3f2a                    31 files      412,004 sonnet      549,338 opus
+│  └─ 9b71                  7 files       88,120 sonnet      117,493 opus
+├─ c04d ?                  12 files       31,455+ sonnet      41,940+ opus
+
+4 agents · 192 files · 1,735,897 sonnet · 2,314,529 opus · 30Aug26-09:41:12
+```
+
+The root line is the session, and its numbers are the main thread's own; the
+footer is every agent's summed, which is a different number. A red `?` marks an
+agent whose parent could not be resolved, `+` means at least this much because
+some reads were not measured, and `null` means none of them were — a NULL is
+never counted as a zero. Where each agent is placed, and what the panel cannot
+show, is [[Where an agent with no parent hangs]].
+
+Each four-character id is an OSC 8 hyperlink to `session-<id>.html`, written
+beside the database, which spells the full ids out. **In Terminator that needs
+Ctrl+click** unless single-click links are turned on —
+[[A truncated id links to the page that spells it out]]. The panel takes the
+alternate screen and gives it back on exit ([[A panel owns its pane]]), and
+prints plain frames with no escapes when it is piped.
 
 Two things the estimate is not. It is the *whole file*, so a truncated Read or
 a line-ranged `sed` is costed at more than actually entered the context — an
@@ -67,7 +107,11 @@ boundary measurement would need, and [[Logger]] owns the `logs` table this one
 sits beside.
 
 ## Decisions
-- [[A read is measured in its own table]] — why `file_reads` is separate from `logs`, and why both rows are written
+- [[A read is measured in its own table]] — why `file_reads` is separate from `logs`, why both rows are written, and why the parent column came later
+- [[A panel owns its pane]] — the alternate screen, one write per frame, and what happens on Ctrl+C or a pipe
+- [[The panel counts the whole table every second]] — a fresh connection and a full re-aggregate every poll, and why a NULL is never a zero
+- [[Where an agent with no parent hangs]] — the session as the root, and the four agents that do not hang under their named parent
+- [[A truncated id links to the page that spells it out]] — OSC 8, the local page it opens, and Terminator's Ctrl+click
 
 ## Open work
 See [[telemetryTODO]].

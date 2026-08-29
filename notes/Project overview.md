@@ -67,6 +67,10 @@ markers, the environment variables — is [[Data types]].
 | `logger/log_format.py` | The palette and every rendering decision — what a row prints as, including which colour a title takes. |
 | `logger/log_tail.py` | Polls the `logs` table once a second and prints new rows. The only thing that prints a log line. |
 | `logger/file_read_tail.py` | The same, over `file_reads`: bare values, pipe separated, no colour. One session, or every session. |
+| `logger/session_panel.py` | One session's reads as a live, non-scrolling panel: the agent tree, redrawn in place, with clickable ids — [[Telemetry]]. |
+| `logger/session_tree.py` | The tree behind that panel: rows in, agents arranged, nothing else. Where an orphan hangs and why. |
+| `logger/session_panel_format.py` | What one frame of the panel looks like — box drawing, colour, the OSC 8 hyperlink, what gets cut when the pane is narrow. |
+| `logger/session_page.py` | The `session-<id>.html` a clicked id opens, listing every agent's full id. |
 | `logger/log_levels.py` | The four levels the `tag` column holds and how they rank, which `--level` filters on. |
 | `logger/time_utils.py` | Date and time formats (`ddMMMYY-hh:mm:ss:ms`, and the ISO the table stores). |
 | `logger/logs.config` | Database file name, log and lineage roots, default tag. |
@@ -91,8 +95,9 @@ markers, the environment variables — is [[Data types]].
 | `notes/` | This vault. The product owner: [[Notes standards]]. |
 
 Written output is gitignored: `logger/logs_output/app.db` for real runs (plus
-the `-wal` and `-shm` files SQLite keeps beside it), `logger/test_logs/` for
-tests, and `logger/lineage/<session id>.jsonl` for the records behind the
+the `-wal` and `-shm` files SQLite keeps beside it and the
+`session-<session id>.html` page `session_panel.py` writes there),
+`logger/test_logs/` for tests, and `logger/lineage/<session id>.jsonl` for the records behind the
 parent agent id — see [[Agent-ids]]. Both roots can be pointed elsewhere with
 `CLAUDE_HARNESS_LOGS_ROOT` and `CLAUDE_HARNESS_LINEAGE_ROOT`, which is how the
 live check isolates itself. The `app_<ddMMMYY>.log` files still sitting in
@@ -123,6 +128,16 @@ either way — see [[Telemetry]]:
 python3 logger/file_read_tail.py                  # every session
 python3 logger/file_read_tail.py <session id>     # just that one
 python3 logger/file_read_tail.py --from-start --main-only
+```
+
+For a running total per agent rather than a line per read, the same table has a
+panel: one session, drawn as its agent tree and redrawn in place once a second.
+Each four-character id is a link to a page spelling the full one out —
+Ctrl+click in Terminator. See [[A panel owns its pane]]:
+
+```bash
+python3 logger/session_panel.py <session id>      # Ctrl+C to stop
+python3 logger/session_panel.py <session id> --hyperlink never
 ```
 
 To exercise the logger directly instead, in a second terminal:
