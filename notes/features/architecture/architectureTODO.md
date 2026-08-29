@@ -14,4 +14,4 @@ Titles only, same rules as [[TODO]].
 
 ## TODO now
 - [ ] [feat] classify docs as loadAlways and onDemand
-- [ ] [feat] move architecture decisio
+- [ ] [feat] split data types and move to each feature
