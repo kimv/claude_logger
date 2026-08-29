@@ -84,7 +84,7 @@ of its own is [[A read is measured in its own table]]. Rows are never deleted.
 | --- | --- | --- |
 | `id` | INTEGER PRIMARY KEY AUTOINCREMENT | Row order, and what a reader resumes from |
 | `read_at` | TEXT NOT NULL | ISO timestamp — the same format `logged_at` uses |
-| `session_id` | TEXT | The Claude Code session. What `file_read_tail.py` requires as its argument |
+| `session_id` | TEXT | The Claude Code session. What `file_read_tail.py` takes as its optional argument, and prints in full as a column |
 | `agent_id` | TEXT | The agent that read. `MAIN_AGENT_ID` for the main thread, which is what `--main-only` matches |
 | `tool_name` | TEXT | `Read`, `Grep`, `Glob` or `Bash` |
 | `file_path` | TEXT | The file as the call named it, or NULL when none could be picked out |

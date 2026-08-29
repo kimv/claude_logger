@@ -66,7 +66,7 @@ markers, the environment variables — is [[Data types]].
 | `logger/file_read_store.py` | The `file_reads` table: one row per read, with a per-model token estimate — [[Telemetry]]. |
 | `logger/log_format.py` | The palette and every rendering decision — what a row prints as, including which colour a title takes. |
 | `logger/log_tail.py` | Polls the `logs` table once a second and prints new rows. The only thing that prints a log line. |
-| `logger/file_read_tail.py` | The same, over `file_reads`, for one session: bare values, pipe separated, no colour. |
+| `logger/file_read_tail.py` | The same, over `file_reads`: bare values, pipe separated, no colour. One session, or every session. |
 | `logger/log_levels.py` | The four levels the `tag` column holds and how they rank, which `--level` filters on. |
 | `logger/time_utils.py` | Date and time formats (`ddMMMYY-hh:mm:ss:ms`, and the ISO the table stores). |
 | `logger/logs.config` | Database file name, log and lineage roots, default tag. |
@@ -114,13 +114,15 @@ python3 logger/log_tail.py --from-start           # replay the table first
 python3 logger/log_tail.py --level info           # without the file reads
 ```
 
-What those reads cost is the other table, and its own tailer. It takes the
-session id as a required argument, because `file_reads` spans every session
-that has ever run — see [[Telemetry]]:
+What those reads cost is the other table, and its own tailer. `file_reads`
+spans every session that has ever run, so a session id narrows it to one; with
+none named it shows them all, and the session id is a column on every row
+either way — see [[Telemetry]]:
 
 ```bash
-python3 logger/file_read_tail.py <session id>
-python3 logger/file_read_tail.py <session id> --from-start --main-only
+python3 logger/file_read_tail.py                  # every session
+python3 logger/file_read_tail.py <session id>     # just that one
+python3 logger/file_read_tail.py --from-start --main-only
 ```
 
 To exercise the logger directly instead, in a second terminal:

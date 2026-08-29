@@ -58,6 +58,13 @@ questions without loading a body — `find` prints the matching lines, which is
 often already the answer. Open a note only when the outcome depends on what is
 inside it.
 
+- **Changing how something behaves is one of those times.** Before proposing
+  or writing a change to a feature's behaviour, open that feature's entry note
+  and the ADR it glosses. The request may reverse a decision the vault already
+  recorded — and then the notes, the module docstring and the TODO item that
+  state the old one all change with the code, which is usually the larger half
+  of the work. `find` will not show you this: it prints the line, not the
+  decision behind it.
 - **One branch, not the tree.** Siblings stay closed.
 - **The section, not the note.** Notes are headed so a section stands on its own;
   `find` prints the line number to jump to.

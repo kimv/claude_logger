@@ -31,13 +31,17 @@ records the read with NULL for both estimates rather than a guess.
 
 Reading it back is `logger/file_read_tail.py`, which polls the way
 `log_tail.py` does but prints a row as its values joined by `" | "` and nothing
-else. It takes the session id as a required argument, since the table spans
-every session that has ever run, and `--main-only` narrows it again to the main
-thread's own reads:
+else. The session id is optional: naming one narrows the tail to that session,
+and naming none shows every session the table holds. Either way the session id
+is a column of its own, printed in full — the rows interleave when no session
+is named, and a trimmed id could not be pasted back as the argument that
+unmixes them. `--main-only` narrows to the main thread's own reads, with or
+without a session:
 
 ```bash
-python3 logger/file_read_tail.py <session id>
-python3 logger/file_read_tail.py <session id> --from-start --main-only
+python3 logger/file_read_tail.py                  # every session
+python3 logger/file_read_tail.py <session id>     # just that one
+python3 logger/file_read_tail.py --from-start --main-only
 ```
 
 Two things the estimate is not. It is the *whole file*, so a truncated Read or

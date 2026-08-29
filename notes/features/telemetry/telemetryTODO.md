@@ -17,7 +17,7 @@ Answers live in: [[Telemetry]] · [[A read is measured in its own table]] · [[D
 - [ ] [automated-test] there's already a read tool hook -> this is what does the logging
 - [ ] [automated-test] it extracts from the intercepted command the file it read -> uses vault_doctor/token_usage.py script to get an estimated usage and saves it to the db for both sonnet and opus
 - [ ] [manual-test] the tail script for this should follow the same logic as logger/log_tail.py but do fancy formatter -> just print values separated by a " | " 
-- [ ] [manual-test] the tail script must take a sessionId argument and only display for that session
+- [ ] [manual-test] the tail script takes an optional sessionId argument -> named, it shows only that session; omitted, it shows every session, with the session id as a column on every row either way
 - [ ] [manual-test] the tail script can take an optional parameter --main-only which only shows what the main agent reads
 
 ## Features

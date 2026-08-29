@@ -122,6 +122,15 @@ note only when the outcome of the task depends on what is inside it.
   `find "Skill Triggered"` returns the exact table row with its line number
   without loading it. Its `What is in here` table says which section to jump to.
 
+- **A change to a feature's behaviour depends on what is inside its notes**,
+  so that entry note and the ADR it glosses get opened before the change is
+  proposed, not after. What the vault settled is often exactly what is being
+  asked to change, and reversing a recorded decision means editing every note,
+  docstring and TODO item that states it. Reading the reasoning also tends to
+  answer the design question that was about to go to Kim, or turn it into a
+  better one. This is a case of the rule above, not an exception to it — `find`
+  cannot serve it, because it prints the matching line and not the decision the
+  line came from.
 - **Relevance is the whole test.** Notes belonging to a feature the task does
   not touch are not background, and neither is the next idea in the same folder.
 - **Read the section, not the note.** Notes are headed so a section stands on
