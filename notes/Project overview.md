@@ -70,9 +70,10 @@ markers, the environment variables — is [[Data types]].
 | `guardrail/commit_guard_hook.py` | The [[Guardrail]] hook: run the notes integrity check before a git command that writes history, refuse the first failure, stop the session on the second. |
 | `guardrail/git_commands.py` | Whether a shell command runs one of the six guarded git subcommands. |
 | `guardrail/attempts.py` | How many checks a session has failed in a row, kept in a file because a hook remembers nothing. |
-| `vault_doctor/check_notes_integrity.py` | The check the guardrail runs. One rule so far: every feature folder holds a TODO note — [[Vault-doctor]]. |
+| `vault_doctor/check_notes_integrity.py` | The check the guardrail runs. Four rules: a TODO note per feature folder, frontmatter on every note, every link resolving, and the standards that need no opinion — [[Vault-doctor]]. |
 | `vault_doctor/token_estimate.py` | What every note costs to read, as JSON shaped like `notes/` — [[Vault-doctor]]. |
 | `logger/*_test.py`, `logger/hook/*_test.py` | Tests, next to the code they cover. |
+| `vault_doctor/check_notes_integrity_test.py` | One test per integrity rule, each over a throwaway vault. The one unit suite this project still adds to — [[E2E over unit tests]]. |
 | `tests/` | End to end tests: drive a real `claude` session, assert on the rows it caused. Three scenarios, one run each per agent — haiku, sonnet low, sonnet medium — so a full run starts nine sessions, three of which spawn two subagents apiece, and spends real tokens — [[Testing]]. |
 | `.claude/settings.local.json` | Which Claude Code hooks call `claude_hook.py`. |
 | `.claude/skills/` | Skills. `notes/SKILL.md` and `notes/vault.py` drive this vault. |
@@ -121,15 +122,21 @@ was swallowed, not that nothing fired.
 
 ## Test it
 
+**Every test run belongs in an isolated git worktree, released when the run
+ends** — two of the e2e scenarios commit for real, so the main checkout is not
+where they belong. See [[Tests run in a released worktree]].
+
 ```bash
-cd logger && python3 -m pytest        # 188 tests, logger and hook
-cd tests  && python3 -m pytest        # 5 scenarios, 11 real sessions, real tokens
+cd logger       && python3 -m pytest  # 219 tests, logger and hook
+cd vault_doctor && python3 -m pytest  # every notes integrity rule
+cd tests        && python3 -m pytest  # 5 scenarios, 11 real sessions, real tokens
 ```
 
 The first is existing coverage only — no new unit tests get added to it; see
-[[E2E over unit tests]]. New behaviour is covered by extending the second,
-[[Testing]]'s suite in `tests/`, which is now the default and only kind of test
-written in this project.
+[[E2E over unit tests]]. The second is the one exception that decision carries:
+the integrity check's rules are predicates over a folder of notes, so each has
+a test instead of a paid session. Everything else new is covered by extending
+the third, [[Testing]]'s suite in `tests/`.
 
 The second is [[Testing]]: it starts a real headless session and checks what the
 hooks logged, so it proves the wiring the other two can only assume. It reads
@@ -143,8 +150,9 @@ check that starts headless sessions and reads back the parents they logged:
 python3 logger/hook/live_lineage_check.py --model sonnet --model haiku
 ```
 
-`logger/pytest.ini` and `tests/pytest.ini` are separate rootdirs, hence the two
-runs. Run the first from `logger/`: it sets
+`logger/pytest.ini`, `vault_doctor/pytest.ini` and `tests/pytest.ini` are
+separate rootdirs, hence the three runs. Run the first from `logger/`: it
+sets
 `python_files = *_test.py` and `python_functions = G_*`, and lets the hook
 tests import `logger` and `claude_hook` as top level modules. Test names are
 `G_<premise>_W_<action>_T_<assert>`. Tests write real databases under

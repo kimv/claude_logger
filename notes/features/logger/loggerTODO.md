@@ -7,9 +7,9 @@ status: active
 
 # Logger TODO
 
-Titles only, each tagged `[bug]` `[feat]` `[chore]` `[manual-test]` or
-`[automated-test]`. Detail lives in the linked note. See [[TODO]] for
-vault-wide and cross-feature items.
+Titles only, each tagged `[bug]` `[feat]` `[chore]` `[manual-test]`
+`[automated-test]` or `[manual-and-automated-test]`. Detail lives in the linked
+note. See [[TODO]] for vault-wide and cross-feature items.
 
 ## Bugs
 Answers live in: [[Hook]] · [[Skills]] · [[What each event's message carries]] · [[Data types]] · [[Driving a session that picks its own skill]] — none of it is in [[Logger]]

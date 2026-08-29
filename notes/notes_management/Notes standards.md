@@ -226,12 +226,17 @@ tools match on. The section line is free to change.
 
 ### Every TODO item is tagged
 Whichever TODO file an item lives in, its line starts with one tag right after
-the checkbox: `[bug]`, `[feat]`, `[chore]`, `[manual-test]` or
-`[automated-test]` — e.g. `- [ ] [bug] the log tail drops a row at depth 2`.
-`manual-test` and `automated-test` are for an item already implemented and
-sitting in a **To test** section awaiting confirmation; pick whichever matches
-how it will be verified. The tag is what lets an item be judged at a glance
-without opening the feature it belongs to.
+the checkbox: `[bug]`, `[feat]`, `[chore]`, `[manual-test]`,
+`[automated-test]` or `[manual-and-automated-test]` — e.g.
+`- [ ] [bug] the log tail drops a row at depth 2`. The three test tags are for
+an item already implemented and sitting in a **To test** section awaiting
+confirmation; pick whichever matches how it will be verified. The tag is what
+lets an item be judged at a glance without opening the feature it belongs to.
+
+The list lives in `vault.py`'s `TAGS`, which is also what
+`vault_doctor/check_notes_integrity.py` reads — so an item opening with a tag
+that is not on it has its commit refused, and documenting a new tag is one
+edit.
 
 ## Scenarios
 
@@ -266,3 +271,13 @@ and **warns** — without failing the exit code — on an entry note with no
 path reaches, and dead heading anchors. Read the warnings, not just the exit
 status; each one names a note that is about to cost a reader more than it
 should.
+
+Four of those errors are also enforced *before a commit*, by
+`vault_doctor/check_notes_integrity.py`, which the [[Guardrail]] runs ahead of
+every git command that writes history: a TODO note in every feature folder,
+frontmatter on every note, every wikilink resolving, and the standards above
+that need no opinion — filenames, unique names, the `type` and `status`
+vocabularies, feature folder shape, and TODO item tags. Which findings it
+refuses over and which it deliberately leaves as warnings is [[Vault-doctor]].
+Running `check` yourself is still the faster way to find out, because it
+reports everything at once instead of stopping a commit.

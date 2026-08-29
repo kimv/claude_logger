@@ -8,7 +8,13 @@ status: active
 # Testing
 
 This is the only kind of test written in this project now — see
-[[E2E over unit tests]] for why.
+[[E2E over unit tests]] for why, and for the one exception it carries: the
+notes integrity check's rules are predicates over a folder of notes, so they
+are unit tested in `vault_doctor/` while this suite keeps proving the wiring.
+
+Every run happens in an isolated git worktree that is released afterwards —
+[[Tests run in a released worktree]]. Two of the scenarios below commit for
+real, so the main checkout is not where they belong.
 
 End to end tests: drive a real `claude` command, then assert on the rows the
 logging hooks wrote. The code is in `tests/`, which has its own
@@ -61,6 +67,8 @@ Two things the suite does not cover, both unreachable rather than unwritten:
   two levels down, and the repeated turn-done row it uncovered
 - [[What the e2e suite cannot reach]] — the two exemptions, and why each is a
   fact about the tools rather than a gap
+- [[Tests run in a released worktree]] — every test run gets an isolated
+  worktree, released when the run ends, because two scenarios commit for real
 
 ## Open work
 See [[testingTODO]].

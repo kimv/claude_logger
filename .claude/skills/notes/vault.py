@@ -53,6 +53,11 @@ ILLEGAL = set('*"\\/<>:|?#^[]')
 TYPES = ("feature", "idea", "decision", "acceptance", "prompt", "guide",
          "reference", "index")
 STATUSES = ("open", "active", "done", "dropped")
+# The tag that opens every TODO item. Also read by
+# vault_doctor/check_notes_integrity.py, which refuses a commit over an unknown
+# one — one vocabulary, two readers.
+TAGS = ("bug", "feat", "chore", "manual-test", "automated-test",
+        "manual-and-automated-test")
 
 FENCE = re.compile(r"^\s*(```|~~~)")
 HEADING = re.compile(r"^#{1,6}\s+(.*?)\s*$")
@@ -108,9 +113,9 @@ def parse_frontmatter(text):
 
 
 class Note:
-    def __init__(self, path):
+    def __init__(self, path, vault=None):
         self.path = path
-        self.rel = os.path.relpath(path, VAULT)
+        self.rel = os.path.relpath(path, vault or VAULT)
         self.name = os.path.splitext(os.path.basename(path))[0]
         with open(path, encoding="utf-8") as fh:
             raw = fh.read()
@@ -143,14 +148,21 @@ class Note:
         return ", ".join(v) if isinstance(v, list) else (v or default)
 
 
-def load():
+def load(vault=None):
+    """Every note under `vault`, defaulting to this repo's own.
+
+    The directory is a parameter and not only the module global because
+    `vault_doctor/check_notes_integrity.py` reuses this loader over a vault of
+    its own — the throwaway ones its tests build under `tmp_path`. See
+    notes/features/vault-doctor/adrs/The integrity check reuses vault.py.md."""
+    vault = vault or VAULT
     notes = []
-    for root, dirs, files in os.walk(VAULT):
+    for root, dirs, files in os.walk(vault):
         dirs[:] = [d for d in dirs if not d.startswith(".")]
         for f in sorted(files):
             if f.endswith(".md") and os.path.relpath(
-                    os.path.join(root, f), VAULT) not in PRIVATE:
-                notes.append(Note(os.path.join(root, f)))
+                    os.path.join(root, f), vault) not in PRIVATE:
+                notes.append(Note(os.path.join(root, f), vault))
     return notes
 
 
@@ -289,6 +301,23 @@ def cmd_check(notes):
         if len(paths) > 1:
             warns.append("duplicate note name %r: %s — wikilinks to it are ambiguous"
                          % (name, "; ".join(paths)))
+    # Every TODO item opens with one tag, and the tag is what lets the item be
+    # judged without opening the feature it belongs to. `check` warns; the
+    # guardrail refuses a commit over the same thing — see Notes standards.md.
+    for n in notes:
+        if not n.name.lower().endswith("todo"):
+            continue
+        for line in n.body.split("\n"):
+            hit = ITEM.match(line)
+            if not hit:
+                continue
+            tm = TAG.match(hit.group(2))
+            if not tm:
+                warns.append("%s: TODO item carries no tag: %s"
+                             % (n.rel, hit.group(2)[:60]))
+            elif tm.group(1) not in TAGS:
+                warns.append("%s: unknown tag %r (documented: %s)"
+                             % (n.rel, tm.group(1), ", ".join(TAGS)))
     for feat in sorted({n.feature for n in notes if n.feature}):
         entry = entry_note(notes, feat)
         if not entry:

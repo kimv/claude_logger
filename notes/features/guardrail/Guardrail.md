@@ -23,15 +23,26 @@ nothing until it is about to write something down.
 
 ## What the check enforces
 
-One rule so far: **every feature folder holds a TODO note**, a file whose name
-ends in `TODO.md`. A folder without one has no first hop — its open work is
-invisible to `vault.py todo`, and `vault.py check` says nothing about it — so a
-feature added without its TODO note goes into history with its backlog already
-lost.
+Four rules, and [[Vault-doctor]] owns all four:
 
-Rules are added one at a time, because each one makes every commit slower and
-every false refusal costlier. What is queued behind it is [[Vault-doctor]]'s
-work, in [[vaultDoctorTODO]].
+- **Every feature folder holds a TODO note**, a file whose name ends in
+  `TODO.md`. A folder without one has no first hop — its open work is invisible
+  to `vault.py todo` — so a feature added without its TODO note goes into
+  history with its backlog already lost.
+- **Every note opens with frontmatter**, on the file's first line, carrying a
+  `type`.
+- **Every wikilink resolves** to a note that exists.
+- **Every file conforms to the standards** that need no opinion: filename
+  characters, unique basenames, the `type` and `status` vocabularies, the shape
+  of a feature folder, and the tag opening every TODO item.
+
+The last three landed together rather than one at a time, which is the
+exception and not the new habit —
+[[Promoting a check into a refusal]] says why they were safe to batch, and
+which of `vault.py check`'s findings the guardrail still refuses to block over.
+A rule that introduces a judgement nothing was making before is still added on
+its own, because each one makes every commit slower and every false refusal
+costlier.
 
 ## How it works
 

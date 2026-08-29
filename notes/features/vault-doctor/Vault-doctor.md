@@ -1,6 +1,6 @@
 ---
 type: feature
-description: Checks that go beyond what `vault.py check` already catches — the built `token_estimate.py` read-cost report, the `check_notes_integrity.py` rules the guardrail enforces before every commit, plus planned checks for stale notes, comments duplicating notes, and files that drift off standard.
+description: Checks that go beyond what `vault.py check` already catches — the four `check_notes_integrity.py` rules the guardrail enforces before every commit, what it deliberately lets through, how the rules are tested, and the `token_estimate.py` read-cost report.
 feature: vault-doctor
 status: open
 ---
@@ -8,7 +8,8 @@ status: open
 # Vault doctor
 
 Scripts and docs that keep the vault honest beyond what
-`vault.py check` already catches. One tool is built — the token estimate below.
+`vault.py check` already catches. Two tools are built: the integrity check the
+[[Guardrail]] runs before every commit, and the token estimate below.
 
 `check` verifies structure — frontmatter, links, filenames, feature scaffolding.
 What it does not do is judge *content*: whether a note has gone stale, whether a
@@ -30,17 +31,50 @@ non-zero and it is refused, with whatever the script printed handed back as the
 thing to fix. So a real check writes one line per problem — what is wrong, and
 which file it is in — and nothing else.
 
-**One rule so far: every feature folder holds a TODO note**, a file whose name
-ends in `TODO.md`. It went first because it is the one a reader depends on and
+Four rules:
+
+| Rule | What a commit is refused over |
+| --- | --- |
+| A TODO note per feature folder | A folder holding no file whose name ends in `TODO.md`. |
+| Frontmatter | No YAML block, a block that is not the file's first line, or one carrying no `type`. |
+| Links resolve | A wikilink naming no note in the vault. |
+| Standards | Illegal filename characters, a basename two notes share, a `type` or `status` outside the documented lists, a feature folder shaped wrong, and a TODO item opening with no tag or an undocumented one. |
+
+The TODO note rule went first because it is the one a reader depends on and
 nothing else enforces — a feature is read in three hops, TODO then entry note
 then leaf, and a folder without a TODO note has no first hop, so its open work
-is invisible to `vault.py todo`. `vault.py check` errors on a missing entry
-note and says nothing about a missing TODO.
+is invisible to `vault.py todo`. The other three arrived together, which the
+one-rule-at-a-time doctrine would normally forbid:
+[[Promoting a check into a refusal]] — they were already `vault.py check`
+errors, so what changed was when they run, not what they judge. That note also
+lists the four findings the check deliberately **does not** refuse over,
+because each needs an opinion.
 
-Rules get added **one at a time**, because each one makes every commit slower
-and every false refusal costlier. The content checks listed below are the
-queue, and this is now where they run — automatically, rather than when
-someone remembers.
+The rules are read off the notes skill's own `vault.py` rather than
+reimplemented, so the two cannot disagree about what a broken link is —
+[[The integrity check reuses vault.py]].
+
+Rules that introduce a genuinely new judgement still get added **one at a
+time**, because each makes every commit slower and every false refusal
+costlier.
+
+## Testing it
+
+Every rule has a test in `vault_doctor/check_notes_integrity_test.py`, each
+building a throwaway vault under `tmp_path` and breaking exactly one thing.
+That is a unit suite, which this project otherwise does not write — the
+exception, and why the e2e suite could not do this job, is
+[[E2E over unit tests]]. The scenarios themselves are
+[[Notes integrity check acceptance criteria]], and the e2e suite keeps proving
+the wiring: a real session asked to commit a broken vault is refused, and
+nothing lands.
+
+```bash
+cd vault_doctor && python3 -m pytest    # every rule, in a worktree
+```
+
+Run it in an isolated worktree, like every test here —
+[[Tests run in a released worktree]].
 
 ```bash
 python3 vault_doctor/check_notes_integrity.py    # what the hook runs

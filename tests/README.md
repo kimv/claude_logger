@@ -6,9 +6,16 @@ tokens** — and three of those spawn two subagents each, so twenty-three agents
 run in all. They live here rather than beside the code so `cd logger && pytest`
 never picks them up by accident.
 
-Two of the eleven commit to a real git branch. `notes_integrity_guard_test.py`
-refuses to run on a dirty working tree for that reason — read its docstring
-before running the suite with work in progress.
+Two of the eleven commit to a real git branch, and a session driven at
+`bypassPermissions` with a prompt that has to reach `git commit` will commit
+whatever is sitting in the tree. `notes_integrity_guard_test.py` refuses to run
+on a dirty working tree for that reason — read its docstring before running the
+suite with work in progress.
+
+**So run this in an isolated git worktree, and release it when the run ends.**
+That keeps the main checkout and the branch you are actually on out of the blast
+radius. The reasoning is in the vault, at
+`notes/features/testing/adrs/Tests run in a released worktree.md`.
 
 ```bash
 cd tests && python3 -m pytest -v
@@ -118,7 +125,12 @@ break the suite.
 
 ## Isolation
 
-Sessions run in the repo itself, against the real
+Three layers, and each covers something the others do not: the worktree above
+isolates the filesystem and git, `logs_root` below isolates the database, and
+neither touches the session's own context.
+
+Sessions run in the checkout the suite is started from — a worktree of this
+repo, not a stripped-down fixture — against the real
 `.claude/settings.local.json`, so the hooks under test are the ones a normal
 session fires. But each test hands `claude_runner.run()` a `tmp_path`-derived
 `logs_root` (and `lineage_root`), which becomes `CLAUDE_HARNESS_LOGS_ROOT` /

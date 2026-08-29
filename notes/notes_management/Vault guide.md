@@ -69,6 +69,11 @@ So the path to any detail is always: **TODO → feature → note**. Three hops, 
    notes that actually hold the knowledge for it, which is often a different
    feature from the one that owns the item.
 
+A note that breaks one of the four rules in [[Vault-doctor]] — no TODO note in
+its feature folder, no frontmatter, a link resolving nowhere, or a filename or
+`type` off standard — will have Claude's next commit refused until it is fixed.
+Running `vault.py check` first tells you the same thing without the refusal.
+
 ## Asking me to do it instead
 Say "add a note about X" or "what's open on the logger" and I will use the
 `notes` skill, which follows [[Notes standards]] and keeps [[TODO]] in sync.

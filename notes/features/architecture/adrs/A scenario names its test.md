@@ -1,6 +1,6 @@
 ---
 type: decision
-description: Why every scenario ends with a `Test:` line resolved only against `tests/`, and what becomes of a scenario with no resolvable test.
+description: Why every scenario ends with a `Test:` line, which suites the name is resolved against, and what becomes of a scenario with no resolvable test.
 feature: architecture
 status: active
 audience: claude
@@ -21,8 +21,8 @@ Then `parentAgentId` is `A`'s agent id, at any depth.
 Test: `G_a_subagent_spawned_another_W_a_line_is_written_T_the_parent_is_the_spawner`
 ```
 
-`check` greps `tests/*_test.py` for `def <name>(`. Unresolved is a suggestion,
-never an error.
+`check` greps `tests/*_test.py` and `vault_doctor/*_test.py` for
+`def <name>(`. Unresolved is a suggestion, never an error.
 
 ## Why the function name and not an id comment
 
@@ -34,12 +34,27 @@ scenario numbers. Naming the function instead:
 - cannot orphan on a renumber, because it does not depend on the number;
 - breaks loudly when a test is renamed, which is the point of having the link.
 
-## Why only tests/
+## Why not any suite that happens to hold the name
 
 [[E2E over unit tests]] is the binding decision: new behaviour is covered by
 [[Testing]]'s suite, not by adding a unit test file. If a scenario could point
 at `logger/hook/*_test.py`, the convention would trace a suite the project has
 decided to stop growing, and new work would have nowhere to point.
+
+### `vault_doctor/` was added to the set
+
+The paragraph above said that if e2e-only traceability turned out to be
+unusable, the thing to reopen was the e2e-only choice rather than this check.
+That is what happened: [[E2E over unit tests]] now carries an exception for
+`vault_doctor/check_notes_integrity.py`, whose rules are predicates over a
+folder of notes rather than behaviour only a session can show. So the
+resolution set is `tests/` **and** `vault_doctor/` — and it grows only when
+that decision grows, never on its own.
+
+The two other unit suites, `logger/*_test.py` and `logger/hook/*_test.py`, stay
+out of it. They are existing coverage the project has decided not to grow, and
+pointing a scenario at one would trace work to a suite nothing new is written
+in — which is the reason this section exists.
 
 **The cost, stated rather than hidden:** `tests/` holds exactly one `def G_`
 function today. Almost every scenario written under

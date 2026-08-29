@@ -7,9 +7,9 @@ status: active
 
 # Hook TODO
 
-Titles only, each tagged `[bug]` `[feat]` `[chore]` `[manual-test]` or
-`[automated-test]`. Detail lives in the linked note. See [[TODO]] for
-vault-wide and cross-feature items.
+Titles only, each tagged `[bug]` `[feat]` `[chore]` `[manual-test]`
+`[automated-test]` or `[manual-and-automated-test]`. Detail lives in the linked
+note. See [[TODO]] for vault-wide and cross-feature items.
 
 ## Bugs
 Answers live in: [[Hook]] · [[Hook script not found via CLAUDE_PROJECT_DIR]]
