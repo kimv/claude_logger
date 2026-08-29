@@ -88,9 +88,12 @@ let a reader skip a note without opening it.
   [[TODO]], and deleting a note file, are Kim's job: both say a piece of work is
   no longer worth tracking, which is a call about the project rather than the
   code. If an item looks stale, say so and leave it. Ticking an item off
-  (`- [x]`), moving one to another section and adding new ones are all fine.
-  The [[Guardrail]] hooks enforce this — a removal is caught at the end of the
-  turn that made it.
+  (`- [x]`), moving one to another section **or into another TODO file**, and
+  adding new ones are all fine. The [[Guardrail]] hooks enforce this — a
+  removal is caught at the end of the turn that made it. It pools item text
+  across every TODO file before comparing, which is what makes a move between
+  files invisible to it; it also *counts* duplicates, so two identical items
+  stay two identical items until Kim deletes one.
 - **One exception: the note behind a bug item Claude just finished.** On
   finishing a [[TODO]] item, Claude moves it into **To test**; if it came from
   **Bugs** and a note file documents that bug, Claude deletes that note in the

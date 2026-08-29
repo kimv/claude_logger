@@ -150,5 +150,10 @@ rather than mocking storage.
 
 ## Open work
 
-[[TODO]] is the list. The features it links into are [[Logger]], [[Hook]],
-[[Agent-ids]], [[Skills]], [[Guardrail]] and [[Testing]].
+[[TODO]] holds only what belongs to no single feature; everything else lives in
+that feature's own `<feature>TODO.md`, and `vault.py todo` reads them together.
+The features are [[Logger]], [[Hook]], [[Agent-ids]], [[Skills]],
+[[Guardrail]], [[Testing]], [[Architecture]] — how the vault itself is shaped —
+plus two with nothing built yet: [[Telemetry]], on measuring what a session
+costs in tokens, and [[Vault-doctor]], on the content checks `vault.py check`
+does not make.

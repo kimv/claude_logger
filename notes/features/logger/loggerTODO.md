@@ -10,16 +10,20 @@ Titles only, each tagged `[bug]` `[feat]` `[chore]` `[manual-test]` or
 `[automated-test]`. Detail lives in the linked note. See [[TODO]] for
 vault-wide and cross-feature items.
 
-## To test
-- [x] Trim message to 50 chars max
-- [x] When logging read, greb, etc -> add size of output to message/payload
-- [x] Create and document logging tag levels: debug, info, warn, error
-- [x] When logging read, greb, etc -> change tag from info(I) to debug(D)
-- [x] add a --level argument to the log_tail.py script to filter levels
-- [x] make debug titles light blue
-- [x] raise the guardrail log level to warn
-- [ ] missing parent agent ids result in `atch` because it's trimmed. renamed the tag. maybe increase char limit to 6
+## Bugs
+- [ ] [bug] Skills are not logged if they are manually invoked by the user with the `/` command
+- [ ] [bug] Skills invoked by the skill loader hook should be logged
 
+## To test
+- [ ] [bug] missing parent agent ids result in `atch` because it's trimmed. renamed the tag. maybe increase char limit to 6
+- [ ] [automated-test] Log permission requests for agents -> whenever a permission is requested, a hook must be used for that; only write tests for main agent, add a todo in tests to test subagents;
+- [ ] [manual-test] Be more specific with unknown values in logs -> instead of UNKNOWN_PARENT_AGENT_ID use `The claim found no match`, `The claim was contradicted`, etc
+
+## Features
+- [ ] [feat] Log permission used (even if not requested, ex: when already approved)
+- [ ] [feat] Log permission denied
+- [ ] [feat] Log file reads -> separate table, link to agent id
+- [ ] [feat] Ability to check logs by specific sessionId
 
 ## Cleanup
 - [ ] [chore] Split up the logger — [[Split up the logger]]

@@ -10,6 +10,8 @@ Titles only, each tagged `[bug]` `[feat]` `[chore]` `[manual-test]` or
 `[automated-test]`. Detail lives in the linked note. See [[TODO]] for
 vault-wide and cross-feature items.
 
+## Bugs
+- [ ] [bug] there's a failing test
 ## To test
 - [ ] [chore] Soft fail: enforce soft fails until test is over -> then report all failures; make it an architectural decision
 - [ ] [chore] add an optional -env parameter to the log_tail.py script -> default=dev(has the current value of the logs db path) and test(points to the test db)

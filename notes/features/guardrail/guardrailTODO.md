@@ -10,6 +10,8 @@ Titles only, each tagged `[bug]` `[feat]` `[chore]` `[manual-test]` or
 `[automated-test]`. Detail lives in the linked note. See [[TODO]] for
 vault-wide and cross-feature items.
 
+## TODO
+- [ ] [feat] refactor this so it enforces everything properly without breaking the workflow
 ## Bugs
 - [ ] [manual-and-automated-testing] of the entire thing
 - [ ] [bug] Guardrail blames Claude for Kim's own edits: the snapshot is written once per session, so anything Kim removes or rewords after it (a `/clear` does not refresh it) reads as a removal at the next Stop
