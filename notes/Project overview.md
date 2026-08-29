@@ -87,13 +87,14 @@ now.
 The hook runs itself — it is already wired into `.claude/settings.local.json`
 for `SessionStart`, `SessionEnd`, `SubagentStart`, `SubagentStop`, `Stop`,
 `PermissionRequest`, `PreToolUse` on the `Skill` and `Agent` tools and
-`PostToolUse` on `Agent`.
+`PostToolUse` on `Agent`, `Read`, `Grep`, `Glob` and `Bash`.
 The [[Guardrail]] rides on the same file, on `SessionStart` and `Stop`. To watch what a session
 writes:
 
 ```bash
 python3 logger/log_tail.py                        # Ctrl+C to stop
 python3 logger/log_tail.py --from-start           # replay the table first
+python3 logger/log_tail.py --level info           # without the file reads
 ```
 
 To exercise the logger directly instead, in a second terminal:

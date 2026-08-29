@@ -31,8 +31,16 @@ Short names stand in for the long markers the table stores. UNKNOWN_MODEL
 prints as `nullModel`, PARENT_CLAIM_NOT_FOUND as `noMatch`, and so on — see
 _SHORT_NAMES. The stored spelling is unchanged: these are values in columns and
 log_store owns them, while how long they read in a log line is this file's
-call. The default `INFO` tag shortens the same way, to `I`, because it is on
-almost every line and carries no information when it is.
+call. The four levels in log_levels shorten the same way, to their first
+letter, because a tag is on every line and the default `INFO` carries no
+information when it is.
+
+A message is cut to _MESSAGE_LIMIT characters. What goes in the column is
+unbounded — a read line names the file it read, a permission line the command
+it was asked about — and the log is scanned down the left rather than read
+across, so a message long enough to wrap costs more than the tail of it is
+worth. The stored message keeps its full length; only the printed one is cut,
+which is why whoever writes a message puts the identifying part first.
 
 Main Agent Work Done shares Subagent Work Done's grey: both mark a turn
 finishing, one level apart, and depth already reads off the agent id column.
@@ -45,7 +53,10 @@ reads — see _depth.
 The colour a title takes is decided here rather than by whoever wrote the
 entry, because it is a property of how the log reads and not of the event. It
 is looked up by the title itself: the titles are the ClaudeEvent values, and an
-event this map says nothing about is printed in the terminal's own colour.
+event this map says nothing about falls back to its row's level — a DEBUG row
+in light blue, so the reads and searches recede from the events around them —
+and then to the terminal's own colour. The title map wins over the level,
+because an event given a colour of its own was given it for a reason.
 
 Colour is written straight into the printed line as an ANSI escape, so `tail`
 and `less -R` show it. Nothing coloured is ever stored — that was the point of
@@ -56,6 +67,7 @@ from datetime import datetime
 
 import time_utils
 from claude_events import ClaudeEvent
+from log_levels import LogLevel
 from log_store import (MAIN_AGENT_ID, PARENT_CLAIM_CONTRADICTED,
                        PARENT_CLAIM_NOT_FOUND, UNKNOWN_EFFORT, UNKNOWN_MODEL,
                        UNKNOWN_PARENT_AGENT_ID, UNRESOLVED_PARENT_MARKERS)
@@ -65,6 +77,12 @@ _SUBTITLE_SUFFIX = " +++"
 _FIELD_SEPARATOR = " | "
 _MODEL_EFFORT_SEPARATOR = "/"
 _MESSAGE_SEPARATOR = " -> "
+
+# The longest a message prints as, ellipsis included, so that the tag/message
+# line stays inside the width the two lines above it already sit in. Anything
+# longer is cut rather than wrapped — see the module docstring.
+_MESSAGE_LIMIT = 50
+_MESSAGE_ELLIPSIS = "..."
 
 # One level of nesting, applied per depth: a direct child of the main agent
 # once, a grandchild twice. Depth reads off parent_agent_id alone — a row never
@@ -115,18 +133,19 @@ _SHORT_NAMES = {
     UNKNOWN_EFFORT: "nullEffort",
 }
 
-# Tags shortened the same way. INFO is the default tag from logs.config, so it
-# is on almost every line and says nothing when it is there; a single letter
-# keeps the column without spending the width.
-_SHORT_TAGS = {
-    "INFO": "I",
-}
+# Tags shortened the same way. A tag is on every line, and INFO — the default
+# from logs.config — says nothing when it is there; a single letter keeps the
+# column without spending the width. The four are log_levels' scale, so the map
+# is built from it rather than spelled out again here, and a tag from outside
+# that scale prints exactly as stored.
+_SHORT_TAGS = {level.value: level.value[0] for level in LogLevel}
 
 # 256 colour codes: 9 is the terminal theme's bright red, 244 a mid grey that
 # stays readable on light and dark backgrounds, 94 a dark brown, 10 the theme's
 # bright green, 28 a green dark enough to read as a step down from it, 16 a
-# true black, 11 the theme's bright yellow, and 208 an orange that sits between
-# that yellow and the red without being mistaken for either.
+# true black, 11 the theme's bright yellow, 208 an orange that sits between
+# that yellow and the red without being mistaken for either, and 117 a light
+# blue — pale enough to recede, which is what the debug lines want.
 _ANSI_RESET = "\033[0m"
 RED = "\033[38;5;9m"
 GRAY = "\033[38;5;244m"
@@ -136,6 +155,7 @@ DARK_GREEN = "\033[38;5;28m"
 BLACK = "\033[38;5;16m"
 YELLOW = "\033[38;5;11m"
 ORANGE = "\033[38;5;208m"
+LIGHT_BLUE = "\033[38;5;117m"
 
 # The colour each title banner is painted in, keyed by the title as it is
 # written to the table. A session opening is green and a subagent opening under
@@ -159,21 +179,37 @@ TITLE_COLORS = {
     ClaudeEvent.PERMISSION_REQUEST.value: ORANGE,
 }
 
+# The colour a row takes from its level alone, for a title TITLE_COLORS says
+# nothing about. Only DEBUG is here: it is the one level that exists to be told
+# apart from everything else at a glance — a file read is in the log because the
+# harness could record it, not because anyone asked — and INFO is the default,
+# so colouring it would colour almost every line. WARN and ERROR are left to the
+# titles that carry them; a guardrail violation is already red.
+LEVEL_COLORS = {
+    LogLevel.DEBUG.value: LIGHT_BLUE,
+}
+
 
 def paint(text, color):
     """Wrap text in an ANSI colour, closing it again with a reset."""
     return "{}{}{}".format(color, text, _ANSI_RESET)
 
 
-def title_color(title):
-    """The colour this title's banner takes, or None for no colour."""
-    return TITLE_COLORS.get(title)
+def title_color(title, tag=None):
+    """The colour this title's line takes, or None for no colour.
+
+    The title decides first, because an event given a colour of its own was
+    given it to be found by. Only then does the row's level get a say, which is
+    what paints a debug line light blue without any event having to ask.
+    """
+    return TITLE_COLORS.get(title) or LEVEL_COLORS.get(tag)
 
 
 def format_entry(entry):
     """One row as the lines it prints: time(+title), ids, tag and message."""
     lines = []
-    lines.extend(format_time_and_title(entry.logged_at, entry.title))
+    lines.extend(
+        format_time_and_title(entry.logged_at, entry.title, entry.tag))
     if entry.subtitle is not None:
         lines.append(format_subtitle(entry.subtitle))
     lines.append(format_ids(entry))
@@ -238,25 +274,25 @@ def format_tag_message(entry):
     """The tag, then the message: <tag> -> <message>.
 
     The tag is shortened where _SHORT_TAGS has a form for it; anything else
-    prints as it was stored.
+    prints as it was stored. The message is cut to _MESSAGE_LIMIT.
     """
-    return "{}{}{}".format(_tag(entry.tag), _arrow(), entry.message)
+    return "{}{}{}".format(_tag(entry.tag), _arrow(), _message(entry.message))
 
 
-def format_time_and_title(logged_at, title):
+def format_time_and_title(logged_at, title, tag=None):
     """The time alone, or the time and title on one line.
 
     With no title this is just the printed time. With a title, the time and
     title share one line — "<time> <title>". Nothing else marks it off: no
     blank line above and no rule below, so entries run straight into each
     other and the log stays as dense as the ids line under them. A colour,
-    when the title has one, paints that line.
+    from the title or failing that from the row's level, paints that line.
     """
     time = format_time(logged_at)
     if title is None:
         return [time]
     text = "{} {}".format(time, title)
-    color = title_color(title)
+    color = title_color(title, tag)
     if color is None:
         return [text]
     return [paint(text, color)]
@@ -332,6 +368,19 @@ def _effort(effort):
 
 def _tag(tag):
     return _SHORT_TAGS.get(tag, tag)
+
+
+def _message(message):
+    """The message, cut to _MESSAGE_LIMIT characters, ellipsis included.
+
+    Cut from the end, so what survives is the front of the message. That is
+    where a writer puts what identifies the line — the tool, then its output
+    size, then the unbounded path or command that made it long in the first
+    place — so the part lost is the part a reader can go and look up.
+    """
+    if message is None or len(message) <= _MESSAGE_LIMIT:
+        return message
+    return message[:_MESSAGE_LIMIT - len(_MESSAGE_ELLIPSIS)] + _MESSAGE_ELLIPSIS
 
 
 def _short(stored_value):

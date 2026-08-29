@@ -2,6 +2,7 @@
 
     python3 logger/log_tail.py            # from now on
     python3 logger/log_tail.py --from-start
+    python3 logger/log_tail.py --level info   # drop the debug rows
 
 This is how the log is read now. The table holds no formatting, so nothing
 prints a log line except this script: it polls for rows it has not seen, hands
@@ -19,6 +20,13 @@ instead.
 
 A database that does not exist yet is waited for rather than treated as an
 error. This script is often started before the session that will write to it.
+
+--level names a floor on log_levels' scale rather than one level to show: the
+question a person watching has is "show me this and anything worse", and every
+row above the floor still prints. Filtering happens here rather than in the
+query, because a filtered row is still a row the tailer has seen — the last id
+advances over it, so raising the floor mid-session never replays what was
+already skipped.
 """
 
 import argparse
@@ -29,10 +37,15 @@ import time
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 import log_format  # noqa: E402
+import log_levels  # noqa: E402
 import log_store  # noqa: E402
 from logger import LogsConfig  # noqa: E402
 
 _DEFAULT_INTERVAL_SECONDS = 1.0
+
+# The floor when nobody names one: the quietest level there is, so the default
+# is still the whole log. A person who wants the debug rows gone asks for it.
+_DEFAULT_LEVEL = log_levels.LogLevel.DEBUG.value
 _DEFAULT_ENV = "dev"
 _ENV_CHOICES = (_DEFAULT_ENV, "test")
 
@@ -49,27 +62,32 @@ def resolve_db_path(env):
     return LogsConfig().db_path
 
 
-def print_new_entries(db_path, last_id, out=None):
+def print_new_entries(db_path, last_id, out=None, level=None):
     """Print everything written after last_id. Returns the new last id.
 
     Split out from the loop so that it can be driven directly: one call is one
     poll, which is what a test wants and what the loop below does every second.
+
+    A row below `level` is skipped but still counted as seen, so the id this
+    returns is the last row read rather than the last row printed.
     """
     out = sys.stdout if out is None else out
     for entry in log_store.read_since(db_path, last_id):
+        last_id = entry.id
+        if not log_levels.at_least(entry.tag, level):
+            continue
         for line in log_format.format_entry(entry):
             print(line, file=out)
-        last_id = entry.id
     out.flush()
     return last_id
 
 
 def follow(db_path, from_start=False, interval=_DEFAULT_INTERVAL_SECONDS,
-           out=None):
+           out=None, level=None):
     """Poll until interrupted, printing each row once."""
     last_id = 0 if from_start else log_store.latest_id(db_path)
     while True:
-        last_id = print_new_entries(db_path, last_id, out)
+        last_id = print_new_entries(db_path, last_id, out, level)
         time.sleep(interval)
 
 
@@ -90,6 +108,12 @@ def parse_arguments(argv=None):
     parser.add_argument(
         "--interval", type=float, default=_DEFAULT_INTERVAL_SECONDS,
         help="seconds between polls (default: %(default)s)")
+    parser.add_argument(
+        "--level", type=str.upper, choices=log_levels.NAMES,
+        default=_DEFAULT_LEVEL,
+        help="lowest level to print; anything more severe prints too, and a "
+             "row tagged with something outside this scale always prints "
+             "(default: %(default)s)")
     return parser.parse_args(argv)
 
 
@@ -97,7 +121,8 @@ def main(argv=None):
     arguments = parse_arguments(argv)
     db_path = arguments.db or resolve_db_path(arguments.env)
     try:
-        follow(db_path, arguments.from_start, arguments.interval)
+        follow(db_path, arguments.from_start, arguments.interval,
+               level=arguments.level)
     except KeyboardInterrupt:
         # Ctrl+C is how this script is meant to end, so it ends quietly.
         print()

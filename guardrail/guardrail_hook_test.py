@@ -186,6 +186,16 @@ def G_a_removed_item_W_the_session_stops_T_a_violation_is_logged(tmp_path):
     assert rows[0].subtitle == "stop blocked — restore before finishing"
 
 
+def G_a_removed_item_W_the_session_stops_T_the_violation_is_logged_at_warn(tmp_path):
+    # a violation is the one thing this project writes above the INFO default,
+    # so that `log_tail.py --level warn` is a log of nothing else
+    session = Session(tmp_path)
+    session.write_todo(TODO.replace(
+        "- [ ] Register the SessionEnd hook\n", ""))
+    session.stop()
+    assert session.log_rows()[0].tag == "WARN"
+
+
 def G_a_removed_item_W_the_session_stops_T_the_violation_says_what_removed_it(tmp_path):
     session = Session(tmp_path)
     session.write_todo(TODO.replace(

@@ -15,7 +15,13 @@ indirect: Claude Code's own Read tool, a Grep or Glob search, or a Bash call
 whose command looks like it read a file rather than changed one. It carries
 the same agent_id, session_id and parent_agent_id as every other line, which
 is what lets a read be traced back to the specific agent — main thread or a
-subagent at any depth — that made it, without a header of its own.
+subagent at any depth — that made it, without a header of its own. It is
+written from PostToolUse, once the call has come back, so the line can say how
+much came back with it.
+
+It is also the one event logged at DEBUG rather than the INFO default: there
+are more reads than everything else put together, and none of them was asked
+for. See log_levels.py for the scale that makes them skippable.
 
 PERMISSION_REQUEST is the one event that fires for a person rather than for the
 model: Claude Code runs it immediately before showing a permission prompt, so

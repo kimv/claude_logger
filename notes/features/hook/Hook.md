@@ -10,9 +10,10 @@ Claude Code hooks that feed session events into the [[Logger]]. Code lives in
 `logger/hook/`, wiring lives in `.claude/settings.local.json`.
 
 Registered: `SessionStart`, `SessionEnd`, `SubagentStart`, `SubagentStop`,
-`Stop`, `PermissionRequest`, and `PreToolUse` on the `Skill` and `Agent` tools.
-`PostToolUse` on `Agent` is registered too but logs nothing — it only confirms
-a lineage edge.
+`Stop`, `PermissionRequest`, `PreToolUse` on the `Skill` and `Agent` tools, and
+`PostToolUse` on `Agent`, `Read`, `Grep`, `Glob` and `Bash`. `PostToolUse` on
+`Agent` logs nothing — it only confirms a lineage edge; the other four are how
+a file read is logged.
 
 `Stop` fires when the main thread finishes a turn, the same moment
 `SubagentStop` marks one level down, and is logged as `Main Agent Work Done`.
@@ -52,6 +53,25 @@ input names none of them logs `tool=<tool>` alone; a payload naming no tool logs
 `UNKNOWN_TOOL_NAME`. Its banner is orange, the one event that stopped to wait
 for a person.
 
+`File Read` carries the same `tool=<tool> <key>=<value>` shape, with the size of
+what came back wedged between the two: `tool=Read out=1.2kB file_path=…`. Every
+call to `Read`, `Grep` or `Glob` is a read; a `Bash` call is one only when its
+command starts with something that prints a file without changing it (`cat`,
+`head`, `grep`, `rg`, `sed`, …), a deliberately narrow list — mislabelling a
+write as a read would be worse than missing a read it cannot see.
+
+It is logged from `PostToolUse` rather than `PreToolUse`, because that is the
+only event carrying `tool_response`, and how much came back is the thing worth
+knowing about a read. It also means a call that was denied or failed writes no
+line at all, which is right: nothing was read. The size is measured as the
+response arrived — the JSON, for a tool that returns a structure — rather than
+reached into, and it sits before the path because `log_format` cuts a message
+to 50 characters from the end.
+
+`File Read` is also the one event logged at `DEBUG` rather than the `INFO`
+default, which is what lets `log_tail.py --level info` drop it — see
+[[Log levels]].
+
 `PermissionRequest` fires immediately **before** the permission prompt is shown,
 so it only ever marks a call no rule, mode or sandbox already allowed. That is
 what makes it a request rather than a use, and why logging every permission a
@@ -82,10 +102,11 @@ darker green under it, `Subagent Work Done` and `Main Agent Work Done` grey and
 shade, and the two ends of a session are the two ends of the scale. `Skill
 Triggered` is yellow and `Permission Request` orange, sitting between that
 yellow and the red a `Guardrail Violation` takes. `Subagent Spawned` stays
-uncoloured — it punctuates a session rather than bounding it. Both the palette
-and the map of event to colour live in `logger/log_format.py`, as
-`TITLE_COLORS` — the table stores no formatting, so nothing about a colour is
-decided here.
+uncoloured — it punctuates a session rather than bounding it. `File Read` takes
+no colour from its title either, and falls back to its level's: light blue, for
+`DEBUG`. Both the palette and the map of event to colour live in
+`logger/log_format.py`, as `TITLE_COLORS` and `LEVEL_COLORS` — the table stores
+no formatting, so nothing about a colour is decided here.
 
 **When adding a new `ClaudeEvent`**, always ask Kim whether they want a
 specific colour for its title banner, and suggest one — do not silently pick a

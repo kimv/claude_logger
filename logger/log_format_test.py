@@ -12,9 +12,9 @@ below it. The ids line reads
 <agent id> | <session id> | <parent agent id> | <model>/<effort>, unlabelled
 and positional, with each of the three ids boxed to its last four characters,
 and the last line reads <tag> -> <message>, with the tag in the short form
-log_format prints it in — INFO as "I". The separators and the placeholders
-that stand in for a NULL or an unobserved value are coloured, so the expected
-strings below embed the escape codes.
+log_format prints it in — INFO as "I" — and the message cut to 50 characters.
+The separators and the placeholders that stand in for a NULL or an unobserved
+value are coloured, so the expected strings below embed the escape codes.
 """
 
 import log_format
@@ -48,6 +48,7 @@ GREEN = "\033[38;5;10m"
 DARK_GREEN = "\033[38;5;28m"
 BLACK = "\033[38;5;16m"
 YELLOW = "\033[38;5;11m"
+LIGHT_BLUE = "\033[38;5;117m"
 INDENT = "    "
 SEPARATOR = DARK_BROWN + " | " + RESET
 MODEL_EFFORT_SEPARATOR = DARK_BROWN + "/" + RESET
@@ -493,15 +494,85 @@ def G_a_row_has_a_title_and_a_subtitle_W_it_is_formatted_T_both_blocks_precede_t
     assert lines[3] == tag_message_line("Some message")
 
 
-def G_a_custom_tag_is_on_the_row_W_it_is_formatted_T_the_line_uses_that_tag():
-    # given
-    row = entry(tag="ERROR")
+def G_a_row_is_tagged_with_a_level_W_it_is_formatted_T_the_level_prints_as_its_first_letter():
+    # given the four levels log_levels defines
+    lines = [log_format.format_tag_message(entry(tag=tag))
+             for tag in ("DEBUG", "INFO", "WARN", "ERROR")]
+
+    # then
+    assert lines == [tag_message_line("Some message", tag=short)
+                     for short in ("D", "I", "W", "E")]
+
+
+def G_a_tag_outside_the_four_levels_is_on_the_row_W_it_is_formatted_T_it_prints_as_stored():
+    # given the log has held free-form tags since before the levels existed
+    row = entry(tag="AUDIT")
 
     # when
     line = log_format.format_tag_message(row)
 
     # then
-    assert line == tag_message_line("Some message", tag="ERROR")
+    assert line == tag_message_line("Some message", tag="AUDIT")
+
+
+def G_a_message_longer_than_fifty_characters_W_it_is_formatted_T_it_is_cut_with_an_ellipsis():
+    # given a read line, which is where an unbounded path makes this happen
+    long_message = "tool=Read out=11B file_path=" + "a" * 60
+    row = entry(message=long_message)
+
+    # when
+    line = log_format.format_tag_message(row)
+
+    # then the front survives — the tool and the size — and the path is cut
+    printed = line.split(ARROW)[-1]
+    assert len(printed) == 50
+    assert printed.startswith("tool=Read out=11B file_path=")
+    assert printed.endswith("...")
+
+
+def G_a_message_of_exactly_fifty_characters_W_it_is_formatted_T_it_prints_whole():
+    # given
+    row = entry(message="x" * 50)
+
+    # when
+    line = log_format.format_tag_message(row)
+
+    # then
+    assert line == tag_message_line("x" * 50)
+
+
+def G_a_debug_row_with_a_title_this_project_gives_no_colour_W_it_is_formatted_T_the_title_is_light_blue():
+    # given a file read, the one event logged at DEBUG, at the root so that
+    # indentation stays out of a test about colour
+    row = entry(title="File Read", tag="DEBUG", parent_agent_id=None)
+
+    # when
+    lines = log_format.format_entry(row)
+
+    # then
+    assert lines[0] == LIGHT_BLUE + LOGGED_AT_PRETTY + " File Read" + RESET
+
+
+def G_a_debug_row_whose_title_has_a_colour_of_its_own_W_it_is_formatted_T_the_title_colour_wins():
+    # given
+    row = entry(title="Session Start", tag="DEBUG", parent_agent_id=None)
+
+    # when
+    lines = log_format.format_entry(row)
+
+    # then
+    assert lines[0] == GREEN + LOGGED_AT_PRETTY + " Session Start" + RESET
+
+
+def G_an_info_row_with_an_uncoloured_title_W_it_is_formatted_T_it_stays_uncoloured():
+    # given the default level, which colours nothing by itself
+    row = entry(title="Subagent Spawned", tag="INFO", parent_agent_id=None)
+
+    # when
+    lines = log_format.format_entry(row)
+
+    # then
+    assert lines[0] == LOGGED_AT_PRETTY + " Subagent Spawned"
 
 
 def G_an_iso_timestamp_W_it_is_formatted_T_it_reads_in_the_projects_own_format():

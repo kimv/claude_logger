@@ -20,12 +20,26 @@ agent that made the call, which is what lets it be traced back to that agent
 without a header of its own — the three ids on the very next line already
 name it.
 
+A read is logged on the way out, from PostToolUse, and not on the way in. That
+is the one event carrying `tool_response`, and how much came back is the thing
+worth knowing about a read: a Grep over the vault and a Grep that matched
+nothing cost the same on the way in and nothing like the same on the way out.
+It also means a call that was denied, or that failed, writes no line — nothing
+was read — where a PreToolUse line would have claimed one.
+
 The message on a line is the placeholder, except for four. A triggered skill
 carries the skill's own name read off the tool call. A spawn carries the model
 of the child the Agent call is starting — the one thing on a line that is about
 an agent other than the line's own. A permission request and a file read both
 carry the tool involved and the one argument worth naming from its input —
-which file, which pattern, which command.
+which file, which pattern, which command — and a read carries the size of what
+came back between the two.
+
+A read is also the one event tagged below the default: DEBUG rather than INFO,
+because it is in the log because the harness could record it rather than
+because anyone asked for it, and there are more of them than of everything else
+put together. log_tail's --level is what that buys, and log_format paints a
+debug line light blue. See log_levels.py for the scale.
 
 PermissionRequest is the only registered event Claude Code fires just for a
 person: it runs immediately before the permission prompt is shown, so it fires
@@ -55,7 +69,8 @@ catalogued in notes/Unknown log values.md.
 
 PostToolUse on the Agent tool is registered but never logged. It exists to
 confirm the edge a starting subagent had to claim, so a later line for that
-subagent carries the confirmed parent.
+subagent carries the confirmed parent. Every other PostToolUse this hook is
+registered for is a read.
 
 Claude Code feeds a hook's stdout back into the model's context, so this script
 keeps stdout empty: an entry becomes a row in the log table and nothing else.
@@ -78,6 +93,7 @@ sys.path.insert(0, _LOGGER_DIR)
 
 import agent_ids  # noqa: E402
 from claude_events import ClaudeEvent  # noqa: E402
+from log_levels import LogLevel  # noqa: E402
 from logger import UNKNOWN_EFFORT, UNKNOWN_MODEL  # noqa: E402
 from logger import Logger, LogsConfig  # noqa: E402
 
@@ -85,7 +101,9 @@ _EVENT_NAME_FIELD = "hook_event_name"
 _SESSION_ID_FIELD = "session_id"
 _TOOL_NAME_FIELD = "tool_name"
 _TOOL_INPUT_FIELD = "tool_input"
+_TOOL_RESPONSE_FIELD = "tool_response"
 _PRE_TOOL_USE_EVENT = "PreToolUse"
+_POST_TOOL_USE_EVENT = "PostToolUse"
 _SKILL_TOOL_NAME = "Skill"
 _SKILL_NAME_KEY = "skill"
 _MODEL_KEY = "model"
@@ -144,8 +162,18 @@ _FORK_AGENT_TYPE = "fork"
 _PERMISSION_INPUT_KEYS = ("command", "file_path", "url", "path", "pattern")
 _PERMISSION_VALUE_LIMIT = 120
 _PERMISSION_ELLIPSIS = "..."
-_PERMISSION_MESSAGE = "tool={}"
-_PERMISSION_DETAIL = "tool={} {}={}"
+_PERMISSION_TOOL = "tool={}"
+_PERMISSION_DETAIL = "{}={}"
+
+# How much came back from a read, said in the fewest characters that still
+# answer "was that a lot?": whole bytes under a kilobyte, one decimal above it.
+# It sits directly after the tool name and before the file or pattern, because
+# log_format cuts a message to 50 characters from the end and an unbounded path
+# would otherwise push the size off the line.
+_OUTPUT_SIZE = "out={}"
+_SIZE_UNITS = (("MB", 1024 * 1024), ("kB", 1024))
+_BYTES = "{}B"
+_SCALED_BYTES = "{:.1f}{}"
 
 # Written in place of the tool's name when the payload carries none. The tool
 # is the whole point of the line, the same way a skill's name is, so the gap is
@@ -167,49 +195,68 @@ _EVENTS_BY_HOOK_NAME = {
     "PermissionRequest": ClaudeEvent.PERMISSION_REQUEST,
 }
 
-# The tools that get a line of their own, since neither a skill nor a spawn has
-# an event of its own. Read, Grep and Glob join them here because every call to
-# any of the three is a read; Bash is not in this map because most of what runs
-# through it is not — see _resolve_bash_event. Every other tool is silent,
-# which keeps the hook quiet should the matchers in settings.local.json ever be
+# The tools that get a line of their own on the way in, since neither a skill
+# nor a spawn has an event of its own. Every other tool is silent there, which
+# keeps the hook quiet should the matchers in settings.local.json ever be
 # widened.
 _EVENTS_BY_TOOL_NAME = {
     _SKILL_TOOL_NAME: ClaudeEvent.SKILL_TRIGGERED,
     agent_ids.SPAWNING_TOOL_NAME: ClaudeEvent.SUBAGENT_SPAWNED,
-    "Read": ClaudeEvent.FILE_READ,
-    "Grep": ClaudeEvent.FILE_READ,
-    "Glob": ClaudeEvent.FILE_READ,
+}
+
+# The tools whose every call is a read, recognised on the way out. Bash is not
+# among them because most of what runs through it is not a read — see
+# _resolve_read_event.
+_READ_TOOL_NAMES = frozenset({"Read", "Grep", "Glob"})
+
+# The level a read is logged at, against the INFO every other event takes from
+# logs.config. See the module docstring, and log_levels.py for the scale.
+_TAGS_BY_EVENT = {
+    ClaudeEvent.FILE_READ: LogLevel.DEBUG.value,
 }
 
 
 def resolve_event(payload):
     """The ClaudeEvent a payload describes, or None if it describes none.
 
-    A skill, a spawn and a direct read all come in as PreToolUse events rather
-    than as ones of their own, so there the tool name decides. Bash is the one
-    tool name that decides nothing by itself: whether it counts as a read
-    depends on the command it was called with. PostToolUse never describes an
-    event: it is registered only so the lineage can be confirmed.
+    A skill and a spawn come in as PreToolUse events rather than as ones of
+    their own, so there the tool name decides. A read is a PostToolUse event
+    instead — that is the only one carrying what came back — and the tool name
+    decides there too, except for Bash, which is a read or not depending on the
+    command it was called with. PostToolUse on the Agent tool still describes
+    nothing: it is registered only so the lineage can be confirmed.
     """
     hook_name = payload.get(_EVENT_NAME_FIELD)
-    if hook_name != _PRE_TOOL_USE_EVENT:
-        return _EVENTS_BY_HOOK_NAME.get(hook_name)
-    tool_name = payload.get(_TOOL_NAME_FIELD)
-    if tool_name == _BASH_TOOL_NAME:
-        return _resolve_bash_event(payload)
-    return _EVENTS_BY_TOOL_NAME.get(tool_name)
+    if hook_name == _PRE_TOOL_USE_EVENT:
+        return _EVENTS_BY_TOOL_NAME.get(payload.get(_TOOL_NAME_FIELD))
+    if hook_name == _POST_TOOL_USE_EVENT:
+        return _resolve_read_event(payload)
+    return _EVENTS_BY_HOOK_NAME.get(hook_name)
 
 
-def _resolve_bash_event(payload):
-    """FILE_READ when the command looks like a read, None otherwise.
+def _resolve_read_event(payload):
+    """FILE_READ when the finished call read something, None otherwise.
 
-    A command carrying none of the tokens in _READ_LIKE_BASH_COMMANDS is left
+    A Bash call carrying none of the tokens in _READ_LIKE_BASH_COMMANDS is left
     unlogged rather than guessed at, the same as any other tool this hook does
     not recognise.
     """
-    if _is_read_like_bash(_tool_input(payload)):
+    tool_name = payload.get(_TOOL_NAME_FIELD)
+    if tool_name in _READ_TOOL_NAMES:
+        return ClaudeEvent.FILE_READ
+    if (tool_name == _BASH_TOOL_NAME
+            and _is_read_like_bash(_tool_input(payload))):
         return ClaudeEvent.FILE_READ
     return None
+
+
+def resolve_tag(event):
+    """The level this event is logged at, or None to take logs.config's default.
+
+    Only a read has one of its own; everything else is INFO, which is what the
+    default already is, so it is left unsaid rather than repeated on every call.
+    """
+    return _TAGS_BY_EVENT.get(event)
 
 
 def _is_read_like_bash(tool_input):
@@ -282,30 +329,82 @@ def _is_fork(tool_input):
 
 
 def _identifying_call_message(payload):
-    """tool=<tool> <key>=<value> for the call this line is about.
+    """tool=<tool>[ out=<size>][ <key>=<value>] for the call this line is about.
 
     Shared by two events: a permission request, about the call a person is
     being asked about, and a file read, about the call that read something,
     direct or indirect. Both need the same thing said — which tool, and what
     it touched — so one function says it for both.
 
+    The size sits between the two and appears only when the payload carries a
+    response, which is what separates the two events in practice: a read is
+    logged once its call has come back, a permission request before its call
+    has run. Its place in the line is deliberate — log_format cuts a message to
+    50 characters from the end, so anything that must survive goes before the
+    unbounded path or command.
+
     The payload carries the whole tool_input, which is unbounded — a Write
     holds the file it would write — so one identifying field is picked out of
     it rather than the lot. A call whose input names none of them, an MCP tool
-    say, is logged as the tool alone, which is still the answer to what was
-    asked about or read.
+    say, is logged without one, which still answers what was asked about or
+    read.
 
     Unlike a spawn, everything here describes the very call the line is about,
     not another agent: the call and the line are the same event.
     """
-    tool_name = payload.get(_TOOL_NAME_FIELD) or _UNNAMED_TOOL
+    parts = [_PERMISSION_TOOL.format(
+        payload.get(_TOOL_NAME_FIELD) or _UNNAMED_TOOL)]
+    size = _output_size(payload)
+    if size is not None:
+        parts.append(_OUTPUT_SIZE.format(_human_size(size)))
+    detail = _identifying_input(payload)
+    if detail is not None:
+        parts.append(detail)
+    return " ".join(parts)
+
+
+def _identifying_input(payload):
+    """<key>=<value> for the first input field that says what the call touched.
+
+    The keys are tried in _PERMISSION_INPUT_KEYS order, which is by how much
+    each identifies the action. None when the input names none of them.
+    """
     tool_input = _tool_input(payload)
     for key in _PERMISSION_INPUT_KEYS:
         value = tool_input.get(key)
         if isinstance(value, str) and value:
-            return _PERMISSION_DETAIL.format(
-                tool_name, key, _one_line(value))
-    return _PERMISSION_MESSAGE.format(tool_name)
+            return _PERMISSION_DETAIL.format(key, _one_line(value))
+    return None
+
+
+def _output_size(payload):
+    """How many bytes the finished call handed back, or None if it has not.
+
+    Only a PostToolUse payload carries a response at all, so None here is what
+    tells a read apart from a permission request. The response is whatever the
+    tool returned — a string for some tools, a structure for others — so it is
+    measured as the JSON it arrived as rather than reached into: the question
+    is how much came back, not what was in it.
+    """
+    response = payload.get(_TOOL_RESPONSE_FIELD)
+    if response is None:
+        return None
+    if isinstance(response, str):
+        text = response
+    else:
+        try:
+            text = json.dumps(response)
+        except Exception:
+            text = str(response)
+    return len(text.encode("utf-8", "replace"))
+
+
+def _human_size(size):
+    """A byte count as the shortest thing that still answers "was that a lot?"."""
+    for suffix, unit in _SIZE_UNITS:
+        if size >= unit:
+            return _SCALED_BYTES.format(size / unit, suffix)
+    return _BYTES.format(size)
 
 
 def _one_line(value):
@@ -328,6 +427,10 @@ def log_event(event, payload, config, ambiguous_parent=False):
     inside, on every event rather than only on the subagent ones, and either
     that nothing observed is written as its marker rather than left blank.
 
+    The tag is the event's own level where it has one — only a read does — and
+    otherwise the default from logs.config, which the logger fills in when this
+    passes None.
+
     The colour that title is read in is not decided here. The table stores no
     formatting, so log_format picks a colour off the title when the row is
     printed — which is also why a session opening, a subagent opening under it
@@ -342,6 +445,7 @@ def log_event(event, payload, config, ambiguous_parent=False):
             payload, config.lineage_root_path),
         model=details.model or UNKNOWN_MODEL,
         effort=details.effort or UNKNOWN_EFFORT,
+        tag=resolve_tag(event),
         title=event.value,
         subtitle=_AMBIGUOUS_CLAIM_SUBTITLE if ambiguous_parent else None,
     )

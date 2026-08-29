@@ -5,7 +5,8 @@ Naming: G_<premise>_W_<action>_T_<assert>.
 One call to print_new_entries is one poll, which is what the loop makes every
 second, so the tests drive that directly and never sleep. What a row prints as
 belongs to log_format and is tested there; what matters here is which rows are
-printed, in what order, and that none is printed twice.
+printed, in what order, that none is printed twice, and which ones --level
+holds back.
 """
 
 import io
@@ -31,15 +32,15 @@ def create_test_db(name):
     return db_path
 
 
-def append(db_path, message, **fields):
-    return log_store.append(db_path, logged_at=LOGGED_AT, tag="INFO",
+def append(db_path, message, tag="INFO", **fields):
+    return log_store.append(db_path, logged_at=LOGGED_AT, tag=tag,
                             message=message, **fields)
 
 
-def poll(db_path, last_id):
+def poll(db_path, last_id, level=None):
     """One poll, as (what was printed, the new last id)."""
     out = io.StringIO()
-    new_last_id = log_tail.print_new_entries(db_path, last_id, out)
+    new_last_id = log_tail.print_new_entries(db_path, last_id, out, level)
     return out.getvalue(), new_last_id
 
 
@@ -161,6 +162,48 @@ def G_a_log_that_already_holds_rows_W_the_tailer_starts_from_the_beginning_T_all
     assert printed.splitlines()[-1].endswith("written before the tailer started")
 
 
+def G_rows_at_several_levels_W_a_poll_runs_with_a_floor_T_only_that_level_and_worse_are_printed():
+    # given
+    db_path = create_test_db("level_floor")
+    append(db_path, "a read", tag="DEBUG")
+    append(db_path, "a session start", tag="INFO")
+    append(db_path, "a violation", tag="WARN")
+
+    # when
+    printed, _ = poll(db_path, 0, level="INFO")
+
+    # then
+    assert "a read" not in printed
+    assert "a session start" in printed
+    assert "a violation" in printed
+
+
+def G_a_row_below_the_floor_W_a_poll_runs_T_it_is_still_counted_as_seen():
+    # given a log holding nothing but rows the floor hides
+    db_path = create_test_db("level_last_id")
+    append(db_path, "a read", tag="DEBUG")
+    append(db_path, "another read", tag="DEBUG")
+
+    # when
+    printed, last_id = poll(db_path, 0, level="WARN")
+
+    # then nothing prints, but raising the floor later must not replay them
+    assert printed == ""
+    assert last_id == log_store.read_since(db_path, 0)[-1].id
+
+
+def G_a_row_tagged_outside_the_four_levels_W_a_poll_runs_with_a_floor_T_it_still_prints():
+    # given a tag the scale cannot rank, which is never hidden
+    db_path = create_test_db("level_unknown_tag")
+    append(db_path, "something else", tag="AUDIT")
+
+    # when
+    printed, _ = poll(db_path, 0, level="ERROR")
+
+    # then
+    assert "something else" in printed
+
+
 def G_arguments_naming_a_database_W_they_are_parsed_T_the_defaults_are_a_one_second_poll_from_now_on():
     # when
     arguments = log_tail.parse_arguments(["--db", "somewhere/app.db"])
@@ -169,6 +212,22 @@ def G_arguments_naming_a_database_W_they_are_parsed_T_the_defaults_are_a_one_sec
     assert arguments.db == "somewhere/app.db"
     assert arguments.interval == 1.0
     assert arguments.from_start is False
+
+
+def G_no_level_argument_W_arguments_are_parsed_T_the_floor_is_the_quietest_level():
+    # when
+    arguments = log_tail.parse_arguments([])
+
+    # then the default prints the whole log, debug rows included
+    assert arguments.level == "DEBUG"
+
+
+def G_a_level_named_in_lower_case_W_arguments_are_parsed_T_it_is_read_as_the_stored_spelling():
+    # when
+    arguments = log_tail.parse_arguments(["--level", "warn"])
+
+    # then
+    assert arguments.level == "WARN"
 
 
 def G_no_env_argument_W_arguments_are_parsed_T_it_defaults_to_dev():

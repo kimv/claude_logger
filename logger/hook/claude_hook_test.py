@@ -104,15 +104,17 @@ def assert_banner_line(line, color, title, indent=""):
     assert line.endswith(" " + title + RESET)
 
 
-def logged(config, agent_id, parent_agent_id, message=NO_PAYLOAD_MESSAGE, index=0):
+def logged(config, agent_id, parent_agent_id, message=NO_PAYLOAD_MESSAGE,
+           index=0, tag="INFO"):
     """Whether the nth row says what it should about one agent.
 
     Bundled into one assertion because these four fields are the point of the
-    hook: who logged, under whom, and what about.
+    hook: who logged, under whom, and what about. The tag defaults to INFO,
+    which is what every event but a read is logged at.
     """
     row = rows(config)[index]
     return (row.session_id, row.agent_id, row.parent_agent_id, row.tag,
-            row.message) == (SESSION_ID, agent_id, parent_agent_id, "INFO",
+            row.message) == (SESSION_ID, agent_id, parent_agent_id, tag,
                              message)
 
 
@@ -322,43 +324,55 @@ def G_some_other_tool_is_used_W_the_event_is_resolved_T_nothing_is_logged():
     assert event is None
 
 
-def G_a_read_tool_use_arrives_W_the_event_is_resolved_T_it_is_the_file_read_event():
+def G_a_read_tool_has_returned_W_the_event_is_resolved_T_it_is_the_file_read_event():
     # given
+    payload = {"hook_event_name": "PostToolUse", "tool_name": "Read"}
+
+    # when
+    event = claude_hook.resolve_event(payload)
+
+    # then
+    assert event is ClaudeEvent.FILE_READ
+
+
+def G_a_grep_tool_has_returned_W_the_event_is_resolved_T_it_is_the_file_read_event():
+    # given
+    payload = {"hook_event_name": "PostToolUse", "tool_name": "Grep"}
+
+    # when
+    event = claude_hook.resolve_event(payload)
+
+    # then
+    assert event is ClaudeEvent.FILE_READ
+
+
+def G_a_glob_tool_has_returned_W_the_event_is_resolved_T_it_is_the_file_read_event():
+    # given
+    payload = {"hook_event_name": "PostToolUse", "tool_name": "Glob"}
+
+    # when
+    event = claude_hook.resolve_event(payload)
+
+    # then
+    assert event is ClaudeEvent.FILE_READ
+
+
+def G_a_read_tool_is_about_to_run_W_the_event_is_resolved_T_nothing_is_logged_yet():
+    # given a read on the way in, which carries no response to measure and is
+    # logged on the way out instead
     payload = {"hook_event_name": "PreToolUse", "tool_name": "Read"}
 
     # when
     event = claude_hook.resolve_event(payload)
 
     # then
-    assert event is ClaudeEvent.FILE_READ
+    assert event is None
 
 
-def G_a_grep_tool_use_arrives_W_the_event_is_resolved_T_it_is_the_file_read_event():
-    # given
-    payload = {"hook_event_name": "PreToolUse", "tool_name": "Grep"}
-
-    # when
-    event = claude_hook.resolve_event(payload)
-
-    # then
-    assert event is ClaudeEvent.FILE_READ
-
-
-def G_a_glob_tool_use_arrives_W_the_event_is_resolved_T_it_is_the_file_read_event():
-    # given
-    payload = {"hook_event_name": "PreToolUse", "tool_name": "Glob"}
-
-    # when
-    event = claude_hook.resolve_event(payload)
-
-    # then
-    assert event is ClaudeEvent.FILE_READ
-
-
-def G_a_bash_call_reads_a_file_W_the_event_is_resolved_T_it_is_the_file_read_event():
+def G_a_bash_call_read_a_file_W_the_event_is_resolved_T_it_is_the_file_read_event():
     # given
     payload = {
-        "hook_event_name": "PreToolUse",
+        "hook_event_name": "PostToolUse",
         "tool_name": "Bash",
         "tool_input": {"command": "cat notes/TODO.md"},
     }
@@ -370,10 +384,10 @@ def G_a_bash_call_reads_a_file_W_the_event_is_resolved_T_it_is_the_file_read_eve
     assert event is ClaudeEvent.FILE_READ
 
 
-def G_a_bash_call_pipes_into_a_read_command_W_the_event_is_resolved_T_it_is_the_file_read_event():
+def G_a_bash_call_piped_into_a_read_command_W_the_event_is_resolved_T_it_is_the_file_read_event():
     # given
     payload = {
-        "hook_event_name": "PreToolUse",
+        "hook_event_name": "PostToolUse",
         "tool_name": "Bash",
         "tool_input": {"command": "rm scratch.txt; cat notes/TODO.md | head"},
     }
@@ -385,10 +399,10 @@ def G_a_bash_call_pipes_into_a_read_command_W_the_event_is_resolved_T_it_is_the_
     assert event is ClaudeEvent.FILE_READ
 
 
-def G_a_bash_call_does_not_read_a_file_W_the_event_is_resolved_T_nothing_is_logged():
+def G_a_bash_call_did_not_read_a_file_W_the_event_is_resolved_T_nothing_is_logged():
     # given
     payload = {
-        "hook_event_name": "PreToolUse",
+        "hook_event_name": "PostToolUse",
         "tool_name": "Bash",
         "tool_input": {"command": "rm scratch.txt"},
     }
@@ -470,34 +484,72 @@ def G_another_event_arrives_W_the_message_is_resolved_T_it_is_still_the_placehol
     assert message == NO_PAYLOAD_MESSAGE
 
 
-def G_a_file_is_read_W_the_message_is_resolved_T_it_names_the_tool_and_path():
-    # given
+def G_a_file_is_read_W_the_message_is_resolved_T_it_names_the_tool_the_size_and_the_path():
+    # given a finished read whose response is 12 bytes of JSON: "hello world"
     payload = {
-        "hook_event_name": "PreToolUse",
+        "hook_event_name": "PostToolUse",
         "tool_name": "Read",
         "tool_input": {"file_path": "notes/TODO.md"},
+        "tool_response": "hello world",
+    }
+
+    # when
+    message = claude_hook.resolve_message(ClaudeEvent.FILE_READ, payload)
+
+    # then the size sits between the tool and the path, so that a long path is
+    # what log_format's 50 character cut takes off rather than the size
+    assert message == "tool=Read out=11B file_path=notes/TODO.md"
+
+
+def G_a_read_returned_more_than_a_kilobyte_W_the_message_is_resolved_T_the_size_is_scaled():
+    # given
+    payload = {
+        "hook_event_name": "PostToolUse",
+        "tool_name": "Grep",
+        "tool_input": {"pattern": "TODO"},
+        "tool_response": "x" * 2048,
     }
 
     # when
     message = claude_hook.resolve_message(ClaudeEvent.FILE_READ, payload)
 
     # then
-    assert message == "tool=Read file_path=notes/TODO.md"
+    assert message == "tool=Grep out=2.0kB pattern=TODO"
+
+
+def G_a_read_returned_a_structure_rather_than_a_string_W_the_message_is_resolved_T_its_json_is_measured():
+    # given the shape some tools hand back, which is measured as it arrived
+    # rather than reached into
+    response = {"content": "abc"}
+    payload = {
+        "hook_event_name": "PostToolUse",
+        "tool_name": "Read",
+        "tool_input": {"file_path": "a.txt"},
+        "tool_response": response,
+    }
+
+    # when
+    message = claude_hook.resolve_message(ClaudeEvent.FILE_READ, payload)
+
+    # then
+    assert message == "tool=Read out={}B file_path=a.txt".format(
+        len(json.dumps(response)))
 
 
 def G_a_bash_call_read_a_file_W_the_message_is_resolved_T_it_names_the_command():
     # given
     payload = {
-        "hook_event_name": "PreToolUse",
+        "hook_event_name": "PostToolUse",
         "tool_name": "Bash",
         "tool_input": {"command": "cat notes/TODO.md"},
+        "tool_response": "",
     }
 
     # when
     message = claude_hook.resolve_message(ClaudeEvent.FILE_READ, payload)
 
-    # then
-    assert message == "tool=Bash command=cat notes/TODO.md"
+    # then an empty response is still a response, and reads as no bytes
+    assert message == "tool=Bash out=0B command=cat notes/TODO.md"
 
 
 def G_a_session_ends_for_a_reason_W_the_message_is_resolved_T_the_reason_is_not_on_the_line():
@@ -597,10 +649,11 @@ def G_the_main_thread_reads_a_file_W_the_payload_is_handled_T_the_row_names_that
     # given
     config = create_test_config(tmp_path)
     payload = {
-        "hook_event_name": "PreToolUse",
+        "hook_event_name": "PostToolUse",
         "session_id": SESSION_ID,
         "tool_name": "Read",
         "tool_input": {"file_path": "notes/TODO.md"},
+        "tool_response": "hello world",
     }
 
     # when
@@ -609,8 +662,38 @@ def G_the_main_thread_reads_a_file_W_the_payload_is_handled_T_the_row_names_that
     # then
     assert event is ClaudeEvent.FILE_READ
     assert rows(config)[0].title == "File Read"
-    assert logged(config, MAIN_AGENT, None,
-                  message="tool=Read file_path=notes/TODO.md")
+    assert logged(config, MAIN_AGENT, None, tag="DEBUG",
+                  message="tool=Read out=11B file_path=notes/TODO.md")
+
+
+def G_a_file_is_read_W_the_payload_is_handled_T_the_row_is_tagged_debug(tmp_path):
+    # given a read, the one event logged below the INFO default
+    config = create_test_config(tmp_path)
+    payload = {
+        "hook_event_name": "PostToolUse",
+        "session_id": SESSION_ID,
+        "tool_name": "Read",
+        "tool_input": {"file_path": "notes/TODO.md"},
+        "tool_response": "hello world",
+    }
+
+    # when
+    claude_hook.handle(payload, config)
+
+    # then
+    assert rows(config)[0].tag == "DEBUG"
+
+
+def G_a_session_starts_W_the_payload_is_handled_T_the_row_takes_the_default_tag(tmp_path):
+    # given anything that is not a read
+    config = create_test_config(tmp_path)
+    payload = {"hook_event_name": "SessionStart", "session_id": SESSION_ID}
+
+    # when
+    claude_hook.handle(payload, config)
+
+    # then
+    assert rows(config)[0].tag == "INFO"
 
 
 def G_a_subagent_reads_a_file_W_the_payload_is_handled_T_the_row_carries_that_subagents_own_id(tmp_path):
@@ -621,18 +704,19 @@ def G_a_subagent_reads_a_file_W_the_payload_is_handled_T_the_row_carries_that_su
 
     # when that subagent, not the main thread, reads a file
     payload = {
-        "hook_event_name": "PreToolUse",
+        "hook_event_name": "PostToolUse",
         "session_id": SESSION_ID,
         "agent_id": AGENT_A,
         "tool_name": "Grep",
         "tool_input": {"pattern": "TODO", "path": "notes/"},
+        "tool_response": "",
     }
     event = claude_hook.handle(payload, config)
 
     # then the row this read wrote is stamped with the reading agent's own id
     assert event is ClaudeEvent.FILE_READ
-    assert logged(config, AGENT_A, MAIN_AGENT, index=-1,
-                  message="tool=Grep path=notes/")
+    assert logged(config, AGENT_A, MAIN_AGENT, index=-1, tag="DEBUG",
+                  message="tool=Grep out=0B path=notes/")
 
 
 def G_a_session_starts_W_the_payload_is_handled_T_the_row_it_writes_still_prints_a_green_banner(tmp_path):
