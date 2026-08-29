@@ -69,6 +69,7 @@ markers, the environment variables — is [[Data types]].
 | `logger/hook/live_lineage_check.py` | Drives real headless sessions to check the parents they log. Costs tokens; run by hand. |
 | `guardrail/guardrail_hook.py` | The [[Guardrail]] hooks: snapshot the vault at session start, refuse a stop that lost something. |
 | `guardrail/vault_state.py` | What a vault state is — TODO item texts and note paths — and what went missing between two of them. |
+| `vault_doctor/token_estimate.py` | What every note costs to read, as JSON shaped like `notes/` — [[Vault-doctor]]. |
 | `logger/*_test.py`, `logger/hook/*_test.py`, `guardrail/*_test.py` | Tests, next to the code they cover. |
 | `tests/` | End to end tests: drive a real `claude` session, assert on the rows it caused. Three scenarios, one run each per agent — haiku, sonnet low, sonnet medium — so a full run starts nine sessions, three of which spawn two subagents apiece, and spends real tokens — [[Testing]]. |
 | `.claude/settings.local.json` | Which Claude Code hooks call `claude_hook.py`. |
@@ -155,6 +156,6 @@ rather than mocking storage.
 that feature's own `<feature>TODO.md`, and `vault.py todo` reads them together.
 The features are [[Logger]], [[Hook]], [[Agent-ids]], [[Skills]],
 [[Guardrail]], [[Testing]], [[Architecture]] — how the vault itself is shaped —
-plus two with nothing built yet: [[Telemetry]], on measuring what a session
-costs in tokens, and [[Vault-doctor]], on the content checks `vault.py check`
-does not make.
+[[Vault-doctor]], on the content checks `vault.py check` does not make, so far
+one read-cost estimate, plus [[Telemetry]], on measuring what a session costs in
+tokens, with nothing built yet.

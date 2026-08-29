@@ -12,8 +12,9 @@ Titles only, each tagged `[bug]` `[feat]` `[chore]` `[manual-test]` or
 vault-wide and cross-feature items.
 
 ## To test
-Answers live in: [[Vault-doctor]] · [[Notes standards]]
+Answers live in: [[Vault-doctor]] · [[Notes standards]] · [[Tokens estimated per character]]
 - [ ] [manual-test] no more .gitkeep in empty folder + do not enforce the existence of empty folders
+- [ ] [manual-test] token_estimate.py reports a sonn and opus figure for every note in the vault
 
 ## Features
 Answers live in: [[Vault-doctor]] · [[Notes standards]] · [[Drift is a suggestion, never an error]]
