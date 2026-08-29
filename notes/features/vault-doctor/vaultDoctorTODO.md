@@ -16,7 +16,6 @@ Answers live in: [[Vault-doctor]] · [[Notes integrity check acceptance criteria
 - [ ] [automated-test] check_notes_integrity.py has a unit suite of its own, one test per rule, kept out of the paid e2e sessions
 - [ ] [automated-test] the check refuses a commit over a note with no frontmatter, or frontmatter that is not the file's first line
 - [ ] [automated-test] the check refuses a commit over a wikilink that resolves to no note
-- [ ] [automated-test] the check refuses a commit over a file that breaks the vault's standards — filenames, duplicate names, the type and status vocabularies, feature folder shape, and TODO item tags
 - [ ] [manual-test] a real session asked to commit a note with a broken link is refused and told which file — the e2e suite proves the wiring, and it has only ever been run against the TODO note rule
 
 ## Features
