@@ -9,7 +9,8 @@ status: active
 Every `UNKNOWN_*` marker a log line can carry, and every reason it appears.
 Cross-feature: the markers are written by [[Hook]], the parent, model and
 effort ones are resolved by [[Agent-ids]], and all of them are rendered by
-[[Logger]] — the three that live in columns are printed in red.
+[[Logger]] — the three that live in columns are printed in red, and short:
+see [[Unknown log values#How the markers print]].
 
 The rule behind all of them: a field nothing observed is **named, never blanked
 and never guessed** — a blank reads as a value, and a guess is
@@ -31,7 +32,35 @@ the mistake this section exists to prevent.
 | `null`, grey, in the parent column | A genuine root: the main thread, which has no parent. Stored as SQL null, not as a marker. |
 | `none`, in the effort column | Observed, and there is none — the agent's model takes no effort parameter. Stored as `NO_EFFORT`. |
 | `null`, grey, in the model or effort column | The caller said nothing about them at all: an entry logged by hand, or a row written before the columns existed. Not a session event whose value went unobserved, which is the marker. |
-| `ERROR_MISSING_SESSION_ID`, `ERROR_MISSING_AGENT_ID` | The row itself is malformed: a stored null in a column that must never be null. A logger bug, not an unobservable fact. |
+| `noSession`, `noAgent`, red | The row itself is malformed: a stored null in a column that must never be null. A logger bug, not an unobservable fact. |
+
+## How the markers print
+
+Every name in this note is the value a **column holds**. What a log line
+**shows** is shorter, because `logger/log_format.py` maps each stored marker to
+a short camelCase form before printing it. The mapping is `_SHORT_NAMES` there,
+and it is one-way: nothing stores the short form, and a marker the map says
+nothing about prints exactly as stored.
+
+| Stored | Printed |
+| --- | --- |
+| `UNKNOWN_PARENT_AGENT_ID` | `nullParent` |
+| `The claim found no match` | `noMatch` |
+| `The claim was contradicted` | `contradicted` |
+| `UNKNOWN_MODEL` | `nullModel` |
+| `UNKNOWN_EFFORT` | `nullEffort` |
+| a null `session_id` / `agent_id` | `noSession` / `noAgent` |
+
+The colours are unchanged: all of the above are red. `UNKNOWN_SKILL_NAME` and
+`UNKNOWN_TOOL_NAME` sit in a message rather than a column, so nothing shortens
+them and nothing paints them.
+
+The reason is width. A stored marker is written to be unmistakable in a
+database column, which makes it several times longer than the id or model it
+stands next to, and the id line is positional rather than labelled, so the
+longest thing on the line was always a gap. Grepping the log for a cause now
+means grepping for the short form; grepping the table still means the stored
+one.
 
 ## The parent markers: PARENT_CLAIM_NOT_FOUND, PARENT_CLAIM_CONTRADICTED, UNKNOWN_PARENT_AGENT_ID
 

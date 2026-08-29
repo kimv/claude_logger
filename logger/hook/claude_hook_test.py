@@ -50,7 +50,7 @@ AGENT_A = "a1111111111111111"
 AGENT_B = "b2222222222222222"
 TOOL_USE_ONE = "toolu_01aaaaaaaaaaaaaaaaaaaaaa"
 TOOL_USE_TWO = "toolu_01bbbbbbbbbbbbbbbbbbbbbb"
-TODO_MESSAGE = "TODO message goes here"
+NO_PAYLOAD_MESSAGE = "noPayload"
 SKILL_NAME = "notes"
 UNNAMED_SKILL = "UNKNOWN_SKILL_NAME"
 MODEL = "sonnet"
@@ -104,7 +104,7 @@ def assert_banner_line(line, color, title, indent=""):
     assert line.endswith(" " + title + RESET)
 
 
-def logged(config, agent_id, parent_agent_id, message=TODO_MESSAGE, index=0):
+def logged(config, agent_id, parent_agent_id, message=NO_PAYLOAD_MESSAGE, index=0):
     """Whether the nth row says what it should about one agent.
 
     Bundled into one assertion because these four fields are the point of the
@@ -378,7 +378,7 @@ def G_another_event_arrives_W_the_message_is_resolved_T_it_is_still_the_placehol
     message = claude_hook.resolve_message(ClaudeEvent.SESSION_START, payload)
 
     # then
-    assert message == TODO_MESSAGE
+    assert message == NO_PAYLOAD_MESSAGE
 
 
 def G_a_session_ends_for_a_reason_W_the_message_is_resolved_T_the_reason_is_not_on_the_line():
@@ -389,7 +389,7 @@ def G_a_session_ends_for_a_reason_W_the_message_is_resolved_T_the_reason_is_not_
     message = claude_hook.resolve_message(ClaudeEvent.SESSION_END, payload)
 
     # then
-    assert message == TODO_MESSAGE
+    assert message == NO_PAYLOAD_MESSAGE
 
 
 # --- The model and effort columns ------------------------------------------
@@ -484,10 +484,9 @@ def G_a_session_starts_W_the_payload_is_handled_T_the_row_it_writes_still_prints
 
     # then
     lines = log_format.format_entry(rows(config)[0])
-    assert_banner_line(lines[2], GREEN, "Session Start")
-    inner = lines[2][len(GREEN):-len(RESET)]
-    assert lines[1] == GREEN + "-" * len(inner) + RESET
-    assert lines[3] == lines[1]
+    assert_banner_line(lines[1], GREEN, "Session Start")
+    inner = lines[1][len(GREEN):-len(RESET)]
+    assert lines[2] == GREEN + "-" * len(inner) + RESET
 
 
 def G_the_main_thread_finishes_a_turn_W_the_payload_is_handled_T_the_row_is_the_main_agent_with_no_parent(tmp_path):
@@ -518,7 +517,7 @@ def G_a_session_opened_and_the_main_thread_finished_a_turn_W_both_payloads_are_h
     # then
     written = rows(config)
     assert_banner_line(
-        log_format.format_entry(written[1])[2], GRAY, "Main Agent Work Done")
+        log_format.format_entry(written[1])[1], GRAY, "Main Agent Work Done")
 
 
 def G_a_session_ends_W_the_payload_is_handled_T_the_row_is_the_main_agent_with_no_parent(tmp_path):
@@ -546,9 +545,9 @@ def G_a_session_opened_and_closed_W_both_payloads_are_handled_T_the_ending_row_p
     # then
     written = rows(config)
     assert_banner_line(
-        log_format.format_entry(written[0])[2], GREEN, "Session Start")
+        log_format.format_entry(written[0])[1], GREEN, "Session Start")
     assert_banner_line(
-        log_format.format_entry(written[1])[2], BLACK, "Session End")
+        log_format.format_entry(written[1])[1], BLACK, "Session End")
 
 
 def G_a_subagent_spawned_another_W_every_payload_is_handled_T_the_log_names_the_spawning_agent(tmp_path):
@@ -587,9 +586,9 @@ def G_a_subagent_starts_under_a_session_W_both_rows_are_printed_T_the_subagent_t
     # then
     written = rows(config)
     assert_banner_line(
-        log_format.format_entry(written[0])[2], GREEN, "Session Start")
+        log_format.format_entry(written[0])[1], GREEN, "Session Start")
     assert_banner_line(
-        log_format.format_entry(written[1])[2], DARK_GREEN, "Subagent Start",
+        log_format.format_entry(written[1])[1], DARK_GREEN, "Subagent Start",
         indent=INDENT)
 
 
@@ -732,4 +731,4 @@ def G_the_hook_runs_as_claude_code_runs_it_W_a_session_starts_T_its_stdout_is_em
     assert completed.returncode == 0
     written = rows(config)
     assert len(written) == 1
-    assert written[0].message == TODO_MESSAGE
+    assert written[0].message == NO_PAYLOAD_MESSAGE

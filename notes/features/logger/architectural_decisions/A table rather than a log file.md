@@ -36,7 +36,7 @@ A table stores what happened. How it reads is decided when it is read.
 - **The logger no longer echoes.** It writes rows and prints nothing. Run
   `log_tail.py` in a second terminal to watch a session, or to watch
   `logs_manual_tester.py`.
-- **A missing value is a NULL.** `ERROR_MISSING_SESSION_ID` and the grey `null`
+- **A missing value is a NULL.** The red `noSession` and the grey `null`
   are renderings, not data. The one exception is `UNKNOWN_PARENT_AGENT_ID`,
   stored literally, because "should have a parent, could not work out which" is
   a different fact from "has no parent".

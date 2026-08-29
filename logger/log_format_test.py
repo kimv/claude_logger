@@ -7,12 +7,13 @@ be driven directly.
 
 An entry with no title prints two lines: the time alone, then the ids line,
 then the tag/message line — three lines total. An entry with a title prints
-the time and title together as a banner (blank line, dashes, "<time> <title>",
-dashes) in place of the bare time line. The ids line reads
-id=<agent id> | session=<session id> | parent=<parent agent id> |
-model=<model> | effort=<effort>, and the last line reads <tag> -> <message>.
-The separators and the placeholders that stand in for a NULL or an unobserved
-value are coloured, so the expected strings below embed the escape codes.
+the time and title together (blank line, "<time> <title>", a rule of dashes
+under it) in place of the bare time line. The ids line reads
+<agent id> | <session id> | <parent agent id> | <model> | <effort>, unlabelled
+and positional, and the last line reads <tag> -> <message>, with the tag in the
+short form log_format prints it in — INFO as "I". The separators and the
+placeholders that stand in for a NULL or an unobserved value are coloured, so
+the expected strings below embed the escape codes.
 """
 
 import log_format
@@ -43,14 +44,21 @@ YELLOW = "\033[38;5;11m"
 INDENT = "    "
 SEPARATOR = DARK_BROWN + " | " + RESET
 ARROW = DARK_BROWN + " -> " + RESET
-MISSING_SESSION_ID = RED + "ERROR_MISSING_SESSION_ID" + RESET
-MISSING_AGENT_ID = RED + "ERROR_MISSING_AGENT_ID" + RESET
+# The short forms are spelled out here rather than imported, for the same
+# reason the palette is: a changed rendering should fail a test, not slip past
+# one. UNKNOWN_MODEL and friends are still the values a row stores; these are
+# only what log_format prints in their place.
+MISSING_SESSION_ID = RED + "noSession" + RESET
+MISSING_AGENT_ID = RED + "noAgent" + RESET
 MISSING_PARENT_AGENT_ID = GRAY + "null" + RESET
-UNRESOLVED_PARENT_AGENT_ID = RED + UNKNOWN_PARENT_AGENT_ID + RESET
+UNRESOLVED_PARENT_AGENT_ID = RED + "nullParent" + RESET
+CLAIM_NOT_FOUND_SHORT = RED + "noMatch" + RESET
+CLAIM_CONTRADICTED_SHORT = RED + "contradicted" + RESET
 MISSING_MODEL = GRAY + "null" + RESET
 MISSING_EFFORT = GRAY + "null" + RESET
-UNOBSERVED_MODEL = RED + UNKNOWN_MODEL + RESET
-UNOBSERVED_EFFORT = RED + UNKNOWN_EFFORT + RESET
+UNOBSERVED_MODEL = RED + "nullModel" + RESET
+UNOBSERVED_EFFORT = RED + "nullEffort" + RESET
+SHORT_INFO_TAG = "I"
 
 
 def entry(message="Some message", session_id=SESSION_ID, agent_id=AGENT_ID,
@@ -64,13 +72,14 @@ def entry(message="Some message", session_id=SESSION_ID, agent_id=AGENT_ID,
 
 def ids_line(session_id=SESSION_ID, agent_id=AGENT_ID,
              parent_agent_id=PARENT_AGENT_ID, model=MODEL, effort=EFFORT):
-    """The full id line: id, session, parent, model, effort."""
-    return "id={}{}session={}{}parent={}{}model={}{}effort={}".format(
+    """The full id line, unlabelled: agent, session, parent, model, effort."""
+    return "{}{}{}{}{}{}{}{}{}".format(
         agent_id, SEPARATOR, session_id, SEPARATOR, parent_agent_id,
         SEPARATOR, model, SEPARATOR, effort)
 
 
-def tag_message_line(message, tag="INFO"):
+def tag_message_line(message, tag=SHORT_INFO_TAG):
+    """The tag as it prints, which for the default INFO tag is "I"."""
     return "{}{}{}".format(tag, ARROW, message)
 
 
@@ -109,7 +118,7 @@ def G_an_agent_id_is_present_W_the_ids_line_is_formatted_T_it_is_the_first_field
     line = log_format.format_ids(row)
 
     # then
-    assert line.startswith("id=" + AGENT_ID + SEPARATOR)
+    assert line.startswith(AGENT_ID + SEPARATOR)
 
 
 def G_the_session_id_is_null_W_the_ids_line_is_formatted_T_it_prints_as_the_missing_id_error():
@@ -167,8 +176,8 @@ def G_the_parent_agent_id_names_a_specific_unknown_cause_W_the_ids_line_is_forma
     contradicted_line = log_format.format_ids(claim_contradicted)
 
     # then
-    assert RED + PARENT_CLAIM_NOT_FOUND + RESET in not_found_line
-    assert RED + PARENT_CLAIM_CONTRADICTED + RESET in contradicted_line
+    assert CLAIM_NOT_FOUND_SHORT in not_found_line
+    assert CLAIM_CONTRADICTED_SHORT in contradicted_line
 
 
 def G_an_unresolved_and_an_absent_parent_W_both_are_formatted_T_the_unknown_marker_is_red_and_the_absent_parent_grey():
@@ -181,7 +190,7 @@ def G_an_unresolved_and_an_absent_parent_W_both_are_formatted_T_the_unknown_mark
     absent_line = log_format.format_ids(absent)
 
     # then
-    assert "\033[38;5;9mUNKNOWN_PARENT_AGENT_ID\033[0m" in unresolved_line
+    assert "\033[38;5;9mnullParent\033[0m" in unresolved_line
     assert "\033[38;5;244mnull\033[0m" not in unresolved_line
     assert "\033[38;5;244mnull\033[0m" in absent_line
 
@@ -218,8 +227,8 @@ def G_an_unobserved_and_an_absent_model_W_both_are_formatted_T_the_marker_is_red
     absent_line = log_format.format_ids(absent)
 
     # then
-    assert "\033[38;5;9mUNKNOWN_MODEL\033[0m" in unobserved_line
-    assert "\033[38;5;9mUNKNOWN_EFFORT\033[0m" in unobserved_line
+    assert "\033[38;5;9mnullModel\033[0m" in unobserved_line
+    assert "\033[38;5;9mnullEffort\033[0m" in unobserved_line
     assert "\033[38;5;244mnull\033[0m" not in unobserved_line
     assert absent_line.count("\033[38;5;244mnull\033[0m") == 2
 
@@ -257,8 +266,8 @@ def G_every_id_is_null_W_the_ids_line_is_formatted_T_the_error_ids_are_red_and_t
     line = log_format.format_ids(row)
 
     # then
-    assert "\033[38;5;9mERROR_MISSING_SESSION_ID\033[0m" in line
-    assert "\033[38;5;9mERROR_MISSING_AGENT_ID\033[0m" in line
+    assert "\033[38;5;9mnoSession\033[0m" in line
+    assert "\033[38;5;9mnoAgent\033[0m" in line
     assert "\033[38;5;244mnull\033[0m" in line
 
 
@@ -284,11 +293,10 @@ def G_every_id_is_present_W_the_ids_line_is_formatted_T_the_ids_stay_uncoloured(
     uncoloured = line.replace(SEPARATOR, " | ")
     assert "\033[" not in uncoloured
     assert uncoloured == (
-        "id=agent-42 | session=session-7 | parent=agent-1"
-        " | model=claude-sonnet-5 | effort=xhigh")
+        "agent-42 | session-7 | agent-1 | claude-sonnet-5 | xhigh")
 
 
-def G_a_row_has_a_title_with_no_colour_W_it_is_formatted_T_the_time_and_title_share_a_line_wrapped_in_dashes():
+def G_a_row_has_a_title_with_no_colour_W_it_is_formatted_T_the_time_and_title_share_a_line_underlined_by_dashes():
     # given a root row, so indentation stays out of a test that is about the
     # dashes rather than depth
     title = "My Title Yes"
@@ -300,11 +308,10 @@ def G_a_row_has_a_title_with_no_colour_W_it_is_formatted_T_the_time_and_title_sh
 
     # then
     assert lines[0] == ""
-    assert lines[1] == "-" * len(text)
-    assert lines[2] == text
-    assert lines[3] == "-" * len(text)
-    assert lines[4] == ids_line(parent_agent_id=MISSING_PARENT_AGENT_ID)
-    assert lines[5] == tag_message_line("Some message")
+    assert lines[1] == text
+    assert lines[2] == "-" * len(text)
+    assert lines[3] == ids_line(parent_agent_id=MISSING_PARENT_AGENT_ID)
+    assert lines[4] == tag_message_line("Some message")
 
 
 def G_a_title_this_project_gives_no_colour_W_it_is_formatted_T_the_block_stays_uncoloured():
@@ -317,10 +324,10 @@ def G_a_title_this_project_gives_no_colour_W_it_is_formatted_T_the_block_stays_u
     lines = log_format.format_entry(row)
 
     # then
-    assert lines[1:4] == ["-" * len(text), text, "-" * len(text)]
+    assert lines[1:3] == [text, "-" * len(text)]
 
 
-def G_a_title_has_a_colour_W_it_is_formatted_T_the_time_title_and_both_rules_of_dashes_are_painted():
+def G_a_title_has_a_colour_W_it_is_formatted_T_the_time_title_and_the_rule_of_dashes_are_painted():
     # given a root row, so indentation stays out of a test that is about
     # colour rather than depth
     title = "Session Start"
@@ -332,9 +339,8 @@ def G_a_title_has_a_colour_W_it_is_formatted_T_the_time_title_and_both_rules_of_
 
     # then
     dashes = "-" * len(text)
-    assert lines[1] == GREEN + dashes + RESET
-    assert lines[2] == GREEN + text + RESET
-    assert lines[3] == GREEN + dashes + RESET
+    assert lines[1] == GREEN + text + RESET
+    assert lines[2] == GREEN + dashes + RESET
 
 
 def G_a_title_has_a_colour_W_it_is_formatted_T_the_escape_codes_do_not_widen_the_dashes():
@@ -348,7 +354,7 @@ def G_a_title_has_a_colour_W_it_is_formatted_T_the_escape_codes_do_not_widen_the
     lines = log_format.format_entry(row)
 
     # then
-    assert lines[1].replace(GREEN, "").replace(RESET, "") == "-" * len(text)
+    assert lines[2].replace(GREEN, "").replace(RESET, "") == "-" * len(text)
 
 
 def G_a_session_opening_and_a_subagent_opening_W_both_are_formatted_T_the_subagent_takes_the_darker_green():
@@ -361,8 +367,8 @@ def G_a_session_opening_and_a_subagent_opening_W_both_are_formatted_T_the_subage
     subagent_lines = log_format.format_entry(subagent)
 
     # then
-    assert session_lines[2] == GREEN + LOGGED_AT_PRETTY + " Session Start" + RESET
-    assert subagent_lines[2] == (
+    assert session_lines[1] == GREEN + LOGGED_AT_PRETTY + " Session Start" + RESET
+    assert subagent_lines[1] == (
         INDENT + DARK_GREEN + LOGGED_AT_PRETTY + " Subagent Start" + RESET)
 
 
@@ -377,8 +383,8 @@ def G_work_finishing_and_a_guardrail_violation_W_both_are_formatted_T_one_is_gre
     violation_lines = log_format.format_entry(violation)
 
     # then
-    assert done_lines[2] == GRAY + LOGGED_AT_PRETTY + " Subagent Work Done" + RESET
-    assert violation_lines[2] == RED + LOGGED_AT_PRETTY + " Guardrail Violation" + RESET
+    assert done_lines[1] == GRAY + LOGGED_AT_PRETTY + " Subagent Work Done" + RESET
+    assert violation_lines[1] == RED + LOGGED_AT_PRETTY + " Guardrail Violation" + RESET
 
 
 def G_a_subagent_and_the_main_agent_finishing_a_turn_W_both_are_formatted_T_both_are_grey():
@@ -392,8 +398,8 @@ def G_a_subagent_and_the_main_agent_finishing_a_turn_W_both_are_formatted_T_both
     main_agent_lines = log_format.format_entry(main_agent)
 
     # then
-    assert subagent_lines[2] == GRAY + LOGGED_AT_PRETTY + " Subagent Work Done" + RESET
-    assert main_agent_lines[2] == GRAY + LOGGED_AT_PRETTY + " Main Agent Work Done" + RESET
+    assert subagent_lines[1] == GRAY + LOGGED_AT_PRETTY + " Subagent Work Done" + RESET
+    assert main_agent_lines[1] == GRAY + LOGGED_AT_PRETTY + " Main Agent Work Done" + RESET
 
 
 def G_a_skill_invocation_W_it_is_formatted_T_the_title_is_yellow():
@@ -405,7 +411,7 @@ def G_a_skill_invocation_W_it_is_formatted_T_the_title_is_yellow():
     lines = log_format.format_entry(row)
 
     # then
-    assert lines[2] == YELLOW + LOGGED_AT_PRETTY + " Skill Triggered" + RESET
+    assert lines[1] == YELLOW + LOGGED_AT_PRETTY + " Skill Triggered" + RESET
 
 
 def G_a_session_opening_and_the_same_session_ending_W_both_are_formatted_T_one_is_green_and_the_other_black():
@@ -419,11 +425,11 @@ def G_a_session_opening_and_the_same_session_ending_W_both_are_formatted_T_one_i
     end_lines = log_format.format_entry(end)
 
     # then
-    assert start_lines[2] == GREEN + LOGGED_AT_PRETTY + " Session Start" + RESET
-    assert end_lines[2] == BLACK + LOGGED_AT_PRETTY + " Session End" + RESET
+    assert start_lines[1] == GREEN + LOGGED_AT_PRETTY + " Session Start" + RESET
+    assert end_lines[1] == BLACK + LOGGED_AT_PRETTY + " Session End" + RESET
 
 
-def G_a_session_ending_W_it_is_formatted_T_both_rules_of_dashes_are_black_too():
+def G_a_session_ending_W_it_is_formatted_T_the_rule_of_dashes_is_black_too():
     # given a root row, so indentation stays out of a test that is about the
     # dashes rather than depth
     row = entry(title="Session End", parent_agent_id=None)
@@ -433,9 +439,7 @@ def G_a_session_ending_W_it_is_formatted_T_both_rules_of_dashes_are_black_too():
     lines = log_format.format_entry(row)
 
     # then
-    dashes = "-" * len(text)
-    assert lines[1] == BLACK + dashes + RESET
-    assert lines[3] == BLACK + dashes + RESET
+    assert lines[2] == BLACK + "-" * len(text) + RESET
 
 
 def G_a_row_has_a_subtitle_and_no_title_W_it_is_formatted_T_the_subtitle_sits_between_the_time_and_ids_lines():
@@ -465,10 +469,9 @@ def G_a_row_has_a_title_and_a_subtitle_W_it_is_formatted_T_both_blocks_precede_t
     lines = log_format.format_entry(row)
 
     # then
-    assert lines[:5] == ["", "-" * len(text), text, "-" * len(text),
-                        "+++ Subtitle +++"]
-    assert lines[5] == ids_line(parent_agent_id=MISSING_PARENT_AGENT_ID)
-    assert lines[6] == tag_message_line("Some message")
+    assert lines[:4] == ["", text, "-" * len(text), "+++ Subtitle +++"]
+    assert lines[4] == ids_line(parent_agent_id=MISSING_PARENT_AGENT_ID)
+    assert lines[5] == tag_message_line("Some message")
 
 
 def G_a_custom_tag_is_on_the_row_W_it_is_formatted_T_the_line_uses_that_tag():

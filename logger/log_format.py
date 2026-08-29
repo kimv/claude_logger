@@ -1,23 +1,30 @@
 """How a row from the log table is printed.
 
 The table holds facts and no formatting, so everything about what a log entry
-looks like is here: the colours, the three line layout, the dashed title
-banner, the `+++ subtitle +++` marker, and what stands in for a value the table
-records as NULL.
+looks like is here: the colours, the three line layout, the dashed rule under a
+title, the `+++ subtitle +++` marker, and what stands in for a value the table
+records as NULL or as one of its unknown-value markers.
 
 Every entry prints as three lines, in this order:
 
     <time>[ <title>]
-    id=<agent id> | session=<session id> | parent=<parent agent id> |
-    model=<model> | effort=<effort>
+    <agent id> | <session id> | <parent agent id> | <model> | <effort>
     <tag> -> <message>
 
-A title, when the entry has one, joins the time on that first line, and the
-whole line is wrapped in a blank line above and a rule of dashes both above and
-below — the banner. The dashes are measured against the time+title text before
-the colour is applied, so an escape code never widens them. A subtitle, when
-present, prints as its own `+++ text +++` line between the banner (or the bare
-time line, if there is no title) and the ids line.
+The id line is positional: the fields always appear in that order, so they are
+printed bare rather than each behind an `id=` style prefix. A title, when the
+entry has one, joins the time on that first line, with a blank line above it
+and a rule of dashes under it. The dashes are measured against the time+title
+text before the colour is applied, so an escape code never widens them. A
+subtitle, when present, prints as its own `+++ text +++` line between the title
+rule (or the bare time line, if there is no title) and the ids line.
+
+Short names stand in for the long markers the table stores. UNKNOWN_MODEL
+prints as `nullModel`, PARENT_CLAIM_NOT_FOUND as `noMatch`, and so on — see
+_SHORT_NAMES. The stored spelling is unchanged: these are values in columns and
+log_store owns them, while how long they read in a log line is this file's
+call. The default `INFO` tag shortens the same way, to `I`, because it is on
+almost every line and carries no information when it is.
 
 Main Agent Work Done shares Subagent Work Done's grey: both mark a turn
 finishing, one level apart, and depth already reads off the agent id column.
@@ -41,8 +48,9 @@ from datetime import datetime
 
 import time_utils
 from claude_events import ClaudeEvent
-from log_store import (MAIN_AGENT_ID, UNKNOWN_EFFORT, UNKNOWN_MODEL,
-                       UNRESOLVED_PARENT_MARKERS)
+from log_store import (MAIN_AGENT_ID, PARENT_CLAIM_CONTRADICTED,
+                       PARENT_CLAIM_NOT_FOUND, UNKNOWN_EFFORT, UNKNOWN_MODEL,
+                       UNKNOWN_PARENT_AGENT_ID, UNRESOLVED_PARENT_MARKERS)
 
 _SUBTITLE_PREFIX = "+++ "
 _SUBTITLE_SUFFIX = " +++"
@@ -57,16 +65,16 @@ _MESSAGE_SEPARATOR = " -> "
 _INDENT_UNIT = "    "
 
 # What is printed in place of a NULL. A session id and an agent id are supposed
-# to be there, so their absence is an error and reads as one; a parent may
-# legitimately be absent, so it reads as a quiet null.
-MISSING_SESSION_ID = "ERROR_MISSING_SESSION_ID"
-MISSING_AGENT_ID = "ERROR_MISSING_AGENT_ID"
+# to be there, so their absence is an error and reads as one — in red, below;
+# a parent may legitimately be absent, so it reads as a quiet null.
+MISSING_SESSION_ID = "noSession"
+MISSING_AGENT_ID = "noAgent"
 MISSING_PARENT_AGENT_ID = "null"
 
 # A model and an effort read the same way as a parent. A NULL is a caller that
 # said nothing about them at all — a hand written entry, or a row from before
 # the columns existed — rather than a session event whose model went
-# unobserved, which is the marker below.
+# unobserved, which is one of the markers below.
 MISSING_MODEL = "null"
 MISSING_EFFORT = "null"
 
@@ -74,6 +82,28 @@ MISSING_EFFORT = "null"
 # rather than renderings, so they are log_store's to define; all are printed in
 # red here so a gap never reads as an answer — an unresolved parent as a root
 # agent that simply has no parent, an unobserved effort as none.
+#
+# They are also printed short. A stored marker is written to be unmistakable in
+# a column of a database, which makes it far longer than the id or model name
+# it stands next to in a log line, and the id line is now positional rather
+# than labelled, so a long marker is the widest thing on it. The short form
+# names the same gap in the same camelCase shape as the fields around it. Only
+# the rendering changes: log_store keeps the stored spelling, and a marker
+# missing from this map prints exactly as stored.
+_SHORT_NAMES = {
+    UNKNOWN_PARENT_AGENT_ID: "nullParent",
+    PARENT_CLAIM_NOT_FOUND: "noMatch",
+    PARENT_CLAIM_CONTRADICTED: "contradicted",
+    UNKNOWN_MODEL: "nullModel",
+    UNKNOWN_EFFORT: "nullEffort",
+}
+
+# Tags shortened the same way. INFO is the default tag from logs.config, so it
+# is on almost every line and says nothing when it is there; a single letter
+# keeps the column without spending the width.
+_SHORT_TAGS = {
+    "INFO": "I",
+}
 
 # 256 colour codes: 9 is the terminal theme's bright red, 244 a mid grey that
 # stays readable on light and dark backgrounds, 94 a dark brown, 10 the theme's
@@ -164,37 +194,45 @@ def _indent(lines, entry_depth):
 def format_ids(entry):
     """The id line: agent, session and parent ids, then model and effort.
 
-    id=<agent id> | session=<session id> | parent=<parent id> | model=<model>
-    | effort=<effort>
+    <agent id> | <session id> | <parent id> | <model> | <effort>
 
     These describe the agent named in agent_id — see
     [[Model and effort as columns]] — so they sit together on their own line,
-    one level below the time and title. The separators are dark brown; each
-    NULL prints as its own marker — see the constants above.
+    one level below the time and title. The fields are unlabelled: they are
+    always these five in this order, so a prefix on each repeats on every line
+    of the log to say what position already says. The separators are dark
+    brown; each NULL prints as its own marker — see the constants above.
     """
     fields = [
-        "id=" + _agent_id(entry.agent_id),
-        "session=" + _session_id(entry.session_id),
-        "parent=" + _parent_agent_id(entry.parent_agent_id),
-        "model=" + _model(entry.model),
-        "effort=" + _effort(entry.effort),
+        _agent_id(entry.agent_id),
+        _session_id(entry.session_id),
+        _parent_agent_id(entry.parent_agent_id),
+        _model(entry.model),
+        _effort(entry.effort),
     ]
     return _separator().join(fields)
 
 
 def format_tag_message(entry):
-    """The tag, then the message: <tag> -> <message>."""
-    return "{}{}{}".format(entry.tag, _arrow(), entry.message)
+    """The tag, then the message: <tag> -> <message>.
+
+    The tag is shortened where _SHORT_TAGS has a form for it; anything else
+    prints as it was stored.
+    """
+    return "{}{}{}".format(_tag(entry.tag), _arrow(), entry.message)
 
 
 def format_time_and_title(logged_at, title):
-    """The time alone, or the time and title banked behind a dashed banner.
+    """The time alone, or the time and title over a dashed rule.
 
     With no title this is just the printed time. With a title, the time and
-    title share one line — "<time> <title>" — wrapped in a blank line above
-    and a rule of dashes both above and below, sized to that combined text so
-    an escape code never widens them. A colour, when the title has one, paints
-    the whole banner so it reads as one block.
+    title share one line — "<time> <title>" — with a blank line above it and
+    a rule of dashes under it, sized to that combined text so an escape code
+    never widens them. The rule underlines the title rather than boxing it: a
+    second rule above only repeats what the blank line already does, and two
+    rules per title is most of what a scroll of the log is made of. A colour,
+    when the title has one, paints line and rule together so they read as one
+    block.
     """
     time = format_time(logged_at)
     if title is None:
@@ -203,8 +241,8 @@ def format_time_and_title(logged_at, title):
     color = title_color(title)
     dashes = "-" * len(text)
     if color is None:
-        return ["", dashes, text, dashes]
-    return ["", paint(dashes, color), paint(text, color), paint(dashes, color)]
+        return ["", text, dashes]
+    return ["", paint(text, color), paint(dashes, color)]
 
 
 def format_subtitle(subtitle):
@@ -241,7 +279,7 @@ def _parent_agent_id(parent_agent_id):
     if parent_agent_id is None:
         return paint(MISSING_PARENT_AGENT_ID, GRAY)
     if parent_agent_id in UNRESOLVED_PARENT_MARKERS:
-        return paint(parent_agent_id, RED)
+        return paint(_short(parent_agent_id), RED)
     return parent_agent_id
 
 
@@ -249,7 +287,7 @@ def _model(model):
     if model is None:
         return paint(MISSING_MODEL, GRAY)
     if model == UNKNOWN_MODEL:
-        return paint(UNKNOWN_MODEL, RED)
+        return paint(_short(UNKNOWN_MODEL), RED)
     return model
 
 
@@ -257,8 +295,17 @@ def _effort(effort):
     if effort is None:
         return paint(MISSING_EFFORT, GRAY)
     if effort == UNKNOWN_EFFORT:
-        return paint(UNKNOWN_EFFORT, RED)
+        return paint(_short(UNKNOWN_EFFORT), RED)
     return effort
+
+
+def _tag(tag):
+    return _SHORT_TAGS.get(tag, tag)
+
+
+def _short(stored_value):
+    """The short form of a stored marker, or the marker itself if it has none."""
+    return _SHORT_NAMES.get(stored_value, stored_value)
 
 
 def _separator():

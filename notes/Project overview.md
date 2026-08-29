@@ -23,9 +23,18 @@ The table stores facts and no formatting, one column per field. Printing it is
 `logger/log_tail.py`, which polls once a second and renders each new row:
 
 ```
-<time> | <session id> | <agent id> | <parent agent id> | <model> | <effort>:
+<time>[ <title>]
+<agent id> | <session id> | <parent agent id> | <model> | <effort>
 <tag> -> <message>
 ```
+
+The id line is unlabelled — the five fields are always in that order, so
+position says what an `id=` style prefix would. A title, when the row has one,
+joins the time on the first line with a rule of dashes under it. The long
+markers a column can hold print short: `UNKNOWN_MODEL` as `nullModel`,
+`The claim found no match` as `noMatch`, and the default `INFO` tag as `I` —
+the stored values are unchanged, only the rendering. See
+[[Unknown log values#How the markers print]].
 
 Nothing else prints a log line. The logger used to echo to stdout, and Claude
 Code feeds a `SessionStart` hook's stdout back into the model's context, so

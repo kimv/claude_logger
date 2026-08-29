@@ -80,7 +80,10 @@ _SKILL_NAME_KEY = "skill"
 _MODEL_KEY = "model"
 _SUBAGENT_TYPE_KEY = "subagent_type"
 
-_TODO_MESSAGE = "TODO message goes here"
+# What the message column holds for an event that carries nothing worth saying
+# beyond the event itself. Short, because it is on every such line and its whole
+# content is "there was no payload here".
+_NO_PAYLOAD_MESSAGE = "noPayload"
 _FAILURE_PREFIX = "claude-hook logger failed: "
 
 # Written in place of the skill's name when the Skill tool call carries none.
@@ -182,7 +185,7 @@ def resolve_message(event, payload):
         return _spawned_message(payload)
     if event is ClaudeEvent.PERMISSION_REQUEST:
         return _permission_message(payload)
-    return _TODO_MESSAGE
+    return _NO_PAYLOAD_MESSAGE
 
 
 def _tool_input(payload):
