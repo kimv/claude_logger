@@ -12,3 +12,4 @@ vault-wide and cross-feature items.
 
 ## To test
 - [ ] [manual-test] ADHD skill should load on every session start — [[ADHD skill on session start]]
+- [ ] [feat] add the math tree to the invoked skills alongside the i-have-adhd skill
