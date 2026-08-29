@@ -23,7 +23,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "python3 /home/kim/dev/claude_harness/.claude/hooks/adhd-mode-session-start.py i-have-adhd",
+            "command": "python3 /home/kim/dev/claude_harness/.claude/hooks/adhd-mode-session-start.py i-have-adhd math",
             "timeout": 10
           }
         ]
