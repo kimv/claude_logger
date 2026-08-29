@@ -1,5 +1,3 @@
-# TODO
+# TODO now
 - [ ] [feat] spike: refactor the notes to have a more programmatic setup to reflect software architecture -> data types section with one source of truth, suggest todos when the code doesn't adhere to the standards, notes contain given-when-then UACs for both features and bugs(Claude expand here). Use sonnet subagents running on high effort to search online for top-rated repositories that do something similar. Have the subagents report back to you with a summary of their findings. Force the subagents to use /i-have-adhd. Then come up with a plan. The plan must be simple, no complicated findings, just 3-5 architectural decisions meant for a small to medium sized project.
-- [ ] [feat] prefer scripts always over AI handler
-- [ ] [feat] create nudges within the notes towards better architecture
 - [ ] [feat] classify docs as loadAlways and onDemand
