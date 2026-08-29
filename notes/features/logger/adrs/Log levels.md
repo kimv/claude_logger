@@ -14,11 +14,12 @@ The `tag` column holds one of four levels, defined in `logger/log_levels.py` as
 | --- | --- | --- |
 | `DEBUG` | The harness recording something because it can, not because anyone asked | `File Read` |
 | `INFO` | The shape of a session: opened, spawned, finished, ended. The default from `logs.config` | every other event |
-| `WARN` | Worth a person's attention; nothing stopped | `Guardrail Violation` |
-| `ERROR` | Something failed | nothing yet |
+| `WARN` | Worth a person's attention; nothing stopped | `Guardrail Violation`, when a command is refused |
+| `ERROR` | The session did not carry on | `Guardrail Violation`, when the second failure stops the session |
 
-`ERROR` exists unused on purpose, so that a caller with a real failure reaches
-for a level instead of inventing a spelling of its own.
+The same title takes both levels, which is the point: `log_tail.py --level warn`
+is every guardrail refusal, and `--level error` is only the sessions that were
+handed back to Kim.
 
 ## The scale is severity, and it is a floor
 
@@ -49,11 +50,17 @@ That colour is a fallback, not an override. A title `TITLE_COLORS` names keeps
 its own colour whatever the row's level, because an event given a colour was
 given it to be found by — a `Guardrail Violation` stays red.
 
-## Why a violation is WARN and not ERROR
+## Why a refusal is WARN and a stop is ERROR
 
-Nothing failed. The [[Guardrail]] did its job and the session carries on with a
-turn it is not allowed to end yet. What `WARN` buys is that
-`log_tail.py --level warn` is a log holding nothing but the violations.
+A refusal fails nothing: the [[Guardrail]] did its job, the command did not run,
+and the session carries on and fixes what the check reported. That is exactly
+what `WARN` is for.
+
+A stop is different in the one way this scale measures — the session did not
+carry on. It ended, and it is waiting on Kim. `ERROR` was written into this
+scale unused, so that a caller with a real failure would reach for a level
+rather than invent a spelling of its own; this is the caller it was waiting
+for.
 
 ## Related
 - [[Logger]] — the feature these levels belong to

@@ -143,29 +143,10 @@ let a reader skip a note without opening it.
   link saying what is behind it, so a reader can decide not to open it:
   `- [[Split up the logger]] — cleanup; logger.py does too much` beats a bare
   link. This is what makes the reading rules above possible.
-- **Never remove an item or delete a note.** Removing a line from
-  [[TODO]], and deleting a note file, are Kim's job: both say a piece of work is
-  no longer worth tracking, which is a call about the project rather than the
-  code. If an item looks stale, say so and leave it. Ticking an item off
-  (`- [x]`), moving one to another section **or into another TODO file**, and
-  adding new ones are all fine. The [[Guardrail]] hooks enforce this — a
-  removal is caught at the end of the turn that made it. It pools item text
-  across every TODO file before comparing, which is what makes a move between
-  files invisible to it; it also *counts* duplicates, so two identical items
-  stay two identical items until Kim deletes one.
-- **One exception: the note behind a bug item Claude just finished.** On
-  finishing a [[TODO]] item, Claude moves it into **To test**; if it came from
-  **Bugs** and a note file documents that bug, Claude deletes that note in the
-  same change — the note existed to describe a bug that no longer needs
-  describing. This is scoped to a bug note tied to an item just finished, never
-  to a note merely judged stale. The [[Guardrail]] does not know about this
-  exception yet and will block the turn, so say what you deleted and why.
-- **Do not reword an existing TODO item, not even to add a link.** The
-  [[Guardrail]] compares item *text*, so an edited item reads as one removed
-  and one added, and the stop is blocked. This catches out the gloss rule
-  above, which otherwise invites appending `— [[Some note]]` to an item on the
-  way past. Leave the wording alone and put the link in the feature's entry
-  note instead.
+- **On finishing a TODO item, move it into `## To test`** rather than only
+  ticking it. If it came from **Bugs** and a note file documents that bug, that
+  note goes with it — the note existed to describe a bug that no longer needs
+  describing.
 - Show literal Obsidian syntax inside code fences, otherwise the example becomes
   a real link or embed.
 - Filenames: no `* " \ / < > : | ? # ^ [ ]`. Keep names unique across the whole
@@ -239,31 +220,18 @@ logged when invoked with `/`" lives in `loggerTODO`, and [[Logger]] does not
 mention skills once — the knowledge is in [[Hook]], [[Skills]] and
 [[Data types]]. Following the three hops honestly landed on the wrong note.
 
-It sits under the heading rather than on the item because the [[Guardrail]]
-compares item *text*: appending a link to an item reads as one removed and one
-added. The section line is free to change.
+It sits under the heading rather than on the item so that a link can be added
+or changed without touching an item's own wording, which several readers and
+tools match on. The section line is free to change.
 
 ### Every TODO item is tagged
 Whichever TODO file an item lives in, its line starts with one tag right after
 the checkbox: `[bug]`, `[feat]`, `[chore]`, `[manual-test]` or
-`[automated-test]` — e.g. `- [ ] [bug] Guardrail blames Claude for Kim's own
-edits`. `manual-test` and `automated-test` are for an item already implemented
-and sitting in a **To test** section awaiting confirmation; pick whichever
-matches how it will be verified. The tag is what lets an item be judged at a
-glance without opening the feature it belongs to.
-
-### The guardrail protects every TODO file, not just the root one
-[[Guardrail]] pools item text from `notes/TODO.md` and every
-`features/*/<feature>TODO.md` before comparing snapshots, so an item is
-protected the same way regardless of which TODO file it lives in — see
-`guardrail/vault_state.py`'s `_is_todo_file`.
-
-### Adding the mandatory tag to an existing item trips the guardrail, expectedly
-[[Guardrail]] matches an item by its exact text, so prepending `[bug]` etc. to
-an item that predates this convention reads as the old line removed and a new
-one added — the same false positive documented for a renamed note. Do it
-anyway; say so in the reply, the way a rename does, rather than leaving the
-item untagged to dodge the check.
+`[automated-test]` — e.g. `- [ ] [bug] the log tail drops a row at depth 2`.
+`manual-test` and `automated-test` are for an item already implemented and
+sitting in a **To test** section awaiting confirmation; pick whichever matches
+how it will be verified. The tag is what lets an item be judged at a glance
+without opening the feature it belongs to.
 
 ## Scenarios
 

@@ -104,24 +104,18 @@ heading anchors (`[[Note#Gone]]`), dead block refs, undocumented `type`/`status`
 values. Read the output, not just the status. That matters most after deleting or
 renaming a heading other notes link into.
 
-**Never remove a TODO item or delete a note file.** Both are Kim's job: they
-say a piece of work is no longer worth tracking, which is a call about the
-project rather than the code. If an item looks stale or already done, say so and
-leave it. Ticking an item off (`- [x]`), moving one to another section and adding
-new items are all yours to do.
+**Finishing a TODO item.** The moment you finish working on one: move it (don't
+just tick it) from wherever it was into `## To test`. If it came from `## Bugs`
+and there is a note file documenting that bug, delete that note file as part of
+the same cleanup — the note existed to describe a bug that no longer needs
+describing once the fix is in.
 
-**Exception — finishing a TODO item.** The moment you finish working on a TODO
-item: move it (don't just tick it) from wherever it was into `## To test`. If it
-came from `## Bugs` and there is a note file documenting that bug, delete that
-note file as part of the same cleanup — the note existed to describe a bug that
-no longer needs describing once the fix is in. This is the one case where
-deleting a note file is yours to do, not Kim's; it is scoped to bug notes tied to
-an item you just finished, never to a note you merely judge stale.
-
-This is enforced outside `check`, by the guardrail hooks in `guardrail/`: the
-vault is snapshotted at `SessionStart` and compared at every `Stop`, and a
-removal exits 2, which lands back in your context and refuses to let the turn
-end until you restore it. See `notes/features/guardrail/Guardrail.md`.
+**Before you commit, the guardrail runs.** `git commit`, `merge`, `rebase`,
+`cherry-pick`, `revert` and `push` all wait on
+`vault_doctor/check_notes_integrity.py`. A failing check refuses the command and
+hands you what it reported; a second failure in a row stops the session. The
+check is a stub today and passes unconditionally, so nothing is actually being
+checked yet — see `notes/features/guardrail/Guardrail.md`.
 
 `Notes standards.md` is authoritative and this file does not restate it. The four
 rules that get violated most:

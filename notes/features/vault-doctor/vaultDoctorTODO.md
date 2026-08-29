@@ -17,8 +17,9 @@ Answers live in: [[Vault-doctor]] · [[Notes standards]] · [[Tokens estimated p
 - [ ] [manual-test] token_estimate.py reports a sonn and opus figure for every note in the vault
 
 ## Features
-Answers live in: [[Vault-doctor]] · [[Notes standards]] · [[Drift is a suggestion, never an error]]
+Answers live in: [[Vault-doctor]] · [[Notes standards]] · [[Drift is a suggestion, never an error]] · [[Guardrail]] for what is waiting on the integrity check
 - [ ] [feat] todo come up with useful features for vault doctor
+- [ ] [feat] implement check_notes_integrity.py — the [[Guardrail]] already runs it before every commit, but it checks nothing and exits zero, so no commit is actually checked
 
 ## Cleanup
 Answers live in: [[Vault-doctor]] · [[Notes standards]] · [[Vault guide]]

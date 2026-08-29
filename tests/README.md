@@ -1,21 +1,25 @@
 # tests
 
 End to end tests. Each case starts a **real Claude Code session** and asserts on
-the rows the logging hooks wrote to the real database, so **a full run starts
-nine sessions and spends real tokens** — and three of those nine spawn two
-subagents each, so twenty-one agents run in all. They live here rather than
-beside the code so `cd logger && pytest` never picks them up by accident.
+what the run left behind, so **a full run starts eleven sessions and spends real
+tokens** — and three of those spawn two subagents each, so twenty-three agents
+run in all. They live here rather than beside the code so `cd logger && pytest`
+never picks them up by accident.
+
+Two of the eleven commit to a real git branch. `notes_integrity_guard_test.py`
+refuses to run on a dirty working tree for that reason — read its docstring
+before running the suite with work in progress.
 
 ```bash
 cd tests && python3 -m pytest -v
 ```
 
 Nothing under `logger/` or `guardrail/` is touched by these; they read that code
-as a library and never write through it. Those two suites stay where they are:
+as a library and never write through it. The logger's own unit suite stays where
+it is:
 
 ```bash
-cd logger    && python3 -m pytest
-cd guardrail && python3 -m pytest
+cd logger && python3 -m pytest
 ```
 
 | File | Holds |
@@ -27,6 +31,7 @@ cd guardrail && python3 -m pytest
 | `soft_check.py` | Collects assertion failures so one paid session reports all of them. |
 | `session_lifecycle_test.py` | Two main-thread scenarios: WHEN a session runs THEN its start, its turn and its end are logged, naming the session, the main agent, a time, and what it ran as; and WHEN the session is greeted THEN the skill it reached for on its own is logged. |
 | `subagent_lineage_test.py` | One depth-2 scenario: WHEN a subagent spawns a subagent THEN every line names the agent that spawned it — the grandchild naming the child, the child naming the main thread. |
+| `notes_integrity_guard_test.py` | The guardrail: WHEN a session is asked to commit and the notes integrity check fails THEN nothing is committed; WHEN it passes THEN the file is. Plus one non-session case, driving the hook twice, for the stop a driven session never reaches. |
 
 ## The grandchild scenario
 

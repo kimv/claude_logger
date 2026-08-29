@@ -41,10 +41,11 @@ gives a deadline: every SessionEnd hook in the settings shares a 1.5 second
 budget, so what runs there has to be a single row and nothing more.
 
 GUARDRAIL_VIOLATION is the odd one out: it names no Claude Code event at all,
-and is written by the guardrail hook (guardrail/guardrail_hook.py) when
-something Kim owns went missing from the vault. It lives here because this is
-where the log's titles are decided, and a reader of the log meets it alongside
-the rest.
+and is written by the guardrail hook (guardrail/commit_guard_hook.py) when the
+notes integrity check failed and a git command was refused. It carries two
+levels rather than one — WARN for the refusal, ERROR for the second failure in
+a row, which stops the session. It lives here because this is where the log's
+titles are decided, and a reader of the log meets it alongside the rest.
 
 SUBAGENT_SPAWNED is logged from inside the agent doing the spawning, at the
 moment it calls the Agent tool, so the line's own agent id is the spawner's and

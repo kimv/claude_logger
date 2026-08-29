@@ -1,6 +1,6 @@
 ---
 type: feature
-description: Checks that go beyond what `vault.py check` already catches — the built `token_estimate.py` read-cost report, plus planned checks for stale notes, comments duplicating notes, and files that drift off standard.
+description: Checks that go beyond what `vault.py check` already catches — the built `token_estimate.py` read-cost report, the `check_notes_integrity.py` stub the guardrail runs before every commit, plus planned checks for stale notes, comments duplicating notes, and files that drift off standard.
 feature: vault-doctor
 status: open
 ---
@@ -20,6 +20,25 @@ have; this feature owns the tooling that reports where reality has drifted from
 it. Conventions themselves stay in [[Notes standards]], and a drift report is a
 suggestion rather than a failure — see
 [[Drift is a suggestion, never an error]].
+
+## Notes integrity check
+
+`vault_doctor/check_notes_integrity.py` is the check the [[Guardrail]] runs
+before Claude may run `git commit` or any of the other five commands that write
+history. Its exit code is the whole contract: zero and the command goes ahead,
+non-zero and it is refused, with whatever the script printed handed back as the
+thing to fix. So a real check writes one line per problem — what is wrong, and
+which file it is in — and nothing else.
+
+**It checks nothing yet.** It exits zero every time, which means the guardrail
+is real and the thing behind it is a stub: no commit made today has been
+checked. Filling it in is the open `[feat]` item in [[vaultDoctorTODO]], and it
+is the natural home for the content checks listed below, since they now have
+somewhere to run automatically rather than when someone remembers.
+
+```bash
+python3 vault_doctor/check_notes_integrity.py    # what the hook runs
+```
 
 ## Token estimate
 

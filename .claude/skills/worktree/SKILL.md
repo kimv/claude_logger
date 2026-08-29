@@ -209,14 +209,17 @@ Non-zero exit means not finished — fix, re-run. Read the warnings too; a renam
 either side leaves dead heading anchors that do not fail the exit code.
 
 Then move each TODO item this work completed from **Features** (or **Bugs**) into
-the **To test** section of `notes/TODO.md`. **Move the line byte-for-byte** — do not
-append a `[[Feature]]` link or reword it while moving. The guardrail matches item
-text verbatim against the session-start snapshot, so an edited line reads as a
-removal and the `Stop` hook refuses to end the turn. Never delete a TODO item, and
-never delete a note except the one case the `notes` skill carves out: the note
-documenting a **Bugs** item this branch just finished. Everything else is Kim's
-call. The rules are `notes/notes_management/Notes standards.md` → Writing rules;
-the `notes` skill is how you apply them.
+the **To test** section of `notes/TODO.md`. **Move the line byte-for-byte** rather
+than rewording it on the way past — put any new link under the section heading
+instead, where it is free to change. If an item came from **Bugs** and a note file
+documents that bug, that note goes with it. The rules are
+`notes/notes_management/Notes standards.md` → Writing rules; the `notes` skill is
+how you apply them.
+
+Step 7's merge is one of the six commands the guardrail guards, so a failing
+`vault_doctor/check_notes_integrity.py` refuses it and hands you what it
+reported. The check is a stub today and always passes — see
+`notes/features/guardrail/Guardrail.md`.
 
 ### 9. Remove the worktree, keep the branch
 

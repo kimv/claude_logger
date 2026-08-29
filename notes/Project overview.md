@@ -67,10 +67,12 @@ markers, the environment variables — is [[Data types]].
 | `logger/hook/lineage_store.py` | The append-only lineage records, one file per session. |
 | `logger/hook/transcript.py` | The main thread's model and effort, read off the tail of its own transcript — the only place either is written down. |
 | `logger/hook/live_lineage_check.py` | Drives real headless sessions to check the parents they log. Costs tokens; run by hand. |
-| `guardrail/guardrail_hook.py` | The [[Guardrail]] hooks: snapshot the vault at session start, refuse a stop that lost something. |
-| `guardrail/vault_state.py` | What a vault state is — TODO item texts and note paths — and what went missing between two of them. |
+| `guardrail/commit_guard_hook.py` | The [[Guardrail]] hook: run the notes integrity check before a git command that writes history, refuse the first failure, stop the session on the second. |
+| `guardrail/git_commands.py` | Whether a shell command runs one of the six guarded git subcommands. |
+| `guardrail/attempts.py` | How many checks a session has failed in a row, kept in a file because a hook remembers nothing. |
+| `vault_doctor/check_notes_integrity.py` | The check the guardrail runs. A stub — it passes unconditionally, see [[Vault-doctor]]. |
 | `vault_doctor/token_estimate.py` | What every note costs to read, as JSON shaped like `notes/` — [[Vault-doctor]]. |
-| `logger/*_test.py`, `logger/hook/*_test.py`, `guardrail/*_test.py` | Tests, next to the code they cover. |
+| `logger/*_test.py`, `logger/hook/*_test.py` | Tests, next to the code they cover. |
 | `tests/` | End to end tests: drive a real `claude` session, assert on the rows it caused. Three scenarios, one run each per agent — haiku, sonnet low, sonnet medium — so a full run starts nine sessions, three of which spawn two subagents apiece, and spends real tokens — [[Testing]]. |
 | `.claude/settings.local.json` | Which Claude Code hooks call `claude_hook.py`. |
 | `.claude/skills/` | Skills. `notes/SKILL.md` and `notes/vault.py` drive this vault. |
@@ -91,7 +93,7 @@ The hook runs itself — it is already wired into `.claude/settings.local.json`
 for `SessionStart`, `SessionEnd`, `SubagentStart`, `SubagentStop`, `Stop`,
 `PermissionRequest`, `PreToolUse` on the `Skill` and `Agent` tools and
 `PostToolUse` on `Agent`, `Read`, `Grep`, `Glob` and `Bash`.
-The [[Guardrail]] rides on the same file, on `SessionStart` and `Stop`. To watch what a session
+The [[Guardrail]] rides on the same file, on `PreToolUse` for `Bash`. To watch what a session
 writes:
 
 ```bash
@@ -120,17 +122,16 @@ was swallowed, not that nothing fired.
 ## Test it
 
 ```bash
-cd logger    && python3 -m pytest     # 188 tests, logger and hook
-cd guardrail && python3 -m pytest     # 34 tests, the vault guardrail
-cd tests     && python3 -m pytest     # 3 agents, 3 real sessions, real tokens
+cd logger && python3 -m pytest        # 188 tests, logger and hook
+cd tests  && python3 -m pytest        # 5 scenarios, 11 real sessions, real tokens
 ```
 
-The first two are existing coverage only — no new unit tests get added to
-them; see [[E2E over unit tests]]. New behaviour is covered by extending the
-third, [[Testing]]'s suite in `tests/`, which is now the default and only kind
-of test written in this project.
+The first is existing coverage only — no new unit tests get added to it; see
+[[E2E over unit tests]]. New behaviour is covered by extending the second,
+[[Testing]]'s suite in `tests/`, which is now the default and only kind of test
+written in this project.
 
-The third is [[Testing]]: it starts a real headless session and checks what the
+The second is [[Testing]]: it starts a real headless session and checks what the
 hooks logged, so it proves the wiring the other two can only assume. It reads
 `logger/` as a library and writes to the live database, separating a run's rows
 by the session id the CLI reports rather than by a database of its own.
@@ -142,8 +143,8 @@ check that starts headless sessions and reads back the parents they logged:
 python3 logger/hook/live_lineage_check.py --model sonnet --model haiku
 ```
 
-`guardrail/` is a separate rootdir with its own `pytest.ini`, hence the two
-runs. `logger/pytest.ini` is the other, so run from `logger/`: it sets
+`logger/pytest.ini` and `tests/pytest.ini` are separate rootdirs, hence the two
+runs. Run the first from `logger/`: it sets
 `python_files = *_test.py` and `python_functions = G_*`, and lets the hook
 tests import `logger` and `claude_hook` as top level modules. Test names are
 `G_<premise>_W_<action>_T_<assert>`. Tests write real databases under

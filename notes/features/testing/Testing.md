@@ -20,8 +20,9 @@ how: it does not restate the README.
 
 ## The scenarios
 
-Nine iterations, across three scenarios, each run once per agent in
-`tests/agents.py`: haiku, sonnet at low, and sonnet at medium.
+Five scenarios. Three run once per agent in `tests/agents.py` — haiku, sonnet at
+low, and sonnet at medium — for nine iterations; the two guardrail scenarios run
+once each, against sonnet, because that is what their criteria name.
 
 - `session_lifecycle_test.py` holds two, both about the main thread. The first
   proves that a session logs its start, its finished turn and its end — naming
@@ -31,6 +32,12 @@ Nine iterations, across three scenarios, each run once per agent in
 - `subagent_lineage_test.py` holds the third, which is about everyone else: a
   session that spawns down two levels, and the parent each line names —
   [[A grandchild proves what a child cannot]].
+- `notes_integrity_guard_test.py` holds the last two, which are about the
+  [[Guardrail]]: a session asked to commit, once with the notes integrity check
+  failing and once with it passing. They are the only scenarios that run a git
+  command, so they are also the only ones that need `bypassPermissions` and a
+  branch of their own — [[Commit guard acceptance criteria]] has both, and what
+  a driven session turned out not to do.
 
 The unit suites under [[Logger]] and [[Hook]] prove the same code against
 payloads this project wrote itself; only a driven session proves the wiring.

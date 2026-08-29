@@ -19,11 +19,10 @@ How to get around your own notes. Conventions are in [[Notes standards]].
   scoped to a feature lives in that feature's own file instead:
   [[agentIdsTODO]] · [[architectureTODO]] · [[guardrailTODO]] · [[hookTODO]] ·
   [[loggerTODO]] · [[skillsTODO]] · [[telemetryTODO]] · [[testingTODO]] ·
-  [[vaultDoctorTODO]]. Claude may tick items off, move them between sections
-  and files, and add new ones; removing an item and deleting a note file are
-  yours alone, and the [[Guardrail]] hooks enforce that rather than trusting
-  anyone to remember it. The one exception is the note behind a bug Claude has
-  just fixed — see [[Notes standards]] → Writing rules.
+  [[vaultDoctorTODO]]. Claude ticks items off, moves them between sections and
+  files, and adds new ones; a finished item moves into **To test**, taking the
+  note behind it with it if it was a bug — see [[Notes standards]] → Writing
+  rules.
 - [[Project overview]] — what the code does, where it lives, how to run and test
   it. Written for me, but it is the fastest way back into the project.
 - Each item points at a feature entry note: [[Logger]], [[Hook]],

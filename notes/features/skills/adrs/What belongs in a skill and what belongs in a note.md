@@ -23,9 +23,12 @@ So the test is not "is this duplicated" but "would a reader with only one of
 them get this wrong":
 
 - A rule Claude must obey *before* it thinks to open a note has to be in the
-  skill. [[Guardrail]] records how that lesson was learned — the never-delete
-  rule sat in [[Vault guide]], a page the notes skill tells Claude not to read,
-  then in a command Claude had to remember to run, and only then in a hook.
+  skill. The vault's own history says so: the rule about never deleting a
+  tracked item sat in [[Vault guide]], a page the notes skill tells Claude not
+  to read, then in a command Claude had to remember to run, and was only ever
+  obeyed once something ran it without being asked. A rule aimed at Claude has
+  to sit where Claude actually reads, and be enforced by something Claude does
+  not have to invoke — which is what the [[Guardrail]] is for now.
 - The reasoning behind that rule belongs in a note, because a skill that
   explains itself at length is a skill nobody finishes reading.
 - Anything a skill restates from a note must say which note is authoritative,
@@ -39,7 +42,7 @@ and explained in the vault:
 | Rule | Skill | Note |
 | --- | --- | --- |
 | Read only what the task needs | `notes` skill | [[Notes standards]] → Reading rules |
-| Never remove a TODO item or delete a note | `notes`, `worktree` | [[Notes standards]] → Writing rules, [[Guardrail]] |
+| Run `vault.py check` after a vault edit | `notes`, `worktree` | [[Notes standards]] → Check your work |
 | Move a finished item to **To test** byte-for-byte | `notes`, `worktree` | [[Notes standards]] → Writing rules |
 
 ## Duplication that had already drifted
@@ -50,7 +53,10 @@ flat, while the `notes` skill had since gained an exception for the note behind
 a finished bug. Two skills, opposite instructions, and neither named a note as
 the authority. Fixed by pointing that step at [[Notes standards]].
 
-That is the failure mode to watch for: a skill restating a rule without naming
-its source ages into a contradiction silently, because nothing checks it.
+That rule has since been retired along with the hooks that enforced it — see
+[[Guardrail]] for what the feature does now — but the finding stands on its
+own, and it is the failure mode to watch for: a skill restating a rule without
+naming its source ages into a contradiction silently, because nothing checks
+it.
 
 Part of [[Skills]].

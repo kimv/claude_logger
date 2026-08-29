@@ -18,9 +18,10 @@ a file read is logged.
 
 `Stop` fires when the main thread finishes a turn, the same moment
 `SubagentStop` marks one level down, and is logged as `Main Agent Work Done`.
-It shares the settings.local.json entry with `guardrail/guardrail_hook.py`,
-which runs on `Stop` too but for an unrelated reason — see [[Guardrail]].
-`SessionStart` and `Stop` are the two events both hooks are wired to.
+This is no longer the only hook in settings.local.json. The [[Guardrail]]'s
+`commit_guard_hook.py` sits alongside it on `PreToolUse`, matching `Bash`,
+where this one matches `Skill` and `Agent` — separate entries, separate
+reasons, one file.
 
 `SessionEnd` is registered without a matcher, so it fires however the session
 ended — `clear`, `resume`, `logout`, `prompt_input_exit` or `other`. The reason

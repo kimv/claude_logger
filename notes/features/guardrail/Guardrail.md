@@ -1,82 +1,83 @@
 ---
 type: feature
-description: The `SessionStart` and `Stop` hooks that stop Claude removing a TODO item or deleting a note file. Covers what is protected, how the snapshot comparison works, and the known false positives.
+description: The `PreToolUse` hook that runs the notes integrity check before Claude may run a git command that writes history, refuses the first failure and stops the session on the second. Covers which commands are guarded, what the check is, and that the check itself is not implemented yet.
 feature: guardrail
 status: active
-audience: claude
 ---
 
 # Guardrail
 
-Stops Claude removing work Kim owns from this vault. Two things are protected:
-an item on [[TODO]] or a feature's own `<feature>TODO.md`, and a note file.
-Everything else about a note is Claude's to edit.
+Claude does not write git history until the vault has been checked. Six
+commands are guarded — `commit`, `merge`, `rebase`, `cherry-pick`, `revert` and
+`push` — and each one waits on `vault_doctor/check_notes_integrity.py`.
 
-## What Claude may and may not do
-
-| Allowed | Not allowed |
+| The check | What happens |
 | --- | --- |
-| Tick an item off (`- [x]`) | Remove an item from [[TODO]] |
-| Move an item to another section | Delete a note file |
-| Add items, edit note bodies | — |
+| passes | the command runs, and the session's failure count is forgotten |
+| fails, first time in a row | the command is refused; Claude is handed what the check reported and told to fix it |
+| fails, second time in a row | the session stops; Kim decides what happens next |
 
-One exception is written into the `notes` skill and [[Notes standards]]: the
-note documenting a **Bugs** item Claude has just finished is Claude's to delete,
-in the same change that moves the item to **To test**. The hook does not
-implement it — the deletion is caught like any other and the turn is blocked.
-Until that is reconciled, the skill asks for something the guardrail refuses.
+Everything else Claude does through Bash is untouched. A command that names
+none of the six never reaches the check, so the guardrail costs a session
+nothing until it is about to write something down.
 
-Removing an item or deleting a note says a piece of work is no longer worth
-tracking. That is a judgement about the project's direction, so it is Kim's.
-The same rule is stated for a reader in [[Notes standards]] → Writing rules;
-this note is about the thing that enforces it.
+## The check is not implemented yet
+
+`vault_doctor/check_notes_integrity.py` exists, is wired in, and **checks
+nothing**. It exits zero every time, so today every commit is allowed through
+and no commit is evidence that the vault is sound. That is staged on purpose:
+the hook and its escalation are the part being built first, and a check that
+always passes is what let the wiring be proved end to end without also settling
+what "sound" means.
+
+Filling it in is [[Vault-doctor]]'s work — the open item is in
+[[vaultDoctorTODO]], under **Features**. Until it is done the guardrail is real
+and the thing behind it is a stub.
 
 ## How it works
 
-A hook pair, wired in `.claude/settings.local.json` alongside the logging
-[[Hook]]:
+One hook, wired in `.claude/settings.local.json` alongside the logging [[Hook]]:
+`PreToolUse` on the `Bash` tool → `guardrail/commit_guard_hook.py`. Every Bash
+call Claude makes arrives there. The command is read for a guarded git
+subcommand, and only then is the check run.
 
-- `SessionStart` → `guardrail/guardrail_hook.py` snapshots the vault to
-  `guardrail/snapshots/<session id>.json`: the text of every TODO item, and the
-  path of every note. Written **once** per session — `SessionStart` fires again
-  on `/clear` and on a resume, and a second write would overwrite the baseline
-  with a state that has already lost an item.
-- `Stop` → the same script rebuilds that state and compares. Anything in the
-  snapshot that is not in the vault is a violation: it exits 2, which hands the
-  message back to Claude and refuses to let the turn end until the item is
-  restored. A red `Guardrail Violation` line also goes to the log table.
+Refusing and stopping are two different mechanisms, because Claude Code gives
+them two different meanings — that, and why there are two steps rather than
+one, is [[Tell Claude once, then stop the session]].
 
-An item is identified by its text with whitespace collapsed. The checkbox is
-stripped and the section is not recorded, which is why ticking and moving are
-allowed without being special cased — the comparison simply cannot see them.
-Editing an item's words does read as a removal, deliberately: rewriting an item
-until it means something else is how a removal would otherwise be spelled.
+The count is **consecutive failures, per session**, kept in
+`guardrail/attempts/<session id>.json`. A passing check clears it, so a session
+that fixes the vault and commits gets the full two steps again for its next
+problem. It is a file rather than memory because a hook is a subprocess that
+lives for one event and remembers nothing by itself.
 
-A renamed note also reads as a deletion, since only paths are compared. Say so
-in the reply and let Kim decide.
+Both outcomes write a red `Guardrail Violation` row to the log table: a refusal
+at `WARN`, a stop at `ERROR` — see [[Log levels]].
 
 ## Design decisions worth knowing
 
-- [[Stop rather than SessionEnd]] — only `Stop` can refuse a turn, so only
-  `Stop` can make a removal get undone; and how it avoids trapping a session.
-- [[A snapshot rather than a git diff]] — why the baseline is the vault as
-  Claude found it, why it is written once, and the one false positive that
-  stays.
+- [[Six git commands, and the check they wait on]] — which commands are
+  guarded and why those six, and what running the check actually means.
+- [[Tell Claude once, then stop the session]] — the two-step escalation, the
+  two mechanisms behind it, and the two things the refusal deliberately does
+  not tell Claude.
 
-Both are downstream of the same history: the rule was written in [[Vault guide]]
-first, a page the notes skill tells Claude not to read; then in `vault.py check`,
-a command Claude had to remember to run; and only then in something that runs by
-itself. A rule aimed at Claude has to sit where Claude actually reads, and be
-enforced by something Claude does not have to invoke.
+## Acceptance criteria
+[[Commit guard acceptance criteria]] — the two scenarios, and the tests that
+drive a real session through each.
 
 ## Open work
 See [[guardrailTODO]].
 
 ## Where the code is
 
-`guardrail/guardrail_hook.py` (the two hooks), `guardrail/vault_state.py` (what
-a state is and what is missing from it), `guardrail/*_test.py`. Run them with
-`cd guardrail && python3 -m pytest`.
+| Path | Holds |
+| --- | --- |
+| `guardrail/commit_guard_hook.py` | The hook: the decision, the two refusals, the log row. |
+| `guardrail/git_commands.py` | Whether a shell command runs one of the six. |
+| `guardrail/attempts.py` | The per-session count of consecutive failures. |
+| `vault_doctor/check_notes_integrity.py` | The check itself — a stub, see above. |
 
-No new unit tests get added to `guardrail/*_test.py` — see
-[[E2E over unit tests]]. New coverage goes into [[Testing]]'s e2e suite.
+There are no unit tests beside this code and none get added — see
+[[E2E over unit tests]]. Coverage lives in [[Testing]]'s suite, in
+`tests/notes_integrity_guard_test.py`.

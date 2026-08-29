@@ -28,12 +28,11 @@ mistake to fix.
 
 ## Why it suggests instead of writing
 
-Because a script that can add but never remove can only accumulate. The
-[[Guardrail]] is a ratchet — items may be added and ticked, never removed —
-so a wrongly filed item is permanent and Kim's alone to clear. [[TODO]] already
-carries a pasted worktree error message and two duplicated lines that nobody
-else may touch. Printing costs nothing and puts the decision in a person's
-hands, which is what "suggest" meant in the original ask.
+Because a script that can add but never remove can only accumulate, and a
+wrongly filed item then sits there until a person clears it. [[TODO]] already
+carries a pasted worktree error message and two duplicated lines nobody has got
+round to. Printing costs nothing and puts the decision in a person's hands,
+which is what "suggest" meant in the original ask.
 
 ## Why it never blocks
 

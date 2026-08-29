@@ -18,8 +18,8 @@ applied to something specific enough to check.
 Not duplication. The opposite: the vault did not know its own data. The eleven
 `logs` columns are spelled out three times inside `logger/log_store.py` — the
 `Entry` namedtuple, `_COLUMNS`, and `_CREATE_TABLE` — and appeared nowhere in
-these notes at all. `CLAUDE_HARNESS_GUARDRAIL_ROOT` lives in
-`guardrail/vault_state.py` and in no note. A product owner that cannot name the
+these notes at all. `CLAUDE_HARNESS_GUARDRAIL_ROOT` lived in
+`guardrail/` and in no note. A product owner that cannot name the
 data it owns is one in title only.
 
 Where the vault *did* hold a list, it had already started to drift.

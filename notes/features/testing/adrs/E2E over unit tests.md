@@ -18,9 +18,10 @@ never catch a real session producing something different. [[TODO]] had
 carried "Tests should be more E2E" as an open idea before this settled it as
 the rule.
 
-The existing unit suites (`logger/*_test.py`, `logger/hook/*_test.py`,
-`guardrail/*_test.py`) stay in place and keep running — this decision does not
-ask anyone to delete or stop maintaining them. It only changes what gets
+The existing unit suites (`logger/*_test.py`, `logger/hook/*_test.py`) stay in
+place and keep running — this decision does not ask anyone to delete or stop
+maintaining them. The guardrail's own unit suite is gone, but that is because
+the code under it was replaced wholesale, not because of this. It only changes what gets
 written next: new behaviour is covered by extending [[Testing]]'s suite in
 `tests/`, not by adding a unit test file.
 

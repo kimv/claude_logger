@@ -11,10 +11,11 @@ compared two of them. These four give it a scale:
     INFO    the default from logs.config, and what the shape of a session is
             made of: opened, spawned, finished, ended.
     WARN    something a person should look at, that did not stop the session —
-            a guardrail violation is the one this project writes today.
-    ERROR   something that failed. Nothing writes it yet; it is here so that a
-            caller with a real failure has a level to reach for rather than
-            inventing a spelling of its own.
+            the guardrail refusing a command is what writes this today.
+    ERROR   the session did not carry on. The guardrail stopping a session on a
+            second failed check is what writes this; the level was here unused
+            first, so that a caller with a real failure had one to reach for
+            rather than inventing a spelling of its own.
 
 The scale is severity, quietest first, and it is what `--level` filters on: a
 level names the floor, so `--level warn` prints warnings and errors and drops

@@ -11,7 +11,7 @@ mirrors:
   - logger/logs.config
   - logger/hook/claude_hook.py
   - logger/hook/lineage_store.py
-  - guardrail/vault_state.py
+  - guardrail/commit_guard_hook.py
   - .claude/skills/notes/vault.py
 ---
 
@@ -157,7 +157,8 @@ naming code that is gone, is drift.
 | `logger` | `logger/logger.py`, `log_store.py`, `log_format.py`, `log_tail.py`, `claude_events.py`, `time_utils.py` |
 | `hook` | `logger/hook/claude_hook.py`, `logger/hook/transcript.py` |
 | `agent-ids` | `logger/hook/agent_ids.py`, `logger/hook/lineage_store.py`, `logger/hook/live_lineage_check.py` |
-| `guardrail` | `guardrail/guardrail_hook.py`, `guardrail/vault_state.py` |
+| `guardrail` | `guardrail/commit_guard_hook.py`, `guardrail/git_commands.py`, `guardrail/attempts.py` |
+| `vault-doctor` | `vault_doctor/token_estimate.py`, `vault_doctor/check_notes_integrity.py` |
 | `testing` | `tests/` |
 | `skills` | `.claude/skills/` |
 | `architecture` | `.claude/skills/notes/vault.py` — the checks these decisions specify |
@@ -172,8 +173,9 @@ what a skill is for, `architecture` owns what `vault.py` checks. See
 | --- | --- | --- |
 | `CLAUDE_HARNESS_LOGS_ROOT` | `logger/logger.py` | `logs_root_path` |
 | `CLAUDE_HARNESS_LINEAGE_ROOT` | `logger/logger.py` | `lineage_root_path` |
-| `CLAUDE_HARNESS_GUARDRAIL_ROOT` | `guardrail/vault_state.py` | Snapshot root, default `./snapshots` |
-| `VAULT_DIR` | `.claude/skills/notes/vault.py`, `guardrail/vault_state.py` | Which vault is read |
+| `CLAUDE_HARNESS_GUARDRAIL_ROOT` | `guardrail/attempts.py` | Failure-count root, default `./attempts` |
+| `CLAUDE_HARNESS_INTEGRITY_CHECK` | `guardrail/commit_guard_hook.py` | Which check the guardrail runs, default `vault_doctor/check_notes_integrity.py` |
+| `VAULT_DIR` | `.claude/skills/notes/vault.py` | Which vault is read |
 | `default_db_file_name` | `logger/logs.config` | `app.db` |
 | `logs_root_path` | `logger/logs.config` | `./logs_output` |
 | `lineage_root_path` | `logger/logs.config` | `./lineage` |
