@@ -68,18 +68,31 @@ def rows_for_session(last_id, session_id, logs_root=None):
 
 def wait_for_titles(last_id, session_id, titles,
                     logs_root=None, timeout=_WAIT_TIMEOUT_SECONDS):
-    """This session's rows, once every one of these titles has appeared.
+    """This session's rows, once every one of these titles has appeared."""
+    wanted = set(titles)
+    return wait_for(last_id, session_id,
+                    lambda rows: wanted <= {row.title for row in rows},
+                    logs_root=logs_root, timeout=timeout)
+
+
+def wait_for(last_id, session_id, is_complete,
+             logs_root=None, timeout=_WAIT_TIMEOUT_SECONDS):
+    """This session's rows, once is_complete says they are all there.
+
+    A title appearing is enough for most scenarios, and wait_for_titles says
+    so in one line. One that spawns has to wait on a shape instead — two
+    distinct subagents having started, say — because the same title arriving
+    twice is not the same fact as it arriving once.
 
     Returns what it has when the timeout runs out rather than nothing at all,
-    so a scenario that timed out can say which titles did land — a session that
+    so a scenario that timed out can say which rows did land — a session that
     started and never finished and a hook that is not registered look nothing
     alike in a failure message, and both look like None.
     """
-    wanted = set(titles)
     deadline = time.monotonic() + timeout
     while True:
         rows = rows_for_session(last_id, session_id, logs_root)
-        if wanted <= {row.title for row in rows}:
+        if is_complete(rows):
             return rows
         if time.monotonic() >= deadline:
             return rows
@@ -94,6 +107,20 @@ def first_with_title(rows, title):
     return None
 
 
+def last_with_title(rows, title):
+    """The latest of these rows with this title, or None if there is none.
+
+    Not every title arrives once. A session that spawns reports the main
+    thread's turn done several times, and only the last of those is the turn
+    that ended the session, so which end of the run a scenario means has to be
+    said rather than assumed.
+    """
+    for row in reversed(rows):
+        if row.title == title:
+            return row
+    return None
+
+
 def count_with_title(rows, title):
     """How many of these rows carry this title.
 
@@ -102,3 +129,26 @@ def count_with_title(rows, title):
     not merely a way to find a row.
     """
     return sum(1 for row in rows if row.title == title)
+
+
+def rows_for_agent(rows, agent_id):
+    """These rows, narrowed to the ones one agent wrote, oldest first.
+
+    A session that spawns logs for several agents at once, so "what did this
+    run log" and "what did this agent log" stop being the same question the
+    moment there is more than one of them.
+    """
+    return [row for row in rows if row.agent_id == agent_id]
+
+
+def agents_with_title(rows, title):
+    """The distinct agents that logged this title, in the order they first did.
+
+    The order is what names a chain: the agent the main thread spawned logs
+    its Subagent Start before the agent that one spawns can log its own.
+    """
+    seen = []
+    for row in rows:
+        if row.title == title and row.agent_id not in seen:
+            seen.append(row.agent_id)
+    return seen

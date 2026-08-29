@@ -69,7 +69,7 @@ markers, the environment variables — is [[Data types]].
 | `guardrail/guardrail_hook.py` | The [[Guardrail]] hooks: snapshot the vault at session start, refuse a stop that lost something. |
 | `guardrail/vault_state.py` | What a vault state is — TODO item texts and note paths — and what went missing between two of them. |
 | `logger/*_test.py`, `logger/hook/*_test.py`, `guardrail/*_test.py` | Tests, next to the code they cover. |
-| `tests/` | End to end tests: drive a real `claude` session, assert on the rows it caused. One run per agent — haiku, sonnet low, sonnet medium — so a full run starts three sessions and spends real tokens — [[Testing]]. |
+| `tests/` | End to end tests: drive a real `claude` session, assert on the rows it caused. Three scenarios, one run each per agent — haiku, sonnet low, sonnet medium — so a full run starts nine sessions, three of which spawn two subagents apiece, and spends real tokens — [[Testing]]. |
 | `.claude/settings.local.json` | Which Claude Code hooks call `claude_hook.py`. |
 | `.claude/skills/` | Skills. `notes/SKILL.md` and `notes/vault.py` drive this vault. |
 | `notes/` | This vault. The product owner: [[Notes standards]]. |

@@ -9,11 +9,12 @@ status: active
 A scenario in [[Testing]] collects every check and reports all the failures
 together, instead of stopping at the first `assert` that fails.
 
-Why: each scenario in `session_lifecycle_test.py` drives a real `claude`
-session, which costs real tokens and real wall-clock time. A hard `assert`
-stops the test at the first mismatch — fixing that one and rerunning to find
-the next costs another full session per round trip. Collecting every failure
-in one run means one session buys the whole picture.
+Why: every scenario under `tests/` drives a real `claude` session, which costs
+real tokens and real wall-clock time — and the spawning one drives three turns
+rather than one. A hard `assert` stops the test at the first mismatch — fixing
+that one and rerunning to find the next costs another full session per round
+trip. Collecting every failure in one run means one session buys the whole
+picture.
 
 `tests/soft_check.py` holds `SoftChecks`, a small context manager written for
 this rather than pulling in `pytest-check`: `with SoftChecks() as check:

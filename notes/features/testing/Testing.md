@@ -17,14 +17,17 @@ here — it stays code-adjacent, not in notes, so a developer running the suite
 gets the mechanics without needing the vault. This note holds the why, not the
 how: it does not restate the README.
 
-Six iterations are done. `session_lifecycle_test.py` holds two main-thread
-scenarios. The first proves that a session logs its start, its finished turn
-and its end — naming the session, tagging the main agent, carrying a time, and
-saying what it ran as. The second proves that a skill the model picked for
-itself is logged; see below. Both run once per agent in `tests/agents.py`:
-haiku, sonnet at low, and sonnet at medium. The unit suites under [[Logger]]
-and [[Hook]] prove the same code against payloads this project wrote itself;
-only a driven session proves the wiring.
+Nine iterations are done, across three scenarios.
+`session_lifecycle_test.py` holds two of them, both about the main thread. The
+first proves that a session logs its start, its finished turn and its end —
+naming the session, tagging the main agent, carrying a time, and saying what it
+ran as. The second proves that a skill the model picked for itself is logged;
+see below. `subagent_lineage_test.py` holds the third, which is about everyone
+else: a session that spawns down two levels, and the parent each line names.
+All three run once per agent in `tests/agents.py`: haiku, sonnet at low, and
+sonnet at medium. The unit suites under [[Logger]] and [[Hook]] prove the same
+code against payloads this project wrote itself; only a driven session proves
+the wiring.
 
 Haiku is the case worth knowing about — it is why the test holds two agents'
 effort columns apart rather than asserting one shared shape. See the
@@ -34,10 +37,10 @@ README's agents table for the exact values and why they differ.
 ban.** [[Logger]]'s Formatter indents a row by how many agents spawned it,
 read off `parent_agent_id` — but that only ever shows up in the printed line,
 and this suite asserts on DB rows via `log_reader.py`, never on `log_tail.py`'s
-output, and today spawns no subagent at all. Reaching it would need new
-subagent-spawning E2E infra, which is what [[TODO]]'s open "create tests for
-children agents" items are for. Until then, indentation has no automated
-coverage — verified by hand instead.
+output. That is now the only thing keeping it uncovered: the suite does spawn
+subagents, so a depth-2 row exists to be indented and the missing piece is an
+assertion on rendered output rather than the sessions to produce it. Until
+then, indentation has no automated coverage — verified by hand instead.
 
 ## A driven session can be made to pick a skill by itself
 
@@ -65,6 +68,33 @@ is one line of context. The "rather than from memory" wording is what makes it
 reliable; a plain description of a greeting skill was not enough, and the model
 simply greeted back. `math` under [[Skills]] uses the same shape. The mechanics
 are in the tests README rather than here.
+
+## A grandchild proves what a child cannot
+
+The spawning scenario goes two levels down — main spawns `A`, `A` spawns `B` —
+rather than one, and the extra level is the whole reason it exists. A child of
+the main thread only proves a parent can be resolved *at all*: its answer is
+`---MAIN AGENT---`, a constant from [[Marking the main agent]] that the code
+could return without consulting the lineage map. A grandchild is the first case
+where the answer has to be a real agent id, so it is the first that could fail
+quietly. It is the automated proof of scenario 3 in
+[[Parent agent id acceptance criteria]], and of scenario 5 alongside it, since
+every row of an agent is checked rather than only its first.
+
+It also rests on one assumption nothing else here tests: that a subagent's own
+`Agent` call fires `PreToolUse` the same way the main thread's does. Without
+that there is no edge to record and `B` would resolve to a marker. See
+[[Parent lineage without the sidecar]] for what the map does with the edge once
+it has it.
+
+**A spawning session reports the main thread's turn done more than once**, and
+that was found by writing this test rather than known beforehand. `Main Agent
+Work Done` landed fourth in the first sonnet run — between the child's
+`Subagent Start` and the child's own spawn, while the chain was still being
+built — and again at the end of the run. The lifecycle scenario already counted
+it as "one or more", but nothing had ever produced a second. Anything reasoning
+about when a session finished has to take the last one, not the first, and the
+suite now waits on `Session End` instead.
 
 ## `Permission Request` is exempt, because a driven session cannot reach it
 

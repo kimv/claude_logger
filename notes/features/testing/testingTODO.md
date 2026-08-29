@@ -15,8 +15,11 @@ vault-wide and cross-feature items.
 - [ ] [chore] add an optional -env parameter to the log_tail.py script -> default=dev(has the current value of the logs db path) and test(points to the test db)
 - [ ] [feat] create test for skill invocation log for main agent; add it to the existing file testing the main agent as a new test
 - [ ] [chore] think what a skill might look like for tests to test a log is created when skill is invoked -> very lightweight + 100% assurance it triggers + absolute minimal context usage
+- [ ] [automated-test] grandchildren agents: a session spawns A, A spawns B, and every line names the agent that spawned it
 
 ## Features
+- [ ] [feat] e2e for concurrent spawns at different depths: main spawns A and C while A spawns B, all in flight together
+- [ ] [feat] assert `log_tail.py`'s indentation on a depth-2 row, the last thing keeping the Formatter uncovered
 - [ ] [manual-and-automated-test] add this as another tag
 - [ ] [feat] build a runner that drives an interactive claude session (a pty), so permission prompts can be answered and `Permission Request` rows asserted for the main agent; actually, find a way to do it through CLI first
 - [ ] [feat] create test for permission request logs for child agents, once that runner exists

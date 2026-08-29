@@ -2,8 +2,9 @@
 
 End to end tests. Each case starts a **real Claude Code session** and asserts on
 the rows the logging hooks wrote to the real database, so **a full run starts
-six sessions and spends real tokens**. They live here rather than beside the
-code so `cd logger && pytest` never picks them up by accident.
+nine sessions and spends real tokens** — and three of those nine spawn two
+subagents each, so twenty-one agents run in all. They live here rather than
+beside the code so `cd logger && pytest` never picks them up by accident.
 
 ```bash
 cd tests && python3 -m pytest -v
@@ -21,9 +22,43 @@ cd guardrail && python3 -m pytest
 | --- | --- |
 | `project_paths.py` | Repo directories, and the `sys.path` inserts that make `logger/` importable from here. |
 | `claude_runner.py` | Runs one `claude -p` session and hands back its session id. |
-| `log_reader.py` | The rows a run caused, waited for and filtered by session id. |
+| `log_reader.py` | The rows a run caused, waited for and filtered by session id and by agent. |
 | `agents.py` | The agents a scenario runs against, and what the log should say for each. |
+| `soft_check.py` | Collects assertion failures so one paid session reports all of them. |
 | `session_lifecycle_test.py` | Two main-thread scenarios: WHEN a session runs THEN its start, its turn and its end are logged, naming the session, the main agent, a time, and what it ran as; and WHEN the session is greeted THEN the skill it reached for on its own is logged. |
+| `subagent_lineage_test.py` | One depth-2 scenario: WHEN a subagent spawns a subagent THEN every line names the agent that spawned it — the grandchild naming the child, the child naming the main thread. |
+
+## The grandchild scenario
+
+`subagent_lineage_test.py` drives one session in which the main thread spawns
+`A`, `A` spawns `B`, and asserts the chain the log wrote. **Depth 2 is the
+point**: a child of the main thread only proves a parent can be resolved at
+all, since `---MAIN AGENT---` is a constant the code could have hard coded. A
+grandchild is the first case where the answer has to be a real agent id, which
+is what makes it the automated proof of scenario 3 in
+`notes/features/agent-ids/acceptance_criteria/`.
+
+The prompt spells out the exact `Agent` call, nested once, the same way
+`logger/hook/live_lineage_check.py`'s D2 case does — a prompt that merely
+describes wanting a subagent gets a model that reasons about whether one is
+warranted. All three agents spawn reliably from it, haiku included.
+
+Two things it found rather than predicted:
+
+- **A spawning session reports the main thread's turn done more than once.**
+  The first sonnet run logged `Main Agent Work Done` fourth, between the
+  child's `Subagent Start` and the child's own spawn — mid-chain, before the
+  grandchild existed — and again at the end. So the scenario waits on
+  `Session End` and asserts ordering against the *last* turn.
+- **Every `Subagent Work Done` in the chain resolved a real parent**, with no
+  `PARENT_CLAIM_NOT_FOUND` anywhere. The two spawns are the same agent type, so
+  the grandchild's claim is only exact because the child's spawn is already
+  claimed by then.
+
+Effort is not asserted for a subagent: it is known only from that subagent's
+own `SubagentStop`, and nothing here asks one to run at a named effort. That is
+its own scenario — see `testingTODO`'s open item on children agents' main
+fields.
 
 ## The skill-trigger scenario
 

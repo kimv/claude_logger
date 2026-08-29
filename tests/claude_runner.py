@@ -43,6 +43,8 @@ _LINEAGE_ROOT_ENV = "CLAUDE_HARNESS_LINEAGE_ROOT"
 
 # A session that has not finished in this long is stuck, not slow. Well above
 # what a one word reply takes, well below leaving a suite hanging for a person.
+# A scenario that drives more than one turn — a spawn, and a spawn inside that
+# spawn — passes its own, since for it this one would be the wrong measure.
 RUN_TIMEOUT_SECONDS = 300
 
 # The permission mode the driven session runs under. acceptEdits rather than
@@ -65,7 +67,7 @@ def build_command(prompt, model, effort, skills_enabled=False):
 
 
 def run(prompt, model="sonnet", effort="low", logs_root=None, lineage_root=None,
-        skills_enabled=False):
+        skills_enabled=False, timeout=RUN_TIMEOUT_SECONDS):
     """One headless session. Returns (session id, the completed process).
 
     logs_root and lineage_root, when given, point the session's hooks at a
@@ -76,6 +78,10 @@ def run(prompt, model="sonnet", effort="low", logs_root=None, lineage_root=None,
     skills_enabled says whether the session may load a skill — see the module
     docstring's note on --disable-slash-commands. Off by default, so a scenario
     that is not about skills keeps the stripped-down context.
+
+    timeout is how long the session may take before it counts as stuck. The
+    default suits a one word reply; a scenario driving a subagent, or a
+    subagent of a subagent, is waiting on whole turns and says so itself.
 
     The session id is None when the run produced no parseable result object —
     a crash, a timeout kill, or a claude that printed something else. A caller
@@ -91,7 +97,7 @@ def run(prompt, model="sonnet", effort="low", logs_root=None, lineage_root=None,
     completed = subprocess.run(
         build_command(prompt, model, effort, skills_enabled),
         cwd=project_paths.REPO_DIR, env=environment,
-        capture_output=True, text=True, timeout=RUN_TIMEOUT_SECONDS)
+        capture_output=True, text=True, timeout=timeout)
     return session_id_of(completed), completed
 
 
