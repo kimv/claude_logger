@@ -1,6 +1,6 @@
 ---
 name: worktree
-description: Run a piece of work in an isolated git worktree on its own branch, then merge it back into the branch it came from. Use when Kim asks to work in a worktree, start a branch for a feature, or finish/merge/land worktree work. Covers both ends - Start creates the worktree off whatever branch is checked out and records it as the parent; Finish rebases onto that parent, hunts git, notes/skills and implementation conflicts, reshapes the branch into a few readable commits, fast-forward merges, updates the vault, and removes the worktree while keeping the branch.
+description: Run a piece of work in an isolated git worktree on its own branch, then merge it back into the branch it came from. Use when Kim asks to work in a worktree, start a branch for a feature, or finish/merge/land worktree work. Covers both ends - Start creates the worktree off whatever branch is checked out and records it as the parent; Finish rebases onto that parent, hunts git, notes/skills and implementation conflicts, squashes the branch into a single commit, fast-forward merges, updates the vault, and removes the worktree while keeping the branch.
 ---
 
 # worktree
@@ -54,10 +54,11 @@ This repo has no remote: nothing pushes, nothing fetches, `origin/*` does not ex
    `WRONG BASE` means the branch did not start from the current tip of `$PARENT`.
    Fix it with `git rebase $PARENT` before writing a single line, and tell Kim.
 5. **Say where you are** in one line: worktree path, branch name, parent, base commit.
-6. Work normally, committing as you go. **Keep each commit fast to read**: one
-   concern, an imperative subject line that stands alone, and no unrelated file
-   riding along. Finish reshapes the series, but it can only group what you
-   separated — a single commit mixing three concerns stays mixed.
+6. Work normally, committing as you go, as often as is convenient. Finish
+   squashes the whole branch into one commit, so nothing you commit here is the
+   shape a reader of `$PARENT` will see. Small, single-concern commits still
+   earn their keep: Finish's rebase resolves conflicts one commit at a time, and
+   a commit that mixes three concerns is three conflicts to resolve at once.
 
 ## Finish
 
@@ -137,39 +138,41 @@ exactly this. Files outside the overlap get no semantic pass.
 
 Then run the project's tests. If nothing in the overlap is testable, say so.
 
-### 6. Squash into readable commits
+### 6. Squash into one commit
 
 The branch now sits on top of `$PARENT`, carrying however many commits the work
-took plus any conflict fixes. Collapse that into the smallest number of commits a
-reader can follow.
+took plus any conflict fixes. It merges as **exactly one commit** — whatever its
+size, however many concerns it touched. The reasoning is in
+`notes/features/skills/adrs/One worktree, one commit.md`.
+
+Count what you have:
+
+```bash
+git log --oneline $PARENT..HEAD
+```
+
+**Already exactly one commit** — nothing to squash. Read its message anyway: a
+subject written before step 3's conflict fixes often no longer describes what
+the branch ends up doing. `git commit --amend` if it doesn't, then go to step 7.
+
+**Two or more** — collapse them:
 
 ```bash
 git reset --soft $PARENT     # all branch work becomes staged changes, nothing is lost
-git commit -m "<subject>"    # once, or once per concern - see below
+git commit -m "<subject>"
 ```
 
-**How many commits:**
+Never leave a "fix typo" or "address rebase conflict" commit standing on its
+own. Folding those away is what this step is for.
 
-- **One** by default. A single concern, however many files, is one commit.
-- **Several** when the branch is large — roughly over 400 changed lines, or it
-  touches two or more unrelated concerns (a hook fix *and* a notes restructure).
-  Use `git reset $PARENT` (mixed, not `--soft`) so nothing is staged, then
-  `git add <paths for concern 1>` and commit, one concern at a time. A plain
-  `--soft` reset leaves everything staged, so the first commit would swallow the
-  lot. Cap it at five commits; more than that means the worktree was doing too much.
-- Never leave a "fix typo" or "address rebase conflict" commit standing on its own.
-  Those are exactly what this step folds away.
-
-**Every commit must build and pass tests on its own.** If splitting would leave an
-intermediate commit broken, keep it as one commit and say why.
-
-Messages: imperative subject under ~70 characters, saying what changed and why.
-A body only when the *why* is not obvious from the subject.
+Message: imperative subject under ~70 characters, saying what changed and why. A
+body only when the *why* is not obvious from the subject — a branch that spans
+two concerns needs one, because the subject can only name the larger.
 
 Verify before moving on:
 
 ```bash
-git log --oneline $PARENT..HEAD          # the shape a reader will see
+git log --oneline $PARENT..HEAD          # exactly one commit
 git diff $PARENT..HEAD --stat            # must match what you had before the reset
 ```
 
@@ -234,15 +237,14 @@ list them for Kim rather than forcing.
 ### 10. Report
 
 Five lines, no more: parent branch and what merged into it, the final commit
-subjects, conflicts found per kind (git / notes / implementation), TODO items
+subject, conflicts found per kind (git / notes / implementation), TODO items
 moved, worktree removed.
 
 ## Gotchas
 
 1. **Interactive git is unavailable in this harness.** `git rebase -i` and
    `git add -p` do not run. That is why step 6 squashes with `git reset --soft`
-   instead, and why splitting a commit works at file granularity only — two
-   concerns tangled inside one file stay in one commit.
+   rather than an interactive rebase.
 2. **No remote.** `origin/<anything>` does not exist, so a default `EnterWorktree`
    base of `fresh` has nothing to branch from. Step 4 of Start catches it. To stop
    it recurring, set `"worktree": {"baseRef": "head"}` in `.claude/settings.local.json`.

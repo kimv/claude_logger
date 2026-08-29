@@ -21,8 +21,8 @@ SessionStart hook that loads a plugin skill without Kim invoking it.
 - `worktree` — Kim-invoked, two phases. Start creates `.claude/worktrees/<name>/`
   on branch `worktree-<name>`, off whatever branch is checked out, and records that
   parent in git config; Finish rebases onto the recorded parent, checks for git,
-  notes/skills and overlapping-code conflicts, squashes the branch into one to five
-  readable commits, fast-forward merges, moves the finished [[TODO]] items to
+  notes/skills and overlapping-code conflicts, squashes the branch into a single
+  commit, fast-forward merges, moves the finished [[TODO]] items to
   **To test**, then removes the worktree and keeps the branch.
 - `.claude/hooks/adhd-mode-session-start.py` — prints one or more skills'
   rulesets into context at session start. Each name is looked up first as a
@@ -35,6 +35,8 @@ SessionStart hook that loads a plugin skill without Kim invoking it.
 ## Decisions
 - [[What belongs in a skill and what belongs in a note]] — why no content moves
   between the two, and which duplication is deliberate
+- [[One worktree, one commit]] — why the `worktree` skill squashes a branch into
+  exactly one commit, and skips the squash when there already is one
 
 ## Open work
 See [[skillsTODO]].
