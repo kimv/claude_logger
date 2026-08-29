@@ -1,5 +1,6 @@
 ---
 type: decision
+description: Why no content should move between `.claude/skills/` and the vault, and which three duplications between them are deliberate.
 feature: skills
 status: active
 audience: claude

@@ -1,5 +1,6 @@
 ---
 type: decision
+description: Why the main thread is logged with the literal agent id `---MAIN AGENT---` rather than a real id.
 feature: agent-ids
 status: active
 ---

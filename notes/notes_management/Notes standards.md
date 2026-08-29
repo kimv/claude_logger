@@ -1,5 +1,6 @@
 ---
 type: guide
+description: The conventions for reading and writing notes in this vault — frontmatter schema, where each kind of note goes, the reading and writing rules, and the recorded decisions behind them. Required reading before any vault write.
 audience: claude
 status: active
 ---
@@ -44,6 +45,7 @@ a blank line above it silently breaks it.
 ```yaml
 ---
 type: feature | idea | decision | acceptance | prompt | guide | reference | index
+description: What the note covers and when you would need it. One line.
 feature: logger          # slug, matches the folder under features/
 status: open | active | done | dropped
 kind: bug | cleanup | feature   # ideas only, optional
@@ -58,10 +60,67 @@ mirrors:                        # code files this note is the authority for
 warns on a `type` or `status` outside the lists above, so a typo surfaces instead
 of sitting there silently.
 
+### `description` is the routing layer
+
+`vault.py map` prints every note's `description`, so it is the only thing
+standing between a reader and opening the note. A note without one gets opened
+just to find out what it is about — which is the read the map exists to
+prevent. `check` warns on a feature entry note that has none.
+
+Write it the way a skill description is written, because it does the same job:
+
+- **Third person, and say both halves** — what it covers *and* when you would
+  need it. "The four log levels" is half an answer; "The four values the `tag`
+  column holds, which event writes each one, and how `--level` filters on them"
+  lets a reader rule it in or out.
+- **Use the literal words a search would use.** Name the constant, the column,
+  the flag, the file. A reader matching "PermissionRequest" should not have to
+  infer it from "the permission event".
+- **One line, no wikilinks, no `: ` sequence.** The frontmatter parser splits on
+  the first colon-space, and a wikilink in frontmatter resolves nowhere.
+
+## Entry notes stay routers
+
+A feature entry note says what the feature is and points at the notes that hold
+the detail. It does not hold the detail itself. The moment a section of it could
+stand alone, it should: pull it into its own note under
+`architectural_decisions/` and leave a glossed link behind.
+
+`vault.py check` warns past **120 body lines** (`ENTRY_MAX_LINES`). The number
+is house style rather than a measured threshold — no published source gives an
+experiment behind any file-size limit — but the discipline behind it is well
+attested, and a warning is the cheapest way to notice the drift. Two entry
+notes had already crossed it before the check existed, and both had stopped
+routing: one held 1,900 tokens of per-event message contracts, the other held
+more prose than every note it linked to combined.
+
+## Every note is reachable in three hops
+
+`TODO` → feature entry note → the one note the gloss says you need. A note
+linked from neither its feature's entry note nor its feature's TODO file cannot
+be found by following that path, so nothing reaches it and it may as well not
+exist. `vault.py check` warns on one.
+
+Linking it from a sibling note is not enough. The entry note is the hub, and a
+new note under a feature gets its glossed link there in the same change that
+creates it.
+
 ## Reading rules
 The vault is read on demand, never loaded wholesale. `vault.py map`, `todo`,
 `find` and `links` say what exists and where without opening anything; open a
 note only when the outcome of the task depends on what is inside it.
+
+- **`map` says what each note covers**, not just that it exists. By default it
+  describes the notes that route — top level and feature entry notes; once the
+  feature is known, `map --feature <slug>` describes every leaf under it for
+  less than the entry note costs to read.
+- **Filter `todo`.** `--feature`, `--tag`, `--section`, `--open`/`--done`
+  combine freely. The whole backlog is ten files; a scoped task needs one
+  section of one of them, and reading the rest measurably degrades the answer.
+- **A big reference note is entered by search, not read.** [[Data types]] is
+  one note on purpose — one authority, one target for the drift check — and
+  `find "Skill Triggered"` returns the exact table row with its line number
+  without loading it. Its `What is in here` table says which section to jump to.
 
 - **Relevance is the whole test.** Notes belonging to a feature the task does
   not touch are not background, and neither is the next idea in the same folder.
@@ -155,6 +214,25 @@ directly, e.g. `hookTODO.md`, `agentIdsTODO.md` — keeps every basename unique.
 An entry note's `## Open work` section links to it rather than repeating its
 items.
 
+### A TODO section says where its answers live
+Under each section heading in a TODO file sits one line:
+
+```markdown
+## Bugs
+Answers live in: [[Hook]] · [[Skills]] · [[Data types]]
+```
+
+`vault.py todo` prints it beside the section, so an item arrives with its
+routing already attached. It exists because the feature that *owns* an item is
+often not the feature that *holds the answer*: the open item "Skills are not
+logged when invoked with `/`" lives in `loggerTODO`, and [[Logger]] does not
+mention skills once — the knowledge is in [[Hook]], [[Skills]] and
+[[Data types]]. Following the three hops honestly landed on the wrong note.
+
+It sits under the heading rather than on the item because the [[Guardrail]]
+compares item *text*: appending a link to an item reads as one removed and one
+added. The section line is free to change.
+
 ### Every TODO item is tagged
 Whichever TODO file an item lives in, its line starts with one tag right after
 the checkbox: `[bug]`, `[feat]`, `[chore]`, `[manual-test]` or
@@ -204,4 +282,9 @@ Test: `G_a_subagent_spawned_another_W_a_line_is_written_T_the_parent_is_the_spaw
 
 ## Check your work
 Run `python3 .claude/skills/notes/vault.py check` from the repo root after
-editing. It catches broken links, missing frontmatter and structure drift.
+editing. It errors on broken links, missing frontmatter and structure drift,
+and **warns** — without failing the exit code — on an entry note with no
+`description`, an entry note past its line budget, a note nothing on the read
+path reaches, and dead heading anchors. Read the warnings, not just the exit
+status; each one names a note that is about to cost a reader more than it
+should.

@@ -1,5 +1,6 @@
 ---
 type: decision
+description: Why every scenario ends with a `Test:` line resolved only against `tests/`, and what becomes of a scenario with no resolvable test.
 feature: architecture
 status: active
 audience: claude

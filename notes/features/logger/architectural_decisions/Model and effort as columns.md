@@ -1,5 +1,6 @@
 ---
 type: decision
+description: Why every log row carries the model and effort of the agent the hook fired inside, in two columns of their own.
 feature: logger
 status: active
 ---

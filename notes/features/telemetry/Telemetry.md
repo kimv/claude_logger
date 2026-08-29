@@ -1,5 +1,6 @@
 ---
 type: feature
+description: How much context and how many tokens a session actually costs. Nothing is built yet — the feature exists because four TODO items were asking the same question from different angles.
 feature: telemetry
 status: open
 ---

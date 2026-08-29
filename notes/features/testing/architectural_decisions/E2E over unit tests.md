@@ -1,5 +1,6 @@
 ---
 type: decision
+description: Why no new unit tests are written in this project, and a driven `claude` session is the default test instead.
 feature: testing
 status: active
 ---

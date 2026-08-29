@@ -1,5 +1,6 @@
 ---
 type: idea
+description: The hook trigger points marked future work in the v1 spec, and which of them have since shipped.
 kind: feature
 feature: hook
 status: open

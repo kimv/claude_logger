@@ -1,5 +1,6 @@
 ---
 type: decision
+description: The four values the `tag` column holds, which event writes each one, and how the `--level` flag filters on them.
 feature: logger
 status: active
 ---

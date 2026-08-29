@@ -1,5 +1,6 @@
 ---
 type: idea
+description: Bug — every logger hook fails when `CLAUDE_PROJECT_DIR` does not point at the repo root, and the session logs nothing.
 feature: hook
 status: open
 kind: bug

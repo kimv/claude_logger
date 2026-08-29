@@ -1,5 +1,6 @@
 ---
 type: idea
+description: Idea, undecided — collapse the logger tests into format patterns instead of writing one scenario each.
 kind: cleanup
 feature: logger
 status: open

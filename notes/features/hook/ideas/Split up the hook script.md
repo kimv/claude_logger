@@ -1,5 +1,6 @@
 ---
 type: idea
+description: Cleanup — `logger/hook/claude_hook.py` does too much and should be split into modules.
 kind: cleanup
 feature: hook
 status: open

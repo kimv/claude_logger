@@ -1,5 +1,6 @@
 ---
 type: decision
+description: How `parentAgentId` is resolved from a lineage map this project records itself, instead of from Claude Code's internal files.
 feature: agent-ids
 status: active
 ---

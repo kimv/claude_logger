@@ -1,5 +1,6 @@
 ---
 type: decision
+description: Why the main thread's model and effort are read off the transcript file rather than the hook payload, which never carries them.
 feature: hook
 status: active
 ---

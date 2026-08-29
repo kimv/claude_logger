@@ -1,5 +1,6 @@
 ---
 type: guide
+description: Every `UNKNOWN_*` marker a log row can carry and the cause behind each one, covering parent agent id, model, effort, skill name and session id. Open it when a log line shows a marker instead of a real value.
 audience: claude
 status: active
 ---

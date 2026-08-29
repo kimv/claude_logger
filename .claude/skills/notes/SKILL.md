@@ -33,20 +33,36 @@ Each is prefixed `python3 .claude/skills/notes/vault.py`.
 
 | Command | Answers |
 | --- | --- |
-| `map` | What exists, where it lives, its type and status |
-| `todo` | What is open, and which feature owns it |
+| `map` | What exists, where it lives, and **what each note covers** — a one-line `description` on every note that routes. `map --feature <slug>` adds one to every leaf of that feature; `map --full` describes all 58 |
+| `todo` | What is open, which feature owns it, and **which notes hold the answers** for that section |
 | `find <query>` | Which notes mention X — prints matching lines with line numbers |
 | `links <note>` | What else is affected — outgoing links and backlinks, each resolved to a real path, broken ones flagged |
 | `check` | Did I break anything — exit 1 on errors |
 
+**Filter `todo` rather than reading all of it.** The whole backlog is ~55 items
+across ten files; a scoped task needs one or two of them, and the rest is
+distraction that measurably degrades the answer.
+
+| Flag | Example |
+| --- | --- |
+| `--feature <slug>` | `todo --feature logger`, `--feature agent-ids`, `--feature root` |
+| `--tag <tag>` | `todo --tag bug` — also `feat`, `chore`, `manual-test`, `automated-test` |
+| `--section <name>` | `todo --section "to test"` — substring, case-insensitive |
+| `--open` / `--done` | by checkbox state |
+
+Combine them freely; unfiltered is still the default.
+
 Start with `map`, not with `find`/`grep`: the vault is small and the map gives
-you the whole shape in one call.
+you the whole shape — including what every feature is about — in one call. Once
+you know the feature, `map --feature <slug>` describes each of its notes for
+about 450 tokens, which is less than opening the entry note and guessing.
 
 ## Read only what the task needs
 
 Default to **not** opening a note. `map`, `todo`, `find` and `links` answer most
-questions without loading a note body, and `find` prints the matching lines,
-which is often already the answer.
+questions without loading a note body: `map` prints every note's `description`,
+`todo` prints the notes each TODO section's answers live in, and `find` prints
+the matching lines, which is often already the answer.
 
 Open a note when the outcome of the task depends on what is inside it. A feature
 the task does not touch, the next idea down the same folder, a decision about
@@ -74,6 +90,12 @@ The same rule is recorded in the vault so it holds without this skill loaded:
 3. Run `python3 .claude/skills/notes/vault.py check` — it takes well under a
    second, so there is no reason to skip it. Non-zero exit means **not
    finished**.
+
+Every note needs a `description:` in its frontmatter — one line, third person,
+saying what it covers *and* when you would need it, in the literal words a
+future search would use. That line is what `map` prints, so it is the only
+thing standing between a reader and opening the note. `check` warns on a
+feature entry note without one.
 
 `check` errors on broken wikilinks, missing or misplaced frontmatter, illegal
 filename characters, duplicate names, unknown subfolders and missing feature
@@ -152,33 +174,13 @@ breaks the edit you are making.
    the body heading (`# Agent ids`); only the filename carries the hyphen.
    Single-word slugs (`hook` → `Hook.md`) are unaffected.
 
-## Gotchas worth knowing
+## When something behaves unexpectedly
 
-Read when something behaves unexpectedly. Each one explains why a convention
-exists, rather than naming a step to take.
-
-1. **Obsidian cannot wikilink to a folder.** `[[features/logger]]` resolves to
-   nothing — no note opens, no backlink, no graph edge. Hence the entry-note
-   convention: each feature folder holds `<Feature>.md` and links target that.
-2. **Link resolution is case-insensitive and by basename**, matching Obsidian.
-   `[[hook]]` and `[[Hook]]` both reach `features/hook/Hook.md`.
-3. **`vault.py` ignores fenced blocks, inline code and `%%comments%%`** when
-   extracting links, matching what Obsidian actually renders. That is what lets
-   the standards docs show literal `[[…]]` examples without tripping `check`.
-4. **`notes/.obsidian/` is gitignored**, so vault settings — enabled core
-   plugins, appearance — are local-only and do not travel with a clone.
-
-## Troubleshooting
-
-| Symptom | Fix |
-| --- | --- |
-| `broken link [[X]]` | The note does not exist, or was renamed. `vault.py find X` to locate the intended target, then fix the link or create the note. |
-| `no YAML frontmatter` | Prepend a frontmatter block. Appending puts it after the body, where it is inert. |
-| `duplicate note name` | Two notes share a basename. Rename one; wikilinks to that name are ambiguous until you do. |
-| `missing entry note` | A feature folder has no `<Feature>.md`. The expected name is the folder slug capitalized — `agent-ids` → `Agent-ids.md`. Create it with `type: feature` and link its notes from there. |
-| `unknown subfolder` | Only `architectural_decisions`, `ideas`, `prompts_for_claude` are allowed under a feature. Move the note, or add the folder to `SUBFOLDERS` in `vault.py` and to `Notes standards.md`. |
-| `vault not found` | Run from the repo root, or set `VAULT_DIR=/path/to/notes`. |
-| `Guardrail: ... went missing from the vault` at the end of a turn | You removed a TODO item or deleted a note. The message names each one — put them back verbatim, then finish. Ticking off and moving sections are allowed and never trigger it. |
+`reference/troubleshooting.md`, next to this file — a symptom-to-fix table for
+every error `check` prints, plus why the conventions are shaped the way they
+are (folders cannot be wikilinked, resolution is by basename, fenced blocks are
+ignored, `notes/.obsidian/` is gitignored). Read it on an error or a surprise,
+not as a matter of course.
 
 ## When Kim asks how the vault works
 

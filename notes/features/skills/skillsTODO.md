@@ -1,5 +1,6 @@
 ---
 type: index
+description: Open work on the project's own skills. Nothing is open right now.
 feature: skills
 status: active
 ---

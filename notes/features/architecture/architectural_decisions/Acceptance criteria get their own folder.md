@@ -1,5 +1,6 @@
 ---
 type: decision
+description: Why given-when-then scenarios live in a fourth subfolder rather than in `ideas/` — a bug's scenarios have to outlive the bug.
 feature: architecture
 status: active
 audience: claude

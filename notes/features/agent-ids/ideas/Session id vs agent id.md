@@ -1,5 +1,6 @@
 ---
 type: idea
+description: The two agent-identity bugs, both fixed — the main agent id being the session id, and a subagent naming the wrong parent.
 kind: bug
 feature: agent-ids
 status: done

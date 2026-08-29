@@ -1,5 +1,6 @@
 ---
 type: feature
+description: The `SessionStart` and `Stop` hooks that stop Claude removing a TODO item or deleting a note file. Covers what is protected, how the snapshot comparison works, and the known false positives.
 feature: guardrail
 status: active
 audience: claude

@@ -1,5 +1,6 @@
 ---
 type: decision
+description: Why log entries go into a SQLite table rather than a daily coloured `.log` file, and what that changed.
 feature: logger
 status: active
 ---

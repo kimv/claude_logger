@@ -1,5 +1,6 @@
 ---
 type: acceptance
+description: The sixteen numbered given-when-then scenarios the `parentAgentId` fix had to satisfy, each naming the test that proves it. The worked example of the scenario format.
 feature: agent-ids
 status: active
 audience: kim

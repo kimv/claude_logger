@@ -1,5 +1,6 @@
 ---
 type: decision
+description: Why drift between `Data types` and the code prints as pastable TODO lines, and never blocks or writes anything itself.
 feature: architecture
 status: active
 audience: claude

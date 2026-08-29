@@ -1,5 +1,6 @@
 ---
 type: guide
+description: What this repo is, where every code file lives, and the exact commands to run and test it. The fastest way back in when cold on the project.
 audience: claude
 status: active
 ---

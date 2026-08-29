@@ -1,5 +1,6 @@
 ---
 type: reference
+description: Only the Obsidian Markdown behaviours that are easy to get wrong — property quoting, deprecated key names, tag and filename rules, and where Obsidian diverges from CommonMark. Look it up for a specific syntax question, not as a matter of course.
 audience: claude
 status: active
 title: Obsidian Markdown Reference

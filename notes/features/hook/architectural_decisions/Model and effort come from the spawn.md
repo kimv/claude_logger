@@ -1,5 +1,6 @@
 ---
 type: decision
+description: Why a subagent's model and effort are carried through the lineage map from the `Agent` call that spawned it, rather than read off its own event.
 feature: hook
 status: active
 ---

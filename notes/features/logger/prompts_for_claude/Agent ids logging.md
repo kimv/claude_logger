@@ -2,6 +2,7 @@
 status: done
 feature: logger
 type: prompt
+description: The original prompt Kim handed Claude to add agent id, parent agent id and session id to the log line, kept as a record of what was asked for.
 ---
 
 All the relevant files are in the logger dir. Load logger.py and logger_test.py into context. Then update the files as such:

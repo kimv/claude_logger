@@ -1,5 +1,6 @@
 ---
 type: idea
+description: Cleanup — `logger/logger.py` does too much and should be split up.
 kind: cleanup
 feature: logger
 status: open

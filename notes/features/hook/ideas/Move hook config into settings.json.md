@@ -1,5 +1,6 @@
 ---
 type: idea
+description: Cleanup — move the hook wiring out of the gitignored `.claude/settings.local.json` so it travels with a clone.
 kind: cleanup
 feature: hook
 status: open

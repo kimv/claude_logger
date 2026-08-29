@@ -1,5 +1,6 @@
 ---
 type: feature
+description: The Claude Code skills this project ships in `.claude/skills/`, what each one is for, and the `SessionStart` hook that loads a skill without Kim invoking it.
 feature: skills
 status: active
 ---
@@ -28,7 +29,8 @@ SessionStart hook that loads a plugin skill without Kim invoking it.
   plugin skill (`~/.claude/plugins/cache/<name>/<name>/*/skills/<name>/SKILL.md`),
   then as a project skill (`.claude/skills/<name>/SKILL.md`). The skills to
   load are arguments; it currently runs with `i-have-adhd math`. Wired in
-  `.claude/settings.local.json` alongside the [[Hook]] logger hooks.
+  `.claude/settings.local.json` alongside the [[Hook]] logger hooks — see
+  [[ADHD skill on session start]] for how that wiring came about.
 
 ## Decisions
 - [[What belongs in a skill and what belongs in a note]] — why no content moves

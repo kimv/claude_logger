@@ -1,5 +1,6 @@
 ---
 type: idea
+description: Why the logger stopped printing every line it writes — a hook's stdout is fed straight back into Claude's context.
 kind: bug
 feature: hook
 status: done

@@ -2,11 +2,20 @@
 """Read, navigate and lint the Obsidian vault.
 
 Usage:
-  vault.py map              structure + frontmatter of every note
-  vault.py check            lint: broken links, frontmatter, structure
-  vault.py todo             open TODO items and where they point
+  vault.py map              every note, with what the routing ones are about
+  vault.py map --feature X  one feature, with a description on every leaf note
+  vault.py map --full       every note with its description
+  vault.py check            lint: broken links, frontmatter, structure, reach
+  vault.py todo [filters]   open TODO items and where the answers live
   vault.py find <query>     case-insensitive search across note bodies
   vault.py links <note>     outgoing links and backlinks for one note
+
+`todo` filters — combine freely, unfiltered is the default:
+  --feature <slug>          one feature's file only (`logger`, `agent-ids`, `root`)
+  --tag <tag>               one tag only (`bug`, `feat`, `chore`, `manual-test`,
+                            `automated-test`)
+  --section <name>          sections whose heading contains <name> ("to test")
+  --open / --done           by checkbox state
 
 Exit code is 1 when `check` finds errors, 0 otherwise.
 """
@@ -22,6 +31,15 @@ VAULT = os.environ.get("VAULT_DIR") or os.path.join(REPO, "notes")
 FEATURES = "features"
 SUBFOLDERS = ("architectural_decisions", "acceptance_criteria", "ideas",
               "prompts_for_claude")
+
+# Kim's own scratch file at the vault root. Gitignored and deliberately outside
+# the conventions, so linting it produces one error on every run and no signal.
+PRIVATE = ("local.md",)
+
+# A feature entry note routes; it does not hold the detail. Past this many body
+# lines it has stopped being a router — see Notes standards.md, "Entry notes
+# stay routers". A warning, never an error.
+ENTRY_MAX_LINES = 120
 
 
 def camel(slug):
@@ -45,6 +63,12 @@ INLINE_CODE = re.compile(r"`[^`\n]*`")
 COMMENT = re.compile(r"%%.*?%%", re.S)
 # [[target]] / [[target|alias]] / [[target#heading]] / ![[embed]]
 WIKILINK = re.compile(r"(!?)\[\[([^\]\|#\^]+)([^\]]*)\]\]")
+
+# A TODO item and the mandatory tag that opens it.
+ITEM = re.compile(r"\s*- \[( |x)\]\s*(.+)")
+TAG = re.compile(r"^\[([a-z][a-z-]*)\]\s*")
+# The routing line under a TODO section heading — see cmd_todo.
+ANSWERS = re.compile(r"^\s*Answers live in:\s*(.+)$", re.I)
 
 
 def strip_noncontent(text):
@@ -108,6 +132,13 @@ class Note:
         parts = self.rel.split(os.sep)
         return parts[1] if len(parts) > 2 and parts[0] == FEATURES else None
 
+    @property
+    def description(self):
+        """One line saying what the note covers and when you would need it.
+        Printed by `map`, so a reader can skip the note without opening it."""
+        d = self.meta.get("description", "")
+        return (" ".join(d) if isinstance(d, list) else d).strip()
+
     def get(self, key, default="-"):
         v = self.meta.get(key, default)
         return ", ".join(v) if isinstance(v, list) else (v or default)
@@ -118,7 +149,8 @@ def load():
     for root, dirs, files in os.walk(VAULT):
         dirs[:] = [d for d in dirs if not d.startswith(".")]
         for f in sorted(files):
-            if f.endswith(".md"):
+            if f.endswith(".md") and os.path.relpath(
+                    os.path.join(root, f), VAULT) not in PRIVATE:
                 notes.append(Note(os.path.join(root, f)))
     return notes
 
@@ -133,32 +165,81 @@ def index(notes):
     return idx
 
 
+def entry_note(notes, feat):
+    return next((n for n in notes if n.rel == os.path.join(
+        FEATURES, feat, feat.capitalize() + ".md")), None)
+
+
+def todo_note(notes, feat):
+    return next((n for n in notes if n.rel == os.path.join(
+        FEATURES, feat, camel(feat) + "TODO.md")), None)
+
+
+def wrap(text, width, indent):
+    """Wrap a description under its note line without pulling in textwrap."""
+    out, line = [], indent
+    for word in text.split():
+        if len(line) + len(word) + 1 > width and line.strip():
+            out.append(line)
+            line = indent
+        line += ("" if line == indent else " ") + word
+    if line.strip():
+        out.append(line)
+    return out
+
+
 # --- commands -------------------------------------------------------------
-def cmd_map(notes):
+def _print_note(n, label, pad):
+    print("  %-*s type=%-10s status=%s" % (pad, label, n.get("type"), n.get("status")))
+    for line in wrap(n.description, 92, "      "):
+        print(line)
+
+
+def cmd_map(notes, feature=None, full=False):
+    """Default: describe the notes that route — top level and feature entry
+    notes — and list the leaves by name. A leaf's description is what decides
+    hop 3, so it is printed once the feature is known (`map --feature logger`)
+    rather than for all 58 notes at once, which costs more than the entry note
+    read it is meant to replace."""
+    feats = sorted({n.feature for n in notes if n.feature})
+    if feature:
+        if feature not in feats:
+            print("no feature %r (have: %s)" % (feature, ", ".join(feats)))
+            return 1
+        feats = [feature]
+    leaves = full or bool(feature)
     print("VAULT %s  (%d notes)\n" % (VAULT, len(notes)))
     loose = [n for n in notes if not n.feature]
-    if loose:
+    if loose and not feature:
         print("── top level & support ──")
         for n in sorted(loose, key=lambda n: n.rel):
-            print("  %-52s type=%-10s status=%s" % (n.rel, n.get("type"), n.get("status")))
+            _print_note(n, n.rel, 52)
         print()
-    feats = sorted({n.feature for n in notes if n.feature})
     for feat in feats:
         fn = [n for n in notes if n.feature == feat]
-        entry = next((n for n in fn if len(n.rel.split(os.sep)) == 3
-                      and n.name == feat.capitalize()), None)
-        todo = next((n for n in fn if len(n.rel.split(os.sep)) == 3
-                     and n.name == camel(feat) + "TODO"), None)
+        entry, todo = entry_note(notes, feat), todo_note(notes, feat)
         tag = "  entry: [[%s]]" % entry.name if entry else "  (NO ENTRY NOTE)"
         if todo:
             tag += "  todo: [[%s]]" % todo.name
         print("── features/%s ──%s" % (feat, tag))
+        if entry and entry.description:
+            for line in wrap(entry.description, 92, "   "):
+                print(line)
         for sub in SUBFOLDERS:
-            got = sorted([n for n in fn if ("%s%s%s" % (os.sep, sub, os.sep)) in n.rel], key=lambda n: n.rel)
+            got = sorted([n for n in fn if ("%s%s%s" % (os.sep, sub, os.sep)) in n.rel],
+                         key=lambda n: n.rel)
             print("   %s/%s" % (sub, "" if got else "  (empty)"))
             for n in got:
-                print("     %-46s type=%-10s status=%s" % (n.name, n.get("type"), n.get("status")))
+                print("     %-46s type=%-10s status=%s"
+                      % (n.name, n.get("type"), n.get("status")))
+                if leaves:
+                    for line in wrap(n.description, 92, "       "):
+                        print(line)
         print()
+    if not leaves:
+        print("Leaf descriptions: `map --feature <slug>` for one feature, "
+              "`map --full` for every note.")
+    return 0
 
 
 def cmd_check(notes):
@@ -210,9 +291,38 @@ def cmd_check(notes):
             warns.append("duplicate note name %r: %s — wikilinks to it are ambiguous"
                          % (name, "; ".join(paths)))
     for feat in sorted({n.feature for n in notes if n.feature}):
-        want = os.path.join(FEATURES, feat, feat.capitalize() + ".md")
-        if not any(n.rel == want for n in notes):
-            errors.append("features/%s: missing entry note %s" % (feat, feat.capitalize() + ".md"))
+        entry = entry_note(notes, feat)
+        if not entry:
+            errors.append("features/%s: missing entry note %s.md" % (feat, feat.capitalize()))
+            continue
+        # Routing: `map` prints the description instead of the reader opening
+        # the note, so an entry note without one costs a read it should not.
+        if not entry.description:
+            warns.append("%s: no `description:` in frontmatter — `map` has nothing "
+                         "to route with, so this note gets opened to find out what "
+                         "it covers" % entry.rel)
+        n_lines = len([l for l in entry.body.strip().split("\n")])
+        if n_lines > ENTRY_MAX_LINES:
+            warns.append("%s: entry note is %d lines (budget %d) — it has stopped "
+                         "routing and started holding detail; split a section out "
+                         "into its own note" % (entry.rel, n_lines, ENTRY_MAX_LINES))
+        # Reachability: TODO -> entry note -> leaf is the whole read path, so a
+        # leaf linked from neither end of it cannot be found by following it.
+        todo = todo_note(notes, feat)
+        reachable = set()
+        for hub in (entry, todo):
+            if not hub:
+                continue
+            for _, target, _ in hub.links:
+                for hit in idx.get(target.lower(), []):
+                    reachable.add(hit.rel)
+        for n in notes:
+            if n.feature != feat or len(n.rel.split(os.sep)) != 4:
+                continue
+            if n.rel not in reachable:
+                warns.append("%s: not linked from %s or %s — nothing on the "
+                             "TODO -> feature -> note path reaches it"
+                             % (n.rel, entry.name, todo.name if todo else "its TODO file"))
     for e in errors:
         print("ERROR  %s" % e)
     for w in warns:
@@ -221,31 +331,55 @@ def cmd_check(notes):
     return 1 if errors else 0
 
 
-def cmd_todo(notes):
-    todos = [n for n in notes if n.name.lower() == "todo" or n.name.lower().endswith("todo")]
+def cmd_todo(notes, feature=None, tag=None, section=None, state=None):
+    todos = [n for n in notes if n.name.lower().endswith("todo")]
     if not todos:
-        print("no TODO.md in vault root")
+        print("no TODO file in vault")
         return 1
-    idx = index(notes)
+    idx, total = index(notes), 0
     for todo in sorted(todos, key=lambda n: n.rel):
-        section = ""
+        slug = todo.feature or "root"
+        if feature and feature.lower() not in (slug.lower(), camel(slug).lower()):
+            continue
+        rows, sect, answers = [], "", ""
         for line in todo.body.split("\n"):
             if line.startswith("#"):
-                section = line.lstrip("# ").strip()
-            m = re.match(r"\s*- \[( |x)\]\s*(.+)", line)
-            if not m:
+                sect, answers = line.lstrip("# ").strip(), ""
                 continue
-            done, text = m.group(1) == "x", m.group(2)
-            targets = [t.strip() for t in re.findall(r"\[\[([^\]\|#]+)", text)]
-            where = []
-            for t in targets:
-                hit = idx.get(t.lower())
-                where.append(hit[0].rel.rsplit(os.sep, 1)[0] + os.sep if hit else "?? UNRESOLVED")
-            if not where and todo.feature:
-                where = ["features/%s/" % todo.feature]
-            title = re.sub(r"\s*[—-]\s*\[\[.*", "", text).strip()
-            print("[%s] %-16s %-46s -> %s" % ("x" if done else " ", section, title,
-                                              ", ".join(where) or "(no link)"))
+            hit = ANSWERS.match(line)
+            if hit:
+                answers = hit.group(1).strip()
+                continue
+            hit = ITEM.match(line)
+            if not hit:
+                continue
+            done, text = hit.group(1) == "x", hit.group(2)
+            tm = TAG.match(text)
+            itag, title = (tm.group(1), text[tm.end():]) if tm else ("", text)
+            if tag and tag.lower() != itag:
+                continue
+            if section and section.lower() not in sect.lower():
+                continue
+            if state == "open" and done or state == "done" and not done:
+                continue
+            targets = [t.strip() for t in re.findall(r"\[\[([^\]\|#]+)", title)]
+            where = [idx[t.lower()][0].rel if t.lower() in idx else "?? UNRESOLVED"
+                     for t in targets]
+            title = re.sub(r"\s*[—-]\s*\[\[.*", "", title).strip()
+            rows.append((sect, answers, done, itag, title, where))
+        if not rows:
+            continue
+        print("── %s ──" % todo.rel)
+        last = None
+        for sect, answers, done, itag, title, where in rows:
+            if sect != last:
+                print("  %s%s" % (sect, "   answers in: " + answers if answers else ""))
+                last = sect
+            print("    [%s] %-15s %s%s" % ("x" if done else " ", itag, title,
+                                           "  -> " + ", ".join(where) if where else ""))
+            total += 1
+        print()
+    print("%d item(s)" % total)
     return 0
 
 
@@ -291,6 +425,27 @@ def cmd_links(notes, target):
     return 0
 
 
+def parse_todo_flags(args):
+    """`--feature logger --tag bug --section "to test" --open`. Returns the
+    filters, or None on a bad flag."""
+    opts = {"feature": None, "tag": None, "section": None, "state": None}
+    i = 0
+    while i < len(args):
+        a = args[i]
+        if a in ("--open", "--done"):
+            opts["state"] = a[2:]
+            i += 1
+            continue
+        key = a[2:] if a.startswith("--") else None
+        if key not in ("feature", "tag", "section") or i + 1 >= len(args):
+            print("usage: vault.py todo [--feature <slug>] [--tag <tag>] "
+                  "[--section <name>] [--open|--done]")
+            return None
+        opts[key] = args[i + 1]
+        i += 2
+    return opts
+
+
 def main():
     if not os.path.isdir(VAULT):
         print("vault not found: %s" % VAULT)
@@ -299,11 +454,20 @@ def main():
     cmd = args[0] if args else "map"
     notes = load()
     if cmd == "map":
+        rest = args[1:]
+        if rest == ["--full"]:
+            return cmd_map(notes, full=True) or 0
+        if len(rest) == 2 and rest[0] == "--feature":
+            return cmd_map(notes, feature=rest[1]) or 0
+        if rest:
+            print("usage: vault.py map [--feature <slug>] [--full]")
+            return 1
         return cmd_map(notes) or 0
     if cmd == "check":
         return cmd_check(notes)
     if cmd == "todo":
-        return cmd_todo(notes)
+        opts = parse_todo_flags(args[1:])
+        return 1 if opts is None else cmd_todo(notes, **opts)
     if cmd == "find":
         if len(args) < 2:
             print("usage: vault.py find <query>")

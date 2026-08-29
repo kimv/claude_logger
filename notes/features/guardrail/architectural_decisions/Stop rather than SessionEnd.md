@@ -1,5 +1,6 @@
 ---
 type: decision
+description: Why the guardrail compares the vault at the `Stop` hook rather than `SessionEnd` — only `Stop` can still refuse a turn.
 feature: guardrail
 status: active
 ---

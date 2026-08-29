@@ -1,5 +1,6 @@
 ---
 type: guide
+description: The single authority for every name the code and the vault share — the `logs` table columns, the `ClaudeEvent` members, and the stored `UNKNOWN_*` markers with their short forms. Open it before renaming a column, adding an event type, or changing a marker.
 audience: claude
 status: active
 mirrors:
@@ -27,6 +28,23 @@ What a checker does with a mismatch is
 fails.
 
 `mirrors:` in the frontmatter names the code these tables govern.
+
+## What is in here
+
+One note rather than nine, deliberately — the value of a single authority is
+that there is one place to look and one target for the drift check. It is meant
+to be entered by search, not read end to end:
+`vault.py find "Skill Triggered"` returns the exact table row and its line
+number without loading the note at all. Jump to the section you need.
+
+| Section | Holds |
+| --- | --- |
+| The log domain → `logs` table columns | Every column of the `logs` table, its SQL type and what it holds |
+| The log domain → `ClaudeEvent` members | Every event member and the title it renders as |
+| The log domain → Stored markers and their short forms | Every `UNKNOWN_*` and marker constant, its stored value, its short form, and where it is defined |
+| The vault's own vocabulary | `type`, `status`, `kind` and the other frontmatter values, and the TODO tags |
+| Code to feature | Which code file belongs to which feature note |
+| Environment and config | The environment variables and config keys the harness reads |
 
 ## The log domain
 
@@ -125,6 +143,9 @@ sync"; this table is what makes that checkable rather than hoped for.
 | `[chore]` | TODO tag | Maintenance |
 | `[manual-test]` | TODO tag | Built, awaiting a hand check |
 | `[automated-test]` | TODO tag | Built, awaiting a test |
+| `description` | frontmatter key | One line on what the note covers and when you would need it — what `map` prints |
+| `ENTRY_MAX_LINES` | `vault.py` constant | The entry-note body budget `check` warns past, currently 120 |
+| `PRIVATE` | `vault.py` constant | Vault-relative paths `vault.py` ignores entirely, currently `local.md` |
 
 ## Code to feature
 

@@ -1,5 +1,6 @@
 ---
 type: decision
+description: Why the `Data types` note is the single authority for shared names, and why the code is what changes when the two disagree.
 feature: architecture
 status: active
 audience: claude

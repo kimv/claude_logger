@@ -1,5 +1,6 @@
 ---
 type: decision
+description: Why a test scenario collects every failed check and reports them together instead of stopping at the first failing assert.
 feature: testing
 status: active
 ---

@@ -1,5 +1,6 @@
 ---
 type: feature
+description: How the vault reflects the software and what keeps the two honest — one place per shared name, drift reported as suggestions, and given-when-then acceptance criteria. This one is about the notes themselves rather than about the harness.
 feature: architecture
 status: active
 ---

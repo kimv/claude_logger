@@ -2,6 +2,7 @@
 status: done
 feature: logger
 type: prompt
+description: The original prompt Kim handed Claude to build the python logger, kept as a record of what was asked for.
 ---
 
 # Context

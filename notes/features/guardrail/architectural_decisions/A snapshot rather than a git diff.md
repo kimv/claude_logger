@@ -1,5 +1,6 @@
 ---
 type: decision
+description: Why the guardrail's baseline is a file written at `SessionStart` rather than git `HEAD`.
 feature: guardrail
 status: active
 ---

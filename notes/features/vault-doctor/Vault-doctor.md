@@ -1,5 +1,6 @@
 ---
 type: feature
+description: Planned checks that would go beyond what `vault.py check` already catches — stale notes, comments duplicating notes, files that drift off standard. Nothing is built yet.
 feature: vault-doctor
 status: open
 ---

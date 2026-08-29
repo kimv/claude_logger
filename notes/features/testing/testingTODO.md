@@ -1,5 +1,6 @@
 ---
 type: index
+description: Open work on the end to end test suite — new scenarios, the interactive runner needed before permission prompts can be asserted, and test-tooling chores.
 feature: testing
 status: active
 ---
@@ -11,8 +12,10 @@ Titles only, each tagged `[bug]` `[feat]` `[chore]` `[manual-test]` or
 vault-wide and cross-feature items.
 
 ## Bugs
+Answers live in: [[Testing]] · `tests/README.md`
 - [ ] [bug] there's a failing test
 ## To test
+Answers live in: [[Testing]] · [[Soft fail until the test is over]] · [[Driving a session that picks its own skill]] · [[Log levels]]
 - [ ] [chore] Soft fail: enforce soft fails until test is over -> then report all failures; make it an architectural decision
 - [ ] [chore] add an optional -env parameter to the log_tail.py script -> default=dev(has the current value of the logs db path) and test(points to the test db)
 - [ ] [feat] create test for skill invocation log for main agent; add it to the existing file testing the main agent as a new test
@@ -20,6 +23,7 @@ vault-wide and cross-feature items.
 - [ ] [automated-test] grandchildren agents: a session spawns A, A spawns B, and every line names the agent that spawned it
 
 ## Features
+Answers live in: [[Testing]] · [[What the e2e suite cannot reach]] · [[A grandchild proves what a child cannot]] · [[What each event's message carries]]
 - [ ] [feat] e2e for concurrent spawns at different depths: main spawns A and C while A spawns B, all in flight together
 - [ ] [feat] assert `log_tail.py`'s indentation on a depth-2 row, the last thing keeping the Formatter uncovered
 - [ ] [manual-and-automated-test] add this as another tag
@@ -30,4 +34,5 @@ vault-wide and cross-feature items.
 - [ ] [automated-test] test hooks get called
 
 ## Cleanup
+Answers live in: [[Testing]] · `tests/README.md`
 - [ ] [chore] spike: can I run test subjects in sandbox

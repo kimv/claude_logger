@@ -1,5 +1,6 @@
 ---
 type: index
+description: Open work on checking the vault beyond `vault.py check` — stale-note detection, standards conformance, and the empty-folder rules.
 feature: vault-doctor
 status: active
 ---
@@ -11,12 +12,15 @@ Titles only, each tagged `[bug]` `[feat]` `[chore]` `[manual-test]` or
 vault-wide and cross-feature items.
 
 ## To test
+Answers live in: [[Vault-doctor]] · [[Notes standards]]
 - [ ] [manual-test] no more .gitkeep in empty folder + do not enforce the existence of empty folders
 
 ## Features
+Answers live in: [[Vault-doctor]] · [[Notes standards]] · [[Drift is a suggestion, never an error]]
 - [ ] [feat] todo come up with useful features for vault doctor
 
 ## Cleanup
+Answers live in: [[Vault-doctor]] · [[Notes standards]] · [[Vault guide]]
 - [ ] [chore] Script to check for files that do not adhere to the vault's standards
 - [ ] [chore] check comments don't duplicate notes
 - [ ] [chore] check for stale notes

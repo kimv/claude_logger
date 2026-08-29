@@ -1,5 +1,6 @@
 ---
 type: feature
+description: The three ids every log row carries — session id, agent id and parent agent id — where each comes from, and why the main thread is a special case. Both original bugs are fixed.
 feature: agent-ids
 status: active
 ---

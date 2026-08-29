@@ -1,5 +1,6 @@
 ---
 type: idea
+description: How the i-have-adhd ruleset is applied to every session in this project through a second `SessionStart` hook entry.
 feature: skills
 status: open
 kind: bug

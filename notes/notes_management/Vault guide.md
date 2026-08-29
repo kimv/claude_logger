@@ -1,5 +1,6 @@
 ---
 type: guide
+description: The human-facing landing page for the vault — where to start, what each folder means, which Obsidian features pay off here, and how to add a note by hand. Written for Kim rather than for Claude.
 audience: kim
 status: active
 ---
@@ -10,7 +11,10 @@ How to get around your own notes. Conventions are in [[Notes standards]].
 
 ## Start here
 - `python3 .claude/skills/notes/vault.py todo` — every open item across every
-  TODO file, in one list. The fastest answer to "what's open".
+  TODO file, in one list. The fastest answer to "what's open". Narrow it with
+  `--feature logger`, `--tag bug`, `--section "to test"` or `--open`.
+- `python3 .claude/skills/notes/vault.py map` — every note with a one-line
+  description of what it covers. The fastest answer to "which note was that in".
 - [[TODO]] — the items that belong to no single feature, one line each. Work
   scoped to a feature lives in that feature's own file instead:
   [[agentIdsTODO]] · [[architectureTODO]] · [[guardrailTODO]] · [[hookTODO]] ·
@@ -53,12 +57,18 @@ So the path to any detail is always: **TODO → feature → note**. Three hops, 
 ## Adding a note
 1. Decide the feature, then the folder (settled → `architectural_decisions/`,
    not settled → `ideas/`).
-2. Frontmatter first line, with at least `type:`. Schema in [[Notes standards]].
+2. Frontmatter first line, with at least `type:` and `description:` — one line
+   saying what it covers and when you would need it. That description is what
+   `vault.py map` prints, so it is what saves anyone opening the note to find
+   out. Schema in [[Notes standards]].
 3. Link it from the feature entry note, otherwise nothing reaches it. Put a few
    words after the link saying what it is — that gloss is how I decide whether
    a note is worth opening, so a bare link makes me read more than I need to.
 4. If it is work to be done, add a tagged title line to that feature's own
    `<feature>TODO.md` — [[TODO]] only for work that belongs to no one feature.
+   Each section in those files carries an `Answers live in:` line naming the
+   notes that actually hold the knowledge for it, which is often a different
+   feature from the one that owns the item.
 
 ## Asking me to do it instead
 Say "add a note about X" or "what's open on the logger" and I will use the
