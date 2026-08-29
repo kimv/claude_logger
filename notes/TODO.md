@@ -31,6 +31,7 @@ Error: This session is isolated in the worktree /home/kim/dev/claude_harness/.cl
 
 ## Features
 - [ ] [feat] Spike: can I get context size when an agent's or a subagent's turn is finished and when they end?
+- [ ] [feat] Implement OTEL telemetry-based context/token usage tracking, meant to track context on demand for a given session: enable CLAUDE_CODE_ENABLE_TELEMETRY with OTLP export (OTEL_LOGS_EXPORTER=otlp, OTEL_EXPORTER_OTLP_ENDPOINT), stand up a local OTLP collector, and aggregate claude_code.api_request events (input_tokens, output_tokens, cache_read_tokens) by session_id to get on-demand context usage per session
 - [ ] [feat] new feature: vaultDoctor -> scripts and docs to maintain vault standards. ex: check...
 - [ ] [feat] spike: refactor the notes to have a more programmatic setup to reflect software architecture -> data types section with one source of truth, suggest todos when the code doesn't adhere to the standards, notes contain given-when-then UACs for both features and bugs(Claude expand here). Use sonnet subagents running on high effort to search online for top-rated repositories that do something similar. Have the subagents report back to you with a summary of their findings. Force the subagents to use /i-have-adhd. Then come up with a plan. The plan must be simple, no complicated findings, just 3-5 architectural decisions meant for a small to medium sized project.
 - [ ] [feat] Log permission used (even if not requested, ex: when already approved) -> move to loggerTODO.md
