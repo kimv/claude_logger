@@ -34,8 +34,8 @@ How to get around your own notes. Conventions are in [[Notes standards]].
 So the path to any detail is always: **TODO → feature → note**. Three hops, max.
 
 ## What the folders mean
-- `features/<feature>/architectural_decisions/` — settled. Read this to find out
-  *why* something is the way it is.
+- `features/<feature>/adrs/` — architectural decision records; settled. Read
+  this to find out *why* something is the way it is.
 - `features/<feature>/ideas/` — not settled. Bugs, cleanups, open questions and
   actual ideas all live here; the `kind:` property separates them.
 - `features/<feature>/acceptance_criteria/` — what the feature or the bug has
@@ -55,8 +55,8 @@ So the path to any detail is always: **TODO → feature → note**. Three hops, 
   `["status: open"]` finds unfinished work across everything.
 
 ## Adding a note
-1. Decide the feature, then the folder (settled → `architectural_decisions/`,
-   not settled → `ideas/`).
+1. Decide the feature, then the folder (settled → `adrs/`, not settled →
+   `ideas/`).
 2. Frontmatter first line, with at least `type:` and `description:` — one line
    saying what it covers and when you would need it. That description is what
    `vault.py map` prints, so it is what saves anyone opening the note to find

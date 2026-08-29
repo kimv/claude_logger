@@ -1,6 +1,6 @@
 ---
 name: notes
-description: Read, write, navigate and organize the Obsidian vault at notes/, which is this project's source of truth. Use whenever the task touches or reads notes, the TODO list, feature documentation, architectural decisions, ideas, or prompts — adding or editing a note, finding what work is open, checking links, or restructuring the vault.
+description: Read, write, navigate and organize the Obsidian vault at notes/, which is this project's source of truth. Use whenever the task touches or reads notes, the TODO list, feature documentation, ADRs (architectural decision records), ideas, or prompts — adding or editing a note, finding what work is open, checking links, or restructuring the vault.
 ---
 
 # notes

@@ -29,8 +29,7 @@ REPO = os.path.abspath(os.path.join(HERE, "..", "..", ".."))
 VAULT = os.environ.get("VAULT_DIR") or os.path.join(REPO, "notes")
 
 FEATURES = "features"
-SUBFOLDERS = ("architectural_decisions", "acceptance_criteria", "ideas",
-              "prompts_for_claude")
+SUBFOLDERS = ("adrs", "acceptance_criteria", "ideas", "prompts_for_claude")
 
 # Kim's own scratch file at the vault root. Gitignored and deliberately outside
 # the conventions, so linting it produces one error on every run and no signal.

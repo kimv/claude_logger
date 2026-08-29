@@ -32,7 +32,7 @@ sessions and that no project doc already carries.
 | `Project overview.md` | What the project is, where the code lives, how to run and test it. |
 | Other top-level notes | Cross-feature references no single feature owns, e.g. [[Unknown log values]], [[Data types]]. Rare — belonging to one feature is the default. |
 | `features/<feature>/<Feature>.md` | Feature entry note. What it is, links to its notes and open work. |
-| `features/<feature>/architectural_decisions/` | Decisions already made, and why. |
+| `features/<feature>/adrs/` | Architectural decision records — decisions already made, and why. |
 | `features/<feature>/ideas/` | Anything proposed but not decided or done. |
 | `features/<feature>/acceptance_criteria/` | Given-when-then scenarios for a feature or a bug — see [[Acceptance criteria get their own folder]]. |
 | `features/<feature>/prompts_for_claude/` | Prompts handed to Claude. |
@@ -83,8 +83,8 @@ Write it the way a skill description is written, because it does the same job:
 
 A feature entry note says what the feature is and points at the notes that hold
 the detail. It does not hold the detail itself. The moment a section of it could
-stand alone, it should: pull it into its own note under
-`architectural_decisions/` and leave a glossed link behind.
+stand alone, it should: pull it into its own note under `adrs/` and leave a
+glossed link behind.
 
 `vault.py check` warns past **120 body lines** (`ENTRY_MAX_LINES`). The number
 is house style rather than a measured threshold — no published source gives an
@@ -200,9 +200,19 @@ thing to "link to the folder" that Obsidian actually supports.
 ### `ideas/` holds all undecided work
 Bugs, cleanups and open questions live in `ideas/` alongside feature ideas. The
 distinction that matters is **decided vs not decided**, not what kind of work it
-is: `architectural_decisions/` is settled, `ideas/` is not. Use the optional
+is: `adrs/` is settled, `ideas/` is not. Use the optional
 `kind:` property to tell them apart. This keeps the three subfolders as
 originally specified rather than growing a folder per work type.
+
+### The settled-decisions folder is `adrs/`
+Each feature's settled decisions live in `features/<feature>/adrs/` — ADR is the
+industry-standard abbreviation for *architectural decision record*, and it is
+what the notes and this vault's tooling call the folder. The folder was named
+`architectural_decisions/` until Kim renamed it: the long name cost a line in
+every path, every `map` listing and every `SUBFOLDERS` error message, and bought
+nothing a reader did not already know from the note's `type: decision`. The
+notes inside it did not change — an ADR here is still a short note saying what
+was decided and why.
 
 ### A feature's TODO file is `<feature>TODO.md`, not `TODO.md`
 Wikilinks resolve by basename, and names must be unique vault-wide — so a

@@ -134,7 +134,7 @@ sync"; this table is what makes that checkable rather than hoped for.
 | `bug` | `kind` | Ideas only |
 | `cleanup` | `kind` | Ideas only |
 | `feature` (kind) | `kind` | Ideas only |
-| `architectural_decisions` | subfolder | Settled |
+| `adrs` | subfolder | Settled — architectural decision records |
 | `ideas` | subfolder | Not settled |
 | `prompts_for_claude` | subfolder | Prompts |
 | `acceptance_criteria` | subfolder | Scenarios — [[Acceptance criteria get their own folder]] |

@@ -10,8 +10,8 @@ audience: claude
 
 Given-when-then acceptance criteria live in
 `features/<feature>/acceptance_criteria/`, for features and bugs alike. It is
-the fourth allowed subfolder, alongside `architectural_decisions/`, `ideas/`
-and `prompts_for_claude/`.
+the fourth allowed subfolder, alongside `adrs/`, `ideas/` and
+`prompts_for_claude/`.
 
 ## The shape
 
@@ -30,9 +30,8 @@ costs nothing and makes `N` a stable thing to point at.
 Two reasons. The second is the one that forced a new folder.
 
 - `ideas/` means *not decided* — that is the recorded distinction between it
-  and `architectural_decisions/`. A shipped feature's acceptance criteria are
-  decided. And `architectural_decisions/` is the wrong home for a spec: a
-  scenario is not a fork taken.
+  and `adrs/`. A shipped feature's acceptance criteria are decided. And
+  `adrs/` is the wrong home for a spec: a scenario is not a fork taken.
 - **A bug note in `ideas/` is deleted by design.** [[Notes standards]] gives
   Claude one deletion exception: on finishing a bug item, the note documenting
   that bug is deleted in the same change. A bug's acceptance criteria must

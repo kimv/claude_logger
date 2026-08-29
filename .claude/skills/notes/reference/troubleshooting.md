@@ -28,6 +28,6 @@ exists, rather than naming a step to take.
 | `no YAML frontmatter` | Prepend a frontmatter block. Appending puts it after the body, where it is inert. |
 | `duplicate note name` | Two notes share a basename. Rename one; wikilinks to that name are ambiguous until you do. |
 | `missing entry note` | A feature folder has no `<Feature>.md`. The expected name is the folder slug capitalized — `agent-ids` → `Agent-ids.md`. Create it with `type: feature` and link its notes from there. |
-| `unknown subfolder` | Only `architectural_decisions`, `ideas`, `prompts_for_claude` are allowed under a feature. Move the note, or add the folder to `SUBFOLDERS` in `vault.py` and to `Notes standards.md`. |
+| `unknown subfolder` | Only `adrs`, `acceptance_criteria`, `ideas`, `prompts_for_claude` are allowed under a feature. Move the note, or add the folder to `SUBFOLDERS` in `vault.py` and to `Notes standards.md`. |
 | `vault not found` | Run from the repo root, or set `VAULT_DIR=/path/to/notes`. |
 | `Guardrail: ... went missing from the vault` at the end of a turn | You removed a TODO item or deleted a note. The message names each one — put them back verbatim, then finish. Ticking off and moving sections are allowed and never trigger it. |
