@@ -10,8 +10,9 @@ then the tag/message line. An entry with a title prints "<time> <title>" in
 place of the bare time line — still three lines total, nothing added above or
 below it. The ids line reads
 <agent id> | <session id> | <parent agent id> | <model>/<effort>, unlabelled
-and positional, with each of the three ids boxed to its last four characters,
-and the last line reads <tag> -> <message>, with the tag in the short form
+and positional, with the agent id and parent agent id boxed to their last
+four characters and the session id printed in full, and the last line reads
+<tag> -> <message>, with the tag in the short form
 log_format prints it in — INFO as "I" — and the message cut to 50 characters.
 The separators and the placeholders that stand in for a NULL or an unobserved
 value are coloured, so the expected strings below embed the escape codes.
@@ -30,9 +31,9 @@ EFFORT = "xhigh"
 LOGGED_AT = "2026-08-23T14:07:03.482516"
 LOGGED_AT_PRETTY = "23Aug26-14:07:03:482516"
 
-# The ids line boxes every id down to its last four characters, so these are
-# what SESSION_ID, AGENT_ID and PARENT_AGENT_ID above actually print as.
-SESSION_ID_SHORT = "on-7"
+# The ids line boxes the agent id and parent agent id down to their last four
+# characters, so these are what AGENT_ID and PARENT_AGENT_ID above actually
+# print as. The session id prints in full, unchanged from SESSION_ID above.
 AGENT_ID_SHORT = "t-42"
 PARENT_AGENT_ID_SHORT = "nt-1"
 
@@ -56,9 +57,9 @@ ARROW = DARK_BROWN + " -> " + RESET
 # The short forms are spelled out here rather than imported, for the same
 # reason the palette is: a changed rendering should fail a test, not slip past
 # one. UNKNOWN_MODEL and friends are still the values a row stores; these are
-# only what log_format prints in their place. The id-shaped ones are boxed to
-# their last four characters, same as any other id.
-MISSING_SESSION_ID = RED + "sion" + RESET
+# only what log_format prints in their place. The agent-id-shaped ones are
+# boxed to their last four characters; the session id prints in full.
+MISSING_SESSION_ID = RED + "noSession" + RESET
 MISSING_AGENT_ID = RED + "gent" + RESET
 MISSING_PARENT_AGENT_ID = GRAY + "null" + RESET
 MAIN_AGENT_ID_SHORT = "agt0"
@@ -81,7 +82,7 @@ def entry(message="Some message", session_id=SESSION_ID, agent_id=AGENT_ID,
                  title=title, subtitle=subtitle)
 
 
-def ids_line(session_id=SESSION_ID_SHORT, agent_id=AGENT_ID_SHORT,
+def ids_line(session_id=SESSION_ID, agent_id=AGENT_ID_SHORT,
              parent_agent_id=PARENT_AGENT_ID_SHORT, model=MODEL, effort=EFFORT):
     """The full id line, unlabelled: agent, session, parent, model, effort."""
     return "{}{}{}{}{}{}{}{}{}".format(
@@ -190,7 +191,7 @@ def G_the_agent_id_is_the_main_agent_marker_W_the_ids_line_is_formatted_T_it_pri
     assert line == ids_line(agent_id=MAIN_AGENT_ID_SHORT)
 
 
-def G_an_id_is_longer_than_four_characters_W_the_ids_line_is_formatted_T_only_the_last_four_print():
+def G_an_agent_or_parent_id_is_longer_than_four_characters_W_the_ids_line_is_formatted_T_only_the_last_four_print():
     # given
     row = entry(agent_id="abcdefgh", session_id="ijklmnop",
                 parent_agent_id="qrstuvwx")
@@ -198,8 +199,8 @@ def G_an_id_is_longer_than_four_characters_W_the_ids_line_is_formatted_T_only_th
     # when
     line = log_format.format_ids(row)
 
-    # then
-    assert line == ids_line(agent_id="efgh", session_id="mnop",
+    # then the session id is unboxed, so it prints in full
+    assert line == ids_line(agent_id="efgh", session_id="ijklmnop",
                             parent_agent_id="uvwx")
 
 
@@ -315,7 +316,7 @@ def G_every_id_is_null_W_the_ids_line_is_formatted_T_the_error_ids_are_red_and_t
     line = log_format.format_ids(row)
 
     # then
-    assert "\033[38;5;9msion\033[0m" in line
+    assert "\033[38;5;9mnoSession\033[0m" in line
     assert "\033[38;5;9mgent\033[0m" in line
     assert "\033[38;5;244mnull\033[0m" in line
 
@@ -344,7 +345,7 @@ def G_every_id_is_present_W_the_ids_line_is_formatted_T_the_ids_stay_uncoloured(
         MODEL_EFFORT_SEPARATOR, "/")
     assert "\033[" not in uncoloured
     assert uncoloured == (
-        "t-42 | on-7 | nt-1 | claude-sonnet-5/xhigh")
+        "t-42 | session-7 | nt-1 | claude-sonnet-5/xhigh")
 
 
 def G_a_row_has_a_title_with_no_colour_W_it_is_formatted_T_the_time_and_title_share_one_line():

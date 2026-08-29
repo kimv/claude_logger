@@ -18,14 +18,16 @@ the entry before or after, so the log stays as dense as the ids line under it.
 A subtitle, when present, prints as its own `+++ text +++` line between the
 time(+title) line and the ids line.
 
-Each of the three ids on that line is boxed to exactly four characters, so the
-column lines up the same way on every row: the last four characters of
-whatever the table holds, since that is the part that still tells two ids
+The agent id and parent agent id are boxed to exactly four characters, so
+those two columns line up the same way on every row: the last four characters
+of whatever the table holds, since that is the part that still tells two ids
 apart once the shared prefix a generator gives them is cut away. The main
 agent marker is the one id-shaped value with no useful tail of its own — it
 reads the same however you slice it — so it gets a fixed short form, `agt0`,
 instead. A NULL parent already prints as the four-character `null`, so it is
-untouched.
+untouched. The session id prints in full instead: a session is looked up by
+its whole id (see `file_read_tail.py`), so a truncated form would not be
+something you could paste back anywhere.
 
 Short names stand in for the long markers the table stores. UNKNOWN_MODEL
 prints as `nullModel`, PARENT_CLAIM_NOT_FOUND as `noMatch`, and so on — see
@@ -256,9 +258,10 @@ def format_ids(entry):
     of the log to say what position already says. The `|` separators between
     fields are dark brown; model and effort are close enough kin to read as one
     field, so they are joined by a bare `/` instead, with no spaces around it.
-    Each NULL prints as its own marker — see the constants above. The three ids
-    are boxed to exactly four characters — see _last4 — model and effort are
-    not, since they read as words rather than ids.
+    Each NULL prints as its own marker — see the constants above. The agent id
+    and parent agent id are boxed to exactly four characters — see _last4 —
+    the session id prints in full, and model and effort are not boxed at all,
+    since they read as words rather than ids.
     """
     fields = [
         _agent_id(entry.agent_id),
@@ -328,8 +331,8 @@ def _last4(id_str):
 
 def _session_id(session_id):
     if session_id is None:
-        return paint(_last4(MISSING_SESSION_ID), RED)
-    return _last4(session_id)
+        return paint(MISSING_SESSION_ID, RED)
+    return session_id
 
 
 def _agent_id(agent_id):

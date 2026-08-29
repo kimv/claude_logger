@@ -90,10 +90,16 @@ first failure.
    ```bash
    git checkout $PARENT        # only if not already on it
    git status --short          # print this to Kim, always
-   git stash push -u -m "worktree-<name> merge-back autostash"
+   git diff --name-only $PARENT worktree-<name>   # what the merge touches
    git merge --ff-only worktree-<name>
-   git stash pop
    ```
+
+   **Stash only when those two lists overlap.** A fast-forward cannot touch a
+   file it does not change, so uncommitted work in files the merge leaves alone
+   needs no stash — and this repo usually has several live worktrees sharing
+   one stash stack, which makes an unnecessary stash a hazard rather than a
+   precaution. The overlapping case, and how to stash it safely, is in
+   `reference/finish.md`.
 8. **Vault bookkeeping.** `python3 .claude/skills/notes/vault.py check`, then move
    the completed [[TODO]] items into **To test**.
 9. **Remove the worktree, keep the branch.** `git worktree remove .claude/worktrees/<name>`.

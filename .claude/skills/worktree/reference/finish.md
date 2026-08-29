@@ -84,15 +84,44 @@ aimed at the shared checkout — both `git ...` and
 `ExitWorktree` tool with `action: "keep"`; it returns the session to the main
 checkout and leaves the worktree on disk for step 9 to remove.
 
-`$PARENT` may hold uncommitted changes Kim made in the main checkout. Auto-stash
-them, but print `git status --short` to Kim first, always.
+`$PARENT` may hold uncommitted changes Kim made in the main checkout. Print
+`git status --short` to Kim first, always. Then decide whether they are in the
+way, rather than stashing on reflex:
+
+```bash
+git diff --name-only $PARENT worktree-<name>   # against the dirty list above
+```
+
+**No overlap — merge without stashing.** A fast-forward only writes the files
+the branch changed, so uncommitted work in other files cannot collide with it
+and cannot make `--ff-only` refuse. Stashing anyway costs nothing in the happy
+case and something in the unhappy one: this repo normally has several worktrees
+checked out at once, all sharing the single stash stack of the same repository,
+so an entry pushed here can be popped by whichever session gets there first.
+Say in your report that you skipped the stash and why.
+
+**Overlap — stash, and never blind.** Push with a tag unique to this merge,
+restore by sha rather than by position, and drop only the entry you pushed:
+
+```bash
+git stash push -u -m "worktree-<name> merge-back autostash"
+git stash list --format='%H %gd %gs'        # find the sha for that tag
+git merge --ff-only worktree-<name>
+git stash apply <sha>                       # not `pop` - keeps it on failure
+git stash drop <the stash@{n} that tag sits at now>
+```
+
+`apply` then `drop` rather than `pop` because the two stash indices shift under
+any concurrent session, and because a failed `pop` can still consume the entry.
 
 - `--ff-only` is deliberate: after steps 3 and 6 the branch sits on top of
   `$PARENT`, so a fast-forward must be possible. A refusal means `$PARENT` moved
-  during the rebase — go back to step 2.
-- A conflict on `git stash pop` is Kim's own work colliding with what just merged.
-  **Stop there.** Leave the stash in place, print `git stash list` and the
-  conflicted files, and hand it to Kim. Never drop a stash you did not resolve.
+  during the rebase — go back to step 2. It does **not** mean the dirty files
+  are at fault; a fast-forward ignores them.
+- A conflict on `git stash apply` is Kim's own work colliding with what just
+  merged. **Stop there.** Leave the stash in place, print `git stash list` and
+  the conflicted files, and hand it to Kim. Never drop a stash you did not
+  resolve.
 
 ## 8. Vault bookkeeping
 
