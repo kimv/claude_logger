@@ -2,7 +2,7 @@
 
 End to end tests. Each case starts a **real Claude Code session** and asserts on
 the rows the logging hooks wrote to the real database, so **a full run starts
-three sessions and spends real tokens**. They live here rather than beside the
+six sessions and spends real tokens**. They live here rather than beside the
 code so `cd logger && pytest` never picks them up by accident.
 
 ```bash
@@ -23,11 +23,37 @@ cd guardrail && python3 -m pytest
 | `claude_runner.py` | Runs one `claude -p` session and hands back its session id. |
 | `log_reader.py` | The rows a run caused, waited for and filtered by session id. |
 | `agents.py` | The agents a scenario runs against, and what the log should say for each. |
-| `session_lifecycle_test.py` | WHEN a session runs THEN its start, its turn and its end are logged, naming the session, the main agent, a time, and what it ran as. |
+| `session_lifecycle_test.py` | Two main-thread scenarios: WHEN a session runs THEN its start, its turn and its end are logged, naming the session, the main agent, a time, and what it ran as; and WHEN the session is greeted THEN the skill it reached for on its own is logged. |
+
+## The skill-trigger scenario
+
+The second scenario sends one word — `hello` — and asserts a `Skill Triggered`
+row naming `greeting`. The prompt never says "skill" and is not a slash
+command, so the row can only come from the model reading
+`.claude/skills/greeting/SKILL.md`'s description and choosing to load it. That
+is the point: it tests **automatic** invocation, which is the part a slash
+command would not exercise.
+
+`greeting` exists for this test and does nothing else — a description, and a
+body saying to reply `hello` and stop. It is deliberately the smallest skill
+that can be picked: one short description is what every session in this repo
+pays for it in context.
+
+Two things had to be true for it to work, and both were established by running
+sessions rather than by reading docs:
+
+- **`--disable-slash-commands` removes the `Skill` tool**, not just slash
+  commands. A session run with it can name the skills it can see and has no way
+  to invoke one — asked outright to use the `Skill` tool, it searches, finds no
+  such tool and says so. So `claude_runner.run()` takes `skills_enabled`, off
+  by default, and this scenario is the only caller that turns it on.
+- **A greeting alone is enough to trigger it.** All three agents picked the
+  skill from `hello`. Reliability comes from the description telling the model
+  not to answer from memory, the same shape `math` uses.
 
 ## The agents
 
-`agents.py` is the parameter table. One scenario, run once per row:
+`agents.py` is the parameter table. Each scenario runs once per row:
 
 | Agent | Run as | `Session End` model | `Session End` effort | `Main Agent Work Done` effort |
 | --- | --- | --- | --- | --- |
@@ -64,4 +90,7 @@ Kim's own session. Passing no `logs_root` at all still falls back to the repo's
 real database, which is what a manual `claude -p` run does.
 
 `--bare` and `--safe-mode` would give a session a clean context, but both skip
-hooks, which would leave nothing to assert on.
+hooks, which would leave nothing to assert on. `--disable-slash-commands` and
+`--strict-mcp-config` are the two that do strip context without touching hooks;
+the first is what `skills_enabled` turns off, for the one scenario that needs a
+skill to be reachable.

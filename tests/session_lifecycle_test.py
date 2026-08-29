@@ -6,9 +6,13 @@ Stop and SessionEnd, that the registered hook actually runs on each, and that
 the three rows name the session Claude Code says it started, tag the main
 thread, arrive in order, and say what the session ran as.
 
-It runs once per agent in agents.py, so a full run starts three real Claude Code
-sessions and spends real tokens. It is in tests/ rather than beside the code so
-that `cd logger && pytest` never picks it up by accident.
+Two scenarios, both about the main thread. The first is the lifecycle above.
+The second greets the session with one word and asserts that the skill it
+reached for on its own was logged — nothing in that prompt names a skill, so a
+`Skill Triggered` row is proof the model chose it, which is the part worth
+testing. Both run once per agent in agents.py, so a full run starts six real
+Claude Code sessions and spends real tokens. This file is in tests/ rather than
+beside the code so that `cd logger && pytest` never picks it up by accident.
 
 Which columns are asserted, and which are left alone, is not arbitrary:
 
@@ -52,7 +56,16 @@ TRIVIAL_PROMPT = "Reply with the single word: done. Do not use any tool."
 SESSION_START = ClaudeEvent.SESSION_START.value
 MAIN_AGENT_WORK_DONE = ClaudeEvent.MAIN_AGENT_WORK_DONE.value
 SESSION_END = ClaudeEvent.SESSION_END.value
+SKILL_TRIGGERED = ClaudeEvent.SKILL_TRIGGERED.value
 LIFECYCLE_TITLES = (SESSION_START, MAIN_AGENT_WORK_DONE, SESSION_END)
+
+# A greeting and nothing else. It does not name a skill, does not say the word
+# skill, and is not a slash command, so the only way this name reaches the log
+# is the model reading the skill's description and choosing it. That is the
+# whole point: this asserts automatic invocation, not invocation.
+# See .claude/skills/greeting/SKILL.md.
+GREETING_PROMPT = "hello"
+GREETING_SKILL = "greeting"
 
 
 @pytest.mark.parametrize("agent", agents.AGENTS, ids=agents.NAMES)
@@ -145,3 +158,55 @@ def G_a_repo_with_logging_hooks_W_a_session_runs_as_an_agent_T_its_start_its_tur
                   end.model, agent.model_fragment))
         check(end.effort == agent.end_effort,
               "end.effort {!r} != {!r}".format(end.effort, agent.end_effort))
+
+
+@pytest.mark.parametrize("agent", agents.AGENTS, ids=agents.NAMES)
+def G_a_repo_with_a_greeting_skill_W_the_main_agent_is_greeted_T_the_skill_it_chose_itself_is_logged(agent, tmp_path):
+    # given
+    logs_root = tmp_path / "logs"
+    lineage_root = tmp_path / "lineage"
+    last_id_before_run = log_reader.latest_id(logs_root)
+
+    # when
+    session_id, completed = claude_runner.run(
+        GREETING_PROMPT, model=agent.model, effort=agent.effort,
+        logs_root=logs_root, lineage_root=lineage_root, skills_enabled=True)
+
+    # then
+    assert session_id, claude_runner.failure_detail(completed)
+
+    rows = log_reader.wait_for_titles(
+        last_id_before_run, session_id, [SKILL_TRIGGERED], logs_root=logs_root)
+    triggered = log_reader.first_with_title(rows, SKILL_TRIGGERED)
+    assert triggered, (
+        "session {} logged {}, wanted a {} row; {}".format(
+            session_id, [row.title for row in rows], SKILL_TRIGGERED,
+            claude_runner.failure_detail(completed)))
+
+    # Soft: every check below is backed by the same real session, so stopping
+    # at the first one would hide the rest behind another run's tokens.
+    with SoftChecks() as check:
+        # The row names the skill the model picked, off the Skill tool call.
+        check(triggered.message == GREETING_SKILL,
+              "triggered.message {!r} != {!r}".format(
+                  triggered.message, GREETING_SKILL))
+
+        # It is the main thread's own line, like the three around it.
+        check(triggered.session_id == session_id,
+              "triggered.session_id {!r} != {!r}".format(
+                  triggered.session_id, session_id))
+        check(triggered.agent_id == agent_ids.MAIN_AGENT_ID,
+              "triggered.agent_id {!r} != {!r}".format(
+                  triggered.agent_id, agent_ids.MAIN_AGENT_ID))
+        check(triggered.parent_agent_id is None,
+              "triggered.parent_agent_id {!r} is not None".format(
+                  triggered.parent_agent_id))
+
+        # PreToolUse fires inside the turn, so the skill lands after the
+        # session opened and before the turn that used it was reported done.
+        start = log_reader.first_with_title(rows, SESSION_START)
+        work_done = log_reader.first_with_title(rows, MAIN_AGENT_WORK_DONE)
+        check(start is not None and start.id < triggered.id,
+              "{} did not land before the skill row".format(SESSION_START))
+        check(work_done is not None and triggered.id < work_done.id,
+              "skill row did not land before {}".format(MAIN_AGENT_WORK_DONE))

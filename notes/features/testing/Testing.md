@@ -17,13 +17,14 @@ here — it stays code-adjacent, not in notes, so a developer running the suite
 gets the mechanics without needing the vault. This note holds the why, not the
 how: it does not restate the README.
 
-Five iterations are done. One scenario, `session_lifecycle_test.py`, proves
-that a session logs its start, its finished turn and its end — naming the
-session, tagging the main agent, carrying a time, and saying what it ran as. It
-runs once per agent in `tests/agents.py`: haiku, sonnet at low, and sonnet at
-medium. The unit suites under [[Logger]] and [[Hook]] prove the same code
-against payloads this project wrote itself; only a driven session proves the
-wiring.
+Six iterations are done. `session_lifecycle_test.py` holds two main-thread
+scenarios. The first proves that a session logs its start, its finished turn
+and its end — naming the session, tagging the main agent, carrying a time, and
+saying what it ran as. The second proves that a skill the model picked for
+itself is logged; see below. Both run once per agent in `tests/agents.py`:
+haiku, sonnet at low, and sonnet at medium. The unit suites under [[Logger]]
+and [[Hook]] prove the same code against payloads this project wrote itself;
+only a driven session proves the wiring.
 
 Haiku is the case worth knowing about — it is why the test holds two agents'
 effort columns apart rather than asserting one shared shape. See the
@@ -37,6 +38,33 @@ output, and today spawns no subagent at all. Reaching it would need new
 subagent-spawning E2E infra, which is what [[TODO]]'s open "create tests for
 children agents" items are for. Until then, indentation has no automated
 coverage — verified by hand instead.
+
+## A driven session can be made to pick a skill by itself
+
+The open question was whether automatic skill invocation — the model choosing a
+skill off its description, with nothing in the prompt naming it — is reachable
+from a headless `claude -p` run at all, and therefore testable. It is. One word,
+`hello`, makes all three agents load `greeting`, and the `Skill Triggered` row
+lands.
+
+What stood in the way was not the model but a flag: **`--disable-slash-commands`
+takes the `Skill` tool away entirely**, which its name does not suggest. A
+session run with it can still name the skills it can see, and has no way to
+invoke one — told outright to use the `Skill` tool it searches, finds nothing,
+and says the tool does not exist in its environment. Before that was understood,
+the same prompt read `SKILL.md` with the `Read` tool instead, which logged a
+`File Read` line and no skill line. `claude_runner.run()` now takes
+`skills_enabled`, off by default so the stripped-down context Kim asked for
+stays the norm, and on for this one scenario.
+
+`greeting` is the skill written for it, and it exists for no other reason: a
+description saying to load it on a greeting rather than answer from memory, and
+a body saying to reply `hello` and stop. Keeping it that small is the point —
+every session in this repo carries its description, so the test's standing cost
+is one line of context. The "rather than from memory" wording is what makes it
+reliable; a plain description of a greeting skill was not enough, and the model
+simply greeted back. `math` under [[Skills]] uses the same shape. The mechanics
+are in the tests README rather than here.
 
 ## `Permission Request` is exempt, because a driven session cannot reach it
 

@@ -9,9 +9,16 @@ object carrying the session id, which is what ties a run to the rows it caused.
 
 The session runs in this repo, against the real .claude/settings.local.json, so
 the hooks under test are the ones a normal session fires. It therefore also
-loads this project's CLAUDE.md and skills. That is deliberate for now: --bare
-and --safe-mode would strip that context but they also skip hooks, which would
+loads this project's CLAUDE.md. That is deliberate for now: --bare and
+--safe-mode would strip that context but they also skip hooks, which would
 leave nothing to assert on.
+
+Skills are the one part of that context a caller chooses, through
+skills_enabled. --disable-slash-commands does more than its name says: it takes
+the Skill tool away entirely, so a session run with it can name the skills it
+can see and has no way to invoke one. A scenario that is not about skills keeps
+it — that is what the flag was added for — and a scenario that needs the model
+to reach for a skill passes skills_enabled=True to drop it.
 
 Where it writes is not shared, though. A caller passes logs_root (and
 lineage_root, if a test cares about parent resolution) and those become
@@ -44,24 +51,31 @@ RUN_TIMEOUT_SECONDS = 300
 PERMISSION_MODE = "acceptEdits"
 
 
-def build_command(prompt, model, effort):
+def build_command(prompt, model, effort, skills_enabled=False):
     """The argument list, split out so a test can assert on it without spending tokens."""
     command = ["claude", "-p", prompt, "--model", model]
     if effort:
         command += ["--effort", effort]
     command += ["--output-format", "json",
                 "--permission-mode", PERMISSION_MODE,
-                "--disable-slash-commands", "--strict-mcp-config"]
+                "--strict-mcp-config"]
+    if not skills_enabled:
+        command += ["--disable-slash-commands"]
     return command
 
 
-def run(prompt, model="sonnet", effort="low", logs_root=None, lineage_root=None):
+def run(prompt, model="sonnet", effort="low", logs_root=None, lineage_root=None,
+        skills_enabled=False):
     """One headless session. Returns (session id, the completed process).
 
     logs_root and lineage_root, when given, point the session's hooks at a
     database and a lineage store of the caller's choosing instead of the
     repo's real ones — see the module docstring. Both are plain paths; the env
     var names are an implementation detail of how a subprocess is told.
+
+    skills_enabled says whether the session may load a skill — see the module
+    docstring's note on --disable-slash-commands. Off by default, so a scenario
+    that is not about skills keeps the stripped-down context.
 
     The session id is None when the run produced no parseable result object —
     a crash, a timeout kill, or a claude that printed something else. A caller
@@ -75,7 +89,7 @@ def run(prompt, model="sonnet", effort="low", logs_root=None, lineage_root=None)
         environment[_LINEAGE_ROOT_ENV] = str(lineage_root)
 
     completed = subprocess.run(
-        build_command(prompt, model, effort),
+        build_command(prompt, model, effort, skills_enabled),
         cwd=project_paths.REPO_DIR, env=environment,
         capture_output=True, text=True, timeout=RUN_TIMEOUT_SECONDS)
     return session_id_of(completed), completed

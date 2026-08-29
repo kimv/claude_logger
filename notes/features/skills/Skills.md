@@ -11,6 +11,10 @@ SessionStart hook that loads a plugin skill without Kim invoking it.
 
 - `math` — answers `1 + 1` in binary. A worked example of a skill triggered by
   its description rather than invoked by name.
+- `greeting` — replies `hello` to a greeting, and nothing else. It exists so
+  [[Testing]] can assert that a skill the model chose for itself is logged, so
+  it is kept as small as a skill can be: its description is context every
+  session in this repo pays for.
 - `notes` — drives this vault; `SKILL.md` plus `vault.py`. Conventions live in
   [[Notes standards]].
 - `worktree` — Kim-invoked, two phases. Start creates `.claude/worktrees/<name>/`
