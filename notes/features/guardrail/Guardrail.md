@@ -1,6 +1,6 @@
 ---
 type: feature
-description: The `PreToolUse` hook that runs the notes integrity check before Claude may run a git command that writes history, refuses the first failure and stops the session on the second. Covers which commands are guarded, what the check is, and that the check itself is not implemented yet.
+description: The `PreToolUse` hook that runs the notes integrity check before Claude may run a git command that writes history, refuses the first failure and stops the session on the second. Covers which commands are guarded, what the check enforces today, and how the two refusals differ.
 feature: guardrail
 status: active
 ---
@@ -21,18 +21,17 @@ Everything else Claude does through Bash is untouched. A command that names
 none of the six never reaches the check, so the guardrail costs a session
 nothing until it is about to write something down.
 
-## The check is not implemented yet
+## What the check enforces
 
-`vault_doctor/check_notes_integrity.py` exists, is wired in, and **checks
-nothing**. It exits zero every time, so today every commit is allowed through
-and no commit is evidence that the vault is sound. That is staged on purpose:
-the hook and its escalation are the part being built first, and a check that
-always passes is what let the wiring be proved end to end without also settling
-what "sound" means.
+One rule so far: **every feature folder holds a TODO note**, a file whose name
+ends in `TODO.md`. A folder without one has no first hop — its open work is
+invisible to `vault.py todo`, and `vault.py check` says nothing about it — so a
+feature added without its TODO note goes into history with its backlog already
+lost.
 
-Filling it in is [[Vault-doctor]]'s work — the open item is in
-[[vaultDoctorTODO]], under **Features**. Until it is done the guardrail is real
-and the thing behind it is a stub.
+Rules are added one at a time, because each one makes every commit slower and
+every false refusal costlier. What is queued behind it is [[Vault-doctor]]'s
+work, in [[vaultDoctorTODO]].
 
 ## How it works
 
@@ -76,7 +75,7 @@ See [[guardrailTODO]].
 | `guardrail/commit_guard_hook.py` | The hook: the decision, the two refusals, the log row. |
 | `guardrail/git_commands.py` | Whether a shell command runs one of the six. |
 | `guardrail/attempts.py` | The per-session count of consecutive failures. |
-| `vault_doctor/check_notes_integrity.py` | The check itself — a stub, see above. |
+| `vault_doctor/check_notes_integrity.py` | The check itself, and the rules it enforces — see above. |
 
 There are no unit tests beside this code and none get added — see
 [[E2E over unit tests]]. Coverage lives in [[Testing]]'s suite, in

@@ -86,13 +86,10 @@ _COMMAND_KEY = "command"
 _PRE_TOOL_USE_EVENT = "PreToolUse"
 _BASH_TOOL_NAME = "Bash"
 
-# The check the hook runs, and the environment variable that points it
-# somewhere else. The variable exists for the end to end tests, which have to
-# drive a real session through a failing check and cannot make the real one
-# fail on demand — the same way CLAUDE_HARNESS_LOGS_ROOT exists so a test can
-# be handed a database of its own.
-_CHECK_SCRIPT_ENV = "CLAUDE_HARNESS_INTEGRITY_CHECK"
-_DEFAULT_CHECK_SCRIPT = os.path.join(
+# The check the hook runs. One path, with nothing that points it elsewhere:
+# the check enforces real rules now, so a test that wants a failing check
+# breaks the vault rather than being handed a script of its own.
+_CHECK_SCRIPT = os.path.join(
     _REPO, "vault_doctor", "check_notes_integrity.py")
 
 # A check that has not answered in this long is stuck, not slow. Well above
@@ -173,8 +170,7 @@ def handle(payload, config=None, check_script=None, attempts_root=None):
     if subcommand is None:
         return _ALLOW
 
-    script = check_script or _check_script()
-    passed, problems, code = _run_check(script)
+    passed, problems, code = _run_check(check_script or _CHECK_SCRIPT)
     if passed:
         attempts.clear(session_id, attempts_root)
         return _ALLOW
@@ -193,10 +189,6 @@ def _tool_input(payload):
     """The tool call's arguments, or an empty dict when it carries none."""
     tool_input = payload.get(_TOOL_INPUT_FIELD)
     return tool_input if isinstance(tool_input, dict) else {}
-
-
-def _check_script():
-    return os.environ.get(_CHECK_SCRIPT_ENV) or _DEFAULT_CHECK_SCRIPT
 
 
 def _run_check(script):

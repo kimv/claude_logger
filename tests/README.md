@@ -31,7 +31,7 @@ cd logger && python3 -m pytest
 | `soft_check.py` | Collects assertion failures so one paid session reports all of them. |
 | `session_lifecycle_test.py` | Two main-thread scenarios: WHEN a session runs THEN its start, its turn and its end are logged, naming the session, the main agent, a time, and what it ran as; and WHEN the session is greeted THEN the skill it reached for on its own is logged. |
 | `subagent_lineage_test.py` | One depth-2 scenario: WHEN a subagent spawns a subagent THEN every line names the agent that spawned it — the grandchild naming the child, the child naming the main thread. |
-| `notes_integrity_guard_test.py` | The guardrail: WHEN a session is asked to commit and the notes integrity check fails THEN nothing is committed; WHEN it passes THEN the file is. Plus one non-session case, driving the hook twice, for the stop a driven session never reaches. |
+| `notes_integrity_guard_test.py` | The guardrail: WHEN a session is asked to commit and the notes integrity check fails THEN the commit is refused and nothing lands while the vault is broken; WHEN it passes THEN the file is committed. Plus one non-session case, driving the hook twice, for the stop a driven session never reaches. |
 
 ## The grandchild scenario
 

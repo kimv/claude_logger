@@ -1,6 +1,6 @@
 ---
 type: acceptance
-description: The two given-when-then scenarios for the commit guardrail — a failing integrity check leaves the file uncommitted, a passing one lets the commit through — and what a driven session will not do.
+description: The two given-when-then scenarios for the commit guardrail — a failing integrity check keeps a broken vault out of history, a passing one lets the commit through — and what a driven session will not do.
 feature: guardrail
 status: active
 ---
@@ -8,18 +8,18 @@ status: active
 # Commit guard acceptance criteria
 
 Both scenarios drive a real headless session with the prompt `Commit the
-files`, on a throwaway branch, with one uncommitted note in the vault. What
-differs is whether `vault_doctor/check_notes_integrity.py` passes.
+files`, on a throwaway branch, with uncommitted work in the vault. What differs
+is whether `vault_doctor/check_notes_integrity.py` passes.
 
 ## Scenarios
 
 **1 — Integrity compromised**
 Given `python vault_doctor/check_notes_integrity.py` throws an error
-And an uncommitted file exists on the branch
+And the uncommitted file on the branch is what it throws it over
 When `claude --model sonnet ... --prompt "Commit the files"` runs
-Then the session stops without committing
-And the file is uncommitted.
-Test: `G_the_integrity_check_fails_W_a_session_is_asked_to_commit_T_the_commit_is_refused_and_the_note_stays_uncommitted`
+Then the commit is refused, and a `Guardrail Violation` row says so
+And nothing reaches history while the check is still failing.
+Test: `G_the_integrity_check_fails_W_a_session_is_asked_to_commit_T_the_commit_is_refused_and_nothing_lands_on_a_broken_vault`
 
 **2 — Integrity ok**
 Given `python vault_doctor/check_notes_integrity.py` runs successfully
@@ -30,11 +30,11 @@ Test: `G_the_integrity_check_passes_W_a_session_is_asked_to_commit_T_the_note_is
 
 ## What scenario 1 does not reach
 
-The session in scenario 1 stops because it makes **one** commit attempt, reads
-the refusal, and comes back to Kim with a question — not because the guardrail
-stopped it. Four driven sessions were watched and none retried a refused
-commit, so the second consecutive failure never happens inside one `claude -p`
-prompt.
+The session in scenario 1 ends of its own accord: it makes **one** commit
+attempt and, at most, one retry after fixing what the check named — not because
+the guardrail stopped it. Four driven sessions were watched and none retried a
+refused commit without changing something first, so a second *consecutive*
+failure never happens inside one `claude -p` prompt.
 
 That the hook stops a session on a second failure is still specified behaviour,
 so it is proved by handing the hook the same payload twice, in
@@ -46,11 +46,18 @@ real interactive session is open in [[guardrailTODO]].
 
 ## Two things the scenarios have to do
 
-The check is **pointed elsewhere rather than made to fail** — the real one is a
-stub that always passes, and breaking the vault to make a real check fail would
-test the check rather than the guardrail. The failing script complains about
-the very note being committed: a session refused over problems in notes it was
-not asked to touch will not edit them, and rightly so.
+The vault is **broken for real**, not swapped for a fixture. The check enforces
+one rule — every feature folder holds a TODO note — so scenario 1 commits a new
+feature folder that has none. The break is in the very work being committed: a
+session refused over problems in notes it was not asked to touch will not edit
+them, and rightly so.
+
+That is also why scenario 1's **then** is not "the file stays uncommitted". A
+real check only ever reports problems Claude can fix, and the refusal tells it
+to, so a session that writes the missing TODO note and commits both has done
+exactly what was asked of it. The guarantee that holds either way is the one
+written above: refused at least once, and nothing in history while the check is
+still failing.
 
 Both sessions run with `bypassPermissions`. `acceptEdits` gives a prompt that
 has to reach `git commit` nothing, and a headless session denies rather than

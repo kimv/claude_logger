@@ -1,6 +1,6 @@
 ---
 type: feature
-description: Checks that go beyond what `vault.py check` already catches — the built `token_estimate.py` read-cost report, the `check_notes_integrity.py` stub the guardrail runs before every commit, plus planned checks for stale notes, comments duplicating notes, and files that drift off standard.
+description: Checks that go beyond what `vault.py check` already catches — the built `token_estimate.py` read-cost report, the `check_notes_integrity.py` rules the guardrail enforces before every commit, plus planned checks for stale notes, comments duplicating notes, and files that drift off standard.
 feature: vault-doctor
 status: open
 ---
@@ -30,11 +30,17 @@ non-zero and it is refused, with whatever the script printed handed back as the
 thing to fix. So a real check writes one line per problem — what is wrong, and
 which file it is in — and nothing else.
 
-**It checks nothing yet.** It exits zero every time, which means the guardrail
-is real and the thing behind it is a stub: no commit made today has been
-checked. Filling it in is the open `[feat]` item in [[vaultDoctorTODO]], and it
-is the natural home for the content checks listed below, since they now have
-somewhere to run automatically rather than when someone remembers.
+**One rule so far: every feature folder holds a TODO note**, a file whose name
+ends in `TODO.md`. It went first because it is the one a reader depends on and
+nothing else enforces — a feature is read in three hops, TODO then entry note
+then leaf, and a folder without a TODO note has no first hop, so its open work
+is invisible to `vault.py todo`. `vault.py check` errors on a missing entry
+note and says nothing about a missing TODO.
+
+Rules get added **one at a time**, because each one makes every commit slower
+and every false refusal costlier. The content checks listed below are the
+queue, and this is now where they run — automatically, rather than when
+someone remembers.
 
 ```bash
 python3 vault_doctor/check_notes_integrity.py    # what the hook runs

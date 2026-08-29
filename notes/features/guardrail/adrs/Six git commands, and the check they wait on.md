@@ -50,8 +50,10 @@ problem, and which stream it chose is not something Claude should have to know
 about.
 
 A script rather than a function is what makes the check runnable by hand, by
-`vault.py`, or by anything else, without importing a hook. It is also what lets
-a test hand the hook a different one through `CLAUDE_HARNESS_INTEGRITY_CHECK`.
+`vault.py`, or by anything else, without importing a hook. There is one path to
+it and nothing that points the hook elsewhere: a test that wants a failing
+check breaks the vault, which is possible now that the check enforces real
+rules.
 
 The check that is missing is not treated as a check that passed. A hook failure
 proper — an unparseable payload, a check that hangs past its timeout — allows
@@ -61,6 +63,6 @@ and refuses the command. Failing open there would mean the guardrail could be
 switched off by deleting one file.
 
 ## Related
-- [[Guardrail]] — the feature, and what the check does not yet check
+- [[Guardrail]] — the feature, and the rule the check enforces today
 - [[Tell Claude once, then stop the session]] — what happens on a failure
 - [[Vault-doctor]] — whose check this is

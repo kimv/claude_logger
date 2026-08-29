@@ -70,7 +70,7 @@ markers, the environment variables — is [[Data types]].
 | `guardrail/commit_guard_hook.py` | The [[Guardrail]] hook: run the notes integrity check before a git command that writes history, refuse the first failure, stop the session on the second. |
 | `guardrail/git_commands.py` | Whether a shell command runs one of the six guarded git subcommands. |
 | `guardrail/attempts.py` | How many checks a session has failed in a row, kept in a file because a hook remembers nothing. |
-| `vault_doctor/check_notes_integrity.py` | The check the guardrail runs. A stub — it passes unconditionally, see [[Vault-doctor]]. |
+| `vault_doctor/check_notes_integrity.py` | The check the guardrail runs. One rule so far: every feature folder holds a TODO note — [[Vault-doctor]]. |
 | `vault_doctor/token_estimate.py` | What every note costs to read, as JSON shaped like `notes/` — [[Vault-doctor]]. |
 | `logger/*_test.py`, `logger/hook/*_test.py` | Tests, next to the code they cover. |
 | `tests/` | End to end tests: drive a real `claude` session, assert on the rows it caused. Three scenarios, one run each per agent — haiku, sonnet low, sonnet medium — so a full run starts nine sessions, three of which spawn two subagents apiece, and spends real tokens — [[Testing]]. |

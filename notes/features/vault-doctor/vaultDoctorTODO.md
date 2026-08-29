@@ -15,11 +15,12 @@ vault-wide and cross-feature items.
 Answers live in: [[Vault-doctor]] · [[Notes standards]] · [[Tokens estimated per character]]
 - [ ] [manual-test] no more .gitkeep in empty folder + do not enforce the existence of empty folders
 - [ ] [manual-test] token_estimate.py reports a sonn and opus figure for every note in the vault
+- [ ] [automated-test] check_notes_integrity.py refuses a commit when a feature folder has no TODO note, and passes when every folder has one
 
 ## Features
 Answers live in: [[Vault-doctor]] · [[Notes standards]] · [[Drift is a suggestion, never an error]] · [[Guardrail]] for what is waiting on the integrity check
 - [ ] [feat] todo come up with useful features for vault doctor
-- [ ] [feat] implement check_notes_integrity.py — the [[Guardrail]] already runs it before every commit, but it checks nothing and exits zero, so no commit is actually checked
+- [ ] [feat] a second rule for check_notes_integrity.py — it enforces the TODO note per feature folder and nothing else, so pick the next rule worth refusing a commit over
 
 ## Cleanup
 Answers live in: [[Vault-doctor]] · [[Notes standards]] · [[Vault guide]]

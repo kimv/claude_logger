@@ -113,9 +113,10 @@ describing once the fix is in.
 **Before you commit, the guardrail runs.** `git commit`, `merge`, `rebase`,
 `cherry-pick`, `revert` and `push` all wait on
 `vault_doctor/check_notes_integrity.py`. A failing check refuses the command and
-hands you what it reported; a second failure in a row stops the session. The
-check is a stub today and passes unconditionally, so nothing is actually being
-checked yet — see `notes/features/guardrail/Guardrail.md`.
+hands you what it reported; a second failure in a row stops the session. It
+enforces one rule today — every feature folder holds a file ending in
+`TODO.md` — so a feature folder you add needs its TODO note in the same
+change, or the commit is refused. See `notes/features/guardrail/Guardrail.md`.
 
 `Notes standards.md` is authoritative and this file does not restate it. The four
 rules that get violated most:

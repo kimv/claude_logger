@@ -174,7 +174,6 @@ what a skill is for, `architecture` owns what `vault.py` checks. See
 | `CLAUDE_HARNESS_LOGS_ROOT` | `logger/logger.py` | `logs_root_path` |
 | `CLAUDE_HARNESS_LINEAGE_ROOT` | `logger/logger.py` | `lineage_root_path` |
 | `CLAUDE_HARNESS_GUARDRAIL_ROOT` | `guardrail/attempts.py` | Failure-count root, default `./attempts` |
-| `CLAUDE_HARNESS_INTEGRITY_CHECK` | `guardrail/commit_guard_hook.py` | Which check the guardrail runs, default `vault_doctor/check_notes_integrity.py` |
 | `VAULT_DIR` | `.claude/skills/notes/vault.py` | Which vault is read |
 | `default_db_file_name` | `logger/logs.config` | `app.db` |
 | `logs_root_path` | `logger/logs.config` | `./logs_output` |
