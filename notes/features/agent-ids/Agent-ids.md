@@ -21,7 +21,8 @@ the agent that spawned it at any depth.
 ## Notes
 - [[Session id vs agent id]] — the two bugs, both closed
 - [[Parent agent id acceptance criteria]] — given/when/then, and the payload
-  evidence the design rests on
+  evidence the design rests on. In `acceptance_criteria/` since
+  [[Acceptance criteria get their own folder]]
 
 ## Code
 - `logger/hook/agent_ids.py` — resolves the ids, decides what each event

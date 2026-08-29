@@ -1,0 +1,167 @@
+---
+type: guide
+audience: claude
+status: active
+mirrors:
+  - logger/log_store.py
+  - logger/log_format.py
+  - logger/claude_events.py
+  - logger/logger.py
+  - logger/logs.config
+  - logger/hook/claude_hook.py
+  - logger/hook/lineage_store.py
+  - guardrail/vault_state.py
+  - .claude/skills/notes/vault.py
+---
+
+# Data types
+
+Every name the code and this vault must agree on, in one place. **This note is
+the authority**: when it and the code disagree, the code is what changes — see
+[[The note wins, and Data types says what it says]].
+
+The first cell of every row is the bare identifier, in backticks. That shape is
+the contract a checker reads; do not put anything else in the first column.
+What a checker does with a mismatch is
+[[Drift is a suggestion, never an error]] — it suggests a TODO line and never
+fails.
+
+`mirrors:` in the frontmatter names the code these tables govern.
+
+## The log domain
+
+### `logs` table columns
+
+Declared in `logger/log_store.py`, which spells them out three times over — the
+`Entry` namedtuple, `_COLUMNS` and `_CREATE_TABLE`. Rows are never deleted.
+
+| Column | SQL | Holds |
+| --- | --- | --- |
+| `id` | INTEGER PRIMARY KEY AUTOINCREMENT | Row order, and what a reader resumes from |
+| `logged_at` | TEXT NOT NULL | ISO timestamp — formats in `logger/time_utils.py` |
+| `session_id` | TEXT | The Claude Code session. NULL only if a caller passed none |
+| `agent_id` | TEXT | The agent that logged. `MAIN_AGENT_ID` for the main thread |
+| `parent_agent_id` | TEXT | The spawner. NULL for a genuine root, a marker when unresolved |
+| `model` | TEXT | What the agent in `agent_id` ran as |
+| `effort` | TEXT | The effort that agent ran at |
+| `tag` | TEXT NOT NULL | Defaults to `default_log_tag` |
+| `message` | TEXT NOT NULL | The line itself |
+| `title` | TEXT | A `ClaudeEvent` value from the table below, or NULL |
+| `subtitle` | TEXT | Qualifier under the title, or NULL |
+
+`model` and `effort` are added by `_LATER_COLUMNS` to a database that predates
+them — see [[Model and effort as columns]].
+
+### `ClaudeEvent` members
+
+`logger/claude_events.py`. The value is what lands in the `title` column.
+
+| Member | Title |
+| --- | --- |
+| `SESSION_START` | Session Start |
+| `SKILL_TRIGGERED` | Skill Triggered |
+| `SUBAGENT_SPAWNED` | Subagent Spawned |
+| `SUBAGENT_START` | Subagent Start |
+| `SUBAGENT_WORK_DONE` | Subagent Work Done |
+| `MAIN_AGENT_WORK_DONE` | Main Agent Work Done |
+| `SESSION_END` | Session End |
+| `PERMISSION_REQUEST` | Permission Request |
+| `FILE_READ` | File Read |
+| `GUARDRAIL_VIOLATION` | Guardrail Violation |
+
+### Stored markers and their short forms
+
+The stored value, and what a log line prints. Every *reason* each one appears
+is [[Unknown log values]] — that note is the causes, this table is the names.
+
+| Constant | Stored value | Short form | Defined in |
+| --- | --- | --- | --- |
+| `UNKNOWN_PARENT_AGENT_ID` | UNKNOWN_PARENT_AGENT_ID | `nullParent` | `log_store.py` |
+| `PARENT_CLAIM_NOT_FOUND` | The claim found no match | `noMatch` | `log_store.py` |
+| `PARENT_CLAIM_CONTRADICTED` | The claim was contradicted | `contradicted` | `log_store.py` |
+| `UNKNOWN_MODEL` | UNKNOWN_MODEL | `nullModel` | `log_store.py` |
+| `UNKNOWN_EFFORT` | UNKNOWN_EFFORT | `nullEffort` | `log_store.py` |
+| `MAIN_AGENT_ID` | ---MAIN AGENT--- | (boxed to `agt0`) | `log_store.py` |
+| `MISSING_SESSION_ID` | — render only | `noSession` | `log_format.py` |
+| `MISSING_AGENT_ID` | — render only | `noAgent` | `log_format.py` |
+| `NO_EFFORT` | none | none | `hook/lineage_store.py` |
+| `UNKNOWN_SKILL_NAME` | UNKNOWN_SKILL_NAME | not shortened | `hook/claude_hook.py` |
+| `UNKNOWN_TOOL_NAME` | UNKNOWN_TOOL_NAME | not shortened | `hook/claude_hook.py` |
+
+`UNRESOLVED_PARENT_MARKERS` is the first three, grouped so `log_format` tests
+membership rather than three equalities. `MAIN_AGENT_ID` is **not** a marker —
+a scraper that treats every screaming-snake string constant in `log_store.py`
+as one will pick it up wrongly.
+
+## The vault's own vocabulary
+
+Hardcoded in `.claude/skills/notes/vault.py` and documented in
+[[Notes standards]]. The comment above `TYPES` there says "keep the two in
+sync"; this table is what makes that checkable rather than hoped for.
+
+| Value | Kind | Used for |
+| --- | --- | --- |
+| `feature` | `type` | A feature entry note |
+| `idea` | `type` | Proposed, not decided |
+| `decision` | `type` | Settled, with the reasoning |
+| `acceptance` | `type` | Given-when-then scenarios |
+| `prompt` | `type` | A prompt handed to Claude |
+| `guide` | `type` | Orientation, written to be read whole |
+| `reference` | `type` | Mirrors external docs, thinly |
+| `index` | `type` | A TODO file |
+| `open` | `status` | Not started |
+| `active` | `status` | In force, or in progress |
+| `done` | `status` | Finished |
+| `dropped` | `status` | Abandoned |
+| `bug` | `kind` | Ideas only |
+| `cleanup` | `kind` | Ideas only |
+| `feature` (kind) | `kind` | Ideas only |
+| `architectural_decisions` | subfolder | Settled |
+| `ideas` | subfolder | Not settled |
+| `prompts_for_claude` | subfolder | Prompts |
+| `acceptance_criteria` | subfolder | Scenarios — [[Acceptance criteria get their own folder]] |
+| `[bug]` | TODO tag | A defect |
+| `[feat]` | TODO tag | New behaviour |
+| `[chore]` | TODO tag | Maintenance |
+| `[manual-test]` | TODO tag | Built, awaiting a hand check |
+| `[automated-test]` | TODO tag | Built, awaiting a test |
+
+## Code to feature
+
+Which feature folder owns which code. A module under no feature, or a feature
+naming code that is gone, is drift.
+
+| Feature | Code |
+| --- | --- |
+| `logger` | `logger/logger.py`, `log_store.py`, `log_format.py`, `log_tail.py`, `claude_events.py`, `time_utils.py` |
+| `hook` | `logger/hook/claude_hook.py`, `logger/hook/transcript.py` |
+| `agent-ids` | `logger/hook/agent_ids.py`, `logger/hook/lineage_store.py`, `logger/hook/live_lineage_check.py` |
+| `guardrail` | `guardrail/guardrail_hook.py`, `guardrail/vault_state.py` |
+| `testing` | `tests/` |
+| `skills` | `.claude/skills/` |
+| `architecture` | `.claude/skills/notes/vault.py` — the checks these decisions specify |
+
+`skills` and `architecture` both reach into `.claude/skills/`: `skills` owns
+what a skill is for, `architecture` owns what `vault.py` checks. See
+[[What belongs in a skill and what belongs in a note]].
+
+## Environment and config
+
+| Name | Read by | Overrides |
+| --- | --- | --- |
+| `CLAUDE_HARNESS_LOGS_ROOT` | `logger/logger.py` | `logs_root_path` |
+| `CLAUDE_HARNESS_LINEAGE_ROOT` | `logger/logger.py` | `lineage_root_path` |
+| `CLAUDE_HARNESS_GUARDRAIL_ROOT` | `guardrail/vault_state.py` | Snapshot root, default `./snapshots` |
+| `VAULT_DIR` | `.claude/skills/notes/vault.py`, `guardrail/vault_state.py` | Which vault is read |
+| `default_db_file_name` | `logger/logs.config` | `app.db` |
+| `logs_root_path` | `logger/logs.config` | `./logs_output` |
+| `lineage_root_path` | `logger/logs.config` | `./lineage` |
+| `default_log_tag` | `logger/logs.config` | `INFO` |
+
+`CLAUDE_HARNESS_GUARDRAIL_ROOT` is the one this note was written to catch: it
+existed in the code and in no note at all.
+
+## Related
+- [[Unknown log values]] — why each marker appears, cause by cause
+- [[Architecture]] — the decisions behind this note
+- [[Project overview]] — which file holds what

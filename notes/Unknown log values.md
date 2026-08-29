@@ -17,6 +17,10 @@ and never guessed** — a blank reads as a value, and a guess is
 indistinguishable from a fact. Recorded in
 [[Model and effort come from the spawn#Unobserved fields are named, not guessed]].
 
+The names themselves are listed in [[Data types#Stored markers and their short forms]], which is the authority for what exists;
+this note is the authority for why each one appears. Adding a marker means
+editing both.
+
 **Whenever a new marker is added, or a new cause is found for one below, write
 it here in the same change.** A marker whose causes are not written down turns
 every appearance into a fresh investigation; that is the whole point of this
@@ -222,6 +226,7 @@ case for an MCP tool. The tool was the question, and the tool is named.
 
 ## Related
 
+- [[Data types]] — the marker names and short forms as one table
 - [[Hook]] — what writes these lines, and what each one carries
 - [[Model and effort as columns]] — why the last two live in columns rather
   than in a message, and which agent they describe

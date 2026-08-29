@@ -20,7 +20,8 @@ REPO = os.path.abspath(os.path.join(HERE, "..", "..", ".."))
 VAULT = os.environ.get("VAULT_DIR") or os.path.join(REPO, "notes")
 
 FEATURES = "features"
-SUBFOLDERS = ("architectural_decisions", "ideas", "prompts_for_claude")
+SUBFOLDERS = ("architectural_decisions", "acceptance_criteria", "ideas",
+              "prompts_for_claude")
 
 
 def camel(slug):
@@ -32,7 +33,8 @@ def camel(slug):
 ILLEGAL = set('*"\\/<>:|?#^[]')
 
 # Documented in Notes standards.md; keep the two in sync.
-TYPES = ("feature", "idea", "decision", "prompt", "guide", "reference", "index")
+TYPES = ("feature", "idea", "decision", "acceptance", "prompt", "guide",
+         "reference", "index")
 STATUSES = ("open", "active", "done", "dropped")
 
 FENCE = re.compile(r"^\s*(```|~~~)")

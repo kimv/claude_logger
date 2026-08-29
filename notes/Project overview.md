@@ -48,7 +48,8 @@ file is [[A table rather than a log file]].
 ## Where things are
 
 A lookup table, not a reading list — find the one file the task needs and open
-that one.
+that one. What is *inside* them — the `logs` columns, the event names, the
+markers, the environment variables — is [[Data types]].
 
 | Path | Holds |
 | --- | --- |

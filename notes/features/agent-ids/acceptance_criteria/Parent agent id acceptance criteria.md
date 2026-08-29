@@ -1,8 +1,7 @@
 ---
-type: idea
-kind: bug
+type: acceptance
 feature: agent-ids
-status: done
+status: active
 audience: kim
 ---
 
@@ -14,6 +13,11 @@ One test per scenario in `logger/hook/agent_ids_test.py`,
 `logger/hook/lineage_store_test.py` and `logger/hook/claude_hook_test.py`;
 scenarios 1–4, 6, 7 and 14 also run against real sessions from
 `logger/hook/live_lineage_check.py`.
+
+These scenarios name no `Test:` line yet. They are proven by the unit suites
+listed above, and [[A scenario names its test]] resolves a `Test:` only against
+`tests/`, which does not cover them. Each therefore reads as unproven and is
+suggested work — see [[Drift is a suggestion, never an error]].
 
 ## Premises
 

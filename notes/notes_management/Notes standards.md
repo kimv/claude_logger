@@ -29,10 +29,11 @@ sessions and that no project doc already carries.
 | `TODO.md` | Titles of open work that doesn't belong to one feature. One line each. No detail. |
 | `features/<feature>/<feature>TODO.md` | Titles of open work scoped to that feature. Same rules as the root `TODO.md`. Filename is the feature slug camelCased (`agent-ids` → `agentIdsTODO.md`) with `TODO.md` appended, no separator. |
 | `Project overview.md` | What the project is, where the code lives, how to run and test it. |
-| Other top-level notes | Cross-feature references no single feature owns, e.g. [[Unknown log values]]. Rare — belonging to one feature is the default. |
+| Other top-level notes | Cross-feature references no single feature owns, e.g. [[Unknown log values]], [[Data types]]. Rare — belonging to one feature is the default. |
 | `features/<feature>/<Feature>.md` | Feature entry note. What it is, links to its notes and open work. |
 | `features/<feature>/architectural_decisions/` | Decisions already made, and why. |
 | `features/<feature>/ideas/` | Anything proposed but not decided or done. |
+| `features/<feature>/acceptance_criteria/` | Given-when-then scenarios for a feature or a bug — see [[Acceptance criteria get their own folder]]. |
 | `features/<feature>/prompts_for_claude/` | Prompts handed to Claude. |
 | `notes_management/` | Vault meta: this note, [[Vault guide]], [[obsidian-markdown-reference]]. |
 
@@ -42,12 +43,14 @@ a blank line above it silently breaks it.
 
 ```yaml
 ---
-type: feature | idea | decision | prompt | guide | reference | index
+type: feature | idea | decision | acceptance | prompt | guide | reference | index
 feature: logger          # slug, matches the folder under features/
 status: open | active | done | dropped
 kind: bug | cleanup | feature   # ideas only, optional
 audience: claude | kim          # optional; who the note is written for
 verified: 2026-08-23            # reference notes only, see below
+mirrors:                        # code files this note is the authority for
+  - logger/log_store.py         # block list only — a flow list is not parsed
 ---
 ```
 
@@ -170,6 +173,31 @@ an item that predates this convention reads as the old line removed and a new
 one added — the same false positive documented for a renamed note. Do it
 anyway; say so in the reply, the way a rename does, rather than leaving the
 item untagged to dodge the check.
+
+## Scenarios
+
+A feature or a bug is specified by numbered given-when-then scenarios in
+`features/<feature>/acceptance_criteria/`. The shape, which
+[[Parent agent id acceptance criteria]] established and this only writes down:
+
+```markdown
+## Scenarios
+
+**3 — Another subagent spawned it**
+Given subagent `A` called the `Agent` tool
+When a line is written for subagent `B`, which started from that call
+Then `parentAgentId` is `A`'s agent id, at any depth.
+Test: `G_a_subagent_spawned_another_W_a_line_is_written_T_the_parent_is_the_spawner`
+```
+
+- **Numbers are append-only.** A new scenario takes the next free number; none
+  is ever reused or renumbered, so `N` is a stable thing to point at.
+- **`Test:` names a function in `tests/`**, and only there —
+  [[A scenario names its test]]. A scenario with no resolvable test is
+  suggested work, not an error.
+- **Bugs get scenarios too**, and they live here rather than in `ideas/`
+  precisely so the deletion rule above does not take them: the regression
+  scenario has to outlive the bug.
 
 ## Check your work
 Run `python3 .claude/skills/notes/vault.py check` from the repo root after

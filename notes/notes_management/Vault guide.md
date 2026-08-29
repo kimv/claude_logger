@@ -27,6 +27,9 @@ So the path to any detail is always: **TODO → feature → note**. Three hops, 
   *why* something is the way it is.
 - `features/<feature>/ideas/` — not settled. Bugs, cleanups, open questions and
   actual ideas all live here; the `kind:` property separates them.
+- `features/<feature>/acceptance_criteria/` — what the feature or the bug has
+  to do, as numbered given-when-then scenarios. Kept apart from `ideas/` so a
+  bug's scenarios survive the bug being fixed.
 - `notes_management/` — the vault's own docs. You are reading one.
 
 ## Obsidian features worth using here
