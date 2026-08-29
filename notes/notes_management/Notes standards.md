@@ -272,12 +272,14 @@ path reaches, and dead heading anchors. Read the warnings, not just the exit
 status; each one names a note that is about to cost a reader more than it
 should.
 
-Four of those errors are also enforced *before a commit*, by
+Four rules are also enforced *before a commit*, by
 `vault_doctor/check_notes_integrity.py`, which the [[Guardrail]] runs ahead of
-every git command that writes history: a TODO note in every feature folder,
-frontmatter on every note, every wikilink resolving, and the standards above
-that need no opinion — filenames, unique names, the `type` and `status`
-vocabularies, feature folder shape, and TODO item tags. Which findings it
-refuses over and which it deliberately leaves as warnings is [[Vault-doctor]].
+every git command that writes history: a TODO note in every feature folder —
+which `check` does not look for at all — plus frontmatter on every note, every
+wikilink resolving, and the standards above that need no opinion: filenames,
+unique names, the `type` and `status` vocabularies, feature folder shape, and
+TODO item tags. Some of those are `check` errors and some only warnings, and
+the guardrail refuses over all of them. Which findings it deliberately leaves
+as warnings is [[Vault-doctor]].
 Running `check` yourself is still the faster way to find out, because it
 reports everything at once instead of stopping a commit.

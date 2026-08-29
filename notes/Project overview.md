@@ -138,7 +138,7 @@ the integrity check's rules are predicates over a folder of notes, so each has
 a test instead of a paid session. Everything else new is covered by extending
 the third, [[Testing]]'s suite in `tests/`.
 
-The second is [[Testing]]: it starts a real headless session and checks what the
+The third is [[Testing]]: it starts a real headless session and checks what the
 hooks logged, so it proves the wiring the other two can only assume. It reads
 `logger/` as a library and writes to the live database, separating a run's rows
 by the session id the CLI reports rather than by a database of its own.

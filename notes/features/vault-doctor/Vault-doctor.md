@@ -14,7 +14,8 @@ Scripts and docs that keep the vault honest beyond what
 `check` verifies structure — frontmatter, links, filenames, feature scaffolding.
 What it does not do is judge *content*: whether a note has gone stale, whether a
 code comment restates a note instead of linking to it, whether a file that
-nobody references is still worth keeping. Those are the checks collected here.
+nobody references is still worth keeping. Those are still open — see
+[[vaultDoctorTODO]].
 
 Distinct from [[Architecture]], which owns the shape the vault is supposed to
 have; this feature owns the tooling that reports where reality has drifted from
@@ -46,9 +47,9 @@ then leaf, and a folder without a TODO note has no first hop, so its open work
 is invisible to `vault.py todo`. The other three arrived together, which the
 one-rule-at-a-time doctrine would normally forbid:
 [[Promoting a check into a refusal]] — they were already `vault.py check`
-errors, so what changed was when they run, not what they judge. That note also
-lists the four findings the check deliberately **does not** refuse over,
-because each needs an opinion.
+findings, errors and warnings both, so what changed was when they run, not what
+they judge. That note also lists the four findings the check deliberately
+**does not** refuse over, because each needs an opinion.
 
 The rules are read off the notes skill's own `vault.py` rather than
 reimplemented, so the two cannot disagree about what a broken link is —

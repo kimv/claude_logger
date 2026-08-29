@@ -11,6 +11,10 @@ Titles only, each tagged `[bug]` `[feat]` `[chore]` `[manual-test]`
 `[automated-test]` or `[manual-and-automated-test]`. Detail lives in the linked
 note. See [[TODO]] for vault-wide and cross-feature items.
 
+## Bugs
+Answers live in: [[Guardrail]] · [[Vault-doctor]]
+- [ ] [bug] from a worktree session the guardrail checks the main checkout's vault, not the worktree's — `check_notes_integrity.py` derives the repo from `__file__` and the hook runs the main copy via `CLAUDE_PROJECT_DIR`, so a broken note outside the worktree refuses a commit inside it
+
 ## To test
 Answers live in: [[Guardrail]] · [[Commit guard acceptance criteria]] · [[Testing]]
 - [ ] [automated-test] the guardrail refuses a commit when the integrity check fails, and stays out of the way when it passes

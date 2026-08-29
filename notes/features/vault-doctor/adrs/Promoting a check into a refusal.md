@@ -14,12 +14,20 @@ slower and every false refusal costlier.
 
 The doctrine held for what it was written about, and this was not that. A new
 rule is expensive because nobody knows how often it will fire, so it has to be
-paid for one at a time. These three had already been running for months: they
-are findings `vault.py check` has always **errored** on, and the vault passes
-it clean — `0 error(s), 0 warning(s) over 61 notes` on the day they landed. So
-the false-refusal rate was measured rather than guessed, and it was zero. What
-changed was not what gets checked but **when**: from when someone remembers to
-before every commit.
+paid for one at a time. These had already been running for months, as findings
+`vault.py check` reports — broken links, missing or misplaced frontmatter and
+illegal filenames as **errors**; duplicate basenames, unknown `type` and
+`status` values and stray feature-root notes as **warnings** — and the vault
+passes clean on both counts, `0 error(s), 0 warning(s) over 61 notes` on the
+day they landed. So the false-refusal rate was measured rather than guessed,
+and it was zero. What changed was not what gets checked but **when**: from when
+someone remembers to before every commit.
+
+One rule is not covered by that argument. The TODO item tag check is new —
+`vault.py` gained it in the same change, where it warns — so its zero is one
+run old rather than months. It rode along because the vocabulary it reads,
+`TAGS`, is the same list [[Notes standards]] documents, which makes the set of
+accepted tags a lookup rather than a judgement.
 
 That is the test to reuse. A rule that only moves an existing, already-green
 finding earlier can land with its siblings. A rule that introduces a judgement
