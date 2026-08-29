@@ -108,6 +108,9 @@ depends on what is inside it.
 
 ## Writing rules
 - **Brief.** If it is already written down, link to it instead of restating it.
+- **State the rule, not how it was reached.** Once a decision is written down,
+  the history behind it — what a folder used to be called, which note outgrew
+  its budget first — is fluff that costs context on every read.
 - **Link generously.** Wikilinks are how this vault is navigated; a note with no
   links is a dead end.
 - **Gloss every link the first time a note lists it**, so a reader can skip it:
