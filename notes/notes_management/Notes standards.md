@@ -11,208 +11,149 @@ How to read and write notes in this vault. Syntax rules live in
 [[obsidian-markdown-reference]] — this note covers conventions only.
 
 ## The vault is the product owner
-These notes are the source of truth for the project. Read the relevant note
-before implementing. When a note and the code disagree, the note states the
-intent and the code is what changes.
+These notes are the source of truth. Read the relevant note before implementing.
+When a note and the code disagree, the note states the intent and the code is
+what changes.
 
-This also settles what belongs in Claude's own persistent memory (the
-`~/.claude/...` memory files, separate from this vault): before saving a
-memory about a rule specific to this project, check whether the vault already
-states it. If it does, do not duplicate it into memory — the vault is the
-source of truth and will be read fresh next session; memory is only for
-standing preferences and corrections that would otherwise be lost between
-sessions and that no project doc already carries.
+That also settles Claude's own persistent memory (`~/.claude/...`, separate from
+this vault): if the vault states a rule, do not copy it there. Memory is for
+standing preferences no project doc carries.
 
 ## Where things go
 
 | Path | Holds |
 | --- | --- |
-| `TODO.md` | Titles of open work that doesn't belong to one feature. One line each. No detail. |
-| `features/<feature>/<feature>TODO.md` | Titles of open work scoped to that feature. Same rules as the root `TODO.md`. Filename is the feature slug camelCased (`agent-ids` → `agentIdsTODO.md`) with `TODO.md` appended, no separator. |
+| `TODO.md` | Titles of open work no one feature owns — one line each, no detail. |
+| `features/<feature>/<feature>TODO.md` | The same, scoped to that feature. Naming rule below. |
 | `Project overview.md` | What the project is, where the code lives, how to run and test it. |
-| Other top-level notes | Cross-feature references no single feature owns, e.g. [[Unknown log values]], [[Data types]]. Rare — belonging to one feature is the default. |
-| `features/<feature>/<Feature>.md` | Feature entry note. What it is, links to its notes and open work. |
-| `features/<feature>/adrs/` | Architectural decision records — decisions already made, and why. |
+| Other top-level notes | Rare cross-feature references, e.g. [[Unknown log values]], [[Data types]]. |
+| `features/<feature>/<Feature>.md` | Feature entry note: what it is, links to its notes and open work. |
+| `features/<feature>/adrs/` | Architectural decision records — what was decided, and why. |
 | `features/<feature>/ideas/` | Anything proposed but not decided or done. |
-| `features/<feature>/acceptance_criteria/` | Given-when-then scenarios for a feature or a bug — see [[Acceptance criteria get their own folder]]. |
+| `features/<feature>/acceptance_criteria/` | Given-when-then scenarios — see [[Acceptance criteria get their own folder]]. |
 | `features/<feature>/prompts_for_claude/` | Prompts handed to Claude. |
 | `notes_management/` | Vault meta: this note, [[Vault guide]], [[obsidian-markdown-reference]]. |
 
 ## Frontmatter
-Every note starts with frontmatter. It must be the very first line of the file —
-a blank line above it silently breaks it.
+Frontmatter is the very first line of the file — a blank line above it silently
+breaks it.
 
 ```yaml
 ---
 type: feature | idea | decision | acceptance | prompt | guide | reference | index
 description: What the note covers and when you would need it. One line.
-feature: logger          # slug, matches the folder under features/
+feature: logger          # matches the folder under features/
 status: open | active | done | dropped
 kind: bug | cleanup | feature   # ideas only, optional
-audience: claude | kim          # optional; who the note is written for
-verified: 2026-08-23            # reference notes only, see below
-mirrors:                        # code files this note is the authority for
+audience: claude | kim          # optional
+verified: 2026-08-23            # reference notes only
+mirrors:                        # code files this note is authoritative for
   - logger/log_store.py         # block list only — a flow list is not parsed
 ---
 ```
 
-`type` is required on every note. Everything else is optional. `vault.py check`
-warns on a `type` or `status` outside the lists above, so a typo surfaces instead
-of sitting there silently.
+`type` is required, the rest optional. `check` warns on a `type` or `status`
+outside these lists, so a typo surfaces rather than sitting silently.
 
 ### `description` is the routing layer
 
-`vault.py map` prints every note's `description`, so it is the only thing
-standing between a reader and opening the note. A note without one gets opened
-just to find out what it is about — which is the read the map exists to
-prevent. `check` warns on a feature entry note that has none.
+`vault.py map` prints every note's `description`, so it is all that stands
+between a reader and opening the note to find out what it is about. `check`
+warns on an entry note without one. Write it as a skill description:
 
-Write it the way a skill description is written, because it does the same job:
-
-- **Third person, and say both halves** — what it covers *and* when you would
-  need it. "The four log levels" is half an answer; "The four values the `tag`
-  column holds, which event writes each one, and how `--level` filters on them"
-  lets a reader rule it in or out.
-- **Use the literal words a search would use.** Name the constant, the column,
-  the flag, the file. A reader matching "PermissionRequest" should not have to
-  infer it from "the permission event".
-- **One line, no wikilinks, no `: ` sequence.** The frontmatter parser splits on
-  the first colon-space, and a wikilink in frontmatter resolves nowhere.
+- **Third person, both halves** — what it covers *and* when you would need it.
+  "The four log levels" is half an answer; name the column, its values and the
+  flag that filters on them.
+- **The literal words a search would use** — the constant, the column, the flag,
+  the file. Someone searching "PermissionRequest" should not have to infer it
+  from "the permission event".
+- **One line, no wikilinks, no `: ` sequence.** The parser splits on the first
+  colon-space, and a wikilink in frontmatter resolves nowhere.
 
 ## Entry notes stay routers
 
-A feature entry note says what the feature is and points at the notes that hold
-the detail. It does not hold the detail itself. The moment a section of it could
-stand alone, it should: pull it into its own note under `adrs/` and leave a
-glossed link behind.
+An entry note says what the feature is and points at the notes holding the
+detail. The moment a section could stand alone, move it into its own note under
+`adrs/` and leave a glossed link behind.
 
-`vault.py check` warns past **120 body lines** (`ENTRY_MAX_LINES`). The number
-is house style rather than a measured threshold — no published source gives an
-experiment behind any file-size limit — but the discipline behind it is well
-attested, and a warning is the cheapest way to notice the drift. Two entry
-notes had already crossed it before the check existed, and both had stopped
-routing: one held 1,900 tokens of per-event message contracts, the other held
-more prose than every note it linked to combined.
+`check` warns past **120 body lines** (`ENTRY_MAX_LINES`) — house style rather
+than a measured threshold, but the cheapest way to notice the drift.
 
 ## Every note is reachable in three hops
 
 `TODO` → feature entry note → the one note the gloss says you need. A note
-linked from neither its feature's entry note nor its feature's TODO file cannot
-be found by following that path, so nothing reaches it and it may as well not
-exist. `vault.py check` warns on one.
-
-Linking it from a sibling note is not enough. The entry note is the hub, and a
-new note under a feature gets its glossed link there in the same change that
-creates it.
+linked from neither its feature's entry note nor its TODO file is off that path,
+so nothing reaches it; `check` warns on one. A sibling link is not enough: a new
+note gets its glossed link on the entry note in the same change.
 
 ## Reading rules
-The vault is read on demand, never loaded wholesale. `vault.py map`, `todo`,
-`find` and `links` say what exists and where without opening anything; open a
-note only when the outcome of the task depends on what is inside it.
+The vault is read on demand, never wholesale. `vault.py map`, `todo`, `find`
+and `links` answer without opening anything; open a note only when the outcome
+depends on what is inside it.
 
-- **`map` says what each note covers**, not just that it exists. By default it
-  describes the notes that route — top level and feature entry notes; once the
+- **`map` says what each note covers**, not just that it exists. Once the
   feature is known, `map --feature <slug>` describes every leaf under it for
   less than the entry note costs to read.
-- **Filter `todo`.** `--feature`, `--tag`, `--section`, `--open`/`--done`
-  combine freely. The whole backlog is ten files; a scoped task needs one
-  section of one of them, and reading the rest measurably degrades the answer.
-- **A big reference note is entered by search, not read.** [[Data types]] is
-  one note on purpose — one authority, one target for the drift check — and
-  `find "Skill Triggered"` returns the exact table row with its line number
-  without loading it. Its `What is in here` table says which section to jump to.
-
-- **A change to a feature's behaviour depends on what is inside its notes**,
-  so that entry note and the ADR it glosses get opened before the change is
-  proposed, not after. What the vault settled is often exactly what is being
-  asked to change, and reversing a recorded decision means editing every note,
-  docstring and TODO item that states it. Reading the reasoning also tends to
-  answer the design question that was about to go to Kim, or turn it into a
-  better one. This is a case of the rule above, not an exception to it — `find`
-  cannot serve it, because it prints the matching line and not the decision the
-  line came from.
-- **Relevance is the whole test.** Notes belonging to a feature the task does
-  not touch are not background, and neither is the next idea in the same folder.
-- **Read the section, not the note.** Notes are headed so a section stands on
-  its own. The same goes for code — open the file the task names, not its
-  folder.
+- **Filter `todo`** — `--feature`, `--tag`, `--section`, `--open`/`--done`
+  combine freely. A scoped task needs one section of one of ten files; the rest
+  measurably degrades the answer.
+- **A big reference note is entered by search, not read** — `find "Skill
+  Triggered"` returns the row in [[Data types]] with its line number.
+- **Relevance is the whole test.** A feature the task does not touch is not
+  background, and neither is the next idea in the same folder.
+- **Read the section, not the note** — notes are headed so a section stands
+  alone. Same for code: open the file the task names, not its folder.
 - **[[TODO]] → feature → note is a path, not a sweep.** Follow the one branch
-  the task needs; a note skipped now can be opened later if it turns out to
-  matter.
-
-The writing rules below serve this: brevity and a gloss on every link are what
-let a reader skip a note without opening it.
+  the task needs; open a skipped note later if it matters.
 
 ## Writing rules
-- **Brief.** If something is already written down, link to it instead of
-  restating it.
+- **Brief.** If it is already written down, link to it instead of restating it.
 - **Link generously.** Wikilinks are how this vault is navigated; a note with no
   links is a dead end.
-- **Gloss every link the first time a note lists it.** A few words after the
-  link saying what is behind it, so a reader can decide not to open it:
-  `- [[Split up the logger]] — cleanup; logger.py does too much` beats a bare
-  link. This is what makes the reading rules above possible.
+- **Gloss every link the first time a note lists it**, so a reader can skip it:
+  `- [[Split up the logger]] — cleanup; logger.py does too much`.
 - **On finishing a TODO item, move it into `## To test`** rather than only
-  ticking it. If it came from **Bugs** and a note file documents that bug, that
-  note goes with it — the note existed to describe a bug that no longer needs
-  describing.
-- Show literal Obsidian syntax inside code fences, otherwise the example becomes
-  a real link or embed.
-- Filenames: no `* " \ / < > : | ? # ^ [ ]`. Keep names unique across the whole
-  vault — resolution is by basename, so two notes with the same name make every
-  link to that name ambiguous.
+  ticking it. If it came from **Bugs** and a note documents that bug, delete
+  that note too.
+- Show literal Obsidian syntax inside code fences, or the example becomes a real
+  link or embed.
+- Filenames: no `* " \ / < > : | ? # ^ [ ]`. Names are unique vault-wide —
+  resolution is by basename, so a duplicate makes every link to it ambiguous.
 
 ## Reference notes mirror external docs — sparingly
 
-A note whose job is to describe something documented elsewhere (`type:
-reference`) carries **only what its reader would otherwise get wrong**, and links
-to the source for everything else. Put the upstream URLs in a `source:` list and
-the date last checked in `verified:`.
+A note describing something documented elsewhere (`type: reference`) carries
+**only what its reader would otherwise get wrong** and links to the source for
+the rest: upstream URLs in `source:`, date last checked in `verified:`.
 
-The reader is Claude, so "would otherwise get wrong" means version-specific,
-counterintuitive, or post-training-cutoff behaviour — not the basics. Anything a
-competent practitioner already knows is noise that costs context on every read
-and goes stale without anyone noticing.
-
-The brevity rule above is about not repeating *other notes*; this is the same
-rule pointed outward, and it is the one that slips, because copying a public doc
-in wholesale never trips any single guideline.
+The reader is Claude, so that means version-specific, counterintuitive or
+post-training-cutoff behaviour — never the basics, which cost context on every
+read and go stale unnoticed.
 
 ## Recorded decisions
 
 ### TODO links to a feature entry note, not a folder
-Obsidian wikilinks resolve to **notes, not folders** — a link to a bare folder
-path does not open anything and produces no backlink or graph edge. So each
-feature folder carries an entry note named after the feature
-(`features/logger/Logger.md`), and TODO items link to that. It is the closest
-thing to "link to the folder" that Obsidian actually supports.
+Wikilinks resolve to **notes, not folders**: a bare folder path produces no
+link, backlink or graph edge. So each feature folder carries an entry note named
+after it (`features/logger/Logger.md`), and TODO items link to that.
 
 ### `ideas/` holds all undecided work
 Bugs, cleanups and open questions live in `ideas/` alongside feature ideas. The
-distinction that matters is **decided vs not decided**, not what kind of work it
-is: `adrs/` is settled, `ideas/` is not. Use the optional
-`kind:` property to tell them apart. This keeps the three subfolders as
-originally specified rather than growing a folder per work type.
+distinction that matters is **decided vs not decided**: `adrs/` is settled,
+`ideas/` is not. The optional `kind:` property tells them apart, rather than one
+folder per type.
 
 ### The settled-decisions folder is `adrs/`
-Each feature's settled decisions live in `features/<feature>/adrs/` — ADR is the
-industry-standard abbreviation for *architectural decision record*, and it is
-what the notes and this vault's tooling call the folder. The folder was named
-`architectural_decisions/` until Kim renamed it: the long name cost a line in
-every path, every `map` listing and every `SUBFOLDERS` error message, and bought
-nothing a reader did not already know from the note's `type: decision`. The
-notes inside it did not change — an ADR here is still a short note saying what
-was decided and why.
+Settled decisions live in `features/<feature>/adrs/`, the industry-standard
+abbreviation for *architectural decision record*. An ADR is a short note saying
+what was decided and why.
 
 ### A feature's TODO file is `<feature>TODO.md`, not `TODO.md`
-Wikilinks resolve by basename, and names must be unique vault-wide — so a
-per-feature TODO file cannot also be called `TODO.md`, or every `[[TODO]]` link
-in the vault (there are many, one in every entry note) becomes ambiguous
-between the root file and whichever feature's file the index happened to list
-first. `<feature>TODO.md` — the feature slug camelCased, `TODO.md` appended
-directly, e.g. `hookTODO.md`, `agentIdsTODO.md` — keeps every basename unique.
-An entry note's `## Open work` section links to it rather than repeating its
-items.
+Names must be unique vault-wide, so a per-feature TODO file cannot also be
+called `TODO.md` — every `[[TODO]]` link, one per entry note, would go ambiguous.
+The slug camelCased with `TODO.md` appended (`hookTODO.md`, `agentIdsTODO.md`)
+keeps basenames unique. An entry note's `## Open work` links to it rather than
+repeating its items.
 
 ### A TODO section says where its answers live
 Under each section heading in a TODO file sits one line:
@@ -222,36 +163,29 @@ Under each section heading in a TODO file sits one line:
 Answers live in: [[Hook]] · [[Skills]] · [[Data types]]
 ```
 
-`vault.py todo` prints it beside the section, so an item arrives with its
-routing already attached. It exists because the feature that *owns* an item is
-often not the feature that *holds the answer*: the open item "Skills are not
-logged when invoked with `/`" lives in `loggerTODO`, and [[Logger]] does not
-mention skills once — the knowledge is in [[Hook]], [[Skills]] and
-[[Data types]]. Following the three hops honestly landed on the wrong note.
-
-It sits under the heading rather than on the item so that a link can be added
-or changed without touching an item's own wording, which several readers and
-tools match on. The section line is free to change.
+`todo` prints it beside the section, so an item arrives with its routing
+attached. It exists because the feature that *owns* an item is often not the one
+that *holds the answer*, and the three hops alone then land on the wrong note.
+It sits under the heading, not on the item, so the section line is free to change
+without touching wording that readers and tools match on.
 
 ### Every TODO item is tagged
-Whichever TODO file an item lives in, its line starts with one tag right after
-the checkbox: `[bug]`, `[feat]`, `[chore]`, `[manual-test]`,
-`[automated-test]` or `[manual-and-automated-test]` — e.g.
-`- [ ] [bug] the log tail drops a row at depth 2`. The three test tags are for
-an item already implemented and sitting in a **To test** section awaiting
-confirmation; pick whichever matches how it will be verified. The tag is what
-lets an item be judged at a glance without opening the feature it belongs to.
+An item's line starts with one tag right after the checkbox: `[bug]`, `[feat]`,
+`[chore]`, `[manual-test]`, `[automated-test]` or `[manual-and-automated-test]`
+— e.g. `- [ ] [bug] the log tail drops a row at depth 2`. The three test tags
+are for an implemented item awaiting confirmation in a **To test** section; pick
+whichever matches how it will be verified. The tag lets an item be judged at a
+glance.
 
-The list lives in `vault.py`'s `TAGS`, which is also what
-`vault_doctor/check_notes_integrity.py` reads — so an item opening with a tag
-that is not on it has its commit refused, and documenting a new tag is one
-edit.
+The list lives in `vault.py`'s `TAGS`, which
+`vault_doctor/check_notes_integrity.py` also reads — so an undocumented tag has
+its commit refused, and documenting a new one is one edit.
 
 ## Scenarios
 
-A feature or a bug is specified by numbered given-when-then scenarios in
-`features/<feature>/acceptance_criteria/`. The shape, which
-[[Parent agent id acceptance criteria]] established and this only writes down:
+Features and bugs are specified by numbered given-when-then scenarios in
+`features/<feature>/acceptance_criteria/`, shaped as
+[[Parent agent id acceptance criteria]] established:
 
 ```markdown
 ## Scenarios
@@ -263,32 +197,26 @@ Then `parentAgentId` is `A`'s agent id, at any depth.
 Test: `G_a_subagent_spawned_another_W_a_line_is_written_T_the_parent_is_the_spawner`
 ```
 
-- **Numbers are append-only.** A new scenario takes the next free number; none
-  is ever reused or renumbered, so `N` is a stable thing to point at.
+- **Numbers are append-only** — never reused or renumbered, so `N` is stable to
+  point at.
 - **`Test:` names a function in `tests/`**, and only there —
-  [[A scenario names its test]]. A scenario with no resolvable test is
-  suggested work, not an error.
-- **Bugs get scenarios too**, and they live here rather than in `ideas/`
-  precisely so the deletion rule above does not take them: the regression
-  scenario has to outlive the bug.
+  [[A scenario names its test]]. One with no resolvable test is suggested work,
+  not an error.
+- **Bugs get scenarios too**, kept here rather than in `ideas/` so the deletion
+  rule above does not take them — a regression scenario outlives its bug.
 
 ## Check your work
 Run `python3 .claude/skills/notes/vault.py check` from the repo root after
-editing. It errors on broken links, missing frontmatter and structure drift,
-and **warns** — without failing the exit code — on an entry note with no
-`description`, an entry note past its line budget, a note nothing on the read
-path reaches, and dead heading anchors. Read the warnings, not just the exit
-status; each one names a note that is about to cost a reader more than it
-should.
+editing. It errors on broken links, missing frontmatter and structure drift, and
+**warns** — without failing the exit code — on an entry note with no
+`description` or past its line budget, a note nothing on the read path reaches,
+and dead heading anchors. Read the warnings, not only the exit status.
 
-Four rules are also enforced *before a commit*, by
-`vault_doctor/check_notes_integrity.py`, which the [[Guardrail]] runs ahead of
-every git command that writes history: a TODO note in every feature folder —
-which `check` does not look for at all — plus frontmatter on every note, every
-wikilink resolving, and the standards above that need no opinion: filenames,
-unique names, the `type` and `status` vocabularies, feature folder shape, and
-TODO item tags. Some of those are `check` errors and some only warnings, and
-the guardrail refuses over all of them. Which findings it deliberately leaves
-as warnings is [[Vault-doctor]].
-Running `check` yourself is still the faster way to find out, because it
-reports everything at once instead of stopping a commit.
+`vault_doctor/check_notes_integrity.py` enforces four rules again *before a
+commit*, run by the [[Guardrail]] ahead of every git command that writes
+history: a TODO note in every feature folder — which `check` does not look for
+at all — plus frontmatter on every note, every wikilink resolving, and the
+standards above that need no opinion (filenames, unique names, the `type` and
+`status` vocabularies, feature folder shape, TODO item tags). It refuses over
+all of them, warnings included; what it leaves as a warning is [[Vault-doctor]].
+Run `check` yourself first — it reports everything at once.
