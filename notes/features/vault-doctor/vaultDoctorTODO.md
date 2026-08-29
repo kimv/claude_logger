@@ -21,6 +21,7 @@ Answers live in: [[Vault-doctor]] · [[Notes standards]] · [[Tokens estimated p
 Answers live in: [[Vault-doctor]] · [[Notes standards]] · [[Drift is a suggestion, never an error]] · [[Guardrail]] for what is waiting on the integrity check
 - [ ] [feat] todo come up with useful features for vault doctor
 - [ ] [feat] a second rule for check_notes_integrity.py — it enforces the TODO note per feature folder and nothing else, so pick the next rule worth refusing a commit over
+- [ ] [feat] notes_integrity_check.py new tests must be kept out of the e2e tests using claude directly. Updates to this script must be followed by unit tests
 
 ## Cleanup
 Answers live in: [[Vault-doctor]] · [[Notes standards]] · [[Vault guide]]
