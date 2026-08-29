@@ -15,10 +15,10 @@ A file read is the same again, through Read, Grep or Glob — every call to any
 of those three is a read, so the tool name alone decides. Bash is the odd one:
 most of what runs through it changes something rather than reading it, so it
 is logged as a read only when its command looks like one (see
-_is_read_like_bash). Every read, direct or indirect, is logged from inside the
-agent that made the call, which is what lets it be traced back to that agent
-without a header of its own — the three ids on the very next line already
-name it.
+file_read.is_read_like_bash). Every read, direct or indirect, is logged from
+inside the agent that made the call, which is what lets it be traced back to
+that agent without a header of its own — the three ids on the very next line
+already name it.
 
 A read is logged on the way out, from PostToolUse, and not on the way in. That
 is the one event carrying `tool_response`, and how much came back is the thing
@@ -26,6 +26,12 @@ worth knowing about a read: a Grep over the vault and a Grep that matched
 nothing cost the same on the way in and nothing like the same on the way out.
 It also means a call that was denied, or that failed, writes no line — nothing
 was read — where a PreToolUse line would have claimed one.
+
+A read is also the one event that writes two rows rather than one. The `logs`
+row below is its place in the shape of the session; a second row goes to the
+`file_reads` table, naming the file and estimating what it cost to read — see
+file_read.py. They are apart because they answer apart: the log narrates a
+session, and that table measures one.
 
 The message on a line is the placeholder, except for four. A triggered skill
 carries the skill's own name read off the tool call. A spawn carries the model
@@ -83,7 +89,6 @@ line, and exited from with status 0.
 
 import json
 import os
-import re
 import sys
 
 # logger.py imports time_utils as a top level module, so the directory holding
@@ -92,6 +97,7 @@ _LOGGER_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, _LOGGER_DIR)
 
 import agent_ids  # noqa: E402
+import file_read  # noqa: E402
 from claude_events import ClaudeEvent  # noqa: E402
 from log_levels import LogLevel  # noqa: E402
 from logger import UNKNOWN_EFFORT, UNKNOWN_MODEL  # noqa: E402
@@ -109,28 +115,13 @@ _SKILL_NAME_KEY = "skill"
 _MODEL_KEY = "model"
 _SUBAGENT_TYPE_KEY = "subagent_type"
 
-# The tool a file is read through indirectly, and the field its call carries
-# the shell command in. Unlike Read, Grep and Glob, a Bash call is not a read
-# by itself — most of what runs through it changes something rather than
-# reading it — so it needs its own command in mind of _resolve_bash_event
-# rather than a straight entry in _EVENTS_BY_TOOL_NAME.
+# The tool a file is read through indirectly. Unlike Read, Grep and Glob, a
+# Bash call is not a read by itself — most of what runs through it changes
+# something rather than reading it — so it is asked about rather than given a
+# straight entry in _EVENTS_BY_TOOL_NAME. What counts as a read-like command,
+# and which file it read, are both file_read.py's: they are the same knowledge
+# at two depths.
 _BASH_TOOL_NAME = "Bash"
-_COMMAND_KEY = "command"
-
-# The first word of a Bash command that identifies it as a read rather than a
-# write: cat, grep and their kin print a file's contents without changing it,
-# which is the same thing Read, Grep and Glob do directly. This is a
-# heuristic, not a parse of the shell — a command with side effects earlier in
-# a pipeline (`rm x; cat y`) still reads y and is still logged, and a read
-# hidden inside another program (`python3 script.py`) is invisible to it, the
-# same way it would be invisible to a person skimming the command. It is
-# deliberately narrow: mislabelling a write as a read would be worse than
-# missing a read this cannot see.
-_READ_LIKE_BASH_COMMANDS = frozenset({
-    "cat", "head", "tail", "less", "more", "grep", "egrep", "fgrep", "rg",
-    "ag", "sed", "awk", "wc", "strings", "xxd", "hexdump", "od", "file",
-})
-_COMMAND_TOKEN_SPLIT = re.compile(r"[\s|;&]+")
 
 # What the message column holds for an event that carries nothing worth saying
 # beyond the event itself. Short, because it is on every such line and its whole
@@ -237,15 +228,15 @@ def resolve_event(payload):
 def _resolve_read_event(payload):
     """FILE_READ when the finished call read something, None otherwise.
 
-    A Bash call carrying none of the tokens in _READ_LIKE_BASH_COMMANDS is left
-    unlogged rather than guessed at, the same as any other tool this hook does
-    not recognise.
+    A Bash call carrying none of file_read's read-like words is left unlogged
+    rather than guessed at, the same as any other tool this hook does not
+    recognise.
     """
     tool_name = payload.get(_TOOL_NAME_FIELD)
     if tool_name in _READ_TOOL_NAMES:
         return ClaudeEvent.FILE_READ
     if (tool_name == _BASH_TOOL_NAME
-            and _is_read_like_bash(_tool_input(payload))):
+            and file_read.is_read_like_bash(_tool_input(payload))):
         return ClaudeEvent.FILE_READ
     return None
 
@@ -257,14 +248,6 @@ def resolve_tag(event):
     default already is, so it is left unsaid rather than repeated on every call.
     """
     return _TAGS_BY_EVENT.get(event)
-
-
-def _is_read_like_bash(tool_input):
-    command = tool_input.get(_COMMAND_KEY)
-    if not isinstance(command, str):
-        return False
-    tokens = _COMMAND_TOKEN_SPLIT.split(command)
-    return any(token in _READ_LIKE_BASH_COMMANDS for token in tokens if token)
 
 
 def resolve_session_id(payload):
@@ -459,6 +442,10 @@ def handle(payload, config=None):
     that order the start line would still be the one line that cannot name a
     parent. Taking the config as an argument is what lets a test drive this
     without a subprocess or a real log root.
+
+    A read writes a second row after its log line, into `file_reads`. It comes
+    after rather than before because the log row is the one a session cannot do
+    without: if measuring the read fails, the line about it is already written.
     """
     if config is None:
         config = LogsConfig()
@@ -467,6 +454,8 @@ def handle(payload, config=None):
     if event is None:
         return None
     log_event(event, payload, config, ambiguous_parent)
+    if event is ClaudeEvent.FILE_READ:
+        file_read.record(payload, config)
     return event
 
 

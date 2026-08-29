@@ -1,10 +1,11 @@
 ---
 type: guide
-description: The single authority for every name the code and the vault share — the `logs` table columns, the `ClaudeEvent` members, and the stored `UNKNOWN_*` markers with their short forms. Open it before renaming a column, adding an event type, or changing a marker.
+description: The single authority for every name the code and the vault share — the `logs` and `file_reads` table columns, the `ClaudeEvent` members, and the stored `UNKNOWN_*` markers with their short forms. Open it before renaming a column, adding an event type, or changing a marker.
 audience: claude
 status: active
 mirrors:
   - logger/log_store.py
+  - logger/file_read_store.py
   - logger/log_format.py
   - logger/claude_events.py
   - logger/logger.py
@@ -40,6 +41,7 @@ number without loading the note at all. Jump to the section you need.
 | Section | Holds |
 | --- | --- |
 | The log domain → `logs` table columns | Every column of the `logs` table, its SQL type and what it holds |
+| The log domain → `file_reads` table columns | Every column of the `file_reads` table, its SQL type and what it holds |
 | The log domain → `ClaudeEvent` members | Every event member and the title it renders as |
 | The log domain → Stored markers and their short forms | Every `UNKNOWN_*` and marker constant, its stored value, its short form, and where it is defined |
 | The vault's own vocabulary | `type`, `status`, `kind` and the other frontmatter values, and the TODO tags |
@@ -69,6 +71,29 @@ Declared in `logger/log_store.py`, which spells them out three times over — th
 
 `model` and `effort` are added by `_LATER_COLUMNS` to a database that predates
 them — see [[Model and effort as columns]].
+
+### `file_reads` table columns
+
+Declared in `logger/file_read_store.py`, in the same database file as `logs`
+and under the same connection settings — both go through
+`logger/sqlite_store.py`. One row per file read, written by
+`logger/hook/file_read.py` after the read's own `logs` line; why it is a table
+of its own is [[A read is measured in its own table]]. Rows are never deleted.
+
+| Column | SQL | Holds |
+| --- | --- | --- |
+| `id` | INTEGER PRIMARY KEY AUTOINCREMENT | Row order, and what a reader resumes from |
+| `read_at` | TEXT NOT NULL | ISO timestamp — the same format `logged_at` uses |
+| `session_id` | TEXT | The Claude Code session. What `file_read_tail.py` requires as its argument |
+| `agent_id` | TEXT | The agent that read. `MAIN_AGENT_ID` for the main thread, which is what `--main-only` matches |
+| `tool_name` | TEXT | `Read`, `Grep`, `Glob` or `Bash` |
+| `file_path` | TEXT | The file as the call named it, or NULL when none could be picked out |
+| `sonnet_tokens` | INTEGER | Estimated Sonnet cost of the whole file, or NULL when unmeasured |
+| `opus_tokens` | INTEGER | Estimated Opus cost of the whole file, or NULL when unmeasured |
+
+The two estimates are NULL together and never apart: NULL is "not measured",
+never "measured as nothing". Both come from `vault_doctor/token_estimate.py`
+— [[Tokens estimated per character]].
 
 ### `ClaudeEvent` members
 
@@ -154,7 +179,8 @@ naming code that is gone, is drift.
 
 | Feature | Code |
 | --- | --- |
-| `logger` | `logger/logger.py`, `log_store.py`, `log_format.py`, `log_tail.py`, `claude_events.py`, `time_utils.py` |
+| `logger` | `logger/logger.py`, `log_store.py`, `sqlite_store.py`, `log_format.py`, `log_tail.py`, `claude_events.py`, `log_levels.py`, `time_utils.py` |
+| `telemetry` | `logger/file_read_store.py`, `logger/file_read_tail.py`, `logger/hook/file_read.py` |
 | `hook` | `logger/hook/claude_hook.py`, `logger/hook/transcript.py` |
 | `agent-ids` | `logger/hook/agent_ids.py`, `logger/hook/lineage_store.py`, `logger/hook/live_lineage_check.py` |
 | `guardrail` | `guardrail/commit_guard_hook.py`, `guardrail/git_commands.py`, `guardrail/attempts.py` |

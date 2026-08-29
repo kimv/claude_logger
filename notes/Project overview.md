@@ -20,6 +20,12 @@ read back afterwards. Every row carries three ids — session, agent, parent
 agent — which is what [[Agent-ids]] is about, and the model and effort that
 agent was running as, which is [[Model and effort as columns]].
 
+A file read is the one event that writes twice. Its `logs` line puts it in
+order beside everything else, and a second row goes to the `file_reads` table
+in the same database, naming the file and estimating what it cost to read —
+that one is [[Telemetry]]'s, and [[A read is measured in its own table]] says
+why the two are apart.
+
 The table stores facts and no formatting, one column per field. Printing it is
 `logger/log_tail.py`, which polls once a second and renders each new row:
 
@@ -55,14 +61,19 @@ markers, the environment variables — is [[Data types]].
 | Path | Holds |
 | --- | --- |
 | `logger/logger.py` | `Logger` and `LogsConfig` — a call in, a row out. No formatting. |
-| `logger/log_store.py` | The `logs` table: schema, append, read since an id, and the SQLite settings that let concurrent hooks write. |
+| `logger/log_store.py` | The `logs` table: schema, append, read since an id. |
+| `logger/sqlite_store.py` | The connection handling both tables share: WAL, the busy timeout, read-only readers, schema on demand. |
+| `logger/file_read_store.py` | The `file_reads` table: one row per read, with a per-model token estimate — [[Telemetry]]. |
 | `logger/log_format.py` | The palette and every rendering decision — what a row prints as, including which colour a title takes. |
-| `logger/log_tail.py` | Polls the table once a second and prints new rows. The only thing that prints a log line. |
+| `logger/log_tail.py` | Polls the `logs` table once a second and prints new rows. The only thing that prints a log line. |
+| `logger/file_read_tail.py` | The same, over `file_reads`, for one session: bare values, pipe separated, no colour. |
+| `logger/log_levels.py` | The four levels the `tag` column holds and how they rank, which `--level` filters on. |
 | `logger/time_utils.py` | Date and time formats (`ddMMMYY-hh:mm:ss:ms`, and the ISO the table stores). |
 | `logger/logs.config` | Database file name, log and lineage roots, default tag. |
 | `logger/logs_manual_tester.py` | Logs every 2 seconds; run it beside `log_tail.py` to see output by hand. |
 | `logger/claude_events.py` | `ClaudeEvent` — the events that get logged and their log titles. |
 | `logger/hook/claude_hook.py` | The single entry point every registered hook runs. |
+| `logger/hook/file_read.py` | Which file a finished call read, what it costs to read, and the `file_reads` row saying so. |
 | `logger/hook/agent_ids.py` | The agent and parent agent ids, and which event reveals which lineage edge. |
 | `logger/hook/lineage_store.py` | The append-only lineage records, one file per session. |
 | `logger/hook/transcript.py` | The main thread's model and effort, read off the tail of its own transcript — the only place either is written down. |
@@ -101,6 +112,15 @@ writes:
 python3 logger/log_tail.py                        # Ctrl+C to stop
 python3 logger/log_tail.py --from-start           # replay the table first
 python3 logger/log_tail.py --level info           # without the file reads
+```
+
+What those reads cost is the other table, and its own tailer. It takes the
+session id as a required argument, because `file_reads` spans every session
+that has ever run — see [[Telemetry]]:
+
+```bash
+python3 logger/file_read_tail.py <session id>
+python3 logger/file_read_tail.py <session id> --from-start --main-only
 ```
 
 To exercise the logger directly instead, in a second terminal:
@@ -167,4 +187,4 @@ The features are [[Logger]], [[Hook]], [[Agent-ids]], [[Skills]],
 [[Guardrail]], [[Testing]], [[Architecture]] — how the vault itself is shaped —
 [[Vault-doctor]], on the content checks `vault.py check` does not make, so far
 one read-cost estimate, plus [[Telemetry]], on measuring what a session costs in
-tokens, with nothing built yet.
+tokens, which owns the `file_reads` table and its tailer.
