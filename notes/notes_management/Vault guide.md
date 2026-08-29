@@ -9,15 +9,22 @@ status: active
 How to get around your own notes. Conventions are in [[Notes standards]].
 
 ## Start here
-- [[TODO]] — everything open, one line each. Your landing page. Claude may tick
-  items off, move them between sections and add new ones; removing an item and
-  deleting a note file are yours alone, and the [[Guardrail]] hooks enforce that
-  rather than trusting anyone to remember it. The one exception is the note
-  behind a bug Claude has just fixed — see [[Notes standards]] → Writing rules.
+- `python3 .claude/skills/notes/vault.py todo` — every open item across every
+  TODO file, in one list. The fastest answer to "what's open".
+- [[TODO]] — the items that belong to no single feature, one line each. Work
+  scoped to a feature lives in that feature's own file instead:
+  [[agentIdsTODO]] · [[architectureTODO]] · [[guardrailTODO]] · [[hookTODO]] ·
+  [[loggerTODO]] · [[skillsTODO]] · [[telemetryTODO]] · [[testingTODO]] ·
+  [[vaultDoctorTODO]]. Claude may tick items off, move them between sections
+  and files, and add new ones; removing an item and deleting a note file are
+  yours alone, and the [[Guardrail]] hooks enforce that rather than trusting
+  anyone to remember it. The one exception is the note behind a bug Claude has
+  just fixed — see [[Notes standards]] → Writing rules.
 - [[Project overview]] — what the code does, where it lives, how to run and test
   it. Written for me, but it is the fastest way back into the project.
-- Each item links to a feature entry note: [[Logger]], [[Hook]], [[Agent-ids]],
-  [[Skills]], [[Guardrail]].
+- Each item points at a feature entry note: [[Logger]], [[Hook]],
+  [[Agent-ids]], [[Skills]], [[Guardrail]], [[Testing]], [[Architecture]],
+  [[Telemetry]], [[Vault-doctor]].
 - The feature note links down into its own folders.
 
 So the path to any detail is always: **TODO → feature → note**. Three hops, max.
@@ -30,6 +37,8 @@ So the path to any detail is always: **TODO → feature → note**. Three hops, 
 - `features/<feature>/acceptance_criteria/` — what the feature or the bug has
   to do, as numbered given-when-then scenarios. Kept apart from `ideas/` so a
   bug's scenarios survive the bug being fixed.
+- `features/<feature>/prompts_for_claude/` — prompts handed to Claude, kept as
+  a record of what was asked for.
 - `notes_management/` — the vault's own docs. You are reading one.
 
 ## Obsidian features worth using here
@@ -48,7 +57,8 @@ So the path to any detail is always: **TODO → feature → note**. Three hops, 
 3. Link it from the feature entry note, otherwise nothing reaches it. Put a few
    words after the link saying what it is — that gloss is how I decide whether
    a note is worth opening, so a bare link makes me read more than I need to.
-4. If it is work to be done, add a title line to [[TODO]].
+4. If it is work to be done, add a tagged title line to that feature's own
+   `<feature>TODO.md` — [[TODO]] only for work that belongs to no one feature.
 
 ## Asking me to do it instead
 Say "add a note about X" or "what's open on the logger" and I will use the
