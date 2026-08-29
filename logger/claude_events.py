@@ -6,9 +6,16 @@ the message line. What colour that banner takes is log_format.py's decision,
 looked up by the title: the table stores no formatting, so nothing about how an
 event appears can live here any more.
 
-Eight of these are registered to the logging hook: SESSION_START, SESSION_END,
+Nine of these are registered to the logging hook: SESSION_START, SESSION_END,
 SKILL_TRIGGERED, SUBAGENT_SPAWNED, SUBAGENT_START, SUBAGENT_WORK_DONE,
-MAIN_AGENT_WORK_DONE and PERMISSION_REQUEST.
+MAIN_AGENT_WORK_DONE, PERMISSION_REQUEST and FILE_READ.
+
+FILE_READ is logged from inside whichever agent made the read, direct or
+indirect: Claude Code's own Read tool, a Grep or Glob search, or a Bash call
+whose command looks like it read a file rather than changed one. It carries
+the same agent_id, session_id and parent_agent_id as every other line, which
+is what lets a read be traced back to the specific agent — main thread or a
+subagent at any depth — that made it, without a header of its own.
 
 PERMISSION_REQUEST is the one event that fires for a person rather than for the
 model: Claude Code runs it immediately before showing a permission prompt, so
@@ -55,4 +62,5 @@ class ClaudeEvent(Enum):
     MAIN_AGENT_WORK_DONE = "Main Agent Work Done"
     SESSION_END = "Session End"
     PERMISSION_REQUEST = "Permission Request"
+    FILE_READ = "File Read"
     GUARDRAIL_VIOLATION = "Guardrail Violation"

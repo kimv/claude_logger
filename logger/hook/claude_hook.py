@@ -11,11 +11,21 @@ that string. A skill Claude picks by itself and one typed as a slash command
 both take that same path. Spawning a subagent arrives the same way, through a
 tool named "Agent", and is logged from inside the spawner.
 
-The message on a line is the placeholder, except for three. A triggered skill
+A file read is the same again, through Read, Grep or Glob — every call to any
+of those three is a read, so the tool name alone decides. Bash is the odd one:
+most of what runs through it changes something rather than reading it, so it
+is logged as a read only when its command looks like one (see
+_is_read_like_bash). Every read, direct or indirect, is logged from inside the
+agent that made the call, which is what lets it be traced back to that agent
+without a header of its own — the three ids on the very next line already
+name it.
+
+The message on a line is the placeholder, except for four. A triggered skill
 carries the skill's own name read off the tool call. A spawn carries the model
 of the child the Agent call is starting — the one thing on a line that is about
-an agent other than the line's own. A permission request carries the tool being
-asked about and the one argument worth naming from its input.
+an agent other than the line's own. A permission request and a file read both
+carry the tool involved and the one argument worth naming from its input —
+which file, which pattern, which command.
 
 PermissionRequest is the only registered event Claude Code fires just for a
 person: it runs immediately before the permission prompt is shown, so it fires
@@ -58,6 +68,7 @@ line, and exited from with status 0.
 
 import json
 import os
+import re
 import sys
 
 # logger.py imports time_utils as a top level module, so the directory holding
@@ -79,6 +90,29 @@ _SKILL_TOOL_NAME = "Skill"
 _SKILL_NAME_KEY = "skill"
 _MODEL_KEY = "model"
 _SUBAGENT_TYPE_KEY = "subagent_type"
+
+# The tool a file is read through indirectly, and the field its call carries
+# the shell command in. Unlike Read, Grep and Glob, a Bash call is not a read
+# by itself — most of what runs through it changes something rather than
+# reading it — so it needs its own command in mind of _resolve_bash_event
+# rather than a straight entry in _EVENTS_BY_TOOL_NAME.
+_BASH_TOOL_NAME = "Bash"
+_COMMAND_KEY = "command"
+
+# The first word of a Bash command that identifies it as a read rather than a
+# write: cat, grep and their kin print a file's contents without changing it,
+# which is the same thing Read, Grep and Glob do directly. This is a
+# heuristic, not a parse of the shell — a command with side effects earlier in
+# a pipeline (`rm x; cat y`) still reads y and is still logged, and a read
+# hidden inside another program (`python3 script.py`) is invisible to it, the
+# same way it would be invisible to a person skimming the command. It is
+# deliberately narrow: mislabelling a write as a read would be worse than
+# missing a read this cannot see.
+_READ_LIKE_BASH_COMMANDS = frozenset({
+    "cat", "head", "tail", "less", "more", "grep", "egrep", "fgrep", "rg",
+    "ag", "sed", "awk", "wc", "strings", "xxd", "hexdump", "od", "file",
+})
+_COMMAND_TOKEN_SPLIT = re.compile(r"[\s|;&]+")
 
 # What the message column holds for an event that carries nothing worth saying
 # beyond the event itself. Short, because it is on every such line and its whole
@@ -134,25 +168,56 @@ _EVENTS_BY_HOOK_NAME = {
 }
 
 # The tools that get a line of their own, since neither a skill nor a spawn has
-# an event of its own. Every other tool is silent, which keeps the hook quiet
-# should the matchers in settings.local.json ever be widened.
+# an event of its own. Read, Grep and Glob join them here because every call to
+# any of the three is a read; Bash is not in this map because most of what runs
+# through it is not — see _resolve_bash_event. Every other tool is silent,
+# which keeps the hook quiet should the matchers in settings.local.json ever be
+# widened.
 _EVENTS_BY_TOOL_NAME = {
     _SKILL_TOOL_NAME: ClaudeEvent.SKILL_TRIGGERED,
     agent_ids.SPAWNING_TOOL_NAME: ClaudeEvent.SUBAGENT_SPAWNED,
+    "Read": ClaudeEvent.FILE_READ,
+    "Grep": ClaudeEvent.FILE_READ,
+    "Glob": ClaudeEvent.FILE_READ,
 }
 
 
 def resolve_event(payload):
     """The ClaudeEvent a payload describes, or None if it describes none.
 
-    A skill and a spawn both come in as PreToolUse events rather than as ones
-    of their own, so there the tool name decides. PostToolUse never describes
-    an event: it is registered only so the lineage can be confirmed.
+    A skill, a spawn and a direct read all come in as PreToolUse events rather
+    than as ones of their own, so there the tool name decides. Bash is the one
+    tool name that decides nothing by itself: whether it counts as a read
+    depends on the command it was called with. PostToolUse never describes an
+    event: it is registered only so the lineage can be confirmed.
     """
     hook_name = payload.get(_EVENT_NAME_FIELD)
-    if hook_name == _PRE_TOOL_USE_EVENT:
-        return _EVENTS_BY_TOOL_NAME.get(payload.get(_TOOL_NAME_FIELD))
-    return _EVENTS_BY_HOOK_NAME.get(hook_name)
+    if hook_name != _PRE_TOOL_USE_EVENT:
+        return _EVENTS_BY_HOOK_NAME.get(hook_name)
+    tool_name = payload.get(_TOOL_NAME_FIELD)
+    if tool_name == _BASH_TOOL_NAME:
+        return _resolve_bash_event(payload)
+    return _EVENTS_BY_TOOL_NAME.get(tool_name)
+
+
+def _resolve_bash_event(payload):
+    """FILE_READ when the command looks like a read, None otherwise.
+
+    A command carrying none of the tokens in _READ_LIKE_BASH_COMMANDS is left
+    unlogged rather than guessed at, the same as any other tool this hook does
+    not recognise.
+    """
+    if _is_read_like_bash(_tool_input(payload)):
+        return ClaudeEvent.FILE_READ
+    return None
+
+
+def _is_read_like_bash(tool_input):
+    command = tool_input.get(_COMMAND_KEY)
+    if not isinstance(command, str):
+        return False
+    tokens = _COMMAND_TOKEN_SPLIT.split(command)
+    return any(token in _READ_LIKE_BASH_COMMANDS for token in tokens if token)
 
 
 def resolve_session_id(payload):
@@ -183,8 +248,8 @@ def resolve_message(event, payload):
         return _tool_input(payload).get(_SKILL_NAME_KEY) or _UNNAMED_SKILL
     if event is ClaudeEvent.SUBAGENT_SPAWNED:
         return _spawned_message(payload)
-    if event is ClaudeEvent.PERMISSION_REQUEST:
-        return _permission_message(payload)
+    if event in (ClaudeEvent.PERMISSION_REQUEST, ClaudeEvent.FILE_READ):
+        return _identifying_call_message(payload)
     return _NO_PAYLOAD_MESSAGE
 
 
@@ -216,17 +281,22 @@ def _is_fork(tool_input):
     return tool_input.get(_SUBAGENT_TYPE_KEY) == _FORK_AGENT_TYPE
 
 
-def _permission_message(payload):
-    """tool=<tool> <key>=<value> for the call a person is being asked about.
+def _identifying_call_message(payload):
+    """tool=<tool> <key>=<value> for the call this line is about.
+
+    Shared by two events: a permission request, about the call a person is
+    being asked about, and a file read, about the call that read something,
+    direct or indirect. Both need the same thing said — which tool, and what
+    it touched — so one function says it for both.
 
     The payload carries the whole tool_input, which is unbounded — a Write
     holds the file it would write — so one identifying field is picked out of
     it rather than the lot. A call whose input names none of them, an MCP tool
     say, is logged as the tool alone, which is still the answer to what was
-    asked about.
+    asked about or read.
 
-    Unlike a spawn, everything here describes the very call being asked about,
-    not another agent: the request and the line are the same event.
+    Unlike a spawn, everything here describes the very call the line is about,
+    not another agent: the call and the line are the same event.
     """
     tool_name = payload.get(_TOOL_NAME_FIELD) or _UNNAMED_TOOL
     tool_input = _tool_input(payload)

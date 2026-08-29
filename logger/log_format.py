@@ -8,7 +8,7 @@ its unknown-value markers.
 Every entry prints as three lines, in this order:
 
     <time>[ <title>]
-    <agent id> | <session id> | <parent agent id> | <model> | <effort>
+    <agent id> | <session id> | <parent agent id> | <model>/<effort>
     <tag> -> <message>
 
 The id line is positional: the fields always appear in that order, so they are
@@ -63,6 +63,7 @@ from log_store import (MAIN_AGENT_ID, PARENT_CLAIM_CONTRADICTED,
 _SUBTITLE_PREFIX = "+++ "
 _SUBTITLE_SUFFIX = " +++"
 _FIELD_SEPARATOR = " | "
+_MODEL_EFFORT_SEPARATOR = "/"
 _MESSAGE_SEPARATOR = " -> "
 
 # One level of nesting, applied per depth: a direct child of the main agent
@@ -210,25 +211,27 @@ def _indent(lines, entry_depth):
 def format_ids(entry):
     """The id line: agent, session and parent ids, then model and effort.
 
-    <agent id> | <session id> | <parent id> | <model> | <effort>
+    <agent id> | <session id> | <parent id> | <model>/<effort>
 
     These describe the agent named in agent_id — see
     [[Model and effort as columns]] — so they sit together on their own line,
     one level below the time and title. The fields are unlabelled: they are
     always these five in this order, so a prefix on each repeats on every line
-    of the log to say what position already says. The separators are dark
-    brown; each NULL prints as its own marker — see the constants above. The
-    three ids are boxed to exactly four characters — see _last4 — model and
-    effort are not, since they read as words rather than ids.
+    of the log to say what position already says. The `|` separators between
+    fields are dark brown; model and effort are close enough kin to read as one
+    field, so they are joined by a bare `/` instead, with no spaces around it.
+    Each NULL prints as its own marker — see the constants above. The three ids
+    are boxed to exactly four characters — see _last4 — model and effort are
+    not, since they read as words rather than ids.
     """
     fields = [
         _agent_id(entry.agent_id),
         _session_id(entry.session_id),
         _parent_agent_id(entry.parent_agent_id),
-        _model(entry.model),
-        _effort(entry.effort),
     ]
-    return _separator().join(fields)
+    model_and_effort = "{}{}{}".format(
+        _model(entry.model), _model_effort_separator(), _effort(entry.effort))
+    return _separator().join(fields + [model_and_effort])
 
 
 def format_tag_message(entry):
@@ -296,6 +299,8 @@ def _session_id(session_id):
 def _agent_id(agent_id):
     if agent_id is None:
         return paint(_last4(MISSING_AGENT_ID), RED)
+    if agent_id == MAIN_AGENT_ID:
+        return MAIN_AGENT_ID_SHORT
     return _last4(agent_id)
 
 
@@ -336,6 +341,10 @@ def _short(stored_value):
 
 def _separator():
     return paint(_FIELD_SEPARATOR, DARK_BROWN)
+
+
+def _model_effort_separator():
+    return paint(_MODEL_EFFORT_SEPARATOR, DARK_BROWN)
 
 
 def _arrow():

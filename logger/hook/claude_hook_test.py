@@ -313,6 +313,95 @@ def G_the_agent_tool_has_returned_W_the_event_is_resolved_T_nothing_is_logged():
 
 def G_some_other_tool_is_used_W_the_event_is_resolved_T_nothing_is_logged():
     # given
+    payload = {"hook_event_name": "PreToolUse", "tool_name": "Write"}
+
+    # when
+    event = claude_hook.resolve_event(payload)
+
+    # then
+    assert event is None
+
+
+def G_a_read_tool_use_arrives_W_the_event_is_resolved_T_it_is_the_file_read_event():
+    # given
+    payload = {"hook_event_name": "PreToolUse", "tool_name": "Read"}
+
+    # when
+    event = claude_hook.resolve_event(payload)
+
+    # then
+    assert event is ClaudeEvent.FILE_READ
+
+
+def G_a_grep_tool_use_arrives_W_the_event_is_resolved_T_it_is_the_file_read_event():
+    # given
+    payload = {"hook_event_name": "PreToolUse", "tool_name": "Grep"}
+
+    # when
+    event = claude_hook.resolve_event(payload)
+
+    # then
+    assert event is ClaudeEvent.FILE_READ
+
+
+def G_a_glob_tool_use_arrives_W_the_event_is_resolved_T_it_is_the_file_read_event():
+    # given
+    payload = {"hook_event_name": "PreToolUse", "tool_name": "Glob"}
+
+    # when
+    event = claude_hook.resolve_event(payload)
+
+    # then
+    assert event is ClaudeEvent.FILE_READ
+
+
+def G_a_bash_call_reads_a_file_W_the_event_is_resolved_T_it_is_the_file_read_event():
+    # given
+    payload = {
+        "hook_event_name": "PreToolUse",
+        "tool_name": "Bash",
+        "tool_input": {"command": "cat notes/TODO.md"},
+    }
+
+    # when
+    event = claude_hook.resolve_event(payload)
+
+    # then
+    assert event is ClaudeEvent.FILE_READ
+
+
+def G_a_bash_call_pipes_into_a_read_command_W_the_event_is_resolved_T_it_is_the_file_read_event():
+    # given
+    payload = {
+        "hook_event_name": "PreToolUse",
+        "tool_name": "Bash",
+        "tool_input": {"command": "rm scratch.txt; cat notes/TODO.md | head"},
+    }
+
+    # when
+    event = claude_hook.resolve_event(payload)
+
+    # then
+    assert event is ClaudeEvent.FILE_READ
+
+
+def G_a_bash_call_does_not_read_a_file_W_the_event_is_resolved_T_nothing_is_logged():
+    # given
+    payload = {
+        "hook_event_name": "PreToolUse",
+        "tool_name": "Bash",
+        "tool_input": {"command": "rm scratch.txt"},
+    }
+
+    # when
+    event = claude_hook.resolve_event(payload)
+
+    # then
+    assert event is None
+
+
+def G_a_bash_call_names_no_command_W_the_event_is_resolved_T_nothing_is_logged():
+    # given
     payload = {"hook_event_name": "PreToolUse", "tool_name": "Bash"}
 
     # when
@@ -379,6 +468,36 @@ def G_another_event_arrives_W_the_message_is_resolved_T_it_is_still_the_placehol
 
     # then
     assert message == NO_PAYLOAD_MESSAGE
+
+
+def G_a_file_is_read_W_the_message_is_resolved_T_it_names_the_tool_and_path():
+    # given
+    payload = {
+        "hook_event_name": "PreToolUse",
+        "tool_name": "Read",
+        "tool_input": {"file_path": "notes/TODO.md"},
+    }
+
+    # when
+    message = claude_hook.resolve_message(ClaudeEvent.FILE_READ, payload)
+
+    # then
+    assert message == "tool=Read file_path=notes/TODO.md"
+
+
+def G_a_bash_call_read_a_file_W_the_message_is_resolved_T_it_names_the_command():
+    # given
+    payload = {
+        "hook_event_name": "PreToolUse",
+        "tool_name": "Bash",
+        "tool_input": {"command": "cat notes/TODO.md"},
+    }
+
+    # when
+    message = claude_hook.resolve_message(ClaudeEvent.FILE_READ, payload)
+
+    # then
+    assert message == "tool=Bash command=cat notes/TODO.md"
 
 
 def G_a_session_ends_for_a_reason_W_the_message_is_resolved_T_the_reason_is_not_on_the_line():
@@ -472,6 +591,48 @@ def G_the_main_thread_triggers_a_skill_W_the_payload_is_handled_T_the_row_names_
     assert event is ClaudeEvent.SKILL_TRIGGERED
     assert rows(config)[0].title == "Skill Triggered"
     assert logged(config, MAIN_AGENT, None, message=SKILL_NAME)
+
+
+def G_the_main_thread_reads_a_file_W_the_payload_is_handled_T_the_row_names_that_file(tmp_path):
+    # given
+    config = create_test_config(tmp_path)
+    payload = {
+        "hook_event_name": "PreToolUse",
+        "session_id": SESSION_ID,
+        "tool_name": "Read",
+        "tool_input": {"file_path": "notes/TODO.md"},
+    }
+
+    # when
+    event = claude_hook.handle(payload, config)
+
+    # then
+    assert event is ClaudeEvent.FILE_READ
+    assert rows(config)[0].title == "File Read"
+    assert logged(config, MAIN_AGENT, None,
+                  message="tool=Read file_path=notes/TODO.md")
+
+
+def G_a_subagent_reads_a_file_W_the_payload_is_handled_T_the_row_carries_that_subagents_own_id(tmp_path):
+    # given a subagent already known to the lineage map
+    config = create_test_config(tmp_path)
+    claude_hook.handle(spawn_payload(TOOL_USE_ONE), config)
+    claude_hook.handle(start_payload(AGENT_A), config)
+
+    # when that subagent, not the main thread, reads a file
+    payload = {
+        "hook_event_name": "PreToolUse",
+        "session_id": SESSION_ID,
+        "agent_id": AGENT_A,
+        "tool_name": "Grep",
+        "tool_input": {"pattern": "TODO", "path": "notes/"},
+    }
+    event = claude_hook.handle(payload, config)
+
+    # then the row this read wrote is stamped with the reading agent's own id
+    assert event is ClaudeEvent.FILE_READ
+    assert logged(config, AGENT_A, MAIN_AGENT, index=-1,
+                  message="tool=Grep path=notes/")
 
 
 def G_a_session_starts_W_the_payload_is_handled_T_the_row_it_writes_still_prints_a_green_banner(tmp_path):

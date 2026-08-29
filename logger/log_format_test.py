@@ -9,7 +9,7 @@ An entry with no title prints three lines: the time alone, then the ids line,
 then the tag/message line. An entry with a title prints "<time> <title>" in
 place of the bare time line — still three lines total, nothing added above or
 below it. The ids line reads
-<agent id> | <session id> | <parent agent id> | <model> | <effort>, unlabelled
+<agent id> | <session id> | <parent agent id> | <model>/<effort>, unlabelled
 and positional, with each of the three ids boxed to its last four characters,
 and the last line reads <tag> -> <message>, with the tag in the short form
 log_format prints it in — INFO as "I". The separators and the placeholders
@@ -50,6 +50,7 @@ BLACK = "\033[38;5;16m"
 YELLOW = "\033[38;5;11m"
 INDENT = "    "
 SEPARATOR = DARK_BROWN + " | " + RESET
+MODEL_EFFORT_SEPARATOR = DARK_BROWN + "/" + RESET
 ARROW = DARK_BROWN + " -> " + RESET
 # The short forms are spelled out here rather than imported, for the same
 # reason the palette is: a changed rendering should fail a test, not slip past
@@ -84,7 +85,7 @@ def ids_line(session_id=SESSION_ID_SHORT, agent_id=AGENT_ID_SHORT,
     """The full id line, unlabelled: agent, session, parent, model, effort."""
     return "{}{}{}{}{}{}{}{}{}".format(
         agent_id, SEPARATOR, session_id, SEPARATOR, parent_agent_id,
-        SEPARATOR, model, SEPARATOR, effort)
+        SEPARATOR, model, MODEL_EFFORT_SEPARATOR, effort)
 
 
 def tag_message_line(message, tag=SHORT_INFO_TAG):
@@ -173,6 +174,19 @@ def G_the_parent_agent_id_is_the_main_agent_marker_W_the_ids_line_is_formatted_T
 
     # then
     assert line == ids_line(parent_agent_id=MAIN_AGENT_ID_SHORT)
+
+
+def G_the_agent_id_is_the_main_agent_marker_W_the_ids_line_is_formatted_T_it_prints_as_agt0():
+    # given the main agent's own row, whose agent_id is the same marker used
+    # elsewhere for "this agent's parent is the main agent" — it has no real
+    # generated tail either, so it gets the same fixed short form
+    row = entry(agent_id=MAIN_AGENT_ID)
+
+    # when
+    line = log_format.format_ids(row)
+
+    # then
+    assert line == ids_line(agent_id=MAIN_AGENT_ID_SHORT)
 
 
 def G_an_id_is_longer_than_four_characters_W_the_ids_line_is_formatted_T_only_the_last_four_print():
@@ -313,7 +327,8 @@ def G_an_ids_line_is_formatted_W_the_line_is_read_T_all_separators_are_dark_brow
     line = log_format.format_ids(row)
 
     # then
-    assert line.count("\033[38;5;94m | \033[0m") == 4
+    assert line.count("\033[38;5;94m | \033[0m") == 3
+    assert line.count("\033[38;5;94m/\033[0m") == 1
 
 
 def G_every_id_is_present_W_the_ids_line_is_formatted_T_the_ids_stay_uncoloured():
@@ -324,10 +339,11 @@ def G_every_id_is_present_W_the_ids_line_is_formatted_T_the_ids_stay_uncoloured(
     line = log_format.format_ids(row)
 
     # then
-    uncoloured = line.replace(SEPARATOR, " | ")
+    uncoloured = line.replace(SEPARATOR, " | ").replace(
+        MODEL_EFFORT_SEPARATOR, "/")
     assert "\033[" not in uncoloured
     assert uncoloured == (
-        "t-42 | on-7 | nt-1 | claude-sonnet-5 | xhigh")
+        "t-42 | on-7 | nt-1 | claude-sonnet-5/xhigh")
 
 
 def G_a_row_has_a_title_with_no_colour_W_it_is_formatted_T_the_time_and_title_share_one_line():
