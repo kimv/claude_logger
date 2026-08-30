@@ -61,16 +61,16 @@ markers, the environment variables — is [[Data types]].
 | Path | Holds |
 | --- | --- |
 | `logger/logger.py` | `Logger` and `LogsConfig` — a call in, a row out. No formatting. |
-| `logger/log_store.py` | The `logs` table: schema, append, read since an id. |
+| `logger/log_store.py` | The `logs` table: schema, append, read since an id, and what each agent logged under one title. |
 | `logger/sqlite_store.py` | The connection handling both tables share: WAL, the busy timeout, read-only readers, schema on demand. |
 | `logger/file_read_store.py` | The `file_reads` table: one row per read, with a per-model token estimate — [[Telemetry]]. |
 | `logger/log_format.py` | The palette and every rendering decision — what a row prints as, including which colour a title takes. |
 | `logger/log_tail.py` | Polls the `logs` table once a second and prints new rows. The only thing that prints a log line. |
 | `logger/file_read_tail.py` | The same, over `file_reads`: bare values, pipe separated, no colour. One session, or every session. |
-| `logger/session_panel.py` | One session's reads as a live, non-scrolling panel: the agent tree, redrawn in place, with clickable ids — [[Telemetry]]. |
+| `logger/session_panel.py` | One session's reads and loaded skills as a live, non-scrolling panel: the agent tree, redrawn in place, with clickable ids — [[Telemetry]]. |
 | `logger/session_tree.py` | The tree behind that panel: rows in, agents arranged, nothing else. Where an orphan hangs and why. |
 | `logger/session_panel_format.py` | What one frame of the panel looks like — box drawing, colour, the OSC 8 hyperlink, what gets cut when the pane is narrow. |
-| `logger/session_page.py` | The `session-<id>.html` a clicked id opens, listing every agent's full id. |
+| `logger/session_page.py` | The `session-<id>.html` a clicked id opens, listing every agent's full id and the skills it loaded. |
 | `logger/log_levels.py` | The four levels the `tag` column holds and how they rank, which `--level` filters on. |
 | `logger/time_utils.py` | Date and time formats (`ddMMMYY-hh:mm:ss:ms`, and the ISO the table stores). |
 | `logger/logs.config` | Database file name, log and lineage roots, default tag. |
@@ -132,9 +132,12 @@ python3 logger/file_read_tail.py --from-start --main-only
 ```
 
 For a running total per agent rather than a line per read, the same table has a
-panel: one session, drawn as its agent tree and redrawn in place once a second.
-Each four-character id is a link to a page spelling the full one out —
-Ctrl+click in Terminator. See [[A panel owns its pane]]:
+panel: one session, drawn as its agent tree and redrawn in place once a second,
+with the skills each agent reached for named beside its id — those come from
+`logs` rather than `file_reads`, folded on the agent id
+([[Two tables, folded in Python rather than joined in SQL]]). Each
+four-character id is a link to a page spelling the full one out — Ctrl+click in
+Terminator. See [[A panel owns its pane]]:
 
 ```bash
 python3 logger/session_panel.py <session id>      # Ctrl+C to stop

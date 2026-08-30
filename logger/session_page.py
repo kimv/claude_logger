@@ -5,7 +5,12 @@ the columns line up and what log_format has always done. Four characters is not
 something you can paste back into `file_read_tail.py`, so each one is an OSC 8
 hyperlink, and this is what it points at: one HTML file per session, written
 beside the database being watched, listing every agent's *full* id along with
-what it read.
+what it read and which skills it loaded.
+
+The skills column is the other half of what the page is for. The panel cuts a
+long skill list to keep the numbers where they are; here every name is written
+out, one per line, and the `whole session` row carries the distinct set the
+session pulled in altogether.
 
 A local file rather than a server. A server would give tidier URLs and live
 data, but it would put a socket and a thread inside a script that is otherwise
@@ -74,6 +79,7 @@ _STYLE = """
            border-bottom: 1px solid #ddd; vertical-align: top; }
   th { font-weight: 600; }
   td.n { text-align: right; font-variant-numeric: tabular-nums; }
+  td.s { white-space: nowrap; color: #8a6d00; }
   code { font-family: ui-monospace, monospace; }
   .note { color: #a33; font-size: .85em; display: block; }
   .depth1 { padding-left: 1.5rem; }
@@ -84,6 +90,7 @@ _STYLE = """
     body { background: #16181d; color: #e6e6e6; }
     th, td { border-bottom-color: #333; }
     .note { color: #e88; }
+    td.s { color: #d7b400; }
     tr:target { background: #4a4020; }
   }
 """
@@ -142,6 +149,21 @@ def render(tree):
         rows="\n".join(rows))
 
 
+def _skills(names):
+    """One agent's skills, spelled out in full.
+
+    The panel cuts this list when the pane is narrow; the page is where it is
+    never cut, which is half of why the page exists at all. Each name on its
+    own line rather than comma separated, because a column of names is
+    scannable down the page in a way a run of them is not, and the page has the
+    vertical room the panel does not.
+    """
+    if not names:
+        return _MISSING
+    return "<br>".join("<code>{}</code>".format(html.escape(name))
+                       for name in names)
+
+
 def safe_name(value):
     """A value reduced to what is safe in a filename and in an anchor."""
     return _UNSAFE.sub(_REPLACEMENT, value)
@@ -177,9 +199,9 @@ def _session_row(tree):
     """
     return "\n".join([
         _row(_SESSION_ANCHOR, 0, "session", tree.session_id, _MISSING,
-             tree.main, note=None),
+             tree.main, note=None, skills=tree.main_skills),
         _row("total", 0, "whole session", _MISSING, _MISSING, tree.totals,
-             note=None),
+             note=None, skills=session_tree.skill_names(tree)),
     ])
 
 
@@ -187,21 +209,31 @@ def _agent_row(depth, node, parents, tree):
     parent_id = parents.get(node.agent_id)
     parent = tree.session_id + " (session)" if parent_id is None else parent_id
     return _row(_anchor(node.agent_id), depth + 1, "subagent", node.agent_id,
-                parent, node.totals, note=_note(node))
+                parent, node.totals, note=_note(node), skills=node.skills)
 
 
 def _note(node):
-    """Why this agent sits where it does, when its rows claimed otherwise."""
-    if node.synthetic:
+    """Why this agent sits where it does, when its rows claimed otherwise.
+
+    A synthesised agent gets one of two notes, because there are two ways to
+    have no reads and they are different facts about the session. One was
+    named as a parent by an agent that did read; the other was seen only
+    reaching for a skill. Saying "named as a parent" about the second would
+    invent a child it never had.
+    """
+    if node.synthetic and node.children:
         return ("named as a parent by another agent, but read nothing itself, "
                 "so nothing else about it was recorded")
+    if node.synthetic:
+        return ("seen only on a Skill Triggered row — it read no files, so "
+                "nothing else about it was recorded, its parent included")
     if node.unresolved:
         return ("parent unresolved — shown under the session; see "
                 "notes/Unknown log values.md for the causes")
     return None
 
 
-def _row(anchor, depth, kind, agent_id, parent, totals, note):
+def _row(anchor, depth, kind, agent_id, parent, totals, note, skills=()):
     files = _MISSING if totals is None else "{:,}".format(totals.files)
     unmeasured = 0 if totals is None else totals.unmeasured
     gloss = "" if note is None else _NOTE.format(text=html.escape(note))
@@ -214,6 +246,7 @@ def _row(anchor, depth, kind, agent_id, parent, totals, note):
         kind=html.escape(kind),
         agent=html.escape(agent_id),
         parent=html.escape(parent),
+        skills=_skills(skills),
         files=files,
         sonnet=_tokens(totals, "sonnet_tokens"),
         opus=_tokens(totals, "opus_tokens"),
@@ -251,6 +284,7 @@ _ROW = """    <tr id="{anchor}">
       <td class="depth{depth}"><code>{agent}</code>{note}</td>
       <td>{kind}</td>
       <td><code>{parent}</code></td>
+      <td class="s">{skills}</td>
       <td class="n">{files}</td>
       <td class="n">{sonnet}</td>
       <td class="n">{opus}</td>
@@ -261,14 +295,14 @@ _DOCUMENT = """<!DOCTYPE html>
 <head>
 <meta charset="utf-8">
 <meta http-equiv="refresh" content="{refresh}">
-<title>File reads — session {session}</title>
+<title>Reads and skills — session {session}</title>
 <style>{style}</style>
 </head>
 <body>
-<h1>File reads for session <code>{session}</code></h1>
+<h1>Reads and skills for session <code>{session}</code></h1>
 <table>
   <thead>
-    <tr><th>agent</th><th>what</th><th>parent</th>
+    <tr><th>agent</th><th>what</th><th>parent</th><th>skills</th>
         <th>files</th><th>sonnet</th><th>opus</th></tr>
   </thead>
   <tbody>

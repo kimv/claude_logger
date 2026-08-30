@@ -47,26 +47,64 @@ of them is a fact about the session rather than an error:
 Siblings are ordered by the id of their first read, which is the order a person
 watching saw them start, so a new agent appears below the ones already there
 rather than pushing into the middle of a frame being redrawn.
+
+## The skills beside each agent
+
+The reads are one table; which skills an agent reached for is in the other one,
+`logs`, on the `Skill Triggered` rows. They are joined here rather than in SQL,
+on `agent_id` — see notes/features/telemetry/adrs/Two tables, folded in Python
+rather than joined in SQL.md for why. The rule is one line: an agent's skills
+are every distinct message on its own Skill Triggered rows, in the order it
+first reached for each.
+
+An agent can appear in one table and not the other, in both directions, and
+neither is an error:
+
+  * **Read files, triggered no skill.** The ordinary case. Its skills are the
+    empty tuple, which the panel draws as nothing at all.
+  * **Triggered a skill, read nothing.** It gets a synthesised node under the
+    session, the same node an agent named as a parent but never seen reading
+    would get, and for the same reason: dropping it would lose the one thing
+    known about it. Its numbers print as `null`, because a `0` would claim the
+    reads were measured and came to nothing.
+
+What this cannot show is a skill nothing logged. The SessionStart hook in
+.claude/hooks/ prints a skill's ruleset straight into context without going
+through the Skill tool, so no Skill Triggered row is ever written for it — see
+the same decision note.
 """
 
+import math
 from collections import namedtuple
 
 from log_store import MAIN_AGENT_ID, UNRESOLVED_PARENT_MARKERS
+
+# Where a branch with no reads at all sorts among its siblings — see _order.
+# An infinity rather than a large integer, so it stays last however many rows
+# the table grows to.
+_UNORDERED = math.inf
 
 # One agent, and everything under it.
 #
 # `totals` is the AgentTotals the store folded for it, or None for a
 # synthesised node, which is an agent this knows exists only because something
-# else named it as a parent. `unresolved` says the tree could not place this
-# agent from what its rows claimed — a marker, a pre-migration NULL, or a chain
-# that led nowhere — and is what the renderer paints its `?` from.
-Node = namedtuple("Node", "agent_id totals children unresolved synthetic")
+# else named it as a parent or because it triggered a skill without reading
+# anything. `unresolved` says the tree could not place this agent from what its
+# rows claimed — a marker, a pre-migration NULL, or a chain that led nowhere —
+# and is what the renderer paints its `?` from.
+#
+# `skills` is the names it reached for, oldest first, as a tuple — a tuple
+# rather than a list so a Node stays hashable and two polls compare exactly,
+# which is what lets the panel skip a redraw.
+Node = namedtuple("Node", "agent_id totals children unresolved synthetic "
+                          "skills")
 
 # One session. `main` is the main thread's own AgentTotals, or None when the
 # main thread read nothing; `totals` is every agent's summed, which is not the
 # same number and is shown beside it. `children` are the nodes directly under
-# the session.
-Tree = namedtuple("Tree", "session_id main children totals")
+# the session. `main_skills` is what the main thread itself reached for, held
+# beside `main` because the session line draws both.
+Tree = namedtuple("Tree", "session_id main children totals main_skills")
 
 # What a session's totals add up to, for the footer line. Kept apart from
 # AgentTotals because it is a different thing: `agents` counts agents, and no
@@ -76,19 +114,26 @@ SessionTotals = namedtuple(
     "agents files sonnet_tokens opus_tokens unmeasured last_read_at")
 
 
-def build(session_id, rows):
+def build(session_id, rows, skill_rows=()):
     """One session's per-agent rows, as a Tree.
 
     `rows` is what file_read_store.totals_by_agent returned: possibly several
     per agent, since it groups by the parent as well. Folding those is the
     first thing done here, because which parent an agent really has is a
     judgement and the store deliberately does not make it.
+
+    `skill_rows` is what log_store.messages_by_agent returned for the
+    Skill Triggered title, already one row per agent and skill. It defaults to
+    empty so a caller that only has reads — an older test, a reader that does
+    not care — still gets a tree, with no skills on it.
     """
     folded = _fold_by_agent(rows)
+    skills = _skills_by_agent(skill_rows)
     main = folded.pop(MAIN_AGENT_ID, None)
-    children = _attach(folded)
+    children = _attach(folded, skills)
     return Tree(session_id=session_id, main=main, children=children,
-                totals=_session_totals(main, folded))
+                totals=_session_totals(main, folded),
+                main_skills=skills.get(MAIN_AGENT_ID, ()))
 
 
 def flatten(tree):
@@ -112,6 +157,28 @@ def agents(tree):
     return [node for _, node in flatten(tree)]
 
 
+def skill_names(tree):
+    """Every distinct skill the session reached for, in first-use order.
+
+    Distinct across the whole session rather than per agent: two agents that
+    both loaded `notes` loaded one skill between them, which is what the
+    panel's footer and the page's heading both count.
+
+    The main thread's come first because the session line is drawn first, and
+    each agent's follow in the order they are drawn — so the list reads the way
+    the frame above it does.
+    """
+    seen = []
+    for name in tree.main_skills:
+        if name not in seen:
+            seen.append(name)
+    for node in agents(tree):
+        for name in node.skills:
+            if name not in seen:
+                seen.append(name)
+    return tuple(seen)
+
+
 def parent_ids(tree):
     """{agent id: the id of the agent it was drawn under, or None}.
 
@@ -124,6 +191,21 @@ def parent_ids(tree):
     for node in tree.children:
         _collect_parents(node, None, parents)
     return parents
+
+
+def _skills_by_agent(skill_rows):
+    """{agent id: (skill, ...)}, each agent's in the order it first used them.
+
+    The store already grouped by agent and message and ordered by first use, so
+    this only has to keep that order while collecting — which is what makes the
+    result deterministic across polls, and so what lets equal polls skip a
+    redraw. A tuple rather than a list, so a Node holding one compares and
+    hashes.
+    """
+    collected = {}
+    for row in skill_rows:
+        collected.setdefault(row.agent_id, []).append(row.message)
+    return {agent_id: tuple(names) for agent_id, names in collected.items()}
 
 
 def _fold_by_agent(rows):
@@ -191,12 +273,17 @@ def _latest(left, right):
     return max(left, right)
 
 
-def _attach(folded):
+def _attach(folded, skills):
     """Every agent hung under its parent; the session's own children returned.
 
     Built in two passes because a parent may be met after its child, and
     because an agent that read nothing has no row of its own and only exists
     once something names it — see _ensure.
+
+    An agent known only from a Skill Triggered row is added the same way, after
+    the reads, so that a skill and a read for one agent land on one node rather
+    than two. The main thread is skipped there: its skills go on the session
+    line, which is not a node.
     """
     children = {agent_id: [] for agent_id in folded}
     unresolved = set()
@@ -213,8 +300,11 @@ def _attach(folded):
         else:
             unresolved.add(agent_id)
             roots.append(agent_id)
+    for agent_id in skills:
+        if agent_id != MAIN_AGENT_ID:
+            _ensure(children, agent_id, roots)
     return _nodes_for(_ordered(roots, folded, children), folded, children,
-                      unresolved)
+                      unresolved, skills)
 
 
 def _placeable_parent(parent_agent_id):
@@ -264,18 +354,20 @@ def _reaches_session(agent_id, folded):
 
 
 def _ensure(children, agent_id, roots):
-    """Make room for an agent that read nothing but was named as a parent.
+    """Make room for an agent with no reads of its own.
 
-    It joins the session's own children rather than hanging off whatever its
-    own row would have said, because it has no row: nothing is known about it
-    beyond the fact that it exists.
+    Two things reach here: an agent named as a parent by something that did
+    read, and an agent seen only on a Skill Triggered row. Both join the
+    session's own children rather than hanging off whatever a row would have
+    said, because neither has a `file_reads` row — and that is the only place
+    this knows a parent from.
     """
     if agent_id not in children:
         children[agent_id] = []
         roots.append(agent_id)
 
 
-def _nodes_for(agent_ids, folded, children, unresolved):
+def _nodes_for(agent_ids, folded, children, unresolved, skills):
     """Ids to Nodes, children first, in first-read order at every level."""
     built = []
     for agent_id in agent_ids:
@@ -284,9 +376,10 @@ def _nodes_for(agent_ids, folded, children, unresolved):
             totals=folded.get(agent_id),
             children=_nodes_for(
                 _ordered(children[agent_id], folded, children),
-                folded, children, unresolved),
+                folded, children, unresolved, skills),
             unresolved=agent_id in unresolved,
-            synthetic=agent_id not in folded))
+            synthetic=agent_id not in folded,
+            skills=skills.get(agent_id, ())))
     return built
 
 
@@ -302,12 +395,20 @@ def _order(agent_id, folded, children):
     A synthesised agent has no reads of its own to order by, so it sorts by the
     first read of whatever is under it — which is when that branch of the
     session actually started.
+
+    A branch with no reads anywhere in it — an agent known only from a Skill
+    Triggered row — sorts last rather than first. Its `logs` id cannot be
+    compared with the `file_reads` ids every other agent is ordered by: they
+    are two sequences over two tables, and a number from one says nothing about
+    where it falls in the other. Last is the honest place for an agent whose
+    start time this cannot compare, and it keeps such an agent from appearing
+    above one that demonstrably started before it.
     """
     row = folded.get(agent_id)
     ids = [] if row is None else [row.first_id]
     ids.extend(_order(child, folded, children)
                for child in children.get(agent_id, ()))
-    return min(ids) if ids else 0
+    return min(ids) if ids else _UNORDERED
 
 
 def _walk(node, depth, lines):

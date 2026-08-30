@@ -1,6 +1,6 @@
 ---
 type: feature
-description: How much context and how many tokens a session actually costs. The file read log and the live session panel are built — one `file_reads` row per read with a per-model token estimate, read back as a scrolling tail or as `session_panel.py`'s self-updating agent tree — and the OTEL route to a real per-turn figure is still open.
+description: How much context and how many tokens a session actually costs. The file read log and the live session panel are built — one `file_reads` row per read with a per-model token estimate, read back as a scrolling tail or as `session_panel.py`'s self-updating agent tree, with the skills each agent loaded beside it — and the OTEL route to a real per-turn figure is still open.
 feature: telemetry
 status: active
 ---
@@ -62,10 +62,10 @@ python3 logger/session_panel.py <session id>
 ```
 
 ```
-session 0ccf              142 files    1,204,318 sonnet    1,605,758 opus
-├─ 3f2a                    31 files      412,004 sonnet      549,338 opus
-│  └─ 9b71                  7 files       88,120 sonnet      117,493 opus
-├─ c04d ?                  12 files       31,455+ sonnet      41,940+ opus
+session 0ccf  notes         142 files    1,204,318 sonnet    1,605,758 opus
+├─ 3f2a  greeting            31 files      412,004 sonnet      549,338 opus
+│  └─ 9b71                    7 files       88,120 sonnet      117,493 opus
+├─ c04d ?  todo, notes       12 files       31,455+ sonnet      41,940+ opus
 
 4 agents · 192 files · 1,735,897 sonnet · 2,314,529 opus · 30Aug26-09:41:12
 ```
@@ -76,6 +76,13 @@ agent whose parent could not be resolved, `+` means at least this much because
 some reads were not measured, and `null` means none of them were — a NULL is
 never counted as a zero. Where each agent is placed, and what the panel cannot
 show, is [[Where an agent with no parent hangs]].
+
+The names in yellow after each id are the skills that agent reached for, oldest
+first, a repeated skill named once. They come from the `Skill Triggered` rows
+in `logs`, folded onto the reads by `agent_id` in a second query rather than a
+JOIN — with the placement rules, the narrow-pane cut, and the one kind of
+loaded skill no row exists for, all in
+[[Two tables, folded in Python rather than joined in SQL]].
 
 Each four-character id is an OSC 8 hyperlink to `session-<id>.html`, written
 beside the database, which spells the full ids out. **In Terminator that needs
@@ -112,6 +119,7 @@ sits beside.
 - [[The panel counts the whole table every second]] — a fresh connection and a full re-aggregate every poll, and why a NULL is never a zero
 - [[Where an agent with no parent hangs]] — the session as the root, and the four agents that do not hang under their named parent
 - [[A truncated id links to the page that spells it out]] — OSC 8, the local page it opens, and Terminator's Ctrl+click
+- [[Two tables, folded in Python rather than joined in SQL]] — why the skills beside each agent are a second query and not a JOIN, and the one kind of loaded skill no row exists for
 
 ## Open work
 See [[telemetryTODO]].

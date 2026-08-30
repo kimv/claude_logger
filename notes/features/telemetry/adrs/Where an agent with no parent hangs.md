@@ -1,16 +1,18 @@
 ---
 type: decision
-description: Where the session panel draws an agent whose parent is a marker, a pre-migration NULL, an agent that read nothing, or a cycle — and why each of those is drawn rather than dropped.
+description: Where the session panel draws an agent whose parent is a marker, a pre-migration NULL, an agent that read nothing, or a cycle — plus an agent seen only on a skill row — and why each of those is drawn rather than dropped.
 feature: telemetry
 status: active
 ---
 
 # Where an agent with no parent hangs
 
-`session_tree.py` builds the panel's tree from `file_reads` alone. Most rows
-place themselves: the agent's parent is another agent with rows of its own, and
-it hangs under it. Four cases do not, and each is a fact about the session
-rather than an error, so each is drawn.
+`session_tree.py` builds the panel's tree from `file_reads`, and the skills
+beside each agent from `logs` — see
+[[Two tables, folded in Python rather than joined in SQL]]. Most rows place
+themselves: the agent's parent is another agent with rows of its own, and it
+hangs under it. Five cases do not, and each is a fact about the session rather
+than an error, so each is drawn.
 
 ## The root is the session, and the session is the main thread
 
@@ -63,6 +65,21 @@ are both worse: dropping it loses its child's reads with it, and re-parenting
 the child straight onto the session claims a depth that is not true. A
 placeholder says the true thing — this agent exists, and it read nothing.
 
+## An agent seen only on a skill row gets a line too
+
+The skills come from the other table, so an agent can be in `logs` and not in
+`file_reads` at all: it reached for a skill and read nothing. The `Skill` tool
+loads `SKILL.md` itself rather than going through `Read`, so this is reachable
+rather than hypothetical.
+
+It gets the same synthesised node the case above gets, under the session, with
+`null` for all three numbers rather than a `0` — nothing about its reads was
+measured, which is not the same as measured and found to be nothing. Its parent
+is not read off its `logs` row even though the column is there: the tree places
+every agent from one table, and mixing a second table's answer in for some
+agents and not others would make the shape of the tree depend on which table an
+agent happened to be in.
+
 ## A cycle terminates
 
 A corrupt lineage could give `a → b → a`. Each agent's parent chain is walked
@@ -77,15 +94,29 @@ watching saw those agents start. So a new agent appears below the ones already
 there rather than pushing into the middle of a frame being redrawn every
 second.
 
+A branch with no reads anywhere in it — the skill-only agent above — sorts
+last. Its `logs` id cannot be compared with the `file_reads` ids everything
+else is ordered by: they are two sequences over two tables, and a number from
+one says nothing about where it falls in the other. Last is the honest place
+for an agent whose start this cannot compare, and it keeps such an agent from
+being drawn above one that demonstrably started before it.
+
 ## What this cannot show
 
-The tree knows readers, not agents. A subagent that read nothing and spawned
-nothing does not appear at all, because nothing in `file_reads` records it.
-Counting subagents in the panel and in `log_tail.py` can therefore give
-different answers, and the panel is not the one that is wrong.
+The tree knows readers, not agents. A subagent that read nothing, spawned
+nothing and reached for no skill does not appear at all, because nothing in
+either table records it. Counting subagents in the panel and in `log_tail.py`
+can therefore give different answers, and the panel is not the one that is
+wrong.
+
+The footer's agent count is agents that read, not lines on the frame: a
+synthesised node has no totals to sum, so it is drawn and not counted. That was
+already true of an agent named as a parent and is now true of a skill-only one
+as well.
 
 ## Related
 - [[Telemetry]] — the feature this belongs to
 - [[Agent-ids]] — where a parent agent id comes from in the first place
 - [[Unknown log values]] — why each marker appears, cause by cause
 - [[The panel counts the whole table every second]] — the rows this is handed
+- [[Two tables, folded in Python rather than joined in SQL]] — where the skills beside each agent come from

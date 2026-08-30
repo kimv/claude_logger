@@ -6,11 +6,17 @@
 
 `file_read_tail.py` prints one line per read, as it lands. That is the right
 shape for `cut` and for a spreadsheet, and the wrong shape for the question
-asked while a session is still running: how much has it spent so far, and which
-agent spent it. A running total belongs on a line that gets rewritten, not on
-one that scrolls away — so this is the other reader over the same table. It
-polls once a second, folds the session's reads into the tree of agents that
-made them, and repaints one frame. Nothing scrolls, and nothing accumulates.
+asked while a session is still running: how much has it spent so far, which
+agent spent it, and what each of them loaded. A running total belongs on a line
+that gets rewritten, not on one that scrolls away — so this is the other reader
+over the same table. It polls once a second, folds the session's reads into the
+tree of agents that made them, and repaints one frame. Nothing scrolls, and
+nothing accumulates.
+
+Each poll reads two tables, not one: `file_reads` for what each agent read, and
+`logs` for the `Skill Triggered` rows that say which skills it reached for.
+They are folded together on agent_id in session_tree.py rather than joined in
+SQL — see poll below, and the decision note it names.
 
 The session id is required, unlike in `file_read_tail.py` where it is optional.
 A tail with no session named interleaves every session in the table, which
@@ -107,10 +113,17 @@ import time
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 import file_read_store  # noqa: E402
+import log_store  # noqa: E402
 import session_page  # noqa: E402
 import session_panel_format  # noqa: E402
 import session_tree  # noqa: E402
+from claude_events import ClaudeEvent  # noqa: E402
 from logger import LogsConfig  # noqa: E402
+
+# The title the skill rows carry in the `logs` table. Named here rather than in
+# log_store, which owns that table and deliberately knows nothing about what
+# any one title means.
+_SKILL_TITLE = ClaudeEvent.SKILL_TRIGGERED.value
 
 _DEFAULT_INTERVAL_SECONDS = 1.0
 _DEFAULT_ENV = "dev"
@@ -148,10 +161,10 @@ _END_SYNC = "\033[?2026l"
 _FALLBACK_SIZE = (80, 24)
 
 _NOTHING_YET = (
-    "No file reads recorded for session {}.\n"
-    "Either no session by that id has read anything yet, or the database "
-    "predates the parent agent id column and no session has written to it "
-    "since — one read from any live session migrates it.")
+    "No file reads or skills recorded for session {}.\n"
+    "Either no session by that id has read anything or reached for a skill "
+    "yet, or the database predates the parent agent id column and no session "
+    "has written to it since — one read from any live session migrates it.")
 
 
 def resolve_db_path(env):
@@ -162,17 +175,39 @@ def resolve_db_path(env):
 
 
 def poll(db_path, session_id):
-    """This session's reads, folded per agent. The unit of one tick."""
-    return file_read_store.totals_by_agent(db_path, session_id)
+    """This session's reads and skills, folded per agent. One tick's data.
+
+    Two queries against the same database rather than one join. The two tables
+    answer different questions and an agent can be in either without being in
+    the other, so a join would have to be an outer one in both directions —
+    which SQLite cannot write directly — and would multiply a five-read agent's
+    rows by its three skills before anything was summed. Folding them together
+    is session_tree.build's job, on agent_id. See the decision note
+    notes/features/telemetry/adrs/Two tables, folded in Python rather than
+    joined in SQL.md.
+
+    Returned as one tuple so the caller has one value to compare against the
+    last tick: a frame is redrawn when either table moved, and a poll that
+    returned two values separately would have made that two comparisons that
+    could get out of step.
+    """
+    return (file_read_store.totals_by_agent(db_path, session_id),
+            log_store.messages_by_agent(db_path, session_id, _SKILL_TITLE))
 
 
 def render(rows, session_id, size, url_for=None, unicode_safe=True,
            decorated=True):
     """One frame's lines, from one poll's rows."""
-    tree = session_tree.build(session_id, rows)
+    tree = _tree(rows, session_id)
     return session_panel_format.frame(
         tree, size[0], size[1], url_for=url_for, unicode_safe=unicode_safe,
         decorated=decorated)
+
+
+def _tree(rows, session_id):
+    """One poll's two lists, as the tree everything downstream draws from."""
+    reads, skills = rows
+    return session_tree.build(session_id, reads, skills)
 
 
 def paint_frame(lines):
@@ -252,7 +287,7 @@ class _PageWriter:
         self.path = path
 
     def refresh(self, rows, session_id):
-        session_page.write(self.path, session_tree.build(session_id, rows))
+        session_page.write(self.path, _tree(rows, session_id))
 
     def url(self, agent_id):
         return session_page.url(self.path, agent_id)
@@ -354,7 +389,7 @@ def _print_last_frame(db_path, session_id, out):
     """One plain frame on the way out, so the pane keeps the final numbers."""
     try:
         rows = poll(db_path, session_id)
-        if not rows:
+        if not any(rows):
             print(_NOTHING_YET.format(session_id), file=out)
             return
         for line in render(rows, session_id, _terminal_size(),

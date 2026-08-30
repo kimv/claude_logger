@@ -25,8 +25,9 @@ point of a table is that a question can span days.
 The connection handling, the WAL settings that let concurrent hooks write, and
 the schema-on-demand retry are sqlite_store.py's — shared with the `file_reads`
 table, which lives in the same database under the same constraints. What is
-here is this table alone: its schema, its statements, and the Entry a row reads
-back as.
+here is this table alone: its schema, its statements, and the two shapes a
+query reads back as — an Entry per row for a reader walking the log in order,
+and an AgentMessage per agent for one asking what a whole session did.
 """
 
 from collections import namedtuple
@@ -39,6 +40,16 @@ Entry = namedtuple(
     "Entry",
     "id logged_at session_id agent_id parent_agent_id model effort tag "
     "message title subtitle")
+
+# One agent, one distinct message it logged under one title, folded across
+# however many times it logged it. What messages_by_agent returns, and a
+# different shape from Entry for the same reason file_read_store has two: an
+# Entry is what happened next, this is what an agent did over a whole session.
+#
+# `first_id` is the id of the row it first appeared on, which is what orders
+# these; `uses` is how many rows carried it. The title is not on the row
+# because the caller named it in the query and every row shares it.
+AgentMessage = namedtuple("AgentMessage", "agent_id message first_id uses")
 
 # What a column holds for a fact a session event should have carried and
 # nothing observed, as opposed to the NULL that means the caller never spoke
@@ -117,6 +128,37 @@ _SELECT_SINCE = ("SELECT {} FROM logs WHERE id > ? ORDER BY id".format(
     _COLUMNS))
 _SELECT_LATEST_ID = "SELECT MAX(id) FROM logs"
 
+# What each agent in one session logged under one title, folded to one row per
+# distinct message. Written for the panel's skills column — one row per skill
+# each agent reached for — but stated in terms of a title and a message rather
+# than of skills, because this module owns the `logs` table and knows nothing
+# about what any particular title means. That is claude_events.py's business,
+# and the caller's.
+#
+# Grouped by the message rather than by the row, because an agent that
+# triggered the same skill four times has used one skill, not four; the count
+# is kept so a caller that wants the four can still have it.
+#
+# parent_agent_id is deliberately not selected. It is a bare column under a
+# GROUP BY that does not contain it, which SQLite answers from an arbitrary row
+# of the group, and the caller has a better source for it anyway: `file_reads`
+# carries the same column and session_tree.py already folds it.
+#
+# A NULL or empty agent_id is dropped, the same as in file_read_store: a row
+# that cannot say which agent it came from is one a per-agent view has nowhere
+# to put.
+_SELECT_MESSAGES_BY_AGENT = """
+SELECT agent_id,
+       message,
+       MIN(id),
+       COUNT(*)
+FROM logs
+WHERE session_id = ? AND title = ?
+  AND agent_id IS NOT NULL AND agent_id <> ''
+GROUP BY agent_id, message
+ORDER BY MIN(id)
+"""
+
 
 def append(db_path, logged_at, tag, message, session_id=None, agent_id=None,
            parent_agent_id=None, model=None, effort=None, title=None,
@@ -152,8 +194,32 @@ def latest_id(db_path):
                              _first_value_or_zero, 0)
 
 
+def messages_by_agent(db_path, session_id, title):
+    """What each agent in one session logged under `title`, per message.
+
+    A list of AgentMessage, ordered by the id of the row each message first
+    appeared on — so an agent's skills read in the order it reached for them,
+    and a session's agents read in the order they first did.
+
+    Re-aggregated in full on every call, like file_read_store.totals_by_agent
+    and for the same reasons: the rows for one session are few, the index
+    `logs_by_session` already covers the lookup, and a count recomputed from
+    the rows cannot drift from them.
+
+    A database that cannot be read is no rows, which is what every read here
+    does: a panel that cannot reach the table draws a session with no skills
+    for one second, and then polls again.
+    """
+    return sqlite_store.read(db_path, _SELECT_MESSAGES_BY_AGENT,
+                             (session_id, title), _rows_to_messages, [])
+
+
 def _rows_to_entries(rows):
     return [Entry(*row) for row in rows]
+
+
+def _rows_to_messages(rows):
+    return [AgentMessage(*row) for row in rows]
 
 
 def _first_value_or_zero(rows):

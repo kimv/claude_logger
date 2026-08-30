@@ -42,6 +42,7 @@ number without loading the note at all. Jump to the section you need.
 | --- | --- |
 | The log domain → `logs` table columns | Every column of the `logs` table, its SQL type and what it holds |
 | The log domain → `file_reads` table columns | Every column of the `file_reads` table, its SQL type and what it holds |
+| The log domain → `logs` read shapes | The two namedtuples a `logs` query reads back as |
 | The log domain → `ClaudeEvent` members | Every event member and the title it renders as |
 | The log domain → Stored markers and their short forms | Every `UNKNOWN_*` and marker constant, its stored value, its short form, and where it is defined |
 | The vault's own vocabulary | `type`, `status`, `kind` and the other frontmatter values, and the TODO tags |
@@ -101,6 +102,24 @@ the same way `logs` gains `model` and `effort`. A row written before it existed
 holds NULL, which the column alone cannot tell from the main thread's genuine
 NULL — so the main thread is identified by `agent_id` and never by this column.
 See [[Where an agent with no parent hangs]].
+
+### `logs` read shapes
+
+`logs` reads back as two namedtuples, both declared in `logger/log_store.py`.
+`Entry` is one row, listed column by column above. `AgentMessage` is one agent
+and one distinct message it logged under one title, folded across however many
+rows carried it — what `messages_by_agent` returns, and what
+`session_panel.py` draws its skills column from.
+
+| Field | Holds |
+| --- | --- |
+| `agent_id` | The agent the rows came from |
+| `message` | The message itself, distinct within that agent |
+| `first_id` | The `logs.id` the message first appeared on — what orders these |
+| `uses` | How many rows carried it |
+
+The title is not a field: the caller named it in the query and every row shares
+it. See [[Two tables, folded in Python rather than joined in SQL]].
 
 ### `ClaudeEvent` members
 
