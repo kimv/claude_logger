@@ -17,3 +17,6 @@ Answers live in: [[skills]]
 # Features
 - [ ] [feat] create a /note-editor skill
 - [ ] [feat] add /grill-me skill from mattpocock
+
+# Bugs
+- [ ] [bug] is there a OneWorktreeThings in my /worktree skill that I don't know about
