@@ -63,40 +63,39 @@ python3 logger/session_panel.py            # or <session id> for just that one
 ```
 
 ```
-session 0ccf  notes         142 files    1,204,318 sonnet    1,605,758 opus
-├─ 3f2a  greeting            31 files      412,004 sonnet      549,338 opus
-│  └─ 9b71                    7 files       88,120 sonnet      117,493 opus
-├─ c04d ?  todo, notes       12 files       31,455+ sonnet      41,940+ opus
+session 0ccf  notes         142 files    1,605,758 opus
+├─ 3f2a  greeting            31 files      412,004 sonnet
+│  └─ 9b71                    7 files       88,120 sonnet
+├─ c04d ?  todo, notes       12 files       31,455+ sonnet
 
-4 agents · 192 files · 1,735,897 sonnet · 2,314,529 opus · 30Aug26-09:41:12
+4 agents · 192 files · 531,579+ sonnet · 1,605,758 opus · 30Aug26-09:41:12
 ```
 
 The root line is the session, and its numbers are the main thread's own; the
-footer is every agent's summed, which is a different number. A red `?` marks an
-agent whose parent could not be resolved, `+` means at least this much because
-some reads were not measured, and `null` means none of them were — a NULL is
-never counted as a zero. Where each agent is placed, and what the panel cannot
-show, is [[Where an agent with no parent hangs]].
+footer is every agent's summed, which is a different number. One token figure
+per line, not two — an agent runs one model, and the word after the figure
+names it ([[An agent is costed by the model it ran]]). A red `?` is a parent
+that could not be resolved ([[Where an agent with no parent hangs]]), `+` is at
+least this much because some reads were not measured, and `null` is none of
+them measured — never a zero.
 
 The names in yellow after each id are the skills that agent reached for, oldest
 first, a repeated skill named once. They come from the `Skill Triggered` rows
-in `logs`, folded onto the reads by `agent_id` in a second query rather than a
-JOIN — with the placement rules, the narrow-pane cut, and the one kind of
-loaded skill no row exists for, all in
+in `logs`, folded onto the reads by `agent_id` rather than joined — with the
+placement rules, the narrow-pane cut, and the one kind of loaded skill no row
+exists for, all in
 [[Two tables, folded in Python rather than joined in SQL]].
 
 Each four-character id is an OSC 8 hyperlink to `session-<id>.html`, written
-beside the database, which spells the full ids out. **In Terminator that needs
-Ctrl+click** unless single-click links are turned on —
-[[A truncated id links to the page that spells it out]]. The panel takes the
-alternate screen and gives it back on exit ([[A panel owns its pane]]), and
-prints plain frames with no escapes when it is piped.
+beside the database, which spells the full ids out — **in Terminator that needs
+Ctrl+click** ([[A truncated id links to the page that spells it out]]). The
+panel takes the alternate screen and gives it back on exit
+([[A panel owns its pane]]), and prints plain frames when piped.
 
-Two things the estimate is not. It is the *whole file*, so a truncated Read or
-a line-ranged `sed` is costed at more than actually entered the context — an
-upper bound, which is the right side to budget from. And it is characters
-divided by a constant rather than a real tokeniser:
-[[Tokens estimated per character]].
+Two things the estimate is not. It is the *whole file*, so a truncated or
+line-ranged read is costed at more than entered the context — an upper bound,
+the right side to budget from. And it is characters over a constant rather than
+a real tokeniser: [[Tokens estimated per character]].
 
 ## What is still open
 
@@ -122,6 +121,7 @@ sits beside.
 - [[A truncated id links to the page that spells it out]] — OSC 8, the local page it opens, and Terminator's Ctrl+click
 - [[Two tables, folded in Python rather than joined in SQL]] — why the skills beside each agent are a second query and not a JOIN, and the one kind of loaded skill no row exists for
 - [[Every recent session, one tree each]] — what the panel draws with no session id: the one minute window, why the sessions are stacked rather than merged, and why the window picks sessions and not agents
+- [[An agent is costed by the model it ran]] — why each line shows one token figure rather than both estimates, where the model comes from, and what an agent that never said what it ran prints
 
 ## Open work
 See [[telemetryTODO]].

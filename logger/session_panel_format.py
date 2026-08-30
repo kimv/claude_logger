@@ -8,28 +8,45 @@ finds again.
 A frame is the session's agent tree, one line per agent, with the skills that
 agent reached for and what it read beside it:
 
-    session 0ccf  notes         142 files    1,204,318 sonnet    1,605,758 opus
-    ├─ 3f2a  greeting            31 files      412,004 sonnet      549,338 opus
-    │  └─ 9b71                    7 files       88,120 sonnet      117,493 opus
-    ├─ c04d ?  todo, notes       12 files      31,455+ sonnet      41,940+ opus
-    └─ 7e15                       2 files         null sonnet         null opus
+    session 0ccf  notes         142 files    1,605,758 opus
+    ├─ 3f2a  greeting            31 files      412,004 sonnet
+    │  └─ 9b71                    7 files       88,120 sonnet
+    ├─ c04d ?  todo, notes       12 files      31,455+ sonnet
+    └─ 7e15                       2 files         null sonnet?
 
-    5 agents · 194 files · 1,735,897+ sonnet · 2,314,529+ opus · 29Aug26-09:41
+    5 agents · 194 files · 531,579+ sonnet? · 1,605,758 opus · 29Aug26-09:41
 
 The root line is the session, and its numbers are the main thread's own — see
 session_tree.py for why those are the same line. The footer is the whole
 session, which is a different number and is why both are on the frame at once.
 
+## One token figure per agent, not two
+
+`file_reads` costs every read twice, once per tokenizer, because the estimate
+cannot know who will ask. An agent runs one model, so only one of those two
+figures is its bill and the other is a number it never paid — printing both
+side by side invited exactly the arithmetic that a reader watching a budget
+must not do. So each line carries one figure, and the unit word after it names
+the family whose column it came from: `sonnet` or `opus`. Which model an agent
+ran comes off the `logs` table with the skills — see
+notes/features/telemetry/adrs/An agent is costed by the model it ran.md.
+
+The unit word therefore differs from line to line on a mixed frame, which is
+what a repeated unit buys that a header could not. The footer follows the same
+rule from the other end: it carries a figure for each family present, so a
+session that ran one model has one total and a mixed one has two sums over two
+disjoint sets of agents — never the same reads twice.
+
 A frame can hold more than one session. When the panel is run with no session
 named it draws every recently active one, and they are stacked — a tree each,
 a blank line between neighbours, and one footer covering the lot:
 
-    session 0ccf  notes         142 files    1,204,318 sonnet    1,605,758 opus
-    └─ 3f2a  greeting            31 files      412,004 sonnet      549,338 opus
+    session 0ccf  notes         142 files    1,605,758 opus
+    └─ 3f2a  greeting            31 files      412,004 sonnet
 
-    session 91b4                  8 files       74,220 sonnet       98,960 opus
+    session 91b4                  8 files       74,220 sonnet
 
-    2 sessions · 3 agents · 181 files · 1,690,542 sonnet · 2,254,056 opus · …
+    2 sessions · 3 agents · 181 files · 486,224 sonnet · 1,605,758 opus · …
 
 Stacked rather than merged into one tree: the sessions have no common root, so
 a single tree over all of them would have to invent one. The number columns are
@@ -70,7 +87,7 @@ When the label does not fit, the skills are what gets cut, never the id: they
 are truncated on their own and the id keeps its colour and its hyperlink. That
 is deliberately not what _fit does to a whole label — see _fit_label.
 
-Three marks stand in for something a number cannot say, and all three are the
+Four marks stand in for something a number cannot say, and all of them are the
 project's existing vocabulary rather than new signs:
 
     ?      this agent's parent could not be resolved, so it is drawn under the
@@ -81,6 +98,11 @@ project's existing vocabulary rather than new signs:
            A NULL is never summed as though it were a zero.
     null   nothing under this agent was measured at all. The same word
            file_read_tail and log_format print for the same absence.
+    sonnet?  the same red `?`, on the unit word rather than beside the id: this
+           agent never said which model it ran, so the figure is the estimate
+           as it was measured and the family beside it is a fallback. Its
+           position says which gap it is — the id column marks a lineage, the
+           unit column marks a model.
 
 Numbers print in full, with thousands separators, and are never abbreviated to
 `1.2M`. The panel exists to be read against a token budget, and `118k` cannot
@@ -104,6 +126,7 @@ escapes in it that have to be stripped first.
 from collections import namedtuple
 
 import log_format
+import model_family
 import session_tree
 from log_format import (DARK_BROWN, DARK_GREEN, GRAY, GREEN, RED, YELLOW,
                         last4, paint)
@@ -118,6 +141,13 @@ Cell = namedtuple("Cell", "plain painted")
 # hyperlink; `skills` is what trails it, and is the part that gives way when
 # the label does not fit. Both are Cells.
 Label = namedtuple("Label", "identity skills")
+
+# One number column's contents on one line: the figure, and the unit word
+# printed after it. Both are Cells, because the unit is not one colour on
+# every line — the mark on an unrecorded model is red inside an otherwise grey
+# word — and because the width of a column is decided on the plain text of
+# both halves.
+Figure = namedtuple("Figure", "cell unit")
 
 # The tree connectors, and the fallback for a terminal that cannot encode them.
 # A UnicodeEncodeError inside the write would kill the loop, and a panel that
@@ -147,8 +177,19 @@ _SKILL_SEPARATOR = ", "
 # dropped from the line entirely rather than teased.
 _MIN_SKILL_NAME = 4
 
-_UNITS = ("files", "sonnet", "opus")
+# Two number columns on every line: how many files, and what they cost. The
+# unit word after the first is always `files`; after the second it is the
+# family of the model that agent ran, so the column says whose number it is
+# without a header the panel has nowhere to put.
+_FILES = "files"
+_COLUMN_COUNT = 2
 _GUTTER = "    "
+
+# What marks a token figure whose model was never recorded. The figure is the
+# sonnet estimate — see model_family — and this says the family is a fallback
+# rather than a fact. Red and `?`, which is what a gap already looks like
+# everywhere else in this log.
+_UNRECORDED_MARK = "?"
 
 # Never narrower than this, however narrow the pane: below it the label column
 # holds nothing but a connector, and the frame stops saying anything at all.
@@ -165,8 +206,8 @@ _MORE = "{} more agent{}"
 
 # The blank line between two stacked sessions. A sentinel rather than a row of
 # empty cells, because a row goes through _line, and _line prints the unit
-# words after every figure — so an "empty" row would draw a bare `files sonnet
-# opus` where the gap should be.
+# words after every figure — so an "empty" row would draw a bare `files
+# sonnet` where the gap should be.
 _SEPARATOR = None
 
 
@@ -309,12 +350,13 @@ def _rows(tree, marks, url_for, style):
     label here rather than carried alongside it, because a connector is text on
     the line like everything else once it has been decided.
     """
-    rows = [(_session_label(tree, url_for, style), _numbers(tree.main, style))]
+    rows = [(_session_label(tree, url_for, style),
+             _numbers(tree.main, tree.main_model, style))]
     flattened = session_tree.flatten(tree)
     for index, (_, node) in enumerate(flattened):
         rows.append((_agent_label(node, _prefix(flattened, index, marks),
                                   url_for, style),
-                     _numbers(node.totals, style)))
+                     _numbers(node.totals, node.model, style)))
     return rows
 
 
@@ -399,20 +441,49 @@ def _linked(cell, agent_id, url_for, session=False):
                           agent_id if agent_id else "session"))
 
 
-def _numbers(totals, style):
-    """The three figures for one agent, or three fillers when it read nothing.
+def _numbers(totals, model, style):
+    """The two figures for one agent, or two fillers when it read nothing.
+
+    One token figure rather than two: the reads are the same reads either way,
+    and costing them under both models puts a number on the line that no agent
+    ever paid. `model` says which of the two estimates is this one's, and the
+    unit word beside the figure names it — see
+    notes/features/telemetry/adrs/An agent is costed by the model it ran.md.
 
     A synthesised agent — one named as a parent that read nothing itself — has
     no totals at all, which is not the same as totals that came to zero, and
     prints as the same `null` a missing estimate does.
     """
+    family = model_family.of(model)
+    units = [_unit(_FILES, style), _token_unit(family, style)]
     if totals is None:
         blank = Cell(_MISSING_VALUE, style.paint(_MISSING_VALUE, GRAY))
-        return [blank, blank, blank]
+        return [Figure(blank, unit) for unit in units]
     files = "{:,}".format(totals.files)
-    return [Cell(files, files),
-            number(totals.sonnet_tokens, totals.unmeasured, style),
-            number(totals.opus_tokens, totals.unmeasured, style)]
+    tokens = number(model_family.tokens(totals, family), totals.unmeasured,
+                    style)
+    return [Figure(Cell(files, files), units[0]), Figure(tokens, units[1])]
+
+
+def _unit(word, style):
+    """A unit word, grey like every other label on the frame."""
+    return Cell(word, style.paint(word, GRAY))
+
+
+def _token_unit(family, style):
+    """The word after the token figure: which model's estimate this is.
+
+    An agent that never said what it ran gets the sonnet word and a red `?`.
+    The figure under it is real — it is what the estimate measured, before
+    opus's constant — so the honest thing is to print it and say the family is
+    a fallback, rather than to blank a number that was measured or to pick one
+    of the two silently.
+    """
+    if family == model_family.UNKNOWN:
+        return Cell(model_family.SONNET + _UNRECORDED_MARK,
+                    style.paint(model_family.SONNET, GRAY)
+                    + style.paint(_UNRECORDED_MARK, RED))
+    return _unit(family, style)
 
 
 def _widths(rows, width):
@@ -424,49 +495,68 @@ def _widths(rows, width):
     pane is narrow — a connector and an id lose their tail and stay readable.
 
     Below the width where even that leaves nothing, whole columns go instead,
-    from the right: opus is the same number as sonnet times a constant, and a
-    file count is the last thing worth keeping. Dropping a column is honest in
-    a way squeezing one is not — a missing column is visibly missing, where a
-    number cut to four digits looks like a number.
+    from the right: the token figure goes before the file count, which is the
+    last thing worth keeping. Dropping a column is honest in a way squeezing
+    one is not — a missing column is visibly missing, where a number cut to
+    four digits looks like a number.
 
     Measured over every row of the frame, which on a multi-session frame is
     every session's rows. A width recomputed per session would step in and out
     down the frame, and two figures that cannot be compared by eye are worth
     less than the few columns the widest one costs.
 
+    The unit words are measured the same way. They vary by line now that each
+    names the model its agent ran, and taking the widest is what keeps a frame
+    holding both `sonnet` and `opus` inside the width it was given.
+
     No rows at all — a frame with no sessions on it — is zero-wide columns
     rather than an error, so an empty frame is still a footer and not a
     traceback.
     """
-    columns = [max((len(row[1][index].plain) for row in rows), default=0)
-               for index in range(len(_UNITS))]
-    while columns and _fixed_width(columns) + _MIN_LABEL_WIDTH > width:
+    columns = [_widest(rows, index, lambda figure: figure.cell)
+               for index in range(_COLUMN_COUNT)]
+    units = [_widest(rows, index, lambda figure: figure.unit)
+             for index in range(_COLUMN_COUNT)]
+    while columns and _fixed_width(columns, units) + _MIN_LABEL_WIDTH > width:
         columns.pop()
-    return max(_MIN_LABEL_WIDTH, width - _fixed_width(columns)), columns
+        units.pop()
+    return (max(_MIN_LABEL_WIDTH, width - _fixed_width(columns, units)),
+            columns)
 
 
-def _fixed_width(columns):
+def _widest(rows, index, part):
+    """The widest one column's figures or units measure across the frame."""
+    return max((len(part(row[1][index]).plain) for row in rows), default=0)
+
+
+def _fixed_width(columns, units):
     """What the number columns and their units take, gutters included."""
-    return sum(size + len(unit) + 1 + len(_GUTTER)
-               for size, unit in zip(columns, _UNITS))
+    return sum(size + unit + 1 + len(_GUTTER)
+               for size, unit in zip(columns, units))
 
 
 def _line(row, label_width, columns, marks, style):
-    """One agent's line: the label, then the three figures with their units.
+    """One agent's line: the label, then the two figures with their units.
 
     The units repeat on every line rather than sitting in a header, because a
     panel has no header row that stays put while it is redrawn, and a column of
     bare numbers whose meaning is off the top of the pane is worse than the
-    seven characters it saves.
+    seven characters it saves. Repeating them is also what lets the token unit
+    differ from line to line, which is how a mixed frame says which agent ran
+    which model without a column of its own.
+
+    The unit is not padded to the column's width. It is the last thing on the
+    line, so a shorter word costs the line nothing and the figures — which are
+    padded — still line up.
     """
     label, numbers = row
     fitted = _fit_label(label, label_width, marks, style)
     parts = [fitted.painted, " " * (label_width - len(fitted.plain))]
-    for size, unit, cell in zip(columns, _UNITS, numbers):
+    for size, figure in zip(columns, numbers):
         parts.append(_GUTTER)
-        parts.append(" " * (size - len(cell.plain)))
-        parts.append(cell.painted)
-        parts.append(" " + style.paint(unit, GRAY))
+        parts.append(" " * (size - len(figure.cell.plain)))
+        parts.append(figure.cell.painted)
+        parts.append(" " + figure.unit.painted)
     return "".join(parts).rstrip()
 
 
@@ -541,14 +631,49 @@ def _footer(trees, marks, width, style):
     fields.extend([
         "{:,} agent{}".format(totals.agents, _plural(totals.agents)),
         "{:,} files".format(totals.files),
-        "{} sonnet".format(number(totals.sonnet_tokens,
-                                  totals.unmeasured).plain),
-        "{} opus".format(number(totals.opus_tokens, totals.unmeasured).plain),
     ])
+    fields.extend(_token_fields(totals))
     if totals.last_read_at is not None:
         fields.append(log_format.format_time(totals.last_read_at))
     text = marks.separator.join(fields)
     return style.paint(_fit(Cell(text, text), width, marks).plain, GRAY)
+
+
+def _token_fields(totals):
+    """One figure per estimate the frame's agents actually used.
+
+    A frame whose agents all ran one family carries one figure, which is the
+    whole point of the column above it: the same reads are never costed twice.
+    A mixed frame carries both, and they are two sums over two disjoint sets of
+    agents rather than one set of reads counted two ways — so the two do not
+    add up to anything and are not meant to.
+
+    `sonnet?` when some agent on the frame never said what it ran. Its reads
+    are in the sonnet sum, because that is the figure the estimate measured,
+    and the mark is what keeps the total from reading as certain. Grey like the
+    rest of the footer rather than red like the mark on a line: the footer is
+    painted as one thing, and the line above it is where a reader finds out
+    which agent it was.
+
+    Each figure carries its own family's unmeasured count rather than the
+    session's, so a `+` appears over the reads it is actually about — an
+    unmeasured sonnet read says nothing about whether the opus total is whole.
+
+    Nothing at all when there are no agents. A frame with no sessions on it has
+    no families, and `0 agents · 0 files` says everything a `null sonnet` would
+    have.
+    """
+    fields = []
+    unrecorded = model_family.UNKNOWN in totals.families
+    if unrecorded or model_family.SONNET in totals.families:
+        fields.append("{} {}{}".format(
+            number(totals.sonnet.tokens, totals.sonnet.unmeasured).plain,
+            model_family.SONNET, _UNRECORDED_MARK if unrecorded else ""))
+    if model_family.OPUS in totals.families:
+        fields.append("{} {}".format(
+            number(totals.opus.tokens, totals.opus.unmeasured).plain,
+            model_family.OPUS))
+    return fields
 
 
 def _fit_height(lines, footer, height, marks, style):

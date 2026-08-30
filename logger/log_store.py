@@ -51,6 +51,15 @@ Entry = namedtuple(
 # because the caller named it in the query and every row shares it.
 AgentMessage = namedtuple("AgentMessage", "agent_id message first_id uses")
 
+# One agent, one distinct value its rows carried in the `model` column, and the
+# id of the last row that carried it. What models_by_agent returns.
+#
+# Folded to one model per agent by the caller rather than here, because which
+# of two values wins is a judgement — a NULL loses to a name whenever the two
+# disagree — and session_tree.py is where this project keeps those. `last_id`
+# is what the judgement orders by.
+AgentModel = namedtuple("AgentModel", "agent_id model last_id")
+
 # What a column holds for a fact a session event should have carried and
 # nothing observed, as opposed to the NULL that means the caller never spoke
 # about it. Public and defined here because they are values that go into
@@ -161,6 +170,31 @@ GROUP BY agent_id, message
 ORDER BY MIN(id)
 """
 
+# What each agent in one session ran as, one row per agent and distinct model.
+# The panel's third query: it draws one token figure per agent rather than one
+# per estimate, and the model is what says which of the two columns in
+# `file_reads` is that agent's bill.
+#
+# No title filter, unlike the query above. model describes the agent named in
+# agent_id on every row it appears on — see notes/features/logger/adrs/Model
+# and effort as columns.md — so every row of that agent is an answer, and the
+# ones that carry a NULL are answers too: they say the writer never spoke.
+#
+# Grouped by the model as well as the agent, the same shape
+# _SELECT_MESSAGES_BY_AGENT has, so no bare column is read out from under a
+# GROUP BY that does not contain it. MAX(id) is the group's own aggregate and
+# is what the fold in session_tree.py orders by.
+_SELECT_MODELS_BY_AGENT = """
+SELECT agent_id,
+       model,
+       MAX(id)
+FROM logs
+WHERE session_id = ?
+  AND agent_id IS NOT NULL AND agent_id <> ''
+GROUP BY agent_id, model
+ORDER BY MAX(id)
+"""
+
 # Which sessions logged something under one title lately, oldest session first.
 # The panel's second source for "has this session been active": an agent that
 # reached for a skill and read no file is still a node on the tree, so a
@@ -234,6 +268,25 @@ def messages_by_agent(db_path, session_id, title):
                              (session_id, title), _rows_to_messages, [])
 
 
+def models_by_agent(db_path, session_id):
+    """What each agent in one session logged as running, per distinct value.
+
+    A list of AgentModel, ordered by the id of the last row each value appeared
+    on. An agent usually has exactly one, and the list is longer only when its
+    rows disagree — a pre-migration NULL followed by a real name, or a spawn
+    whose model was not observed until later.
+
+    Deciding between them is session_tree.py's, next to the other rules about
+    what an agent's rows claimed; this hands over everything they said.
+
+    Re-read in full on every poll, like the two queries around it and for the
+    reasons in notes/features/telemetry/adrs/The panel counts the whole table
+    every second.md.
+    """
+    return sqlite_store.read(db_path, _SELECT_MODELS_BY_AGENT,
+                             (session_id,), _rows_to_models, [])
+
+
 def sessions_with_title_since(db_path, title, since):
     """The sessions that logged under `title` at or after `since`, oldest first.
 
@@ -259,6 +312,10 @@ def _rows_to_session_ids(rows):
 
 def _rows_to_messages(rows):
     return [AgentMessage(*row) for row in rows]
+
+
+def _rows_to_models(rows):
+    return [AgentModel(*row) for row in rows]
 
 
 def _first_value_or_zero(rows):

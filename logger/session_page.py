@@ -12,6 +12,14 @@ long skill list to keep the numbers where they are; here every name is written
 out, one per line, and the `whole session` row carries the distinct set the
 session pulled in altogether.
 
+The token column is one figure per agent, not two, for the reason in
+notes/features/telemetry/adrs/An agent is costed by the model it ran.md: an
+agent runs one model, so only one of the two estimates in `file_reads` is its
+bill. The model is spelled out beside it in the form the log recorded —
+`claude-sonnet-5` rather than the panel's one-word family — and the
+`whole session` row carries one labelled figure per family the session used,
+since a session is not an agent and its agents need not agree.
+
 A local file rather than a server. A server would give tidier URLs and live
 data, but it would put a socket and a thread inside a script that is otherwise
 a poll loop, and it would have to be running for the link to work — where a
@@ -42,6 +50,7 @@ import html
 import os
 import re
 
+import model_family
 import session_tree
 from log_store import MAIN_AGENT_ID
 
@@ -79,6 +88,7 @@ _STYLE = """
            border-bottom: 1px solid #ddd; vertical-align: top; }
   th { font-weight: 600; }
   td.n { text-align: right; font-variant-numeric: tabular-nums; }
+  td.n small { color: #666; font-size: .85em; }
   td.s { white-space: nowrap; color: #8a6d00; }
   code { font-family: ui-monospace, monospace; }
   .note { color: #a33; font-size: .85em; display: block; }
@@ -89,6 +99,7 @@ _STYLE = """
   @media (prefers-color-scheme: dark) {
     body { background: #16181d; color: #e6e6e6; }
     th, td { border-bottom-color: #333; }
+    td.n small { color: #999; }
     .note { color: #e88; }
     td.s { color: #d7b400; }
     tr:target { background: #4a4020; }
@@ -199,17 +210,32 @@ def _session_row(tree):
     """
     return "\n".join([
         _row(_SESSION_ANCHOR, 0, "session", tree.session_id, _MISSING,
-             tree.main, note=None, skills=tree.main_skills),
-        _row("total", 0, "whole session", _MISSING, _MISSING, tree.totals,
-             note=None, skills=session_tree.skill_names(tree)),
+             tree.main, note=None, skills=tree.main_skills,
+             model=tree.main_model),
+        _session_total_row(tree),
     ])
+
+
+def _session_total_row(tree):
+    """The `whole session` row: every agent's reads, costed model by model.
+
+    No single model in its `model` cell, because a session is not an agent and
+    the agents under it need not agree. Its tokens cell carries one figure per
+    family the session used, each labelled — the same rule the panel's footer
+    follows, and the same reason: two families are two sums over two sets of
+    agents, and one number over both would be a total nobody paid.
+    """
+    return _row("total", 0, "whole session", _MISSING, _MISSING, tree.totals,
+                note=None, skills=session_tree.skill_names(tree),
+                model=None, tokens=_session_tokens(tree.totals))
 
 
 def _agent_row(depth, node, parents, tree):
     parent_id = parents.get(node.agent_id)
     parent = tree.session_id + " (session)" if parent_id is None else parent_id
     return _row(_anchor(node.agent_id), depth + 1, "subagent", node.agent_id,
-                parent, node.totals, note=_note(node), skills=node.skills)
+                parent, node.totals, note=_note(node), skills=node.skills,
+                model=node.model)
 
 
 def _note(node):
@@ -233,7 +259,8 @@ def _note(node):
     return None
 
 
-def _row(anchor, depth, kind, agent_id, parent, totals, note, skills=()):
+def _row(anchor, depth, kind, agent_id, parent, totals, note, skills=(),
+         model=None, tokens=None):
     files = _MISSING if totals is None else "{:,}".format(totals.files)
     unmeasured = 0 if totals is None else totals.unmeasured
     gloss = "" if note is None else _NOTE.format(text=html.escape(note))
@@ -248,21 +275,70 @@ def _row(anchor, depth, kind, agent_id, parent, totals, note, skills=()):
         parent=html.escape(parent),
         skills=_skills(skills),
         files=files,
-        sonnet=_tokens(totals, "sonnet_tokens"),
-        opus=_tokens(totals, "opus_tokens"),
+        model=_model(model),
+        tokens=_agent_tokens(totals, model) if tokens is None else tokens,
         note=gloss)
 
 
-def _tokens(totals, field):
-    """A token total, or the filler when nothing under it was measured.
+def _model(model):
+    """What the agent ran, written out in full rather than as its family.
+
+    The panel has room for one word and prints `sonnet`; this has room for
+    `claude-sonnet-5`, which is the answer to a different question — not
+    "which estimate is this" but "what was actually running" — and the page is
+    where the full form of everything goes.
+    """
+    return _MISSING if not model else "<code>{}</code>".format(
+        html.escape(model))
+
+
+def _agent_tokens(totals, model):
+    """One agent's cost: the estimate for the model it ran, and nothing else.
+
+    Both estimates are in `file_reads` and only one of them is this agent's
+    bill — see notes/features/telemetry/adrs/An agent is costed by the model it
+    ran.md. An agent that never said what it ran gets the sonnet figure, which
+    is the one the estimate measured, under a marked label saying so.
+    """
+    family = model_family.of(model)
+    if totals is None:
+        return _MISSING
+    return _figure(model_family.tokens(totals, family), _label(family))
+
+
+def _session_tokens(totals):
+    """The session's cost, one labelled figure per family its agents used."""
+    figures = []
+    unrecorded = model_family.UNKNOWN in totals.families
+    if unrecorded or model_family.SONNET in totals.families:
+        figures.append(_figure(totals.sonnet.tokens,
+                               _label(model_family.UNKNOWN if unrecorded
+                                      else model_family.SONNET)))
+    if model_family.OPUS in totals.families:
+        figures.append(_figure(totals.opus.tokens, model_family.OPUS))
+    return "<br>".join(figures) if figures else _MISSING
+
+
+def _label(family):
+    """The family as it is written beside a figure, marked when it is unknown.
+
+    `sonnet (model unrecorded)` rather than the panel's bare `sonnet?`: the
+    panel's `?` is explained by a legend the panel has nowhere to put, and this
+    page is where there is room to just say it.
+    """
+    if family == model_family.UNKNOWN:
+        return model_family.SONNET + " (model unrecorded)"
+    return family
+
+
+def _figure(value, label):
+    """A token total and what it is a total of, or the filler for no estimate.
 
     `null` rather than a zero, and the same word the panel and the log print,
     because a total nothing was measured for is not a total of nothing.
     """
-    if totals is None:
-        return _MISSING
-    value = getattr(totals, field)
-    return "null" if value is None else "{:,}".format(value)
+    figure = "null" if value is None else "{:,}".format(value)
+    return "{} <small>{}</small>".format(figure, html.escape(label))
 
 
 def _quote(path):
@@ -286,8 +362,8 @@ _ROW = """    <tr id="{anchor}">
       <td><code>{parent}</code></td>
       <td class="s">{skills}</td>
       <td class="n">{files}</td>
-      <td class="n">{sonnet}</td>
-      <td class="n">{opus}</td>
+      <td>{model}</td>
+      <td class="n">{tokens}</td>
     </tr>"""
 
 _DOCUMENT = """<!DOCTYPE html>
@@ -303,7 +379,7 @@ _DOCUMENT = """<!DOCTYPE html>
 <table>
   <thead>
     <tr><th>agent</th><th>what</th><th>parent</th><th>skills</th>
-        <th>files</th><th>sonnet</th><th>opus</th></tr>
+        <th>files</th><th>model</th><th>tokens</th></tr>
   </thead>
   <tbody>
 {rows}

@@ -67,6 +67,18 @@ def skill(db_path, session_id, when, name="notes", agent_id=MAIN_AGENT_ID):
                      title=SKILL_TITLE)
 
 
+def ran(db_path, session_id, when, model="sonnet", agent_id=MAIN_AGENT_ID):
+    """A `logs` row saying what an agent ran — where the panel reads the model.
+
+    Any row will do. model describes the agent named in agent_id on every row
+    it appears on, so this borrows the title of one rather than needing a
+    particular event.
+    """
+    log_store.append(db_path, logged_at=minutes_ago(when), tag="INFO",
+                     message="started", session_id=session_id,
+                     agent_id=agent_id, model=model, title="Session Start")
+
+
 def plain_frame(db_path, session_id, window=15.0, size=ROOMY):
     """One frame of the panel, undecorated, the way a pipe would receive it."""
     sessions = session_panel.sessions_to_draw(db_path, session_id, window, NOW)
@@ -294,14 +306,16 @@ def G_two_active_sessions_W_a_frame_is_rendered_T_the_footer_sums_both_of_them()
     # given
     db_path = create_test_db("panel_render_footer_sums")
     read(db_path, "aaaa1111", 5, sonnet=1000, opus=1300)
+    ran(db_path, "aaaa1111", 5)
     read(db_path, "bbbb2222", 1, sonnet=200, opus=260)
+    ran(db_path, "bbbb2222", 1)
 
     # when
     footer = plain_frame(db_path, None)[-1]
 
-    # then
+    # then - one figure, because both sessions ran the same family
     assert "1,200 sonnet" in footer
-    assert "1,560 opus" in footer
+    assert "opus" not in footer
     assert "2 files" in footer
 
 
@@ -383,3 +397,67 @@ def G_a_window_of_fifteen_minutes_W_the_window_start_is_asked_T_it_is_fifteen_mi
 
     # then
     assert since == (NOW - timedelta(minutes=15)).isoformat()
+
+
+def G_an_agent_logged_a_model_W_a_tick_is_polled_T_the_poll_carries_it():
+    # given - the third query, alongside the reads and the skills
+    db_path = create_test_db("panel_poll_models")
+    read(db_path, "aaaa1111", 1)
+    ran(db_path, "aaaa1111", 1, model="claude-opus-5")
+
+    # when
+    reads, skills, models = session_panel.poll(db_path, "aaaa1111")
+
+    # then
+    assert len(reads) == 1
+    assert skills == []
+    assert [row.model for row in models] == ["claude-opus-5"]
+
+
+def G_a_main_thread_on_opus_and_a_subagent_on_sonnet_W_a_frame_is_rendered_T_each_line_carries_its_own():
+    # given - the shape of this repo's own sessions, and the one the two
+    # columns used to cost twice over
+    db_path = create_test_db("panel_render_two_models")
+    read(db_path, "aaaa1111", 1, sonnet=1000, opus=1300)
+    ran(db_path, "aaaa1111", 1, model="claude-opus-5")
+    read(db_path, "aaaa1111", 1, agent_id="child", parent=MAIN_AGENT_ID,
+         sonnet=200, opus=260)
+    ran(db_path, "aaaa1111", 1, model="sonnet", agent_id="child")
+
+    # when
+    lines = plain_frame(db_path, "aaaa1111")
+
+    # then
+    assert "1,300 opus" in lines[0]
+    assert "1,000" not in lines[0]
+    assert "200 sonnet" in lines[1]
+    assert "260" not in lines[1]
+
+
+def G_an_agent_that_only_read_W_a_frame_is_rendered_T_its_unit_says_the_model_is_unrecorded():
+    # given - reads write a `logs` row too, so this is the pre-migration case
+    # rather than an ordinary one; the figure is still what was measured.
+    db_path = create_test_db("panel_render_no_model")
+    read(db_path, "aaaa1111", 1, sonnet=1000, opus=1300)
+
+    # when
+    line = plain_frame(db_path, "aaaa1111")[0]
+
+    # then
+    assert "1,000 sonnet?" in line
+    assert "1,300" not in line
+
+
+def G_an_agent_that_logged_before_the_column_existed_and_after_W_a_frame_is_rendered_T_the_named_model_wins():
+    # given - a row that names a model answers the question a NULL leaves
+    # open, whichever of the two came later.
+    db_path = create_test_db("panel_render_null_then_model")
+    read(db_path, "aaaa1111", 1, sonnet=1000, opus=1300)
+    ran(db_path, "aaaa1111", 2, model="opus")
+    ran(db_path, "aaaa1111", 1, model=None)
+
+    # when
+    line = plain_frame(db_path, "aaaa1111")[0]
+
+    # then
+    assert "1,300 opus" in line

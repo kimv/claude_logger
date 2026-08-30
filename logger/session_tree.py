@@ -72,17 +72,34 @@ What this cannot show is a skill nothing logged. The SessionStart hook in
 .claude/hooks/ prints a skill's ruleset straight into context without going
 through the Skill tool, so no Skill Triggered row is ever written for it — see
 the same decision note.
+
+## The model each agent ran
+
+`logs` answers that too, in its `model` column, and it is folded on `agent_id`
+by the same rule and for the same reason as the skills — a third query rather
+than a join. It is here rather than in the renderer because reducing an agent's
+rows to one model is a judgement, the same kind as choosing between two claimed
+parents, and because the session's totals need it: an agent is costed by the
+one estimate its own model reads, so the sum cannot be taken without it. See
+notes/features/telemetry/adrs/An agent is costed by the model it ran.md.
 """
 
 import math
 from collections import namedtuple
 
+import model_family
 from log_store import MAIN_AGENT_ID, UNRESOLVED_PARENT_MARKERS
 
 # Where a branch with no reads at all sorts among its siblings — see _order.
 # An infinity rather than a large integer, so it stays last however many rows
 # the table grows to.
 _UNORDERED = math.inf
+
+# The order a frame's families are reported in, so a footer's figures keep
+# their places from one poll to the next. Sonnet first because it is the
+# figure the estimate measures and opus is that times a constant, and UNKNOWN
+# last because it qualifies the sonnet sum rather than adding a third.
+_FAMILY_ORDER = (model_family.SONNET, model_family.OPUS, model_family.UNKNOWN)
 
 # One agent, and everything under it.
 #
@@ -96,25 +113,62 @@ _UNORDERED = math.inf
 # `skills` is the names it reached for, oldest first, as a tuple — a tuple
 # rather than a list so a Node stays hashable and two polls compare exactly,
 # which is what lets the panel skip a redraw.
+#
+# `model` is what it logged as running, straight from the `model` column and
+# not classified here: None when nothing said so, and the raw name otherwise,
+# so a reader that wants to print `claude-opus-5` still can. model_family.of
+# turns it into which of the two estimates in `totals` is this agent's own.
 Node = namedtuple("Node", "agent_id totals children unresolved synthetic "
-                          "skills")
+                          "skills model")
 
 # One session. `main` is the main thread's own AgentTotals, or None when the
 # main thread read nothing; `totals` is every agent's summed, which is not the
 # same number and is shown beside it. `children` are the nodes directly under
 # the session. `main_skills` is what the main thread itself reached for, held
-# beside `main` because the session line draws both.
-Tree = namedtuple("Tree", "session_id main children totals main_skills")
+# beside `main` because the session line draws both, and `main_model` is what
+# it ran as, held there for the same reason.
+Tree = namedtuple("Tree",
+                  "session_id main children totals main_skills main_model")
+
+# One family's share of a session: what its agents' reads came to, and how
+# many of those reads carried no estimate. The two travel together because the
+# second is what says whether the first is the whole cost or a floor, and a
+# count taken over the other family's reads would answer that wrongly.
+#
+# `tokens` is None when nothing on this side was measured at all — the same
+# None AgentTotals uses, and never a zero.
+Cost = namedtuple("Cost", "tokens unmeasured")
+
+# A family nothing has been added to yet: nothing measured, nothing missing.
+# The identity _add_cost folds from, so a family with no agents on it reads as
+# the same `null` an agent whose every read was unmeasured does — the footer
+# leaves it out entirely, on `families`, rather than printing that null.
+_NOTHING = Cost(tokens=None, unmeasured=0)
 
 # What a session's totals add up to, for the footer line. Kept apart from
 # AgentTotals because it is a different thing: `agents` counts agents, and no
 # single agent has one.
+#
+# `sonnet` and `opus` are Costs over two disjoint sets of agents, not two ways
+# of costing the same reads: the first covers the agents that ran a
+# sonnet-family model, the second the ones that ran opus. They do not add up
+# to anything and are not meant to.
+#
+# `unmeasured` is the session's own count, across both, and is what a reader
+# asking "how much of this session was measured" wants; each Cost carries its
+# own for the figure beside it.
+#
+# `families` is which sides the frame actually has, as a tuple in a fixed
+# order, and is what lets the footer of a session that ran one model print one
+# figure. model_family.UNKNOWN appears in it when some agent never said what it
+# ran: those agents are in the sonnet Cost, and the flag is what lets the
+# footer say so rather than presenting the total as certain.
 SessionTotals = namedtuple(
     "SessionTotals",
-    "agents files sonnet_tokens opus_tokens unmeasured last_read_at")
+    "agents files unmeasured last_read_at families sonnet opus")
 
 
-def build(session_id, rows, skill_rows=()):
+def build(session_id, rows, skill_rows=(), model_rows=()):
     """One session's per-agent rows, as a Tree.
 
     `rows` is what file_read_store.totals_by_agent returned: possibly several
@@ -126,14 +180,22 @@ def build(session_id, rows, skill_rows=()):
     Skill Triggered title, already one row per agent and skill. It defaults to
     empty so a caller that only has reads — an older test, a reader that does
     not care — still gets a tree, with no skills on it.
+
+    `model_rows` is what log_store.models_by_agent returned, and is folded
+    here for the same reason the parents are: an agent whose rows named two
+    models has to be reduced to one, and which one wins is a judgement the
+    store does not make. It defaults to empty too, which reads as every agent
+    having said nothing — the tree still draws, with the estimate marked.
     """
     folded = _fold_by_agent(rows)
     skills = _skills_by_agent(skill_rows)
+    models = _models_by_agent(model_rows)
     main = folded.pop(MAIN_AGENT_ID, None)
-    children = _attach(folded, skills)
+    children = _attach(folded, skills, models)
     return Tree(session_id=session_id, main=main, children=children,
-                totals=_session_totals(main, folded),
-                main_skills=skills.get(MAIN_AGENT_ID, ()))
+                totals=_session_totals(main, folded, models),
+                main_skills=skills.get(MAIN_AGENT_ID, ()),
+                main_model=models.get(MAIN_AGENT_ID))
 
 
 def combined_totals(trees):
@@ -149,21 +211,29 @@ def combined_totals(trees):
     `agents` sums each session's own count. Two sessions never share an agent —
     an agent id belongs to the session that spawned it — so the sum is a count
     of distinct agents rather than an overestimate.
+
+    The two token sums stay apart the whole way up. Each session already split
+    its agents by family, and adding a sonnet sum to an opus one would put back
+    exactly the double count the split exists to remove; `families` is the
+    union, so a frame is mixed as soon as any one session on it is.
     """
     agents = files = unmeasured = 0
-    sonnet = opus = None
+    sonnet = opus = _NOTHING
     last_read_at = None
+    families = []
     for tree in trees:
         totals = tree.totals
         agents += totals.agents
         files += totals.files
         unmeasured += totals.unmeasured
-        sonnet = _add(sonnet, totals.sonnet_tokens)
-        opus = _add(opus, totals.opus_tokens)
+        sonnet = _add_cost(sonnet, totals.sonnet)
+        opus = _add_cost(opus, totals.opus)
         last_read_at = _latest(last_read_at, totals.last_read_at)
-    return SessionTotals(agents=agents, files=files, sonnet_tokens=sonnet,
-                         opus_tokens=opus, unmeasured=unmeasured,
-                         last_read_at=last_read_at)
+        families.extend(totals.families)
+    return SessionTotals(agents=agents, files=files, unmeasured=unmeasured,
+                         last_read_at=last_read_at,
+                         families=_ordered_families(families),
+                         sonnet=sonnet, opus=opus)
 
 
 def flatten(tree):
@@ -238,6 +308,42 @@ def _skills_by_agent(skill_rows):
     return {agent_id: tuple(names) for agent_id, names in collected.items()}
 
 
+def _models_by_agent(model_rows):
+    """{agent id: the one model it ran as}, from everything its rows said.
+
+    An agent usually says one thing on every row and this is a rename. It says
+    two when its rows disagree: a pre-migration NULL before the column existed
+    and a real name after, or a spawn whose model nothing observed until a
+    later event carried it.
+
+    A row that names a model beats one that does not, whichever came later.
+    NULL and UNKNOWN_MODEL are both "nothing observed" — the two halves of the
+    distinction in notes/Unknown log values.md — and an answer outranks the
+    absence of one however late it arrived. Between two rows that both name a
+    model, or neither does, the later row wins: an agent's model does not
+    change under it, so a disagreement is one of the two rows being wrong about
+    it, and the later one saw more.
+    """
+    chosen = {}
+    for row in model_rows:
+        current = chosen.get(row.agent_id)
+        if current is None or _outranks(row, current):
+            chosen[row.agent_id] = row
+    return {agent_id: row.model for agent_id, row in chosen.items()}
+
+
+def _outranks(row, current):
+    """Whether `row`'s model should replace the one already chosen."""
+    named, was_named = _names_a_model(row), _names_a_model(current)
+    if named != was_named:
+        return named
+    return row.last_id > current.last_id
+
+
+def _names_a_model(row):
+    return model_family.of(row.model) != model_family.UNKNOWN
+
+
 def _fold_by_agent(rows):
     """Several rows per agent, folded to one. Insertion ordered by first read.
 
@@ -303,7 +409,7 @@ def _latest(left, right):
     return max(left, right)
 
 
-def _attach(folded, skills):
+def _attach(folded, skills, models):
     """Every agent hung under its parent; the session's own children returned.
 
     Built in two passes because a parent may be met after its child, and
@@ -334,7 +440,7 @@ def _attach(folded, skills):
         if agent_id != MAIN_AGENT_ID:
             _ensure(children, agent_id, roots)
     return _nodes_for(_ordered(roots, folded, children), folded, children,
-                      unresolved, skills)
+                      unresolved, skills, models)
 
 
 def _placeable_parent(parent_agent_id):
@@ -397,7 +503,7 @@ def _ensure(children, agent_id, roots):
         roots.append(agent_id)
 
 
-def _nodes_for(agent_ids, folded, children, unresolved, skills):
+def _nodes_for(agent_ids, folded, children, unresolved, skills, models):
     """Ids to Nodes, children first, in first-read order at every level."""
     built = []
     for agent_id in agent_ids:
@@ -406,10 +512,11 @@ def _nodes_for(agent_ids, folded, children, unresolved, skills):
             totals=folded.get(agent_id),
             children=_nodes_for(
                 _ordered(children[agent_id], folded, children),
-                folded, children, unresolved, skills),
+                folded, children, unresolved, skills, models),
             unresolved=agent_id in unresolved,
             synthetic=agent_id not in folded,
-            skills=skills.get(agent_id, ())))
+            skills=skills.get(agent_id, ()),
+            model=models.get(agent_id)))
     return built
 
 
@@ -453,23 +560,63 @@ def _collect_parents(node, parent_id, parents):
         _collect_parents(child, node.agent_id, parents)
 
 
-def _session_totals(main, folded):
+def _session_totals(main, folded, models):
     """Every agent's reads summed, the main thread's included.
 
     The number beside the tree rather than on the session line: the session
     line carries the main thread's own reads, and a reader who sees 142 there
     while the session read 194 needs both to be visible at once.
+
+    Each agent contributes the one estimate its own model reads, so a session
+    of one model has one sum and the other stays None. Summing both columns
+    over every agent — which is what this did before there was a model to ask —
+    costs the same reads twice over and gives a total no session ever paid.
+
+    An agent that never said what it ran is counted in the sonnet sum, because
+    that is the figure the estimate measured, and puts model_family.UNKNOWN in
+    `families` so the footer can mark it.
     """
-    rows = list(folded.values()) + ([] if main is None else [main])
-    sonnet = opus = None
+    rows = list(folded.items()) + ([] if main is None
+                                   else [(MAIN_AGENT_ID, main)])
+    sonnet = opus = _NOTHING
     files = unmeasured = 0
     last_read_at = None
-    for row in rows:
+    families = []
+    for agent_id, row in rows:
+        family = model_family.of(models.get(agent_id))
+        families.append(family)
         files += row.files
         unmeasured += row.unmeasured
-        sonnet = _add(sonnet, row.sonnet_tokens)
-        opus = _add(opus, row.opus_tokens)
+        if family == model_family.OPUS:
+            opus = _add_cost(opus, Cost(row.opus_tokens, row.unmeasured))
+        else:
+            sonnet = _add_cost(sonnet, Cost(row.sonnet_tokens,
+                                            row.unmeasured))
         last_read_at = _latest(last_read_at, row.last_read_at)
-    return SessionTotals(agents=len(rows), files=files, sonnet_tokens=sonnet,
-                         opus_tokens=opus, unmeasured=unmeasured,
-                         last_read_at=last_read_at)
+    return SessionTotals(agents=len(rows), files=files, unmeasured=unmeasured,
+                         last_read_at=last_read_at,
+                         families=_ordered_families(families),
+                         sonnet=sonnet, opus=opus)
+
+
+def _add_cost(left, right):
+    """Two families' shares added, each keeping its own unmeasured count.
+
+    The count is what makes a figure read as a floor rather than the whole
+    cost, so it has to be the count of the reads that figure is over. Adding
+    the session's whole count to one family would put a `+` on a total nothing
+    was missing from.
+    """
+    return Cost(_add(left.tokens, right.tokens),
+                left.unmeasured + right.unmeasured)
+
+
+def _ordered_families(families):
+    """The distinct families seen, in one fixed order however they arrived.
+
+    A tuple in a declared order rather than the order the agents happened to
+    fold in: the footer reads off this, and a footer whose two figures swapped
+    places between polls would be unreadable for exactly the reason the number
+    columns are measured across the whole frame.
+    """
+    return tuple(family for family in _FAMILY_ORDER if family in families)

@@ -424,6 +424,89 @@ def G_a_database_that_does_not_exist_W_the_title_is_asked_for_T_it_is_no_session
     assert not os.path.exists(db_path)
 
 
+def G_two_agents_on_two_models_W_the_models_are_asked_for_T_each_comes_back_with_its_own():
+    # given
+    db_path = create_test_db("models_by_agent_two")
+    append(db_path, session_id="one", agent_id="aaaa", model="claude-opus-5")
+    append(db_path, session_id="one", agent_id="bbbb", model="sonnet")
+
+    # when
+    models = log_store.models_by_agent(db_path, "one")
+
+    # then
+    assert {(row.agent_id, row.model) for row in models} == {
+        ("aaaa", "claude-opus-5"), ("bbbb", "sonnet")}
+
+
+def G_an_agent_logged_the_same_model_many_times_W_the_models_are_asked_for_T_it_is_one_row():
+    # given - model is on every row an agent writes, so a busy agent would
+    # otherwise come back once per row it ever logged.
+    db_path = create_test_db("models_by_agent_folded")
+    for _ in range(4):
+        append(db_path, session_id="one", agent_id="aaaa", model="sonnet")
+
+    # when
+    models = log_store.models_by_agent(db_path, "one")
+
+    # then
+    assert [(row.agent_id, row.model) for row in models] == [
+        ("aaaa", "sonnet")]
+    assert models[0].last_id == 4
+
+
+def G_an_agent_whose_rows_disagree_W_the_models_are_asked_for_T_both_values_come_back():
+    # given - which of the two wins is session_tree's judgement, so this hands
+    # over everything the rows said rather than picking here.
+    db_path = create_test_db("models_by_agent_disagree")
+    append(db_path, session_id="one", agent_id="aaaa")
+    append(db_path, session_id="one", agent_id="aaaa", model="opus")
+
+    # when
+    models = log_store.models_by_agent(db_path, "one")
+
+    # then
+    assert {row.model for row in models} == {None, "opus"}
+
+
+def G_another_session_also_logged_W_one_session_is_asked_for_T_only_its_agents_come_back():
+    # given
+    db_path = create_test_db("models_by_agent_one_session")
+    append(db_path, session_id="one", agent_id="aaaa", model="sonnet")
+    append(db_path, session_id="two", agent_id="bbbb", model="opus")
+
+    # when
+    models = log_store.models_by_agent(db_path, "one")
+
+    # then
+    assert [row.agent_id for row in models] == ["aaaa"]
+
+
+def G_a_row_with_no_agent_id_W_the_models_are_asked_for_T_it_is_dropped():
+    # given - a per-agent view has nowhere to put a row that cannot say which
+    # agent it came from, the same rule messages_by_agent follows.
+    db_path = create_test_db("models_by_agent_no_agent")
+    append(db_path, session_id="one", model="sonnet")
+    append(db_path, session_id="one", agent_id="", model="opus")
+
+    # when
+    models = log_store.models_by_agent(db_path, "one")
+
+    # then
+    assert models == []
+
+
+def G_a_database_that_does_not_exist_W_the_models_are_asked_for_T_it_is_no_rows():
+    # given - a panel that cannot reach the table draws one frame with every
+    # model unknown, and then polls again.
+    db_path = create_test_db("models_by_agent_missing")
+
+    # when
+    models = log_store.models_by_agent(db_path, "one")
+
+    # then
+    assert models == []
+
+
 def _append_in_subprocess(db_path, name, count):
     """A second process appending to the same database, as two hooks would."""
     script = (

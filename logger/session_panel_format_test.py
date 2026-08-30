@@ -13,6 +13,7 @@ because the whole point of the stacking is that it left that frame alone.
 """
 
 import file_read_store
+import log_store
 import session_panel_format
 import session_tree
 from log_store import MAIN_AGENT_ID
@@ -32,14 +33,27 @@ def totals(agent_id, first_id, files=1, sonnet=100, opus=130, parent=None,
         first_id=first_id, last_read_at=READ_AT)
 
 
-def tree(session_id, rows, skills=()):
-    return session_tree.build(session_id, rows, skills)
+def tree(session_id, rows, skills=(), models=()):
+    return session_tree.build(session_id, rows, skills, models)
 
 
-def one_agent(session_id, first_id, sonnet=100, opus=130, files=1):
-    """A session whose main thread read, and nothing else."""
+def ran(agent_id, name, last_id=1):
+    """One agent's model, as log_store.models_by_agent hands it over."""
+    return log_store.AgentModel(agent_id=agent_id, model=name,
+                                last_id=last_id)
+
+
+def one_agent(session_id, first_id, sonnet=100, opus=130, files=1,
+              model="sonnet"):
+    """A session whose main thread read, and nothing else.
+
+    A sonnet model by default, so a test that is not about models gets a
+    single unmarked token column rather than the `sonnet?` an agent that never
+    said what it ran would draw.
+    """
     return tree(session_id, [totals(MAIN_AGENT_ID, first_id, files=files,
-                                    sonnet=sonnet, opus=opus)])
+                                    sonnet=sonnet, opus=opus)],
+                models=[ran(MAIN_AGENT_ID, model, first_id)])
 
 
 def lines_for(trees, size=ROOMY):
@@ -104,8 +118,8 @@ def G_one_session_reads_far_more_than_another_W_a_frame_is_drawn_T_both_use_the_
     lines = lines_for(trees)
 
     # then
+    assert lines[0].index("files") == lines[2].index("files")
     assert lines[0].index("sonnet") == lines[2].index("sonnet")
-    assert lines[0].index("opus") == lines[2].index("opus")
 
 
 def G_two_sessions_W_a_frame_is_drawn_T_the_footer_leads_with_the_session_count():
@@ -140,8 +154,10 @@ def G_three_sessions_W_a_frame_is_drawn_T_the_footer_sums_every_one_of_them():
     # when
     footer = lines_for(trees)[-1]
 
-    # then
-    assert "3 sessions · 3 agents · 9 files · 600 sonnet · 780 opus" in footer
+    # then - one figure, because all three sessions ran the one model. The
+    # opus estimate of the same reads is a number nobody paid.
+    assert "3 sessions · 3 agents · 9 files · 600 sonnet" in footer
+    assert "opus" not in footer
 
 
 def G_one_session_measured_and_one_not_W_a_frame_is_drawn_T_the_footer_says_at_least():
@@ -149,14 +165,14 @@ def G_one_session_measured_and_one_not_W_a_frame_is_drawn_T_the_footer_says_at_l
     # say the total is a floor rather than the whole cost.
     trees = [one_agent("aaaa1111", 1, sonnet=100, opus=130),
              tree("bbbb2222", [totals(MAIN_AGENT_ID, 2, sonnet=None,
-                                      opus=None, unmeasured=1)])]
+                                      opus=None, unmeasured=1)],
+                  models=[ran(MAIN_AGENT_ID, "sonnet", 2)])]
 
     # when
     footer = lines_for(trees)[-1]
 
     # then
     assert "100+ sonnet" in footer
-    assert "130+ opus" in footer
 
 
 def G_more_sessions_than_the_pane_is_tall_W_a_frame_is_drawn_T_the_blank_lines_are_not_counted_as_agents():
@@ -196,3 +212,139 @@ def G_a_narrow_pane_and_two_sessions_W_a_frame_is_drawn_T_no_line_is_wider_than_
 
     # then
     assert all(len(line) <= 40 for line in lines)
+
+
+def G_an_agent_on_opus_W_its_line_is_drawn_T_only_the_opus_estimate_is_on_it():
+    # given - the reads are the same reads either way, so costing them under
+    # both models puts a number on the line that no agent ever paid.
+    trees = [one_agent("aaaa1111", 1, sonnet=100, opus=130, model="opus")]
+
+    # when
+    line = lines_for(trees)[0]
+
+    # then
+    assert "130 opus" in line
+    assert "100" not in line
+    assert "sonnet" not in line
+
+
+def G_a_full_model_id_rather_than_an_alias_W_a_line_is_drawn_T_it_reads_the_same_column():
+    # given - the `model` column holds whatever the harness said, which is an
+    # alias from an Agent call and a full id from what the tool resolved.
+    trees = [one_agent("aaaa1111", 1, sonnet=100, opus=130,
+                       model="claude-opus-5")]
+
+    # when
+    line = lines_for(trees)[0]
+
+    # then
+    assert "130 opus" in line
+
+
+def G_a_model_outside_both_families_W_a_line_is_drawn_T_it_is_costed_as_sonnet():
+    # given - token_estimate has one figure for every tokenizer that is not
+    # opus's, so haiku reads the column named after where the number came from.
+    trees = [one_agent("aaaa1111", 1, sonnet=100, opus=130, model="haiku")]
+
+    # when
+    line = lines_for(trees)[0]
+
+    # then
+    assert "100 sonnet" in line
+    assert "130" not in line
+
+
+def G_an_agent_that_never_said_what_it_ran_W_a_line_is_drawn_T_the_unit_is_marked():
+    # given - neither figure can be claimed as the right one, so the panel
+    # shows the one the estimate measured and says the family is a fallback.
+    trees = [tree("aaaa1111", [totals(MAIN_AGENT_ID, 1, sonnet=100,
+                                      opus=130)])]
+
+    # when
+    line = lines_for(trees)[0]
+
+    # then
+    assert "100 sonnet?" in line
+    assert "130" not in line
+
+
+def G_a_session_of_two_models_W_a_frame_is_drawn_T_each_line_names_its_own():
+    # given - one main thread on opus with a sonnet subagent under it, which
+    # is the ordinary shape of this repo's own sessions.
+    trees = [tree("aaaa1111",
+                  [totals(MAIN_AGENT_ID, 1, sonnet=100, opus=130),
+                   totals("child", 2, sonnet=200, opus=260,
+                          parent=MAIN_AGENT_ID)],
+                  models=[ran(MAIN_AGENT_ID, "claude-opus-5", 1),
+                          ran("child", "sonnet", 2)])]
+
+    # when
+    lines = lines_for(trees)
+
+    # then
+    assert "130 opus" in lines[0]
+    assert "200 sonnet" in lines[1]
+
+
+def G_a_session_of_two_models_W_a_frame_is_drawn_T_the_footer_carries_one_sum_each():
+    # given - two sums over two disjoint sets of agents, which is not the same
+    # as one set of reads counted two ways and does not add up to anything.
+    trees = [tree("aaaa1111",
+                  [totals(MAIN_AGENT_ID, 1, sonnet=100, opus=130),
+                   totals("child", 2, sonnet=200, opus=260,
+                          parent=MAIN_AGENT_ID)],
+                  models=[ran(MAIN_AGENT_ID, "opus", 1),
+                          ran("child", "sonnet", 2)])]
+
+    # when
+    footer = lines_for(trees)[-1]
+
+    # then
+    assert "200 sonnet" in footer
+    assert "130 opus" in footer
+
+
+def G_one_family_has_an_unmeasured_read_W_the_footer_is_drawn_T_only_that_figure_says_at_least():
+    # given - a read nobody measured on the sonnet side says nothing about
+    # whether the opus total is whole.
+    trees = [tree("aaaa1111",
+                  [totals(MAIN_AGENT_ID, 1, sonnet=100, opus=130),
+                   totals("child", 2, sonnet=200, opus=260, unmeasured=1,
+                          parent=MAIN_AGENT_ID)],
+                  models=[ran(MAIN_AGENT_ID, "opus", 1),
+                          ran("child", "sonnet", 2)])]
+
+    # when
+    footer = lines_for(trees)[-1]
+
+    # then
+    assert "200+ sonnet" in footer
+    assert "130 opus" in footer
+
+
+def G_a_frame_of_two_families_W_it_is_drawn_T_the_figures_still_line_up():
+    # given - the unit word differs per line now, and a column measured on the
+    # narrower of the two would push the wider line past the pane.
+    trees = [one_agent("aaaa1111", 1, model="sonnet"),
+             one_agent("bbbb2222", 2, model="opus")]
+
+    # when
+    lines = lines_for(trees)
+
+    # then - the figures are padded to one width; only the units differ
+    assert lines[0].index("sonnet") == lines[2].index("opus")
+
+
+def G_an_agent_that_read_nothing_W_its_line_is_drawn_T_both_figures_are_null():
+    # given - a synthesised agent has no totals at all, which is not the same
+    # as totals that came to zero.
+    trees = [tree("aaaa1111",
+                  [totals("child", 1, parent="ghost")],
+                  models=[ran("ghost", "opus", 1)])]
+
+    # when
+    line = lines_for(trees)[1]
+
+    # then - the model is still known, so the unit is not marked
+    assert "null files" in line
+    assert "null opus" in line
