@@ -10,8 +10,15 @@ Three scenarios, all about the main thread. The first is the lifecycle above.
 The second greets the session with one word and asserts that the skill it
 reached for on its own was logged — nothing in that prompt names a skill, so a
 `Skill Triggered` row is proof the model chose it, which is the part worth
-testing. Those two run once per agent in agents.py, so they start six real
-Claude Code sessions and spend real tokens.
+testing. It also carries the checks on the skills the loader hook put into
+context before the session was asked anything, because that hook fires on
+every session and its rows are therefore already in this scenario's evidence
+— see notes/features/hook/adrs/A loaded skill is logged by the loader.md.
+Those two run once per agent in agents.py, so they start six real Claude Code
+sessions and spend real tokens.
+
+`Skill Triggered` is consequently the one title this file never asks for by
+title alone: a session logs several, and only the message says which is which.
 
 The third is the same skill invoked the other way, by typing `/greeting`, which
 never becomes a `Skill` tool call and so needs a whole second road through the
@@ -87,6 +94,15 @@ TYPED_SKILL_PROMPT = "/" + GREETING_SKILL
 # asked anything — so it runs once, on the cheapest of them, rather than three
 # times. agents.py's other columns are unused here for the same reason.
 TYPED_SKILL_AGENT = agents.AGENTS[0]
+
+# The skills .claude/settings.local.json has the loader hook put into every
+# session's context, spelled as that command's arguments spell them. Nobody
+# invokes these: they are in context because the settings say so, and their
+# rows are the only evidence a reader has that they were — see
+# notes/features/hook/adrs/A loaded skill is logged by the loader.md. Kept in
+# step with that command by hand; a name dropped from it fails this scenario
+# rather than passing quietly, which is the right way round.
+AUTO_LOADED_SKILLS = ("i-have-adhd", "math")
 
 
 @pytest.mark.parametrize("agent", agents.AGENTS, ids=agents.NAMES)
@@ -196,13 +212,16 @@ def G_a_repo_with_a_greeting_skill_W_the_main_agent_is_greeted_T_the_skill_it_ch
     # then
     assert session_id, claude_runner.failure_detail(completed)
 
-    rows = log_reader.wait_for_titles(
-        last_id_before_run, session_id, [SKILL_TRIGGERED], logs_root=logs_root)
-    triggered = log_reader.first_with_title(rows, SKILL_TRIGGERED)
+    rows = log_reader.wait_for_message(
+        last_id_before_run, session_id, SKILL_TRIGGERED, GREETING_SKILL,
+        logs_root=logs_root)
+    triggered = log_reader.first_with_message(
+        rows, SKILL_TRIGGERED, GREETING_SKILL)
     assert triggered, (
-        "session {} logged {}, wanted a {} row; {}".format(
-            session_id, [row.title for row in rows], SKILL_TRIGGERED,
-            claude_runner.failure_detail(completed)))
+        "session {} logged {}, wanted a {} row naming {!r}; {}".format(
+            session_id,
+            [(row.title, row.message) for row in rows], SKILL_TRIGGERED,
+            GREETING_SKILL, claude_runner.failure_detail(completed)))
 
     # Soft: every check below is backed by the same real session, so stopping
     # at the first one would hide the rest behind another run's tokens.
@@ -232,6 +251,37 @@ def G_a_repo_with_a_greeting_skill_W_the_main_agent_is_greeted_T_the_skill_it_ch
         check(work_done is not None and triggered.id < work_done.id,
               "skill row did not land before {}".format(MAIN_AGENT_WORK_DONE))
 
+        # The skill loader hook's own rows, asserted from this session rather
+        # than from one of its own: it fires on every session anyway, so the
+        # evidence is already in these rows and a scenario of its own would
+        # buy the same fact for another session's worth of tokens.
+        for skill in AUTO_LOADED_SKILLS:
+            loaded = log_reader.first_with_message(
+                rows, SKILL_TRIGGERED, skill)
+            check(loaded is not None,
+                  "auto-loaded skill {!r} logged no {} row".format(
+                      skill, SKILL_TRIGGERED))
+            if loaded is None:
+                continue
+
+            # Written from SessionStart, so it is the main thread's own line,
+            # and it precedes every skill the model went on to reach for.
+            check(loaded.agent_id == agent_ids.MAIN_AGENT_ID,
+                  "loaded.agent_id {!r} != {!r}".format(
+                      loaded.agent_id, agent_ids.MAIN_AGENT_ID))
+            check(loaded.parent_agent_id is None,
+                  "loaded.parent_agent_id {!r} is not None".format(
+                      loaded.parent_agent_id))
+            check(loaded.id < triggered.id,
+                  "auto-loaded {!r} did not land before the chosen skill "
+                  "row".format(skill))
+
+            # The subtitle is the only thing separating this row from a skill
+            # somebody invoked, so it is the check that matters most here.
+            check(loaded.subtitle is not None,
+                  "auto-loaded {!r} carries no subtitle to tell it apart "
+                  "from an invoked skill".format(skill))
+
 
 def G_a_repo_with_a_greeting_skill_W_the_main_agent_types_its_slash_command_T_the_skill_it_named_is_logged(tmp_path):
     # given
@@ -248,13 +298,16 @@ def G_a_repo_with_a_greeting_skill_W_the_main_agent_types_its_slash_command_T_th
     # then
     assert session_id, claude_runner.failure_detail(completed)
 
-    rows = log_reader.wait_for_titles(
-        last_id_before_run, session_id, [SKILL_TRIGGERED], logs_root=logs_root)
-    triggered = log_reader.first_with_title(rows, SKILL_TRIGGERED)
+    rows = log_reader.wait_for_message(
+        last_id_before_run, session_id, SKILL_TRIGGERED, GREETING_SKILL,
+        logs_root=logs_root)
+    triggered = log_reader.first_with_message(
+        rows, SKILL_TRIGGERED, GREETING_SKILL)
     assert triggered, (
-        "session {} logged {}, wanted a {} row; {}".format(
-            session_id, [row.title for row in rows], SKILL_TRIGGERED,
-            claude_runner.failure_detail(completed)))
+        "session {} logged {}, wanted a {} row naming {!r}; {}".format(
+            session_id,
+            [(row.title, row.message) for row in rows], SKILL_TRIGGERED,
+            GREETING_SKILL, claude_runner.failure_detail(completed)))
 
     # Soft: every check below is backed by the same real session, so stopping
     # at the first one would hide the rest behind another run's tokens.

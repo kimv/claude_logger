@@ -99,6 +99,37 @@ def wait_for(last_id, session_id, is_complete,
         time.sleep(_POLL_INTERVAL_SECONDS)
 
 
+def wait_for_message(last_id, session_id, title, message,
+                     logs_root=None, timeout=_WAIT_TIMEOUT_SECONDS):
+    """This session's rows, once one carries this title and this message.
+
+    wait_for_titles is not enough for a `Skill Triggered` row. The skill loader
+    hook writes one per auto-loaded skill at session start, so that title is
+    already in the table before the model has reached for anything, and waiting
+    on the title alone returns before the row the scenario is about has landed —
+    see notes/features/hook/adrs/A loaded skill is logged by the loader.md.
+    """
+    return wait_for(
+        last_id, session_id,
+        lambda rows: first_with_message(rows, title, message) is not None,
+        logs_root=logs_root, timeout=timeout)
+
+
+def first_with_message(rows, title, message):
+    """The earliest of these rows with this title and this message, or None.
+
+    `Skill Triggered` is the one title a session writes for more than one
+    reason, so "the skill row" is no longer something a scenario can ask for:
+    the rows the loader hook wrote name skills nobody invoked, and they come
+    first. A scenario about a skill the model reached for names which skill it
+    means instead.
+    """
+    for row in rows:
+        if row.title == title and row.message == message:
+            return row
+    return None
+
+
 def first_with_title(rows, title):
     """The earliest of these rows with this title, or None if there is none."""
     for row in rows:

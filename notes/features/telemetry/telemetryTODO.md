@@ -31,10 +31,10 @@ Answers live in: [[Telemetry]] · [[A read is measured in its own table]] · [[D
 - [ ] [manual-test] an agent that triggered a skill and read nothing gets a line of its own, last among its siblings, with `null` for all three numbers
 - [ ] [manual-test] a skill list too long for the pane is cut before the id is, and the id keeps its colour and its hyperlink
 - [ ] [manual-test] the click-through page spells every skill name out in full, and its `whole session` row lists the distinct set
+- [ ] [manual-and-automated-test] log the skills the `SessionStart` hook loads, so the panel's skills column is what is in context rather than only what was reached for — [[A loaded skill is logged by the loader]]
 
 ## Features
 Answers live in: [[Telemetry]] · [[Data types]]
 - [ ] [feat] Spike: can I get context size when an agent's or a subagent's turn is finished and when they end?
 - [ ] [feat] keep track of how many tokens Claude uses per feature build relative to complexity of feature
 - [ ] [feat] try to keep the context under 120k -> nothing active to do for now on this except log things
-- [ ] [feat] log the skills the `SessionStart` hook loads, so the panel's skills column is what is in context rather than only what was reached for -> see [[Two tables, folded in Python rather than joined in SQL]] for why it was not done alongside the column, including what it would do to `session_lifecycle_test.py`

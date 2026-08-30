@@ -15,12 +15,15 @@ follow the same reasoning. The marker names themselves are catalogued in
 ## `Skill Triggered`
 
 Carries the name of the skill that was run, spelled the way it was called, so a
-plugin skill keeps its `plugin:skill` prefix. It comes from the `skill`
-parameter of the `Skill` tool call when the model reached for the skill itself,
-and from the first word of the prompt when Kim typed the skill's slash command —
-two roads, one message, because a typed skill never becomes a tool call at all:
-[[A slash command is a skill only if one is on disk]]. A tool call naming no
-skill logs `UNKNOWN_SKILL_NAME` rather than something that reads like an
+plugin skill keeps its `plugin:skill` prefix. Three roads write it, one
+message. It comes from the `skill` parameter of the `Skill` tool call when the
+model reached for the skill itself, and from the first word of the prompt when
+Kim typed the skill's slash command, because a typed skill never becomes a tool
+call at all: [[A slash command is a skill only if one is on disk]]. The third is
+the skill loader hook naming what it put into context before anybody asked —
+[[A loaded skill is logged by the loader]], the one road that adds a subtitle,
+because the message alone cannot say that nobody chose it. A tool call naming
+no skill logs `UNKNOWN_SKILL_NAME` rather than something that reads like an
 ordinary message.
 
 ## `Subagent Spawned`

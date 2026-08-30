@@ -7,9 +7,9 @@ status: active
 
 # A slash command is a skill only if one is on disk
 
-A skill reaches the log by two roads, because Claude Code runs it two ways. The
-model choosing a skill calls the `Skill` tool, which `PreToolUse` sees. Kim
-typing `/greeting` produces no tool call at all: Claude Code expands the command
+A skill Claude Code runs reaches the log by two roads, and this note is about
+the second. The model choosing a skill calls the `Skill` tool, which
+`PreToolUse` sees. Kim typing `/greeting` produces no tool call at all: Claude Code expands the command
 and hands the body straight to the model, so nothing the [[Hook]] was registered
 for ever mentioned it, and the skill went unlogged.
 
@@ -59,3 +59,9 @@ takes the part after the last colon, because that is the directory the
 never became a `Skill Triggered` line in the first place. It stays what
 [[Unknown log values]] says it is — a `Skill` tool call carrying no `skill`
 parameter.
+
+## A third road, outside Claude Code
+
+A skill this repo's own `SessionStart` hook loads goes through neither of
+these, and is logged by that hook rather than by `claude_hook.py` at all —
+[[A loaded skill is logged by the loader]].

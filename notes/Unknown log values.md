@@ -163,7 +163,9 @@ For the main thread, read off the transcript at `transcript_path` —
 [[The main thread reads its own transcript]]:
 
 6. **`Session Start`: always, by construction.** It fires before any turn has
-   been written, so there is no assistant record to read.
+   been written, so there is no assistant record to read. The `Skill Triggered`
+   rows the skill loader hook writes are the same moment and the same cause —
+   [[A loaded skill is logged by the loader]].
 7. **The first tool call of a session.** The assistant record for that turn
    lands a moment after the hook fires, so the first `Skill Triggered` or
    `Subagent Spawned` line of a fresh session has nothing to read. Every line
@@ -199,6 +201,8 @@ another agent's, which is what most of these causes come down to.
    and nothing else, nothing has observed the child's effort yet, and there is
    no earlier turn of its own to fall back on.
 3. **`Session Start`: always.** It carries no effort, and precedes every turn.
+   So does every `Skill Triggered` row written from that event by the skill
+   loader hook — [[A loaded skill is logged by the loader]].
 4. **`Session End` in a session that wrote no turn**, since the transcript is
    what answers an event carrying no effort of its own.
 5. **`Subagent Work Done`: a fault.** By then the stop payload carries the
@@ -223,7 +227,9 @@ spelled out rather than left to read as an ordinary message.
 A `Skill Triggered` line written for a typed slash command never carries this
 marker: the name is what identified the prompt as a skill in the first place, so
 a prompt naming none produces no line at all —
-[[A slash command is a skill only if one is on disk]].
+[[A slash command is a skill only if one is on disk]]. Nor does one written by
+the skill loader hook, which logs only the skills it found and loaded —
+[[A loaded skill is logged by the loader]].
 
 ## UNKNOWN_TOOL_NAME
 

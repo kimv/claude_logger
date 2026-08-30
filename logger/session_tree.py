@@ -68,10 +68,19 @@ neither is an error:
     known about it. Its numbers print as `null`, because a `0` would claim the
     reads were measured and came to nothing.
 
-What this cannot show is a skill nothing logged. The SessionStart hook in
-.claude/hooks/ prints a skill's ruleset straight into context without going
-through the Skill tool, so no Skill Triggered row is ever written for it — see
-the same decision note.
+A skill the harness loaded rather than anybody invoking it is shown the same
+way as the rest. The SessionStart hook in .claude/hooks/ prints a ruleset
+straight into context without going through the Skill tool, so nothing else
+could ever see it; it writes its own Skill Triggered row instead, and that row
+folds in here on the agent id like any other — see
+notes/features/hook/adrs/A loaded skill is logged by the loader.md. The panel
+therefore names those skills beside the main agent from the moment a session
+opens, before it has reached for anything of its own.
+
+What this still cannot show is a skill nothing logged: one of the slash
+commands built into the claude binary, typed by hand. Nothing on disk names it,
+so no road through the hook recognises it — see
+notes/features/hook/adrs/A slash command is a skill only if one is on disk.md.
 
 ## The model each agent ran
 

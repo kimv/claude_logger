@@ -1,6 +1,6 @@
 ---
 type: decision
-description: Why the session panel reads the skills each agent loaded with a second query against the `logs` table instead of joining it to `file_reads`, what the join key is, and the one kind of loaded skill this can never see.
+description: Why the session panel reads the skills each agent loaded with a second query against the `logs` table instead of joining it to `file_reads`, what the join key is, and which kind of loaded skill it can and cannot see.
 feature: telemetry
 status: active
 ---
@@ -70,21 +70,24 @@ The two queries are returned as one tuple so the panel has one value to compare
 against the last tick. A frame is redrawn when either table moved, and two
 values compared separately could get out of step.
 
-## The skill this cannot see
+## The skill this could not see, and now can
 
-A skill loaded by the `SessionStart` hook in `.claude/hooks/` never produces a
-`Skill Triggered` row. That hook prints a skill's ruleset straight into context
-without the model calling the `Skill` tool, so the logging hook — which fires
-on tool calls — never sees it. In this repo that is `i-have-adhd` and `math`
-on every session; see [[ADHD skill on session start]].
+A skill loaded by the `SessionStart` hook in `.claude/hooks/` used to produce no
+`Skill Triggered` row at all. That hook prints a ruleset straight into context
+without the model calling the `Skill` tool, so the logging hook — which fires on
+tool calls — never saw it, and in this repo that is `i-have-adhd` and `math` on
+every session; see [[ADHD skill on session start]].
 
-So the panel's column is what each agent *reached for*, not everything that is
-in its context. Making it the second thing means giving that hook a log row of
-its own, which is [[Skills]]' side of the fence rather than this feature's, and
-would change what a `Skill Triggered` row means for the end to end suite —
-`session_lifecycle_test.py` asserts on the first such row as proof the model
-chose a skill for itself, and auto-loaded rows would land ahead of it. It is
-left open in [[telemetryTODO]] rather than done quietly here.
+The loader hook now writes those rows itself, because it is the only thing that
+can see them — [[A loaded skill is logged by the loader]]. They fold in here on
+`agent_id` like any other, so the panel's column is what is in an agent's
+context and not only what it reached for, from the moment the session opens.
+
+The two consequences that were predicted here both landed. A row nobody chose
+needs telling apart from one the model picked, which is what that ADR's subtitle
+is for. And `session_lifecycle_test.py` could no longer ask for "the first `Skill
+Triggered` row" as proof the model chose a skill, because the auto-loaded rows
+land ahead of it — its scenarios now name the skill they mean.
 
 ## Related
 - [[Telemetry]] — the feature this belongs to

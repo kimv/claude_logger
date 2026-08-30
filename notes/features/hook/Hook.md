@@ -19,6 +19,12 @@ almost every prompt: it is registered for the one case with no other event at
 all, a skill Kim invokes by typing its slash command —
 [[A slash command is a skill only if one is on disk]].
 
+One row a session carries is written by neither of these. The skill loader
+hook in `.claude/hooks/` prints a skill's ruleset straight into the model's
+context at `SessionStart`, which no registered event mentions, so it writes
+its own `Skill Triggered` row per skill it loaded —
+[[A loaded skill is logged by the loader]].
+
 `Stop` fires when the main thread finishes a turn, the same moment
 `SubagentStop` marks one level down, and is logged as `Main Agent Work Done`.
 This is no longer the only hook in settings.local.json. The [[Guardrail]]'s
@@ -77,6 +83,8 @@ their own feature: [[Agent-ids]]. Both are fixed.
   lines that still leaves unanswerable
 - [[A slash command is a skill only if one is on disk]] — why a typed skill is
   logged from `UserPromptSubmit`, and what tells it apart from `/clear`
+- [[A loaded skill is logged by the loader]] — why the third road to a `Skill
+  Triggered` row is the loader hook itself, and what its subtitle is for
 - [[Hook commands resolve the repo root themselves]] — why every registered
   command builds its script path from `git rev-parse --show-toplevel` rather
   than trusting `CLAUDE_PROJECT_DIR`

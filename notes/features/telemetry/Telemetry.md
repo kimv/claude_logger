@@ -82,8 +82,8 @@ them measured — never a zero.
 The names in yellow after each id are the skills that agent reached for, oldest
 first, a repeated skill named once. They come from the `Skill Triggered` rows
 in `logs`, folded onto the reads by `agent_id` rather than joined — with the
-placement rules, the narrow-pane cut, and the one kind of loaded skill no row
-exists for, all in
+placement rules, the narrow-pane cut, and the skills the harness loads that
+nobody reached for, all in
 [[Two tables, folded in Python rather than joined in SQL]].
 
 Each four-character id is an OSC 8 hyperlink to `session-<id>.html`, written
@@ -119,7 +119,7 @@ sits beside.
 - [[The panel counts the whole table every second]] — a fresh connection and a full re-aggregate every poll, and why a NULL is never a zero
 - [[Where an agent with no parent hangs]] — the session as the root, and the five agents that do not hang under their named parent
 - [[A truncated id links to the page that spells it out]] — OSC 8, the local page it opens, and Terminator's Ctrl+click
-- [[Two tables, folded in Python rather than joined in SQL]] — why the skills beside each agent are a second query and not a JOIN, and the one kind of loaded skill no row exists for
+- [[Two tables, folded in Python rather than joined in SQL]] — why the skills beside each agent are a second query and not a JOIN, and which kind of loaded skill it can and cannot see
 - [[Every recent session, one tree each]] — what the panel draws with no session id: the one minute window, why the sessions are stacked rather than merged, and why the window picks sessions and not agents
 - [[An agent is costed by the model it ran]] — why each line shows one token figure rather than both estimates, where the model comes from, and what an agent that never said what it ran prints
 
