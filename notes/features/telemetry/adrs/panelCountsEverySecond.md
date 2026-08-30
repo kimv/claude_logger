@@ -72,7 +72,7 @@ The query groups by the agent *and* its parent, so one agent can come back as
 several rows. That is deliberate: rows written before `file_reads` had a parent
 column hold NULL, rows after hold whatever the lineage map could name at the
 time, and an unresolved claim can resolve later in the same session. Choosing
-between them is a judgement, and it lives in `session_tree.py` where it can be
+between them is a judgement, and it lives in `agent_claims.py` where it can be
 read — see [[orphanAgentPlacement]].
 
 ## Related

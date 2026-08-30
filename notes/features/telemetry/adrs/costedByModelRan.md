@@ -42,7 +42,7 @@ skills, and the same shape and the same argument as
 all because [[modelEffortColumns]] put it on every row rather than
 only on the subagent ones.
 
-Folding happens in `session_tree.py`, next to the other judgements about what
+Folding happens in `agent_claims.py`, next to the other judgements about what
 an agent's rows claimed. An agent whose rows disagree — a NULL written before
 the column existed, then a real name — is reduced to one model by two rules: a
 row that names a model beats one that does not, however late it arrived, and

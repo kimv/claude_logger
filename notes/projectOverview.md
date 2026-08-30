@@ -82,6 +82,7 @@ markers, the environment variables — is [[dataTypes]].
 | `logger/session_tree.py` | The tree behind that panel: settled rows in, agents arranged, nothing else. Where an orphan hangs and why. |
 | `logger/agent_claims.py` | Which of an agent's disagreeing rows wins — one precedence rule over both tables, and the folded read totals. |
 | `logger/session_cost.py` | Which of the two token estimates each agent is billed on, summed per family, as data both renderers format. |
+| `logger/agent_lineage.py` | How deep a row is drawn, from its own two id columns — the one rule the log, the read tailer and the tree share. |
 | `logger/session_panel_format.py` | What one frame of the panel looks like — box drawing, colour, the OSC 8 hyperlink, what gets cut when the pane is narrow. |
 | `logger/session_page.py` | Where the `session-<id>.html` a clicked id opens is written, and the `file://` URL that reaches one agent's row in it. `Pages` holds one per session on the frame. |
 | `logger/session_page_format.py` | What that page says: every agent's full id, name and skills, and under it one row per read with the part of the file it asked for. |

@@ -42,14 +42,16 @@ A parent that is one of `UNRESOLVED_PARENT_MARKERS` means the agent has a
 parent and the lineage map could not name it. It attaches directly under the
 session.
 
-That is `log_format._depth`'s rule, reused rather than re-derived, and its
-reasoning carries over unchanged: per [[unknownLogValues]] the dominant cause
-by far is a subagent Claude Code started internally, which no registerable hook
-ever saw spawn — the expected, permanent case for an ordinary child, not
-evidence of extra depth.
+That is `agent_lineage.depth_of`'s rule, shared with the log and the read
+tailer rather than re-derived here, and its reasoning carries over unchanged:
+per [[unknownLogValues]] the dominant cause by far is a subagent Claude Code
+started internally, which no registerable hook ever saw spawn — the expected,
+permanent case for an ordinary child, not evidence of extra depth.
 
 A pre-migration NULL parent on an agent that is not the main thread says the
-same thing, in a different way, and is treated the same way.
+same thing, in a different way, and is treated the same way. The log used to
+disagree, drawing such a row flush left like the main thread's;
+[[nullParentReadsAsUnplaced]] settles it and names the module both now ask.
 
 Both are marked, and the panel prints a red `?` beside them, so a placement the
 tree guessed at never reads as one it knew. Which of the causes it was is on the

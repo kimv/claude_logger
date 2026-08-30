@@ -124,6 +124,7 @@ import math
 from collections import namedtuple
 
 import agent_claims
+import agent_lineage
 import session_cost
 from log_values import MAIN_AGENT_ID
 
@@ -281,7 +282,7 @@ def _attach(folded, facts):
     for agent_id, claimed in parent_of.items():
         parent_id = _placeable_parent(claimed)
         if parent_id is None:
-            if agent_claims.is_unplaceable(claimed):
+            if agent_lineage.is_unplaceable(claimed):
                 unresolved.add(agent_id)
             roots.append(agent_id)
         elif _reaches_session(agent_id, parent_of):
@@ -319,7 +320,7 @@ def _placeable_parent(parent_agent_id):
     which is the root and not a node — and for every agent whose parent cannot
     be named at all.
     """
-    if agent_claims.is_unplaceable(parent_agent_id) or parent_agent_id == MAIN_AGENT_ID:
+    if agent_lineage.is_unplaceable(parent_agent_id) or parent_agent_id == MAIN_AGENT_ID:
         return None
     return parent_agent_id
 
@@ -340,7 +341,7 @@ def _reaches_session(agent_id, parent_of):
     seen = {agent_id}
     current = parent_of[agent_id]
     while True:
-        if agent_claims.is_unplaceable(current) or current == MAIN_AGENT_ID:
+        if agent_lineage.is_unplaceable(current) or current == MAIN_AGENT_ID:
             return True
         if current in seen:
             return False

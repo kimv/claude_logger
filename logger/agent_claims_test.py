@@ -275,9 +275,3 @@ def G_totals_where_the_main_thread_read_nothing_W_they_are_split_T_it_comes_out_
     assert main is None
     assert sorted(subagents) == ["sub"]
 
-
-def G_a_marker_a_null_and_a_real_id_W_each_is_asked_whether_it_places_an_agent_T_only_the_real_id_does():
-    # then
-    assert agent_claims.is_unplaceable(None) is True
-    assert agent_claims.is_unplaceable(PARENT_CLAIM_NOT_FOUND) is True
-    assert agent_claims.is_unplaceable("sub00001") is False

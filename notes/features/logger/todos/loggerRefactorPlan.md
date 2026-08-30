@@ -137,7 +137,8 @@ renderers implement the same rule from [[unknownLogValues]] and **disagree**:
 `log_format._depth` indents a NULL-parent agent like the main thread,
 `session_tree._is_unplaceable` hangs it under the session one level in. Both
 cite the note; neither owns the rule. Settle the NULL case as its own ADR rather
-than as a side effect of the move. Only old or hand-written rows reach the
+than as a side effect of the move — it is settled now, in
+[[nullParentReadsAsUnplaced]]. Only old or hand-written rows reach the
 disagreement, since the hook substitutes the main-agent marker. Adopt the new
 module in `log_format` and `file_read_tail` first, `session_tree` last.
 

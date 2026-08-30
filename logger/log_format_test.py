@@ -118,10 +118,29 @@ def tag_message_line(message, tag=SHORT_INFO_TAG):
     return "{}{}{}".format(tag, ARROW, message)
 
 
+def root_row(**fields):
+    """A row of the main thread's, which is what an unindented row is.
+
+    Every test below that is about a title's colour or a block's layout wants a
+    row drawn flush left, and flush left is read off the agent id rather than
+    off a NULL parent — see agent_lineage.depth_of and
+    notes/features/agentIds/adrs/nullParentReadsAsUnplaced.md. Passing only
+    parent_agent_id=None used to be enough, and drew a subagent row like the
+    main thread's.
+    """
+    return entry(agent_id=MAIN_AGENT_ID, parent_agent_id=None, **fields)
+
+
+def root_ids_line(**fields):
+    """The ids line such a row prints: the main agent's id, and no parent."""
+    return ids_line(agent_id=MAIN_AGENT_ID_SHORT,
+                    parent_agent_id=MISSING_PARENT_AGENT_ID, **fields)
+
+
 def G_a_row_has_no_title_and_no_subtitle_W_it_is_formatted_T_it_prints_time_ids_then_tag_and_message():
     # given a root row, so indentation stays out of a test that is about line
     # shape rather than depth
-    row = entry(message="Some message", parent_agent_id=None)
+    row = root_row(message="Some message")
 
     # when
     lines = log_format.format_entry(row)
@@ -129,7 +148,7 @@ def G_a_row_has_no_title_and_no_subtitle_W_it_is_formatted_T_it_prints_time_ids_
     # then
     assert lines == [
         LOGGED_AT_PRETTY,
-        ids_line(parent_agent_id=MISSING_PARENT_AGENT_ID),
+        root_ids_line(),
         tag_message_line("Some message"),
     ]
 
@@ -376,7 +395,7 @@ def G_a_row_has_a_title_with_no_colour_W_it_is_formatted_T_the_time_and_title_sh
     # given a root row, so indentation stays out of a test that is about the
     # line shape rather than depth
     title = "My Title Yes"
-    row = entry(title=title, parent_agent_id=None)
+    row = root_row(title=title)
     text = LOGGED_AT_PRETTY + " " + title
 
     # when
@@ -384,14 +403,14 @@ def G_a_row_has_a_title_with_no_colour_W_it_is_formatted_T_the_time_and_title_sh
 
     # then
     assert lines[0] == text
-    assert lines[1] == ids_line(parent_agent_id=MISSING_PARENT_AGENT_ID)
+    assert lines[1] == root_ids_line()
     assert lines[2] == tag_message_line("Some message")
 
 
 def G_a_title_this_project_gives_no_colour_W_it_is_formatted_T_the_line_stays_uncoloured():
     # given a root row, so indentation stays out of a test that is about
     # colour rather than depth
-    row = entry(title="Subagent Spawned", parent_agent_id=None)
+    row = root_row(title="Subagent Spawned")
     text = LOGGED_AT_PRETTY + " Subagent Spawned"
 
     # when
@@ -405,7 +424,7 @@ def G_a_title_has_a_colour_W_it_is_formatted_T_the_time_and_title_line_is_painte
     # given a root row, so indentation stays out of a test that is about
     # colour rather than depth
     title = "Session Start"
-    row = entry(title=title, parent_agent_id=None)
+    row = root_row(title=title)
     text = LOGGED_AT_PRETTY + " " + title
 
     # when
@@ -417,7 +436,7 @@ def G_a_title_has_a_colour_W_it_is_formatted_T_the_time_and_title_line_is_painte
 
 def G_a_session_opening_and_a_subagent_opening_W_both_are_formatted_T_the_subagent_takes_the_darker_green():
     # given a session start at the root and a subagent start one level under it
-    session = entry(title="Session Start", parent_agent_id=None)
+    session = root_row(title="Session Start")
     subagent = entry(title="Subagent Start", parent_agent_id=MAIN_AGENT_ID)
 
     # when
@@ -433,8 +452,8 @@ def G_a_session_opening_and_a_subagent_opening_W_both_are_formatted_T_the_subage
 def G_work_finishing_and_a_guardrail_violation_W_both_are_formatted_T_one_is_grey_and_the_other_red():
     # given root rows, so indentation stays out of a test that is about
     # colour rather than depth
-    done = entry(title="Subagent Work Done", parent_agent_id=None)
-    violation = entry(title="Guardrail Violation", parent_agent_id=None)
+    done = root_row(title="Subagent Work Done")
+    violation = root_row(title="Guardrail Violation")
 
     # when
     done_lines = log_format.format_entry(done)
@@ -448,8 +467,8 @@ def G_work_finishing_and_a_guardrail_violation_W_both_are_formatted_T_one_is_gre
 def G_a_subagent_and_the_main_agent_finishing_a_turn_W_both_are_formatted_T_both_are_grey():
     # given root rows, so indentation stays out of a test that is about
     # colour rather than depth
-    subagent = entry(title="Subagent Work Done", parent_agent_id=None)
-    main_agent = entry(title="Main Agent Work Done", parent_agent_id=None)
+    subagent = root_row(title="Subagent Work Done")
+    main_agent = root_row(title="Main Agent Work Done")
 
     # when
     subagent_lines = log_format.format_entry(subagent)
@@ -463,7 +482,7 @@ def G_a_subagent_and_the_main_agent_finishing_a_turn_W_both_are_formatted_T_both
 def G_a_skill_invocation_W_it_is_formatted_T_the_title_is_yellow():
     # given a root row, so indentation stays out of a test that is about
     # colour rather than depth
-    row = entry(title="Skill Triggered", parent_agent_id=None)
+    row = root_row(title="Skill Triggered")
 
     # when
     lines = log_format.format_entry(row)
@@ -475,8 +494,8 @@ def G_a_skill_invocation_W_it_is_formatted_T_the_title_is_yellow():
 def G_a_session_opening_and_the_same_session_ending_W_both_are_formatted_T_one_is_green_and_the_other_black():
     # given root rows, so indentation stays out of a test that is about
     # colour rather than depth
-    start = entry(title="Session Start", parent_agent_id=None)
-    end = entry(title="Session End", parent_agent_id=None)
+    start = root_row(title="Session Start")
+    end = root_row(title="Session End")
 
     # when
     start_lines = log_format.format_entry(start)
@@ -490,7 +509,7 @@ def G_a_session_opening_and_the_same_session_ending_W_both_are_formatted_T_one_i
 def G_a_row_has_a_subtitle_and_no_title_W_it_is_formatted_T_the_subtitle_sits_between_the_time_and_ids_lines():
     # given a root row, so indentation stays out of a test that is about the
     # subtitle marker rather than depth
-    row = entry(subtitle="A subtitle", parent_agent_id=None)
+    row = root_row(subtitle="A subtitle")
 
     # when
     lines = log_format.format_entry(row)
@@ -499,7 +518,7 @@ def G_a_row_has_a_subtitle_and_no_title_W_it_is_formatted_T_the_subtitle_sits_be
     assert lines == [
         LOGGED_AT_PRETTY,
         "+++ A subtitle +++",
-        ids_line(parent_agent_id=MISSING_PARENT_AGENT_ID),
+        root_ids_line(),
         tag_message_line("Some message"),
     ]
 
@@ -507,7 +526,7 @@ def G_a_row_has_a_subtitle_and_no_title_W_it_is_formatted_T_the_subtitle_sits_be
 def G_a_row_has_a_title_and_a_subtitle_W_it_is_formatted_T_both_blocks_precede_the_ids_line():
     # given a root row, so indentation stays out of a test that is about
     # block ordering rather than depth
-    row = entry(title="Title", subtitle="Subtitle", parent_agent_id=None)
+    row = root_row(title="Title", subtitle="Subtitle")
     text = LOGGED_AT_PRETTY + " Title"
 
     # when
@@ -515,7 +534,7 @@ def G_a_row_has_a_title_and_a_subtitle_W_it_is_formatted_T_both_blocks_precede_t
 
     # then
     assert lines[:2] == [text, "+++ Subtitle +++"]
-    assert lines[2] == ids_line(parent_agent_id=MISSING_PARENT_AGENT_ID)
+    assert lines[2] == root_ids_line()
     assert lines[3] == tag_message_line("Some message")
 
 
@@ -569,7 +588,7 @@ def G_a_message_of_exactly_fifty_characters_W_it_is_formatted_T_it_prints_whole(
 def G_a_debug_row_with_a_title_this_project_gives_no_colour_W_it_is_formatted_T_the_title_is_light_blue():
     # given a file read, the one event logged at DEBUG, at the root so that
     # indentation stays out of a test about colour
-    row = entry(title="File Read", tag="DEBUG", parent_agent_id=None)
+    row = root_row(title="File Read", tag="DEBUG")
 
     # when
     lines = log_format.format_entry(row)
@@ -580,7 +599,7 @@ def G_a_debug_row_with_a_title_this_project_gives_no_colour_W_it_is_formatted_T_
 
 def G_a_debug_row_whose_title_has_a_colour_of_its_own_W_it_is_formatted_T_the_title_colour_wins():
     # given
-    row = entry(title="Session Start", tag="DEBUG", parent_agent_id=None)
+    row = root_row(title="Session Start", tag="DEBUG")
 
     # when
     lines = log_format.format_entry(row)
@@ -591,7 +610,7 @@ def G_a_debug_row_whose_title_has_a_colour_of_its_own_W_it_is_formatted_T_the_ti
 
 def G_an_info_row_with_an_uncoloured_title_W_it_is_formatted_T_it_stays_uncoloured():
     # given the default level, which colours nothing by itself
-    row = entry(title="Subagent Spawned", tag="INFO", parent_agent_id=None)
+    row = root_row(title="Subagent Spawned", tag="INFO")
 
     # when
     lines = log_format.format_entry(row)

@@ -38,10 +38,11 @@ nothing, which is the same reason session_poll.SessionPoll exists.
 
 from collections import namedtuple
 
+import agent_lineage
 import file_read_store
 import model_family
 from log_values import (MAIN_AGENT_ID, UNKNOWN_AGENT_NAME,
-                        UNKNOWN_SESSION_NAME, is_unresolved_parent)
+                        UNKNOWN_SESSION_NAME)
 
 # Everything one tick of a session says about its agents, each question already
 # answered. `totals` is one row per agent, the reads folded across the groups
@@ -286,20 +287,9 @@ def latest(left, right):
     return max(left, right)
 
 
-def is_unplaceable(parent_agent_id):
-    """Whether this parent value names no agent: a marker, or a NULL.
-
-    A NULL on an agent that is not the main thread is a row written before the
-    column existed. It says nothing about lineage, which is the same as what a
-    marker says, so it is treated the same way — and marked, so the panel does
-    not present a guess as a fact.
-    """
-    return parent_agent_id is None or is_unresolved_parent(parent_agent_id)
-
-
 def names_a_parent(row):
     """Whether this row said anything about where its agent hangs."""
-    return not is_unplaceable(row.parent_agent_id)
+    return not agent_lineage.is_unplaceable(row.parent_agent_id)
 
 
 def names_a_model(row):

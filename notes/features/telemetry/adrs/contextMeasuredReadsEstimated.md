@@ -76,7 +76,7 @@ nothing extra to write.
 opposite of what `models_by_agent` and `names_by_agent` do, and the reason is
 that they are answering a different kind of question. A model or a name is a
 fact about the agent, so two values are two claims and picking between them is
-a judgement — which is why [[foldInPython]] keeps those judgements in `session_tree.py`. A context size is a
+a judgement — which is why [[foldInPython]] keeps those judgements together, in `agent_claims.py`. A context size is a
 measurement repeated on every line: the newest supersedes the one before it
 rather than disagreeing with it, so there is nothing to settle, and handing over
 every distinct value would be one row per tool call.

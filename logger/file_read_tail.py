@@ -50,7 +50,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import db_option  # noqa: E402
 import file_read_format  # noqa: E402
 import file_read_store  # noqa: E402
-from log_values import MAIN_AGENT_ID  # noqa: E402
+import agent_lineage  # noqa: E402
 
 _DEFAULT_INTERVAL_SECONDS = 1.0
 
@@ -63,7 +63,7 @@ def wanted(entry, session_id, main_only):
     """
     if session_id is not None and entry.session_id != session_id:
         return False
-    return not main_only or entry.agent_id == MAIN_AGENT_ID
+    return not main_only or agent_lineage.is_main_thread(entry.agent_id)
 
 
 def print_new_entries(db_path, last_id, session_id, main_only=False,

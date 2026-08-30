@@ -60,9 +60,10 @@ Main Agent Work Done shares Subagent Work Done's grey: both mark a turn
 finishing, one level apart, and depth already reads off the agent id column.
 
 Every line a row prints is also indented by that same depth: none for the main
-agent, one level for a direct subagent, two for a subagent of a subagent.
-Depth is read from parent_agent_id alone, the same column the colour above
-reads — see _depth.
+agent, one level for a direct subagent, two for a subagent of a subagent. Which
+of the three a row is, is agent_lineage.py's answer, shared with the panel's
+tree and the read tailer — a row whose parent column is NULL used to be drawn
+flush left here and one level in there, for the same session.
 
 The colour a title takes is decided here rather than by whoever wrote the
 entry, because it is a property of how the log reads and not of the event. It
@@ -78,6 +79,7 @@ moving to a table.
 """
 
 import time_utils
+import agent_lineage
 from ansi import (BLACK, DARK_BROWN, DARK_GREEN, GRAY, GREEN, LIGHT_BLUE,
                   ORANGE, RED, YELLOW, paint)
 from claude_events import ClaudeEvent
@@ -101,10 +103,9 @@ _MESSAGE_LIMIT = 50
 _MESSAGE_ELLIPSIS = "..."
 
 # One level of nesting, applied per depth: a direct child of the main agent
-# once, a grandchild twice. Depth reads off parent_agent_id alone — a row never
-# needs its neighbours to know how deep it is: no parent is the main agent
-# itself, the main agent's own id as parent is a direct child, and anything
-# else is at least a grandchild.
+# once, a grandchild twice. How deep a row is, is agent_lineage.depth_of's
+# answer — read off that row's own two id columns, so a tailer can indent a
+# line the moment it arrives without waiting to see its neighbours.
 _INDENT_UNIT = "    "
 
 # What is printed in place of a NULL. A session id and an agent id are supposed
@@ -213,28 +214,9 @@ def format_entry(entry):
         lines.append(format_subtitle(entry.subtitle))
     lines.append(format_ids(entry))
     lines.append(format_tag_message(entry))
-    return _indent(lines, _depth(entry.parent_agent_id))
-
-
-def _depth(parent_agent_id):
-    """How many agents spawned this one, capped at two: root, child, grandchild.
-
-    Read off parent_agent_id alone, since that already says which case a row
-    is in without needing to see the rest of the table. An unresolved marker
-    counts as a direct child rather than a grandchild: per
-    notes/unknownLogValues.md, its most common cause by far is a subagent
-    Claude Code started internally, which never emitted a PreToolUse spawn for
-    any hook to see — "the expected, permanent case" for an ordinary child, not
-    a sign of extra depth. Only an actual agent id as the parent — this row's
-    own spawner naming itself, confirmed by a claim or a tool result — means a
-    subagent spawned this one, which is what makes it a grandchild.
-    """
-    if parent_agent_id is None:
-        return 0
-    if (parent_agent_id == MAIN_AGENT_ID
-            or is_unresolved_parent(parent_agent_id)):
-        return 1
-    return 2
+    return _indent(lines,
+                   agent_lineage.depth_of(entry.agent_id,
+                                          entry.parent_agent_id))
 
 
 def _indent(lines, entry_depth):

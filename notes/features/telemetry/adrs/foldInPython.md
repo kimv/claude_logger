@@ -52,11 +52,12 @@ two queries with a join written around them, and no simpler than two queries.
 both would have to live in one of the two stores and reach into the other's
 table. Two statements each stay where their table is declared.
 
-**Folding is where the judgements already are.** `session_tree.py` exists
-because arranging these agents takes rules that SQL cannot express — which
-parent claim wins, where an unresolvable parent hangs, what a NULL means. The
-skills are folded there, on `agent_id`, next to those rules and under the same
-docstring.
+**Folding is where the judgements already are.** Arranging these agents takes
+rules that SQL cannot express — which parent claim wins, where an unresolvable
+parent hangs, what a NULL means. The skills are folded beside them, on
+`agent_id`. Those rules now sit in three files rather than one: `agent_claims.py`
+settles which of an agent's disagreeing rows wins, `agent_lineage.py` says how
+deep a row is drawn, and `session_tree.py` keeps the shape they feed.
 
 ## What this costs
 

@@ -178,7 +178,7 @@ which parent wins, and the first says when the agent was first heard from. See
 and is the odd one of the five: it is already folded to one row per agent,
 because a context size is a measurement rather than a claim and the newest
 simply supersedes the one before it. Its `last_id` is the row it was measured
-on. Where the other three hand `session_tree.py` the material for a judgement,
+on. Where the other three hand `agent_claims.py` the material for a judgement,
 this hands it an answer — [[contextMeasuredReadsEstimated]].
 
 `AgentModel` is one distinct `model` an agent's rows named, and `AgentName` one
@@ -187,7 +187,7 @@ distinct pair of `agent_name` and `session_name` they carried. Both end in
 `first_id`: an agent has one model and one name, so two values are one row
 being wrong rather than two facts, and the later row saw more. That is the same
 rule `AgentSeen`'s parent is settled by. Which of them wins is
-`session_tree.py`'s judgement and not the store's — see
+`agent_claims.py`'s judgement and not the store's — see
 [[costedByModelRan]] and
 [[sessionAgentNameColumns]].
 
@@ -278,7 +278,7 @@ naming code that is gone, is drift.
 | Feature | Code |
 | --- | --- |
 | `logger` | `logger/logger.py`, `log_store.py`, `sqlite_store.py`, `log_format.py`, `log_tail.py`, `claude_events.py`, `log_levels.py`, `time_utils.py` |
-| `telemetry` | `logger/file_read_store.py`, `logger/file_read_tail.py`, `logger/hook/file_read.py`, `logger/session_panel.py`, `logger/session_tree.py`, `logger/session_panel_format.py`, `logger/session_page.py` |
+| `telemetry` | `logger/file_read_store.py`, `logger/file_read_tail.py`, `logger/hook/file_read.py`, `logger/session_panel.py`, `logger/session_poll.py`, `logger/session_tree.py`, `logger/agent_claims.py`, `logger/agent_lineage.py`, `logger/session_cost.py`, `logger/session_panel_format.py`, `logger/session_page.py`, `logger/session_page_format.py`, `logger/page_anchors.py` |
 | `hook` | `logger/hook/claude_hook.py`, `logger/hook/transcript.py` |
 | `agentIds` | `logger/hook/agent_ids.py`, `logger/hook/lineage_store.py`, `logger/hook/live_lineage_check.py` |
 | `guardrail` | `guardrail/commit_guard_hook.py`, `guardrail/git_commands.py`, `guardrail/attempts.py` |

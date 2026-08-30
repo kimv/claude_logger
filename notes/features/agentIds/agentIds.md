@@ -18,6 +18,9 @@ the agent that spawned it at any depth.
 - [[parentLineageNoSidecar]] — the lineage map that replaced Claude
   Code's internal sidecar as the source of `parentAgentId`, and how a starting
   subagent claims its spawn.
+- [[nullParentReadsAsUnplaced]] — what a NULL parent means on a row that is
+  not the main thread's, and why the log and the panel had been drawing such a
+  row two different ways.
 
 ## Notes
 - [[parentAgentIdCriteria]] — given/when/then, and the payload
