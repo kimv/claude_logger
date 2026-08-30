@@ -32,50 +32,18 @@ class Logger:
         self.default_tag = config.default_log_tag
         self.time_utils = time_utils
 
-    def log(self, message, sessionId=None, sessionName=None, agentId=None,
-            agentName=None, parentAgentId=None, model=None, effort=None,
-            tag=None, title=None, subtitle=None, contextTokens=None):
-        """One entry. Returns whether the row was written.
+    def log(self, row):
+        """One log_store.LogRow. Returns whether the row was written.
 
-        Every id is optional here and stored as NULL when it is missing, which
-        is not the same as saying it may be missing: sessionId and agentId are
-        mandatory to the caller, and log_format prints their absence as an
-        error. parentAgentId is genuinely optional, because a root agent has no
-        parent; a parent that should exist but could not be resolved is passed
-        in as one of log_values.UNRESOLVED_PARENT_MARKERS — which cause names
-        why — so the two never read alike.
+        The two fields a caller cannot know are filled in here and nowhere
+        else: when the line was written, and the tag it takes when the caller
+        named none, which is logs.config's default.
 
-        model and effort describe the agent named by agentId, not any agent the
-        message happens to be about. Both are optional in the same way: a
-        caller with nothing to say about them leaves them NULL, and one logging
-        a session event whose model or effort nothing observed passes
-        UNKNOWN_MODEL or UNKNOWN_EFFORT.
-
-        sessionName and agentName are those same two agents said in words
-        rather than in ids, and follow the same rule: NULL when the caller has
-        nothing to say, UNKNOWN_SESSION_NAME or UNKNOWN_AGENT_NAME when a
-        session event should have had one and nothing observed it. An agentName
-        of NULL is also how the main thread of an ordinary session reads, since
-        it has no name to observe in the first place.
-
-        contextTokens is how full the context of the agent in agentId was when
-        this line was written, measured rather than estimated. It has no marker
-        beside the other four: the column is an integer, and every number a
-        reader might use to mean "nothing observed" is also a number an agent
-        could genuinely be at. So an unmeasured line stores NULL.
+        Everything else the caller states, and the store's own docstring is
+        what says how. Nothing is translated on the way through: the record
+        the caller builds is the record the table takes, which is why there is
+        no list of columns in this file to fall out of step with that one.
         """
-        return log_store.append(
-            self.db_path,
+        return log_store.append(self.db_path, row._replace(
             logged_at=self.time_utils.current_iso(),
-            tag=self.default_tag if tag is None else tag,
-            message=message,
-            session_id=sessionId,
-            session_name=sessionName,
-            agent_id=agentId,
-            agent_name=agentName,
-            parent_agent_id=parentAgentId,
-            model=model,
-            effort=effort,
-            title=title,
-            subtitle=subtitle,
-            context_tokens=contextTokens)
+            tag=self.default_tag if row.tag is None else row.tag))

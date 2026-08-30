@@ -1,57 +1,30 @@
-"""The three agent ids a log line carries, and the lineage behind the parent.
+"""The three agent ids a log line carries, and what the lineage says about them.
 
 Claude Code sends `agent_id` in a hook payload only from inside a subagent, so
 its absence is what identifies the main thread, which is logged as
 `---MAIN AGENT---`.
 
-No payload names a parent — `SubagentStart` carries only the child's own id and
-type, confirmed from Claude Code's hook schema rather than from absence. The
-parent therefore comes from a lineage map this project records itself, in
-lineage_store.py, out of the two events that do expose an edge:
+No payload names a parent, so the parent comes from a lineage map this project
+records itself while the session runs. Recording it is agent_spawns.py, which
+watches the events that expose an edge; this module only reads the map back.
+Neither imports the other: what they share is lineage_store.py, which holds the
+map, and lineage_record.py, which holds the words it is written in.
 
-    PreToolUse   on the Agent tool   fires inside the spawner, so its agent_id
-                                     is the parent's, and it arrives before the
-                                     child exists: recorded as a pending spawn.
-    PostToolUse  on the Agent tool   carries tool_response.agentId, the child's
-                                     own id, so spawner and child are named
-                                     together: an edge that cannot be wrong.
-
-Between the two sits `SubagentStart`, which is where a child first needs its
-parent. It claims a pending spawn of its own agent type that no edge accounts
-for yet, oldest first. With one spawn in flight that is exact; with several
-that agree on the spawner it is still exact, which is what resolves a turn that
-spawned three subagents at once. Only spawns disagreeing about the spawner make
-the claim a guess, and `PostToolUse` corrects it in the map afterwards — the
-line already written keeps a subtitle saying it was unconfirmed.
-
-Claiming happens before the line is written, so `Subagent Start` names the
-parent rather than a marker. An agent whose spawn was never observable — Claude
-Code's own internal agents, which no registerable hook sees start — claims
-nothing and reads `PARENT_CLAIM_NOT_FOUND`, the same marker a claim reads when
-every unclaimed spawn belongs to a different agent type. A claim that did match
-something, but a later tool result proved it wrong, reads
-`PARENT_CLAIM_CONTRADICTED` instead. Either way the gap must stay
+An agent the map does not know resolves to one of two markers naming why,
+rather than to a guess: `PARENT_CLAIM_CONTRADICTED` when SubagentStart did
+claim a spawn but a later tool result proved that claim wrong,
+`PARENT_CLAIM_NOT_FOUND` when it never had anything to claim in the first
+place — including every subagent Claude Code starts internally, which no
+registerable hook ever sees spawn. Either way the gap must stay
 distinguishable from a genuine root's null, so it is never filled with a guess.
 
-No payload about a subagent says what model or effort it runs at either — a
-`SubagentStart` carries an id and an agent type and nothing else — so those
-come from the same lineage map. They arrive from different places and at
-different times:
-
-    model    the `Agent` call names what it asked for, and the tool result
-             later names what Claude Code resolved, which is a full model id
-             and is right even when the call named none.
-    effort   only the child itself says. `SubagentStop` carries the child's own
-             `effort.level`, which is why a subagent's effort is not known
-             until it has finished.
-
-The effort on a payload always belongs to the agent the hook fired inside, and
-never to any other agent that payload mentions: a `sonnet` parent at `xhigh`
-spawning a `haiku` child would log `xhigh` for a child running at no effort at
-all, because Haiku takes no effort parameter. So a spawner's effort is read as
-the spawner's own and never as its child's. `Subagent Start` therefore says
-`UNKNOWN_EFFORT` — nothing has observed the child yet — and `Subagent Work
-Done` says what the agent actually ran at.
+No payload about a subagent says what model it runs at either — a
+`SubagentStart` carries an id and an agent type and nothing else — so that
+comes from the same map: the `Agent` call names what it asked for, and the tool
+result later names what Claude Code resolved, which is a full model id and is
+right even when the call named none. Effort is its own question with its own
+module, agent_effort.py, because it is written by one half of the lineage and
+read by the other.
 
 The main thread is the one agent the map cannot answer for, because nothing
 spawned it. Its effort is on its own payloads, wherever Claude Code sends one:
@@ -96,66 +69,18 @@ Claude Code writes a sidecar of its own beside each subagent transcript. It is
 undocumented, and absent for most subagents, so nothing here opens it.
 """
 
+import agent_effort
+import lineage_record
 import lineage_store
 import transcript
+from hook_payload import HookPayload
 from log_values import (MAIN_AGENT_ID, PARENT_CLAIM_CONTRADICTED,
                         PARENT_CLAIM_NOT_FOUND, UNKNOWN_PARENT_AGENT_ID)
-
-# The tool Claude Code spawns a subagent through, and the agent type it means
-# when the call does not say.
-SPAWNING_TOOL_NAME = "Agent"
-DEFAULT_AGENT_TYPE = "general-purpose"
-
-_EVENT_NAME_FIELD = "hook_event_name"
-_SESSION_ID_FIELD = "session_id"
-_AGENT_ID_FIELD = "agent_id"
-_AGENT_TYPE_FIELD = "agent_type"
-_TOOL_NAME_FIELD = "tool_name"
-_TOOL_INPUT_FIELD = "tool_input"
-_TOOL_RESPONSE_FIELD = "tool_response"
-_TOOL_USE_ID_FIELD = "tool_use_id"
-_EFFORT_FIELD = "effort"
-_TRANSCRIPT_PATH_FIELD = "transcript_path"
-_SESSION_TITLE_FIELD = "session_title"
-
-_SUBAGENT_TYPE_KEY = "subagent_type"
-_NAME_KEY = "name"
-_MODEL_KEY = "model"
-_EFFORT_LEVEL_KEY = "level"
-_CHILD_AGENT_ID_KEY = "agentId"
-_RESOLVED_MODEL_KEY = "resolvedModel"
-
-_PRE_TOOL_USE_EVENT = "PreToolUse"
-_POST_TOOL_USE_EVENT = "PostToolUse"
-_PERMISSION_REQUEST_EVENT = "PermissionRequest"
-_SUBAGENT_START_EVENT = "SubagentStart"
-_SUBAGENT_STOP_EVENT = "SubagentStop"
-_STOP_EVENT = "Stop"
-
-# What resolve_details answers when it knows nothing at all — a map with no
-# record of the agent, or a failure while reading one. Spelled once so the two
-# cases cannot drift apart.
-_NOTHING_KNOWN = lineage_store.Details(model=None, effort=None, name=None)
-
-# The events Claude Code puts an effort on, whenever the agent's model takes an
-# effort parameter at all. That makes an absent effort on one of these an
-# answer — this model has none — where on any other event it is only silence.
-# The session lifecycle events are the other kind: SessionStart, SessionEnd and
-# SubagentStart never carry one, whatever the model.
-#
-# PermissionRequest belongs to the first kind. Claude Code's own hook input
-# schema says the effort field is "present for hooks that fire within a
-# tool-use context (PreToolUse, PostToolUse, Stop, SubagentStop, etc.) on a
-# model that supports the effort parameter", and a permission request is a
-# tool-use context: it is a question about a specific pending tool call.
-_EFFORT_BEARING_EVENTS = (_PRE_TOOL_USE_EVENT, _POST_TOOL_USE_EVENT,
-                          _PERMISSION_REQUEST_EVENT, _STOP_EVENT,
-                          _SUBAGENT_STOP_EVENT)
 
 
 def resolve_agent_id(payload):
     """The subagent a hook fired inside, or the main thread's label."""
-    return payload.get(_AGENT_ID_FIELD) or MAIN_AGENT_ID
+    return HookPayload(payload).agent_id or MAIN_AGENT_ID
 
 
 def resolve_session_name(payload):
@@ -173,11 +98,10 @@ def resolve_session_name(payload):
     than leaving the column blank.
     """
     try:
-        title = payload.get(_SESSION_TITLE_FIELD)
-        if isinstance(title, str) and title:
-            return title
-        return transcript.resolve_names(
-            payload.get(_TRANSCRIPT_PATH_FIELD)).session
+        event = HookPayload(payload)
+        if isinstance(event.session_title, str) and event.session_title:
+            return event.session_title
+        return transcript.resolve_names(event.transcript_path).session
     except Exception:
         return None
 
@@ -188,26 +112,20 @@ def resolve_parent_agent_id(payload, lineage_root_path):
     None for the main thread, which is a root and has no parent. For a subagent
     it is whatever the lineage map holds, with a null parent — the main thread
     spawned it — read back as the main thread's label. An agent the map does
-    not know resolves to one of two markers naming why, rather than to a
-    guess: PARENT_CLAIM_CONTRADICTED when SubagentStart did claim a spawn but a
-    later tool result proved that claim wrong, PARENT_CLAIM_NOT_FOUND when it
-    never had anything to claim in the first place — including every subagent
-    Claude Code starts internally, which no registerable hook ever sees spawn.
-    UNKNOWN_PARENT_AGENT_ID is the fallback for a failure neither of those two
-    explains.
+    not know reads as one of the two markers naming why.
+    UNKNOWN_PARENT_AGENT_ID is the fallback for a failure neither explains.
     """
     try:
-        agent_id = payload.get(_AGENT_ID_FIELD)
+        event = HookPayload(payload)
+        agent_id = event.agent_id
         if not agent_id:
             return None
 
-        records = lineage_store.read(
-            lineage_root_path, payload.get(_SESSION_ID_FIELD))
-        edges = lineage_store.fold_edges(records)
-        if agent_id in edges:
-            parent = edges[agent_id]
+        lineage = lineage_store.read(lineage_root_path, event.session_id)
+        if lineage.knows(agent_id):
+            parent = lineage.parent_of(agent_id)
             return MAIN_AGENT_ID if parent is None else parent
-        if agent_id in lineage_store.contradicted_agents(records):
+        if lineage.contradicted(agent_id):
             return PARENT_CLAIM_CONTRADICTED
         return PARENT_CLAIM_NOT_FOUND
     except Exception:
@@ -217,7 +135,7 @@ def resolve_parent_agent_id(payload, lineage_root_path):
 def resolve_details(payload, lineage_root_path):
     """The model, effort and name of the agent this hook fired inside.
 
-    Always a lineage_store.Details, with any field None when nothing observed
+    Always a lineage_record.Details, with any field None when nothing observed
     it, so that the caller has one shape to spell gaps out of. Every failure
     reads as unobserved rather than raising, the same as everything else the
     lineage answers.
@@ -226,14 +144,8 @@ def resolve_details(payload, lineage_root_path):
     holds the model and the name, from the spawn that started it, and the
     effort from its own stop. For the main thread there is no spawn to read, so
     the model and the name come from its transcript and the effort from this
-    very payload.
-
-    An effort spelled out on this payload wins in both cases, because it is the
-    firing agent's own and is about the turn happening now. What was recorded
-    earlier comes next — the map for a subagent, the last completed turn for
-    the main thread, which is what answers a session ending. Only then comes
-    this payload's silence, which on an effort bearing event means the model
-    takes no effort parameter: an answer, but the weakest of the three.
+    very payload. Which of the three things that could say the effort wins is
+    agent_effort.py's, and is the same rule for both.
 
     The name falls back to the payload's own agent type, which is the last
     thing either agent can be called: a subagent that was spawned without a
@@ -241,169 +153,30 @@ def resolve_details(payload, lineage_root_path):
     with `--agent`. An ordinary main thread has neither and stays None.
     """
     try:
-        agent_id = payload.get(_AGENT_ID_FIELD)
-        if not agent_id:
-            turn = transcript.resolve(payload.get(_TRANSCRIPT_PATH_FIELD))
-            names = transcript.resolve_names(
-                payload.get(_TRANSCRIPT_PATH_FIELD))
-            return lineage_store.Details(
-                model=turn.model,
-                effort=(_resolve_effort_level(payload) or turn.effort
-                        or _own_effort(payload)),
-                name=names.agent or payload.get(_AGENT_TYPE_FIELD))
+        event = HookPayload(payload)
+        if not event.agent_id:
+            return _main_thread_details(event)
 
-        records = lineage_store.read(
-            lineage_root_path, payload.get(_SESSION_ID_FIELD))
-        known = lineage_store.fold_details(records).get(
-            agent_id, _NOTHING_KNOWN)
-        return lineage_store.Details(
+        known = lineage_store.read(
+            lineage_root_path, event.session_id).details_of(event.agent_id)
+        return lineage_record.Details(
             model=known.model,
-            effort=(_resolve_effort_level(payload) or known.effort
-                    or _own_effort(payload)),
-            name=known.name or payload.get(_AGENT_TYPE_FIELD))
+            effort=agent_effort.settled(event, known.effort),
+            name=known.name or event.agent_type)
     except Exception:
-        return _NOTHING_KNOWN
+        return lineage_record.NOTHING_KNOWN
 
 
-def observe(payload, lineage_root_path):
-    """Record whatever this event makes observable about the lineage.
+def _main_thread_details(event):
+    """What the main thread's own transcript says about it.
 
-    Called before the line is written, so what it records is available to the
-    same line. Returns True when the edge it recorded was a guess, which is the
-    caller's cue to mark that line as unconfirmed; every other case, including
-    every failure, returns False.
+    Nothing spawned it, so there is no spawn to read: its model and its name
+    come from the transcript, and the turn recorded there stands in for the
+    lineage map when this payload carries no effort of its own.
     """
-    try:
-        hook_name = payload.get(_EVENT_NAME_FIELD)
-        session_id = payload.get(_SESSION_ID_FIELD)
-
-        if hook_name == _PRE_TOOL_USE_EVENT and _is_spawning_tool(payload):
-            _record_pending_spawn(payload, lineage_root_path, session_id)
-        elif hook_name == _SUBAGENT_START_EVENT:
-            return _claim_pending_spawn(payload, lineage_root_path, session_id)
-        elif hook_name == _POST_TOOL_USE_EVENT and _is_spawning_tool(payload):
-            _record_confirmed_edge(payload, lineage_root_path, session_id)
-        elif hook_name == _SUBAGENT_STOP_EVENT:
-            _record_own_effort(payload, lineage_root_path, session_id)
-    except Exception:
-        return False
-    return False
-
-
-def _is_spawning_tool(payload):
-    return payload.get(_TOOL_NAME_FIELD) == SPAWNING_TOOL_NAME
-
-
-def _record_pending_spawn(payload, lineage_root_path, session_id):
-    """The spawner's side of an edge, noted while the child is still unnamed."""
-    tool_use_id = payload.get(_TOOL_USE_ID_FIELD)
-    if not tool_use_id:
-        return
-    tool_input = payload.get(_TOOL_INPUT_FIELD)
-    if not isinstance(tool_input, dict):
-        tool_input = {}
-    lineage_store.record_spawn(
-        lineage_root_path,
-        session_id,
-        tool_use_id=tool_use_id,
-        spawner=payload.get(_AGENT_ID_FIELD),
-        agent_type=tool_input.get(_SUBAGENT_TYPE_KEY) or DEFAULT_AGENT_TYPE,
-        model=tool_input.get(_MODEL_KEY),
-        name=tool_input.get(_NAME_KEY),
-    )
-
-
-def _claim_pending_spawn(payload, lineage_root_path, session_id):
-    """Match a starting subagent to the spawn it came from. True if it guessed.
-
-    A spawn run in the background is answered by its tool result before the
-    child starts, so an agent the map already knows claims nothing.
-    """
-    agent_id = payload.get(_AGENT_ID_FIELD)
-    if not agent_id:
-        return False
-
-    records = lineage_store.read(lineage_root_path, session_id)
-    if agent_id in lineage_store.fold_edges(records):
-        return False
-
-    claimed = lineage_store.claimed_tool_use_ids(records)
-    agent_type = payload.get(_AGENT_TYPE_FIELD) or DEFAULT_AGENT_TYPE
-    candidates = [spawn for spawn in lineage_store.spawns(records)
-                  if spawn.tool_use_id not in claimed
-                  and spawn.agent_type == agent_type]
-    if not candidates:
-        return False
-
-    guess = len({spawn.spawner for spawn in candidates}) > 1
-    oldest = candidates[0]
-    lineage_store.record_edge(
-        lineage_root_path,
-        session_id,
-        agent_id=agent_id,
-        parent=oldest.spawner,
-        tool_use_id=oldest.tool_use_id,
-        source=lineage_store.SOURCE_CLAIM,
-        guess=guess,
-    )
-    return guess
-
-
-def _record_confirmed_edge(payload, lineage_root_path, session_id):
-    """The Agent tool naming the child it started, alongside its own spawner."""
-    tool_response = payload.get(_TOOL_RESPONSE_FIELD)
-    if not isinstance(tool_response, dict):
-        return
-    child_agent_id = tool_response.get(_CHILD_AGENT_ID_KEY)
-    if not child_agent_id:
-        return
-    lineage_store.record_edge(
-        lineage_root_path,
-        session_id,
-        agent_id=child_agent_id,
-        parent=payload.get(_AGENT_ID_FIELD),
-        tool_use_id=payload.get(_TOOL_USE_ID_FIELD),
-        source=lineage_store.SOURCE_TOOL_RESULT,
-        guess=False,
-        model=tool_response.get(_RESOLVED_MODEL_KEY),
-    )
-
-
-def _record_own_effort(payload, lineage_root_path, session_id):
-    """A subagent's own effort, off a payload that subagent itself triggered.
-
-    Recorded even when the payload carries none, because for a model that takes
-    no effort parameter that absence is the answer rather than a gap.
-    """
-    agent_id = payload.get(_AGENT_ID_FIELD)
-    if not agent_id:
-        return
-    lineage_store.record_detail(
-        lineage_root_path, session_id, agent_id=agent_id,
-        effort=_own_effort(payload))
-
-
-def _own_effort(payload):
-    """What this payload says the agent it fired in is running at, or None.
-
-    None means nothing was said, which is every event outside a tool use
-    context — SessionStart, SessionEnd and SubagentStart never carry an effort,
-    whatever the model. On an event that does carry one, an absent effort is
-    itself the answer and reads as NO_EFFORT: this agent's model takes no
-    effort parameter. Those two must not collapse into each other, since one is
-    a fact about the model and the other a gap in what was observed.
-    """
-    level = _resolve_effort_level(payload)
-    if level:
-        return level
-    if payload.get(_EVENT_NAME_FIELD) in _EFFORT_BEARING_EVENTS:
-        return lineage_store.NO_EFFORT
-    return None
-
-
-def _resolve_effort_level(payload):
-    """The effort level on the payload, or None when it carries none."""
-    effort = payload.get(_EFFORT_FIELD)
-    if not isinstance(effort, dict):
-        return None
-    return effort.get(_EFFORT_LEVEL_KEY)
+    turn = transcript.resolve(event.transcript_path)
+    names = transcript.resolve_names(event.transcript_path)
+    return lineage_record.Details(
+        model=turn.model,
+        effort=agent_effort.settled(event, turn.effort),
+        name=names.agent or event.agent_type)

@@ -46,15 +46,15 @@ def populated_db(name):
     db_path = create_test_db(name)
     for clock, agent_id, parent in (("14:01:07", MAIN_AGENT_ID, None),
                                     ("14:02:11", "sub00001", MAIN_AGENT_ID)):
-        file_read_store.append(db_path, read_at=DAY + clock,
-                               session_id=SESSION_ID, agent_id=agent_id,
-                               parent_agent_id=parent, tool_name="Read",
-                               file_path="notes/codeStandards.md",
-                               sonnet_tokens=1200, opus_tokens=1560)
-    log_store.append(db_path, logged_at=DAY + "14:00:59", tag="INFO",
-                     message="started", session_id=SESSION_ID,
-                     agent_id=MAIN_AGENT_ID, title="Session Start",
-                     model="claude-opus-5", session_name="wave C, the net")
+        file_read_store.append(db_path, file_read_store.Read(
+            read_at=DAY + clock, session_id=SESSION_ID, agent_id=agent_id,
+            parent_agent_id=parent, tool_name="Read",
+            file_path="notes/codeStandards.md", sonnet_tokens=1200,
+            opus_tokens=1560))
+    log_store.append(db_path, log_store.LogRow(
+        logged_at=DAY + "14:00:59", tag="INFO", message="started",
+        session_id=SESSION_ID, agent_id=MAIN_AGENT_ID, title="Session Start",
+        model="claude-opus-5", session_name="wave C, the net"))
     return db_path
 
 
@@ -167,10 +167,9 @@ def G_a_frame_holding_two_sessions_W_their_pages_are_refreshed_T_each_gets_a_fil
     # given - an agent id is only unique inside its own session, so the pages
     # cannot be shared
     db_path = populated_db("pages_two_sessions")
-    file_read_store.append(db_path, read_at=DAY + "14:03:00",
-                           session_id="other", agent_id=MAIN_AGENT_ID,
-                           tool_name="Read", file_path="a.py",
-                           sonnet_tokens=10, opus_tokens=13)
+    file_read_store.append(db_path, file_read_store.Read(
+        read_at=DAY + "14:03:00", session_id="other", agent_id=MAIN_AGENT_ID,
+        tool_name="Read", file_path="a.py", sonnet_tokens=10, opus_tokens=13))
     pages = session_page.Pages(db_path)
 
     # when

@@ -19,6 +19,12 @@ than an error. `insert` tries the statement first and only builds the schema
 when that fails, since the common case is a database that is already right and
 a CREATE is a write where an INSERT alone is enough.
 
+What the schema *is* comes from table_schema.py as a declaration, and this is
+the only place it is ever run. It used to arrive as a callback the store handed
+its live connection to, which had the store's caller executing statements on a
+connection the store owned and was about to close — an inversion that made the
+lifetime of that connection two modules' business instead of one's.
+
 Nothing here may disrupt a session, so every function catches everything and
 returns something the caller can carry on with: False for a failed insert, the
 caller's own fallback for a read that could not run.
@@ -32,41 +38,51 @@ import sqlite3
 BUSY_TIMEOUT_SECONDS = 5.0
 
 
-def insert(db_path, statement, values, create_schema):
+def insert(db_path, schema, values):
     """Run one INSERT, building the schema first only if there turns out to be
     a need. Returns whether the row was written.
 
-    A brand new database fails the first insert, gets its schema from
-    create_schema, and succeeds on the retry; so does one made before a column
-    was added, whose insert fails on the missing column and whose retry follows
-    the ALTER that create_schema makes.
+    A brand new database fails the first insert, gets the declared schema, and
+    succeeds on the retry; so does one made before a column was added, whose
+    insert fails on the missing column and whose retry follows the ALTER.
     """
     try:
         connection = connect_for_writing(db_path)
     except Exception:
         return False
     try:
-        return _insert(connection, statement, values, create_schema)
+        return _insert(connection, schema, values)
     finally:
         connection.close()
 
 
-def _insert(connection, statement, values, create_schema):
+def _insert(connection, schema, values):
     try:
         with connection:
-            connection.execute(statement, values)
+            connection.execute(schema.insert, values)
         return True
     except sqlite3.OperationalError:
         pass
     except Exception:
         return False
     try:
-        create_schema(connection)
+        _build(connection, schema)
         with connection:
-            connection.execute(statement, values)
+            connection.execute(schema.insert, values)
         return True
     except Exception:
         return False
+
+
+def _build(connection, schema):
+    """The table, its index, and any column added since the file was made."""
+    with connection:
+        connection.execute(schema.create_table)
+        if schema.create_index:
+            connection.execute(schema.create_index)
+        present = {row[1] for row in connection.execute(schema.table_info)}
+        for statement in schema.add_columns_missing_from(present):
+            connection.execute(statement)
 
 
 def read(db_path, statement, parameters, extract, fallback):
@@ -137,15 +153,3 @@ def _uri_path(db_path):
     """
     absolute = os.path.abspath(db_path)
     return absolute.replace("?", "%3f").replace("#", "%23")
-
-
-def missing_columns(connection, table_info_statement, wanted):
-    """Whichever of `wanted` the table does not have a column for yet.
-
-    SQLite has no ADD COLUMN IF NOT EXISTS, so the table is asked what it holds
-    first. Rows written before a column existed keep NULL for it, which reads
-    as "the writer never said", and is the right answer for a row written by a
-    version that could not have known.
-    """
-    present = {row[1] for row in connection.execute(table_info_statement)}
-    return [column for column in wanted if column not in present]

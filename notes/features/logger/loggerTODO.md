@@ -21,7 +21,7 @@ Answers live in: [[hook]] · [[skills]] · [[eventMessageContents]] · [[dataTyp
 - [ ] [chore] rename vault to brain :)
 
 ## To test
-Answers live in: [[codeStandards]] · [[suggestionNotLint]] · [[loggerRefactorPlan]] — every wave step in detail · [[nullParentReadsAsUnplaced]] — the one decision wave C had to make
+Answers live in: [[codeStandards]] · [[suggestionNotLint]] · [[storesAreRepositories]] · [[loggerRefactorPlan]] — every wave step in detail · [[nullParentReadsAsUnplaced]] — the one decision wave C had to make · [[sessionAgentNameColumns]] — the rule wave D found three copies of
 - [ ] [manual-test] the 15 code-line cap is written down — confirm Claude honours it in new code, and that an over-length body arrives with its docstring reason
 - [ ] [manual-and-automated-test] Wave A — mechanical, no dependencies
 	- [ ] [automated-test] 1 delete `file_read.resolve_paths` and `session_tree.agents`
@@ -39,21 +39,18 @@ Answers live in: [[codeStandards]] · [[suggestionNotLint]] · [[loggerRefactorP
 	- [ ] [manual-and-automated-test] 11 `agent_claims.py` — the claim fold leaves `session_tree.py`
 	- [ ] [manual-and-automated-test] 12 `session_cost.py` — the costing leaves `session_tree.py`, four copies become one
 	- [ ] [manual-and-automated-test] 13 `agent_lineage.py` — and settle the NULL parent the two renderers disagree on
+- [ ] [manual-and-automated-test] Wave D — the hook cluster, highest silent-failure risk
+	- [ ] [manual-and-automated-test] 14 `hook/bash_read.py` — shell syntax leaves `file_read.py`
+	- [ ] [manual-and-automated-test] 15 `lineage_record.py` and `lineage_fold.py`; `lineage_store` becomes question-shaped
+	- [ ] [manual-and-automated-test] 16 split `agent_ids.py` into observing, answering and effort
+	- [ ] [manual-and-automated-test] 17 `HookPayload` names the dict Claude Code writes to stdin
+	- [ ] [manual-and-automated-test] 18 `AgentOrigin` — one record for the seven identity columns
+	- [ ] [manual-and-automated-test] 19 write-side records and a declarative `TableSchema`
 
 ## Features
 Answers live in: [[eventMessageContents]] · [[e2eBlindSpots]] for why a driven session never sees a permission prompt · [[dataTypes]] · [[logLevels]]
 - [ ] [feat] Log permission used (even if not requested, ex: when already approved)
 - [ ] [feat] Log permission denied
-
-## Architecture refactor
-Answers live in: [[loggerRefactorPlan]] — every step below in detail · [[codeStandards]] · [[suggestionNotLint]] · [[storesAreRepositories]]
-- [ ] [chore] Wave D — the hook cluster, highest silent-failure risk
-	- [ ] [chore] 14 `hook/bash_read.py` — shell syntax leaves `file_read.py`
-	- [ ] [chore] 15 `lineage_record.py` and `lineage_fold.py`; `lineage_store` becomes question-shaped
-	- [ ] [chore] 16 split `agent_ids.py` into observing, answering and effort
-	- [ ] [chore] 17 `HookPayload` names the dict Claude Code writes to stdin
-	- [ ] [chore] 18 `AgentOrigin` — one record for the seven identity columns
-	- [ ] [chore] 19 write-side records and a declarative `TableSchema`
 
 # Session panel
 - [ ] [feat] breakdown of which files were read by each agent?

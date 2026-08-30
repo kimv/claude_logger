@@ -4,9 +4,14 @@ Naming: G_<premise>_W_<action>_T_<assert>, as in logger_test.py.
 
 One test per scenario in the vault's "Parent agent id acceptance criteria",
 driven with the payload shapes Claude Code really sends, through the same two
-calls the hook makes: observe() to record what an event revealed, then
-resolve_parent_agent_id() to read it back. Records go to a real lineage root
-under pytest's tmp_path.
+calls the hook makes: agent_spawns.observe() to record what an event revealed,
+then agent_ids.resolve_parent_agent_id() to read it back. Records go to a real
+lineage root under pytest's tmp_path.
+
+Those two are separate modules now and are still tested together here, because
+a scenario is exactly a pairing of them: what was written, and what a line
+written afterwards says. Testing the writing alone would assert the contents of
+a file nobody reads that way.
 
 The last two sections cover the other thing a log line needs: the model and
 effort the agent it came from was running as. For a subagent those are what the
@@ -26,6 +31,9 @@ import builtins
 import json
 
 import agent_ids
+import agent_spawns
+import lineage_fold
+import lineage_record
 import lineage_store
 
 SESSION_ID = "session-7"
@@ -167,7 +175,7 @@ def main_thread_payload(tmp_path, effort=None, turns=()):
 
 def observe_all(payloads, root):
     for payload in payloads:
-        agent_ids.observe(payload, root)
+        agent_spawns.observe(payload, root)
 
 
 # --- The main thread ------------------------------------------------------
@@ -239,11 +247,11 @@ def G_another_subagent_spawned_it_W_a_line_is_written_T_the_parent_is_that_subag
 def G_a_subagents_spawn_was_observed_W_its_own_start_is_handled_T_that_line_already_carries_the_parent(tmp_path):
     # given
     root = lineage_root(tmp_path)
-    agent_ids.observe(spawn_payload(TOOL_USE_ONE, spawner=AGENT_A), root)
+    agent_spawns.observe(spawn_payload(TOOL_USE_ONE, spawner=AGENT_A), root)
     starting = start_payload(AGENT_B)
 
     # when
-    agent_ids.observe(starting, root)
+    agent_spawns.observe(starting, root)
     parent = agent_ids.resolve_parent_agent_id(starting, root)
 
     # then
@@ -258,9 +266,9 @@ def G_a_subagent_resolved_a_parent_at_its_start_W_it_logs_again_later_T_every_li
 
     # when
     at_start = agent_ids.resolve_parent_agent_id(start_payload(AGENT_B), root)
-    agent_ids.observe(skill_payload(AGENT_B), root)
+    agent_spawns.observe(skill_payload(AGENT_B), root)
     at_skill = agent_ids.resolve_parent_agent_id(skill_payload(AGENT_B), root)
-    agent_ids.observe(stop_payload(AGENT_B), root)
+    agent_spawns.observe(stop_payload(AGENT_B), root)
     at_stop = agent_ids.resolve_parent_agent_id(stop_payload(AGENT_B), root)
 
     # then
@@ -282,9 +290,8 @@ def G_the_main_thread_spawned_three_in_one_turn_W_each_logs_T_all_three_read_the
 
     # then
     assert parents == [MAIN_AGENT, MAIN_AGENT, MAIN_AGENT]
-    assert lineage_store.claimed_tool_use_ids(
-        lineage_store.read(root, SESSION_ID)) == {
-        TOOL_USE_ONE, TOOL_USE_TWO, TOOL_USE_THREE}
+    assert lineage_store.read(root, SESSION_ID).unclaimed_spawns(
+        GENERAL_PURPOSE) == []
 
 
 def G_spawns_are_in_flight_at_two_depths_W_lines_are_written_T_each_agent_gets_its_own_spawner(tmp_path):
@@ -343,7 +350,7 @@ def G_a_claim_named_the_wrong_spawner_W_the_tool_result_arrives_T_the_parent_is_
         stop_payload(AGENT_B), root) == MAIN_AGENT
 
     # when
-    agent_ids.observe(
+    agent_spawns.observe(
         tool_result_payload(TOOL_USE_ONE, AGENT_B, spawner=AGENT_A), root)
     parent = agent_ids.resolve_parent_agent_id(stop_payload(AGENT_B), root)
 
@@ -358,7 +365,7 @@ def G_a_claim_took_a_spawn_that_started_another_agent_W_the_tool_result_arrives_
                  start_payload(AGENT_B)], root)
 
     # when
-    agent_ids.observe(
+    agent_spawns.observe(
         tool_result_payload(TOOL_USE_ONE, AGENT_C, spawner=AGENT_A), root)
     claimant = agent_ids.resolve_parent_agent_id(stop_payload(AGENT_B), root)
     real_child = agent_ids.resolve_parent_agent_id(stop_payload(AGENT_C), root)
@@ -377,7 +384,7 @@ def G_a_spawn_ran_in_the_background_W_its_child_starts_afterwards_T_the_confirme
     ], root)
 
     # when
-    agent_ids.observe(start_payload(AGENT_B), root)
+    agent_spawns.observe(start_payload(AGENT_B), root)
     parent = agent_ids.resolve_parent_agent_id(start_payload(AGENT_B), root)
 
     # then
@@ -391,7 +398,7 @@ def G_two_unclaimed_spawns_disagree_on_the_spawner_W_a_subagent_starts_T_the_cla
                  spawn_payload(TOOL_USE_TWO, spawner=AGENT_A)], root)
 
     # when
-    ambiguous = agent_ids.observe(start_payload(AGENT_D), root)
+    ambiguous = agent_spawns.observe(start_payload(AGENT_D), root)
     parent = agent_ids.resolve_parent_agent_id(stop_payload(AGENT_D), root)
 
     # then
@@ -406,7 +413,7 @@ def G_the_only_unclaimed_spawns_agree_on_the_spawner_W_a_subagent_starts_T_the_c
                  spawn_payload(TOOL_USE_TWO, spawner=AGENT_A)], root)
 
     # when
-    ambiguous = agent_ids.observe(start_payload(AGENT_B), root)
+    ambiguous = agent_spawns.observe(start_payload(AGENT_B), root)
 
     # then
     assert ambiguous is False
@@ -423,7 +430,7 @@ def G_a_subagent_already_stopped_W_it_is_resumed_and_logs_again_T_the_map_still_
     ], root)
 
     # when
-    agent_ids.observe(skill_payload(AGENT_B), root)
+    agent_spawns.observe(skill_payload(AGENT_B), root)
     parent = agent_ids.resolve_parent_agent_id(skill_payload(AGENT_B), root)
 
     # then
@@ -435,7 +442,7 @@ def G_a_subagent_already_stopped_W_it_is_resumed_and_logs_again_T_the_map_still_
 def G_nothing_ever_saw_an_agent_start_W_its_stop_line_is_written_T_the_parent_is_the_claim_not_found_marker(tmp_path):
     # given
     root = lineage_root(tmp_path)
-    agent_ids.observe(stop_payload(AGENT_A), root)
+    agent_spawns.observe(stop_payload(AGENT_A), root)
 
     # when
     parent = agent_ids.resolve_parent_agent_id(stop_payload(AGENT_A), root)
@@ -503,7 +510,7 @@ def G_a_subagents_model_takes_no_effort_W_it_stops_T_that_is_recorded_rather_tha
     details = agent_ids.resolve_details(stop_payload(AGENT_A), root)
 
     # then
-    assert (details.model, details.effort) == ("haiku", lineage_store.NO_EFFORT)
+    assert (details.model, details.effort) == ("haiku", lineage_record.NO_EFFORT)
 
 
 def G_the_tool_result_has_landed_W_the_details_are_resolved_T_the_model_is_the_resolved_one(tmp_path):
@@ -594,7 +601,7 @@ def G_the_main_threads_model_takes_no_effort_W_its_details_are_resolved_T_that_i
     details = agent_ids.resolve_details(payload, lineage_root(tmp_path))
 
     # then
-    assert details.effort == lineage_store.NO_EFFORT
+    assert details.effort == lineage_record.NO_EFFORT
 
 
 def G_a_session_is_ending_W_its_details_are_resolved_T_the_last_turn_answers_both(tmp_path):
@@ -690,7 +697,7 @@ def G_resolving_the_parent_raises_W_the_parent_is_resolved_T_it_is_the_unknown_m
     def raises(records):
         raise RuntimeError("boom")
 
-    monkeypatch.setattr(lineage_store, "fold_edges", raises)
+    monkeypatch.setattr(lineage_fold, "fold_edges", raises)
 
     # when
     parent = agent_ids.resolve_parent_agent_id(stop_payload(AGENT_B), root)
@@ -705,7 +712,7 @@ def G_the_lineage_root_cannot_be_written_W_an_event_is_observed_T_nothing_raises
     root.write_text("")
 
     # when
-    ambiguous = agent_ids.observe(spawn_payload(TOOL_USE_ONE), str(root))
+    ambiguous = agent_spawns.observe(spawn_payload(TOOL_USE_ONE), str(root))
 
     # then
     assert ambiguous is False
@@ -716,7 +723,7 @@ def G_the_payload_is_not_a_hook_payload_at_all_W_it_is_observed_T_nothing_raises
     payload = {}
 
     # when
-    ambiguous = agent_ids.observe(payload, lineage_root(tmp_path))
+    ambiguous = agent_spawns.observe(payload, lineage_root(tmp_path))
 
     # then
     assert ambiguous is False

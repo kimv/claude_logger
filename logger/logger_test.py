@@ -6,8 +6,10 @@ is read back out of it.
 
 This suite used to assert on formatted lines. Those assertions did not go away
 — they moved to log_format_test.py, which is where the formatting went. What is
-left here is the logger's own job: which field of a call ends up in which
-column, and what the config resolves to.
+left here is the logger's own job, which since the table was declared once is
+a short one: the two fields a caller cannot know — when the line was written,
+and the tag it takes when none was named. Every other column is the record's,
+and log_store_test is where those are asserted.
 
 Each test gets a database of its own, named after the test, so a row from one
 never turns up in another's read.
@@ -39,6 +41,11 @@ def create_test_logger(name):
     return Logger(config), config
 
 
+def row(message="Some message", **fields):
+    """One row as a caller builds it: no timestamp, and a tag only if named."""
+    return log_store.LogRow(message=message, **fields)
+
+
 def rows(config):
     return log_store.read_since(config.db_path, 0)
 
@@ -48,8 +55,8 @@ def G_a_message_and_three_ids_W_log_is_called_T_one_row_holds_all_of_them():
     logger, config = create_test_logger("logger_all_fields")
 
     # when
-    logger.log(message="Some message", sessionId=SESSION_ID, agentId=AGENT_ID,
-               parentAgentId=PARENT_AGENT_ID)
+    logger.log(row(session_id=SESSION_ID, agent_id=AGENT_ID,
+                   parent_agent_id=PARENT_AGENT_ID))
 
     # then
     written = rows(config)
@@ -65,8 +72,8 @@ def G_a_title_and_a_subtitle_W_log_is_called_T_they_are_columns_on_the_same_row(
     logger, config = create_test_logger("logger_title")
 
     # when
-    logger.log(message="Some message", sessionId=SESSION_ID, agentId=AGENT_ID,
-               title="Session Start", subtitle="A subtitle")
+    logger.log(row(session_id=SESSION_ID, agent_id=AGENT_ID,
+                   title="Session Start", subtitle="A subtitle"))
 
     # then
     written = rows(config)
@@ -80,7 +87,7 @@ def G_no_title_and_no_subtitle_W_log_is_called_T_both_columns_are_null():
     logger, config = create_test_logger("logger_no_title")
 
     # when
-    logger.log(message="Some message", sessionId=SESSION_ID, agentId=AGENT_ID)
+    logger.log(row(session_id=SESSION_ID, agent_id=AGENT_ID))
 
     # then
     assert rows(config)[0].title is None
@@ -92,7 +99,7 @@ def G_no_ids_are_given_W_log_is_called_T_all_three_columns_are_null():
     logger, config = create_test_logger("logger_no_ids")
 
     # when
-    logger.log(message="Some message")
+    logger.log(row())
 
     # then
     written = rows(config)[0]
@@ -106,8 +113,8 @@ def G_a_model_and_an_effort_W_log_is_called_T_they_are_columns_on_the_same_row()
     logger, config = create_test_logger("logger_model_and_effort")
 
     # when
-    logger.log(message="Some message", sessionId=SESSION_ID, agentId=AGENT_ID,
-               model=MODEL, effort=EFFORT)
+    logger.log(row(session_id=SESSION_ID, agent_id=AGENT_ID, model=MODEL,
+                   effort=EFFORT))
 
     # then
     written = rows(config)[0]
@@ -120,7 +127,7 @@ def G_no_model_and_no_effort_W_log_is_called_T_both_columns_are_null():
     logger, config = create_test_logger("logger_no_model")
 
     # when
-    logger.log(message="Some message", sessionId=SESSION_ID, agentId=AGENT_ID)
+    logger.log(row(session_id=SESSION_ID, agent_id=AGENT_ID))
 
     # then
     written = rows(config)[0]
@@ -133,8 +140,8 @@ def G_neither_was_observed_W_log_is_called_T_the_markers_are_stored_rather_than_
     logger, config = create_test_logger("logger_unknown_model")
 
     # when
-    logger.log(message="Some message", sessionId=SESSION_ID, agentId=AGENT_ID,
-               model=UNKNOWN_MODEL, effort=UNKNOWN_EFFORT)
+    logger.log(row(session_id=SESSION_ID, agent_id=AGENT_ID,
+                   model=UNKNOWN_MODEL, effort=UNKNOWN_EFFORT))
 
     # then
     written = rows(config)[0]
@@ -147,8 +154,8 @@ def G_the_parent_could_not_be_resolved_W_log_is_called_T_the_marker_is_stored_ra
     logger, config = create_test_logger("logger_unknown_parent")
 
     # when
-    logger.log(message="Some message", sessionId=SESSION_ID, agentId=AGENT_ID,
-               parentAgentId=UNKNOWN_PARENT_AGENT_ID)
+    logger.log(row(session_id=SESSION_ID, agent_id=AGENT_ID,
+                   parent_agent_id=UNKNOWN_PARENT_AGENT_ID))
 
     # then
     assert rows(config)[0].parent_agent_id == UNKNOWN_PARENT_AGENT_ID
@@ -159,8 +166,7 @@ def G_a_custom_tag_is_given_W_log_is_called_T_the_row_uses_that_tag_instead_of_t
     logger, config = create_test_logger("logger_custom_tag")
 
     # when
-    logger.log(message="Some message", sessionId=SESSION_ID, agentId=AGENT_ID,
-               tag="ERROR")
+    logger.log(row(session_id=SESSION_ID, agent_id=AGENT_ID, tag="ERROR"))
 
     # then
     assert rows(config)[0].tag == "ERROR"
@@ -171,7 +177,7 @@ def G_no_tag_is_given_W_log_is_called_T_the_row_uses_the_default_tag_from_the_co
     logger, config = create_test_logger("logger_default_tag")
 
     # when
-    logger.log(message="Some message", sessionId=SESSION_ID, agentId=AGENT_ID)
+    logger.log(row(session_id=SESSION_ID, agent_id=AGENT_ID))
 
     # then
     assert rows(config)[0].tag == config.default_log_tag
@@ -182,7 +188,7 @@ def G_a_logger_W_log_is_called_T_the_row_is_stamped_with_a_timestamp_that_parses
     logger, config = create_test_logger("logger_timestamp")
 
     # when
-    logger.log(message="Some message", sessionId=SESSION_ID, agentId=AGENT_ID)
+    logger.log(row(session_id=SESSION_ID, agent_id=AGENT_ID))
 
     # then
     from datetime import datetime
@@ -194,9 +200,9 @@ def G_three_calls_W_log_is_called_each_time_T_the_rows_come_back_in_the_order_th
     logger, config = create_test_logger("logger_order")
 
     # when
-    logger.log(message="first")
-    logger.log(message="second")
-    logger.log(message="third")
+    logger.log(row(message="first"))
+    logger.log(row(message="second"))
+    logger.log(row(message="third"))
 
     # then
     assert [row.message for row in rows(config)] == ["first", "second",
@@ -208,8 +214,8 @@ def G_a_logger_W_log_is_called_T_nothing_is_printed(capsys):
     logger, _ = create_test_logger("logger_silent")
 
     # when
-    logger.log(message="Some message", sessionId=SESSION_ID, agentId=AGENT_ID,
-               title="Session Start")
+    logger.log(row(session_id=SESSION_ID, agent_id=AGENT_ID,
+                   title="Session Start"))
 
     # then
     assert capsys.readouterr().out == ""

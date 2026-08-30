@@ -53,11 +53,10 @@ def minutes_ago(count):
 
 def read(db_path, session_id, when, agent_id=MAIN_AGENT_ID, parent=None,
          sonnet=100, opus=130):
-    file_read_store.append(db_path, read_at=minutes_ago(when),
-                           session_id=session_id, agent_id=agent_id,
-                           parent_agent_id=parent, tool_name="Read",
-                           file_path="some.py", sonnet_tokens=sonnet,
-                           opus_tokens=opus)
+    file_read_store.append(db_path, file_read_store.Read(
+        read_at=minutes_ago(when), session_id=session_id, agent_id=agent_id,
+        parent_agent_id=parent, tool_name="Read", file_path="some.py",
+        sonnet_tokens=sonnet, opus_tokens=opus))
 
 
 def ran(db_path, session_id, when, model="sonnet", agent_id=MAIN_AGENT_ID):
@@ -67,9 +66,10 @@ def ran(db_path, session_id, when, model="sonnet", agent_id=MAIN_AGENT_ID):
     it appears on, so this borrows the title of one rather than needing a
     particular event.
     """
-    log_store.append(db_path, logged_at=minutes_ago(when), tag="INFO",
-                     message="started", session_id=session_id,
-                     agent_id=agent_id, model=model, title="Session Start")
+    log_store.append(db_path, log_store.LogRow(
+        logged_at=minutes_ago(when), tag="INFO", message="started",
+        session_id=session_id, agent_id=agent_id, model=model,
+        title="Session Start"))
 
 
 def plain_frame(db_path, session_id, window=15.0, size=ROOMY):

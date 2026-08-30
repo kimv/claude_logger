@@ -10,6 +10,12 @@ raised. Mocking the filesystem would test none of it.
 
 Expected values are spelled out literally rather than imported from the module
 under test, so that a changed constant fails a test instead of being followed.
+
+The precedence between an agent's records now lives in lineage_fold.py, and it
+is still asked for here rather than in a file of its own: every one of these
+tests writes records and reads them back through `read`, which is the door the
+hook uses, and testing the fold against records built in memory would drop the
+round trip these prove.
 """
 
 import json
@@ -17,6 +23,7 @@ import os
 import time
 from multiprocessing import get_context
 
+import lineage_record
 import lineage_store
 
 SESSION_ID = "session-7"
@@ -54,7 +61,7 @@ def append_many(arguments):
             root, SESSION_ID,
             agent_id="{}-{}".format(first_agent, index),
             parent=AGENT_A, tool_use_id=TOOL_USE_ONE,
-            source=lineage_store.SOURCE_CLAIM)
+            source=lineage_record.SOURCE_CLAIM)
     return True
 
 
@@ -65,11 +72,11 @@ def G_a_spawn_was_recorded_W_the_records_are_read_T_the_spawn_is_returned(tmp_pa
                                model="sonnet")
 
     # when
-    spawns = lineage_store.spawns(
-        lineage_store.read(str(tmp_path), SESSION_ID))
+    spawns = lineage_store.read(
+        str(tmp_path), SESSION_ID).unclaimed_spawns(GENERAL_PURPOSE)
 
     # then
-    assert spawns == [lineage_store.Spawn(
+    assert spawns == [lineage_record.Spawn(
         tool_use_id=TOOL_USE_ONE, spawner=AGENT_A,
         agent_type=GENERAL_PURPOSE, model="sonnet", name=None)]
 
@@ -78,11 +85,10 @@ def G_an_edge_was_recorded_W_the_records_are_folded_T_the_child_maps_to_its_pare
     # given
     lineage_store.record_edge(str(tmp_path), SESSION_ID, agent_id=AGENT_B,
                               parent=AGENT_A, tool_use_id=TOOL_USE_ONE,
-                              source=lineage_store.SOURCE_CLAIM)
+                              source=lineage_record.SOURCE_CLAIM)
 
     # when
-    edges = lineage_store.fold_edges(
-        lineage_store.read(str(tmp_path), SESSION_ID))
+    edges = lineage_store.read(str(tmp_path), SESSION_ID).edges
 
     # then
     assert edges == {AGENT_B: AGENT_A}
@@ -92,11 +98,10 @@ def G_the_main_thread_spawned_it_W_the_records_are_folded_T_the_parent_is_null(t
     # given
     lineage_store.record_edge(str(tmp_path), SESSION_ID, agent_id=AGENT_A,
                               parent=None, tool_use_id=TOOL_USE_ONE,
-                              source=lineage_store.SOURCE_CLAIM)
+                              source=lineage_record.SOURCE_CLAIM)
 
     # when
-    edges = lineage_store.fold_edges(
-        lineage_store.read(str(tmp_path), SESSION_ID))
+    edges = lineage_store.read(str(tmp_path), SESSION_ID).edges
 
     # then
     assert edges == {AGENT_A: None}
@@ -104,30 +109,31 @@ def G_the_main_thread_spawned_it_W_the_records_are_folded_T_the_parent_is_null(t
 
 def G_an_edge_was_recorded_W_a_spawn_is_looked_for_T_that_spawn_counts_as_claimed(tmp_path):
     # given
+    lineage_store.record_spawn(str(tmp_path), SESSION_ID, TOOL_USE_ONE,
+                               spawner=AGENT_A, agent_type=GENERAL_PURPOSE)
     lineage_store.record_edge(str(tmp_path), SESSION_ID, agent_id=AGENT_B,
                               parent=AGENT_A, tool_use_id=TOOL_USE_ONE,
-                              source=lineage_store.SOURCE_CLAIM)
+                              source=lineage_record.SOURCE_CLAIM)
 
     # when
-    claimed = lineage_store.claimed_tool_use_ids(
-        lineage_store.read(str(tmp_path), SESSION_ID))
+    unclaimed = lineage_store.read(
+        str(tmp_path), SESSION_ID).unclaimed_spawns(GENERAL_PURPOSE)
 
     # then
-    assert claimed == {TOOL_USE_ONE}
+    assert unclaimed == []
 
 
 def G_two_edges_name_one_agent_W_the_records_are_folded_T_the_later_one_wins(tmp_path):
     # given
     lineage_store.record_edge(str(tmp_path), SESSION_ID, agent_id=AGENT_C,
                               parent=AGENT_A, tool_use_id=TOOL_USE_ONE,
-                              source=lineage_store.SOURCE_CLAIM)
+                              source=lineage_record.SOURCE_CLAIM)
     lineage_store.record_edge(str(tmp_path), SESSION_ID, agent_id=AGENT_C,
                               parent=AGENT_B, tool_use_id=TOOL_USE_TWO,
-                              source=lineage_store.SOURCE_CLAIM)
+                              source=lineage_record.SOURCE_CLAIM)
 
     # when
-    edges = lineage_store.fold_edges(
-        lineage_store.read(str(tmp_path), SESSION_ID))
+    edges = lineage_store.read(str(tmp_path), SESSION_ID).edges
 
     # then
     assert edges == {AGENT_C: AGENT_B}
@@ -137,14 +143,13 @@ def G_a_claim_was_written_after_a_tool_result_W_the_records_are_folded_T_the_too
     # given
     lineage_store.record_edge(str(tmp_path), SESSION_ID, agent_id=AGENT_C,
                               parent=AGENT_A, tool_use_id=TOOL_USE_ONE,
-                              source=lineage_store.SOURCE_TOOL_RESULT)
+                              source=lineage_record.SOURCE_TOOL_RESULT)
     lineage_store.record_edge(str(tmp_path), SESSION_ID, agent_id=AGENT_C,
                               parent=AGENT_B, tool_use_id=TOOL_USE_TWO,
-                              source=lineage_store.SOURCE_CLAIM)
+                              source=lineage_record.SOURCE_CLAIM)
 
     # when
-    edges = lineage_store.fold_edges(
-        lineage_store.read(str(tmp_path), SESSION_ID))
+    edges = lineage_store.read(str(tmp_path), SESSION_ID).edges
 
     # then
     assert edges == {AGENT_C: AGENT_A}
@@ -154,34 +159,31 @@ def G_a_claim_took_a_spawn_the_tool_result_gave_elsewhere_W_the_records_are_fold
     # given
     lineage_store.record_edge(str(tmp_path), SESSION_ID, agent_id=AGENT_B,
                               parent=None, tool_use_id=TOOL_USE_ONE,
-                              source=lineage_store.SOURCE_CLAIM, guess=True)
+                              source=lineage_record.SOURCE_CLAIM, guess=True)
     lineage_store.record_edge(str(tmp_path), SESSION_ID, agent_id=AGENT_C,
                               parent=AGENT_A, tool_use_id=TOOL_USE_ONE,
-                              source=lineage_store.SOURCE_TOOL_RESULT)
+                              source=lineage_record.SOURCE_TOOL_RESULT)
 
     # when
-    edges = lineage_store.fold_edges(
-        lineage_store.read(str(tmp_path), SESSION_ID))
-    contradicted = lineage_store.contradicted_agents(
-        lineage_store.read(str(tmp_path), SESSION_ID))
+    lineage = lineage_store.read(str(tmp_path), SESSION_ID)
 
     # then
-    assert edges == {AGENT_C: AGENT_A}
-    assert contradicted == {AGENT_B}
+    assert lineage.edges == {AGENT_C: AGENT_A}
+    assert lineage.contradicted(AGENT_B) is True
 
 
 def G_a_claim_was_never_contradicted_W_the_records_are_checked_T_it_is_not_reported_as_one(tmp_path):
     # given
     lineage_store.record_edge(str(tmp_path), SESSION_ID, agent_id=AGENT_B,
                               parent=None, tool_use_id=TOOL_USE_ONE,
-                              source=lineage_store.SOURCE_CLAIM)
+                              source=lineage_record.SOURCE_CLAIM)
 
     # when
-    contradicted = lineage_store.contradicted_agents(
-        lineage_store.read(str(tmp_path), SESSION_ID))
+    contradicted = lineage_store.read(
+        str(tmp_path), SESSION_ID).contradicted(AGENT_B)
 
     # then
-    assert contradicted == set()
+    assert contradicted is False
 
 
 def G_a_claimed_spawn_named_a_model_W_the_details_are_folded_T_the_child_carries_it(tmp_path):
@@ -191,17 +193,17 @@ def G_a_claimed_spawn_named_a_model_W_the_details_are_folded_T_the_child_carries
                                model="sonnet")
     lineage_store.record_edge(str(tmp_path), SESSION_ID, agent_id=AGENT_B,
                               parent=None, tool_use_id=TOOL_USE_ONE,
-                              source=lineage_store.SOURCE_CLAIM)
+                              source=lineage_record.SOURCE_CLAIM)
     lineage_store.record_detail(str(tmp_path), SESSION_ID, agent_id=AGENT_B,
                                 effort=EFFORT)
 
     # when
-    details = lineage_store.fold_details(
-        lineage_store.read(str(tmp_path), SESSION_ID))
+    details = lineage_store.read(
+        str(tmp_path), SESSION_ID).details_of(AGENT_B)
 
     # then
-    assert details == {AGENT_B: lineage_store.Details(
-        model="sonnet", effort=EFFORT, name=None)}
+    assert details == lineage_record.Details(
+        model="sonnet", effort=EFFORT, name=None)
 
 
 def G_the_tool_result_resolved_a_model_W_the_details_are_folded_T_it_beats_the_one_asked_for(tmp_path):
@@ -211,21 +213,21 @@ def G_the_tool_result_resolved_a_model_W_the_details_are_folded_T_it_beats_the_o
                                model="sonnet")
     lineage_store.record_edge(str(tmp_path), SESSION_ID, agent_id=AGENT_B,
                               parent=None, tool_use_id=TOOL_USE_ONE,
-                              source=lineage_store.SOURCE_CLAIM)
+                              source=lineage_record.SOURCE_CLAIM)
     lineage_store.record_edge(str(tmp_path), SESSION_ID, agent_id=AGENT_B,
                               parent=None, tool_use_id=TOOL_USE_ONE,
-                              source=lineage_store.SOURCE_TOOL_RESULT,
+                              source=lineage_record.SOURCE_TOOL_RESULT,
                               model=RESOLVED_MODEL)
     lineage_store.record_detail(str(tmp_path), SESSION_ID, agent_id=AGENT_B,
                                 effort=EFFORT)
 
     # when
-    details = lineage_store.fold_details(
-        lineage_store.read(str(tmp_path), SESSION_ID))
+    details = lineage_store.read(
+        str(tmp_path), SESSION_ID).details_of(AGENT_B)
 
     # then
-    assert details == {AGENT_B: lineage_store.Details(
-        model=RESOLVED_MODEL, effort=EFFORT, name=None)}
+    assert details == lineage_record.Details(
+        model=RESOLVED_MODEL, effort=EFFORT, name=None)
 
 
 def G_the_call_named_no_model_W_the_details_are_folded_T_the_model_is_none_and_the_effort_stands(tmp_path):
@@ -234,17 +236,17 @@ def G_the_call_named_no_model_W_the_details_are_folded_T_the_model_is_none_and_t
                                spawner=None, agent_type=GENERAL_PURPOSE)
     lineage_store.record_edge(str(tmp_path), SESSION_ID, agent_id=AGENT_B,
                               parent=None, tool_use_id=TOOL_USE_ONE,
-                              source=lineage_store.SOURCE_CLAIM)
+                              source=lineage_record.SOURCE_CLAIM)
     lineage_store.record_detail(str(tmp_path), SESSION_ID, agent_id=AGENT_B,
                                 effort=EFFORT)
 
     # when
-    details = lineage_store.fold_details(
-        lineage_store.read(str(tmp_path), SESSION_ID))
+    details = lineage_store.read(
+        str(tmp_path), SESSION_ID).details_of(AGENT_B)
 
     # then
-    assert details == {AGENT_B: lineage_store.Details(
-        model=None, effort=EFFORT, name=None)}
+    assert details == lineage_record.Details(
+        model=None, effort=EFFORT, name=None)
 
 
 def G_the_agents_model_takes_no_effort_W_a_detail_is_recorded_T_that_is_kept_apart_from_unobserved(tmp_path):
@@ -253,13 +255,13 @@ def G_the_agents_model_takes_no_effort_W_a_detail_is_recorded_T_that_is_kept_apa
                                 effort=None)
 
     # when
-    details = lineage_store.fold_details(
-        lineage_store.read(str(tmp_path), SESSION_ID))
+    details = lineage_store.read(
+        str(tmp_path), SESSION_ID).details_of(AGENT_B)
 
     # then
-    assert details == {AGENT_B: lineage_store.Details(
-        model=None, effort=lineage_store.NO_EFFORT, name=None)}
-    assert lineage_store.NO_EFFORT is not None
+    assert details == lineage_record.Details(
+        model=None, effort=lineage_record.NO_EFFORT, name=None)
+    assert lineage_record.NO_EFFORT is not None
 
 
 def G_nothing_saw_an_agents_spawn_W_its_effort_is_recorded_T_it_still_folds(tmp_path):
@@ -268,27 +270,27 @@ def G_nothing_saw_an_agents_spawn_W_its_effort_is_recorded_T_it_still_folds(tmp_
                                 effort=EFFORT)
 
     # when
-    details = lineage_store.fold_details(
-        lineage_store.read(str(tmp_path), SESSION_ID))
+    details = lineage_store.read(
+        str(tmp_path), SESSION_ID).details_of(AGENT_B)
 
     # then
-    assert details == {AGENT_B: lineage_store.Details(
-        model=None, effort=EFFORT, name=None)}
+    assert details == lineage_record.Details(
+        model=None, effort=EFFORT, name=None)
 
 
 def G_an_edge_has_no_spawn_behind_it_W_the_details_are_folded_T_both_fields_are_none(tmp_path):
     # given
     lineage_store.record_edge(str(tmp_path), SESSION_ID, agent_id=AGENT_B,
                               parent=AGENT_A, tool_use_id=TOOL_USE_ONE,
-                              source=lineage_store.SOURCE_CLAIM)
+                              source=lineage_record.SOURCE_CLAIM)
 
     # when
-    details = lineage_store.fold_details(
-        lineage_store.read(str(tmp_path), SESSION_ID))
+    details = lineage_store.read(
+        str(tmp_path), SESSION_ID).details_of(AGENT_B)
 
     # then
-    assert details == {AGENT_B: lineage_store.Details(
-        model=None, effort=None, name=None)}
+    assert details == lineage_record.Details(
+        model=None, effort=None, name=None)
 
 
 def G_a_claim_took_a_spawn_the_tool_result_gave_elsewhere_W_the_details_are_folded_T_that_claim_is_dropped(tmp_path):
@@ -298,34 +300,33 @@ def G_a_claim_took_a_spawn_the_tool_result_gave_elsewhere_W_the_details_are_fold
                                model="sonnet")
     lineage_store.record_edge(str(tmp_path), SESSION_ID, agent_id=AGENT_B,
                               parent=None, tool_use_id=TOOL_USE_ONE,
-                              source=lineage_store.SOURCE_CLAIM, guess=True)
+                              source=lineage_record.SOURCE_CLAIM, guess=True)
     lineage_store.record_edge(str(tmp_path), SESSION_ID, agent_id=AGENT_C,
                               parent=AGENT_A, tool_use_id=TOOL_USE_ONE,
-                              source=lineage_store.SOURCE_TOOL_RESULT,
+                              source=lineage_record.SOURCE_TOOL_RESULT,
                               model=RESOLVED_MODEL)
     lineage_store.record_detail(str(tmp_path), SESSION_ID, agent_id=AGENT_C,
                                 effort=EFFORT)
 
     # when
-    details = lineage_store.fold_details(
-        lineage_store.read(str(tmp_path), SESSION_ID))
+    lineage = lineage_store.read(str(tmp_path), SESSION_ID)
 
     # then
-    assert details == {AGENT_C: lineage_store.Details(
-        model=RESOLVED_MODEL, effort=EFFORT, name=None)}
+    assert lineage.details_of(AGENT_C) == lineage_record.Details(
+        model=RESOLVED_MODEL, effort=EFFORT, name=None)
+    assert lineage.details_of(AGENT_B) is lineage_record.NOTHING_KNOWN
 
 
 def G_the_last_line_is_half_written_W_the_records_are_read_T_the_whole_ones_are_still_returned(tmp_path):
     # given
     lineage_store.record_edge(str(tmp_path), SESSION_ID, agent_id=AGENT_B,
                               parent=AGENT_A, tool_use_id=TOOL_USE_ONE,
-                              source=lineage_store.SOURCE_CLAIM)
+                              source=lineage_record.SOURCE_CLAIM)
     with open(session_file(tmp_path), "a") as lineage_file:
         lineage_file.write('{"k":"edge","agent_id":"c333')
 
     # when
-    edges = lineage_store.fold_edges(
-        lineage_store.read(str(tmp_path), SESSION_ID))
+    edges = lineage_store.read(str(tmp_path), SESSION_ID).edges
 
     # then
     assert edges == {AGENT_B: AGENT_A}
@@ -336,7 +337,7 @@ def G_the_file_holds_nothing_that_parses_W_the_records_are_read_T_there_are_none
     (tmp_path / (SESSION_ID + ".jsonl")).write_text("not json at all\n\x00\n")
 
     # when
-    records = lineage_store.read(str(tmp_path), SESSION_ID)
+    records = lineage_store.read(str(tmp_path), SESSION_ID).records
 
     # then
     assert records == []
@@ -347,7 +348,7 @@ def G_no_lineage_file_was_ever_written_W_the_records_are_read_T_there_are_none(t
     root = str(tmp_path / "never-created")
 
     # when
-    records = lineage_store.read(root, SESSION_ID)
+    records = lineage_store.read(root, SESSION_ID).records
 
     # then
     assert records == []
@@ -390,10 +391,11 @@ def G_the_model_is_far_over_the_record_cap_W_a_spawn_is_recorded_T_it_is_dropped
     # then
     written = raw_lines(tmp_path)
     assert len(written[0].encode("utf-8")) + 1 <= MAX_RECORD_BYTES
-    assert lineage_store.spawns(
-        lineage_store.read(str(tmp_path), SESSION_ID)) == [
-        lineage_store.Spawn(tool_use_id=TOOL_USE_ONE, spawner=AGENT_A,
-                            agent_type=GENERAL_PURPOSE, model=None, name=None)]
+    assert lineage_store.read(
+        str(tmp_path), SESSION_ID).unclaimed_spawns(GENERAL_PURPOSE) == [
+        lineage_record.Spawn(tool_use_id=TOOL_USE_ONE, spawner=AGENT_A,
+                             agent_type=GENERAL_PURPOSE, model=None,
+                             name=None)]
 
 
 def G_two_processes_append_at_once_W_both_have_returned_T_every_record_is_intact(tmp_path):
@@ -416,17 +418,16 @@ def G_two_sessions_record_at_once_W_each_is_read_T_neither_sees_the_others_recor
     # given
     lineage_store.record_edge(str(tmp_path), SESSION_ID, agent_id=AGENT_B,
                               parent=AGENT_A, tool_use_id=TOOL_USE_ONE,
-                              source=lineage_store.SOURCE_CLAIM)
+                              source=lineage_record.SOURCE_CLAIM)
     lineage_store.record_edge(str(tmp_path), OTHER_SESSION_ID,
                               agent_id=AGENT_C, parent=None,
                               tool_use_id=TOOL_USE_TWO,
-                              source=lineage_store.SOURCE_CLAIM)
+                              source=lineage_record.SOURCE_CLAIM)
 
     # when
-    edges = lineage_store.fold_edges(
-        lineage_store.read(str(tmp_path), SESSION_ID))
-    other_edges = lineage_store.fold_edges(
-        lineage_store.read(str(tmp_path), OTHER_SESSION_ID))
+    edges = lineage_store.read(str(tmp_path), SESSION_ID).edges
+    other_edges = lineage_store.read(
+        str(tmp_path), OTHER_SESSION_ID).edges
 
     # then
     assert edges == {AGENT_B: AGENT_A}
@@ -443,7 +444,7 @@ def G_a_lineage_file_is_three_days_old_W_a_record_is_appended_T_it_is_unlinked(t
     # when
     lineage_store.record_edge(str(tmp_path), SESSION_ID, agent_id=AGENT_B,
                               parent=AGENT_A, tool_use_id=TOOL_USE_ONE,
-                              source=lineage_store.SOURCE_CLAIM)
+                              source=lineage_record.SOURCE_CLAIM)
 
     # then
     assert not stale.exists()
@@ -459,7 +460,7 @@ def G_a_lineage_file_is_a_day_old_W_a_record_is_appended_T_it_is_kept(tmp_path):
     # when
     lineage_store.record_edge(str(tmp_path), SESSION_ID, agent_id=AGENT_B,
                               parent=AGENT_A, tool_use_id=TOOL_USE_ONE,
-                              source=lineage_store.SOURCE_CLAIM)
+                              source=lineage_record.SOURCE_CLAIM)
 
     # then
     assert yesterdays.exists()

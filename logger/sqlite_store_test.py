@@ -2,13 +2,19 @@
 
 Naming: G_<premise>_W_<action>_T_<assert>.
 
-Written before the wave C moves as a net under them, not to specify anything
-new — every assertion below is what the module already does, pinned so that a
-later step which cuts into it has to say so out loud. The path worth pinning is
-the one the module's own docstring is about: an insert is tried first, a failure
-builds the schema, and the retry is what lands the row. Nothing else in the
-harness exercises the failure half, because by the time any other test runs the
-database already has its schema.
+Written before the wave C moves as a net under them, and step 19 is the step
+they were pinned for: the schema arrives as a declaration now rather than as a
+callback the store handed its live connection to. Every assertion here is what
+the module did before that change and does after it — an insert is tried first,
+a failure builds the schema, and the retry is what lands the row. Nothing else
+in the harness exercises the failure half, because by the time any other test
+runs the database already has its schema.
+
+One test did not survive the change and could not: it drove a create_schema
+that built a different table from the one the statement named. Under a declared
+schema the INSERT and the CREATE come out of the same column list, so the two
+cannot disagree — which was the point of declaring it. What stands in its place
+is the failure that is still reachable, a retry that fails on the row itself.
 
 Each test gets a database of its own under ./test_logs, named after the test, so
 the order of the suite does not matter. sqlite3 is imported here, which the code
@@ -20,13 +26,37 @@ import os
 import sqlite3
 
 import sqlite_store
+from table_schema import TableSchema
 
 TEST_LOGS_ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)),
                               "test_logs")
 
-CREATE = "CREATE TABLE rows (id INTEGER PRIMARY KEY, name TEXT)"
-INSERT = "INSERT INTO rows (id, name) VALUES (?, ?)"
-TABLE_INFO = "PRAGMA table_info(rows)"
+COLUMNS = (("id", "INTEGER PRIMARY KEY AUTOINCREMENT"), ("name", "TEXT"))
+INDEX = ("rows_by_name", "name")
+
+
+class CountingSchema(TableSchema):
+    """A schema that records how many times it was asked to be built."""
+
+    def __init__(self, *arguments, **keywords):
+        TableSchema.__init__(self, *arguments, **keywords)
+        self.builds = 0
+
+    @property
+    def create_table(self):
+        self.builds += 1
+        return TableSchema.create_table.fget(self)
+
+
+def rows_schema():
+    """The two column table these tests insert into."""
+    return CountingSchema(table="rows", columns=COLUMNS, index=INDEX)
+
+
+def rows_schema_with_note():
+    """The same table one column later — what an older database is missing."""
+    return CountingSchema(table="rows", columns=COLUMNS + (("note", "TEXT"),),
+                          index=INDEX, later=("note",))
 
 
 def create_test_db(name):
@@ -37,18 +67,6 @@ def create_test_db(name):
         if os.path.exists(db_path + suffix):
             os.remove(db_path + suffix)
     return db_path
-
-
-def schema_builder(statement=CREATE):
-    """A create_schema callable that records how many times it was asked."""
-    calls = []
-
-    def create_schema(connection):
-        calls.append(True)
-        connection.execute(statement)
-
-    create_schema.calls = calls
-    return create_schema
 
 
 def rows_in(db_path, statement="SELECT id, name FROM rows ORDER BY id"):
@@ -63,45 +81,41 @@ def rows_in(db_path, statement="SELECT id, name FROM rows ORDER BY id"):
 def G_a_database_that_does_not_exist_yet_W_a_row_is_inserted_T_the_schema_is_built_and_the_row_lands():
     # given - the first insert must fail for the schema to be built at all
     db_path = create_test_db("sqlite_first_insert")
-    create_schema = schema_builder()
+    schema = rows_schema()
 
     # when
-    landed = sqlite_store.insert(db_path, INSERT, (1, "first"), create_schema)
+    landed = sqlite_store.insert(db_path, schema, ("first",))
 
     # then
     assert landed is True
-    assert len(create_schema.calls) == 1
+    assert schema.builds == 1
     assert rows_in(db_path) == [(1, "first")]
 
 
 def G_a_database_that_already_has_its_schema_W_a_row_is_inserted_T_the_schema_is_not_built_again():
     # given
     db_path = create_test_db("sqlite_second_insert")
-    create_schema = schema_builder()
-    sqlite_store.insert(db_path, INSERT, (1, "first"), create_schema)
+    schema = rows_schema()
+    sqlite_store.insert(db_path, schema, ("first",))
 
     # when
-    landed = sqlite_store.insert(db_path, INSERT, (2, "second"), create_schema)
+    landed = sqlite_store.insert(db_path, schema, ("second",))
 
     # then
     assert landed is True
-    assert len(create_schema.calls) == 1
+    assert schema.builds == 1
     assert rows_in(db_path) == [(1, "first"), (2, "second")]
 
 
 def G_a_table_written_before_a_column_existed_W_a_row_naming_it_is_inserted_T_the_alter_runs_and_the_retry_lands():
-    # given - the ordinary migration: an old database, a statement naming a
-    # column it has never had
+    # given - the ordinary migration: an old database, and a schema that has
+    # since gained a column it has never had
     db_path = create_test_db("sqlite_added_column")
-    sqlite_store.insert(db_path, INSERT, (1, "first"), schema_builder())
-
-    def add_column(connection):
-        connection.execute("ALTER TABLE rows ADD COLUMN note TEXT")
+    sqlite_store.insert(db_path, rows_schema(), ("first",))
 
     # when
     landed = sqlite_store.insert(
-        db_path, "INSERT INTO rows (id, name, note) VALUES (?, ?, ?)",
-        (2, "second", "hello"), add_column)
+        db_path, rows_schema_with_note(), ("second", "hello"))
 
     # then
     assert landed is True
@@ -109,32 +123,52 @@ def G_a_table_written_before_a_column_existed_W_a_row_naming_it_is_inserted_T_th
         (None,), ("hello",)]
 
 
-def G_a_create_schema_that_raises_W_a_row_is_inserted_T_nothing_lands_and_false_comes_back():
-    # given
+def G_the_column_is_already_there_W_a_row_is_inserted_T_no_alter_is_attempted():
+    # given - a second ALTER for the same column is an error, so the schema
+    # step has to ask the table what it holds rather than assume
+    db_path = create_test_db("sqlite_column_present")
+    sqlite_store.insert(db_path, rows_schema_with_note(), ("first", "one"))
+
+    # when
+    landed = sqlite_store.insert(
+        db_path, rows_schema_with_note(), ("second", "two"))
+
+    # then
+    assert landed is True
+    assert rows_in(db_path, "SELECT note FROM rows ORDER BY id") == [
+        ("one",), ("two",)]
+
+
+def G_a_schema_that_will_not_build_W_a_row_is_inserted_T_nothing_lands_and_false_comes_back():
+    # given - a column type SQLite refuses, so the CREATE itself fails
     db_path = create_test_db("sqlite_schema_raises")
-
-    def create_schema(connection):
-        raise RuntimeError("no schema for you")
+    schema = TableSchema(table="rows",
+                         columns=(("id", "INTEGER PRIMARY KEY"),
+                                  ("name", "TEXT DEFAULT")))
 
     # when
-    landed = sqlite_store.insert(db_path, INSERT, (1, "first"), create_schema)
+    landed = sqlite_store.insert(db_path, schema, ("first",))
 
     # then
     assert landed is False
 
 
-def G_a_schema_that_does_not_answer_the_statement_W_a_row_is_inserted_T_the_retry_fails_and_false_comes_back():
-    # given - create_schema runs, and the insert still names a table it did
-    # not make; the retry is not tried a third time
-    db_path = create_test_db("sqlite_wrong_schema")
-    create_schema = schema_builder("CREATE TABLE other (id INTEGER)")
+def G_a_row_the_table_refuses_W_it_is_inserted_T_the_retry_fails_and_false_comes_back():
+    # given - the schema builds, and the row still does not fit it; the retry
+    # is not tried a third time
+    db_path = create_test_db("sqlite_row_refused")
+    schema = CountingSchema(
+        table="rows",
+        columns=(("id", "INTEGER PRIMARY KEY AUTOINCREMENT"),
+                 ("name", "TEXT NOT NULL")),
+        index=INDEX)
 
     # when
-    landed = sqlite_store.insert(db_path, INSERT, (1, "first"), create_schema)
+    landed = sqlite_store.insert(db_path, schema, (None,))
 
     # then
     assert landed is False
-    assert len(create_schema.calls) == 1
+    assert schema.builds == 1
 
 
 def G_a_database_that_does_not_exist_W_it_is_read_T_the_fallback_comes_back():
@@ -151,7 +185,7 @@ def G_a_database_that_does_not_exist_W_it_is_read_T_the_fallback_comes_back():
 def G_a_database_with_rows_W_a_read_names_a_table_that_is_not_there_T_the_fallback_comes_back():
     # given
     db_path = create_test_db("sqlite_read_no_table")
-    sqlite_store.insert(db_path, INSERT, (1, "first"), schema_builder())
+    sqlite_store.insert(db_path, rows_schema(), ("first",))
 
     # when
     answer = sqlite_store.read(db_path, "SELECT * FROM absent", (), list, ())
@@ -163,9 +197,9 @@ def G_a_database_with_rows_W_a_read_names_a_table_that_is_not_there_T_the_fallba
 def G_a_database_with_rows_W_a_read_runs_T_extract_is_handed_every_row():
     # given
     db_path = create_test_db("sqlite_read_extract")
-    create_schema = schema_builder()
-    sqlite_store.insert(db_path, INSERT, (1, "first"), create_schema)
-    sqlite_store.insert(db_path, INSERT, (2, "second"), create_schema)
+    schema = rows_schema()
+    sqlite_store.insert(db_path, schema, ("first",))
+    sqlite_store.insert(db_path, schema, ("second",))
 
     # when
     names = sqlite_store.read(db_path, "SELECT name FROM rows ORDER BY id", (),
@@ -178,7 +212,7 @@ def G_a_database_with_rows_W_a_read_runs_T_extract_is_handed_every_row():
 def G_a_read_whose_extract_raises_W_it_runs_T_the_fallback_comes_back():
     # given - a reader may not disrupt a session either
     db_path = create_test_db("sqlite_read_extract_raises")
-    sqlite_store.insert(db_path, INSERT, (1, "first"), schema_builder())
+    sqlite_store.insert(db_path, rows_schema(), ("first",))
 
     def extract(rows):
         raise ValueError("no")
@@ -193,12 +227,13 @@ def G_a_read_whose_extract_raises_W_it_runs_T_the_fallback_comes_back():
 def G_a_written_database_W_a_reading_connection_tries_to_write_T_it_is_refused():
     # given - read-only is what stops a tailer taking a write lock
     db_path = create_test_db("sqlite_read_only")
-    sqlite_store.insert(db_path, INSERT, (1, "first"), schema_builder())
+    schema = rows_schema()
+    sqlite_store.insert(db_path, schema, ("first",))
     connection = sqlite_store.connect_for_reading(db_path)
 
     # when
     try:
-        connection.execute(INSERT, (2, "second"))
+        connection.execute(schema.insert, ("second",))
         refused = False
     except sqlite3.OperationalError:
         refused = True
@@ -228,7 +263,7 @@ def G_a_path_holding_a_question_mark_W_it_is_read_T_the_row_comes_back():
     # given - a URI path reads ? as the start of its query string, which is
     # what _uri_path escapes
     db_path = create_test_db("sqlite uri?awkward#name")
-    sqlite_store.insert(db_path, INSERT, (1, "first"), schema_builder())
+    sqlite_store.insert(db_path, rows_schema(), ("first",))
 
     # when
     names = sqlite_store.read(db_path, "SELECT name FROM rows", (),
@@ -236,20 +271,3 @@ def G_a_path_holding_a_question_mark_W_it_is_read_T_the_row_comes_back():
 
     # then
     assert names == ["first"]
-
-
-def G_a_table_with_two_columns_W_four_are_wanted_T_only_the_absent_two_come_back():
-    # given
-    db_path = create_test_db("sqlite_missing_columns")
-    sqlite_store.insert(db_path, INSERT, (1, "first"), schema_builder())
-    connection = sqlite_store.connect_for_writing(db_path)
-
-    # when
-    try:
-        missing = sqlite_store.missing_columns(
-            connection, TABLE_INFO, ["id", "note", "name", "model"])
-    finally:
-        connection.close()
-
-    # then
-    assert missing == ["note", "model"]

@@ -71,18 +71,14 @@ sys.path.insert(0, _LOGGER_DIR)
 import attempts  # noqa: E402
 import git_commands  # noqa: E402
 
-import agent_ids  # noqa: E402
+from agent_origin import AgentOrigin  # noqa: E402
 from claude_events import ClaudeEvent  # noqa: E402
+from hook_payload import HookPayload  # noqa: E402
+import log_store  # noqa: E402
 from log_levels import LogLevel  # noqa: E402
-from log_values import UNKNOWN_EFFORT, UNKNOWN_MODEL  # noqa: E402
 from logger import Logger  # noqa: E402
 from logs_config import LogsConfig  # noqa: E402
 
-_EVENT_NAME_FIELD = "hook_event_name"
-_SESSION_ID_FIELD = "session_id"
-_TOOL_NAME_FIELD = "tool_name"
-_TOOL_INPUT_FIELD = "tool_input"
-_COMMAND_KEY = "command"
 
 _PRE_TOOL_USE_EVENT = "PreToolUse"
 _BASH_TOOL_NAME = "Bash"
@@ -158,16 +154,17 @@ def handle(payload, config=None, check_script=None, attempts_root=None):
     is what lets this be driven without a subprocess, a real check or a real
     log.
     """
-    if payload.get(_EVENT_NAME_FIELD) != _PRE_TOOL_USE_EVENT:
+    event = HookPayload(payload)
+    if event.event_name != _PRE_TOOL_USE_EVENT:
         return _ALLOW
-    if payload.get(_TOOL_NAME_FIELD) != _BASH_TOOL_NAME:
+    if event.tool_name != _BASH_TOOL_NAME:
         return _ALLOW
-    session_id = payload.get(_SESSION_ID_FIELD)
+    session_id = event.session_id
     if session_id is None:
         return _ALLOW
 
     subcommand = git_commands.guarded_subcommand(
-        _tool_input(payload).get(_COMMAND_KEY))
+        event.command)
     if subcommand is None:
         return _ALLOW
 
@@ -184,12 +181,6 @@ def handle(payload, config=None, check_script=None, attempts_root=None):
     if stopping:
         return Decision(_PASS_EXIT_CODE, _stop_object(detail, subcommand), None)
     return Decision(_BLOCK_EXIT_CODE, None, _REFUSED.format(**detail))
-
-
-def _tool_input(payload):
-    """The tool call's arguments, or an empty dict when it carries none."""
-    tool_input = payload.get(_TOOL_INPUT_FIELD)
-    return tool_input if isinstance(tool_input, dict) else {}
 
 
 def _run_check(script):
@@ -252,19 +243,13 @@ def _log_violation(payload, session_id, subcommand, failures, stopping, config):
     """
     try:
         config = config or LogsConfig()
-        details = agent_ids.resolve_details(payload, config.lineage_root_path)
-        Logger(config).log(
+        Logger(config).log(log_store.LogRow(
             message=_LOG_MESSAGE.format(subcommand, failures),
-            sessionId=session_id,
-            agentId=agent_ids.resolve_agent_id(payload),
-            parentAgentId=agent_ids.resolve_parent_agent_id(
-                payload, config.lineage_root_path),
-            model=details.model or UNKNOWN_MODEL,
-            effort=details.effort or UNKNOWN_EFFORT,
             tag=LogLevel.ERROR.value if stopping else LogLevel.WARN.value,
             title=ClaudeEvent.GUARDRAIL_VIOLATION.value,
             subtitle=_STOPPED_SUBTITLE if stopping else _REFUSED_SUBTITLE,
-        )
+            **AgentOrigin.of(payload, config.lineage_root_path).columns,
+        ))
     except Exception as error:
         print("{}{}".format(_FAILURE_PREFIX, error), file=sys.stderr)
 

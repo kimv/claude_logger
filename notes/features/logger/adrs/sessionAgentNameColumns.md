@@ -41,6 +41,13 @@ sequence.
 Not decided here — neither name is on a payload in a form this project can rely
 on, and [[namesNotOnPayload]] is what each is read out of instead.
 
+Where the rule below is *applied* is one place: `logger/hook/agent_origin.py`,
+which every hook that writes a row builds its identity columns from. It was
+three places once, and the three had drifted — one marked both names, one wrote
+a raw agent name, and one sent neither column, so its rows read as though the
+writer had nothing to say. Nobody chose that; it is what three copies of a rule
+become.
+
 ## A nameless agent is NULL, an unnamed session is a marker
 
 `agent_name` is NULL for the main thread of an ordinary session. That is the

@@ -68,10 +68,9 @@ def write_older_schema(db_path, message="An older message"):
 
 
 def append(db_path, message="Some message", **fields):
-    return log_store.append(db_path, logged_at=fields.pop("logged_at",
-                                                          LOGGED_AT),
-                            tag=fields.pop("tag", "INFO"), message=message,
-                            **fields)
+    return log_store.append(db_path, log_store.LogRow(
+        logged_at=fields.pop("logged_at", LOGGED_AT),
+        tag=fields.pop("tag", "INFO"), message=message, **fields))
 
 
 def G_a_database_that_does_not_exist_W_an_entry_is_appended_T_the_table_is_created_and_holds_it():
@@ -511,8 +510,9 @@ def _append_in_subprocess(db_path, name, count):
         "import sys; sys.path.insert(0, {logger!r})\n"
         "import log_store\n"
         "for index in range({count}):\n"
-        "    assert log_store.append({db!r}, logged_at={at!r}, tag='INFO',\n"
-        "                            message='{name}-%d' % index)\n"
+        "    assert log_store.append({db!r}, log_store.LogRow(\n"
+        "        logged_at={at!r}, tag='INFO',\n"
+        "        message='{name}-%d' % index))\n"
     ).format(logger=os.path.dirname(os.path.abspath(__file__)), count=count,
              db=db_path, at=LOGGED_AT, name=name)
     return subprocess.Popen([sys.executable, "-c", script],

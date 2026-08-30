@@ -45,17 +45,16 @@ def minutes_ago(count):
 
 def read(db_path, session_id, when, agent_id=MAIN_AGENT_ID, parent=None,
          sonnet=100, opus=130):
-    file_read_store.append(db_path, read_at=minutes_ago(when),
-                           session_id=session_id, agent_id=agent_id,
-                           parent_agent_id=parent, tool_name="Read",
-                           file_path="some.py", sonnet_tokens=sonnet,
-                           opus_tokens=opus)
+    file_read_store.append(db_path, file_read_store.Read(
+        read_at=minutes_ago(when), session_id=session_id, agent_id=agent_id,
+        parent_agent_id=parent, tool_name="Read", file_path="some.py",
+        sonnet_tokens=sonnet, opus_tokens=opus))
 
 
 def skill(db_path, session_id, when, name="notes", agent_id=MAIN_AGENT_ID):
-    log_store.append(db_path, logged_at=minutes_ago(when), tag="INFO",
-                     message=name, session_id=session_id, agent_id=agent_id,
-                     title=SKILL_TITLE)
+    log_store.append(db_path, log_store.LogRow(
+        logged_at=minutes_ago(when), tag="INFO", message=name,
+        session_id=session_id, agent_id=agent_id, title=SKILL_TITLE))
 
 
 def ran(db_path, session_id, when, model="sonnet", agent_id=MAIN_AGENT_ID):
@@ -65,9 +64,10 @@ def ran(db_path, session_id, when, model="sonnet", agent_id=MAIN_AGENT_ID):
     it appears on, so this borrows the title of one rather than needing a
     particular event.
     """
-    log_store.append(db_path, logged_at=minutes_ago(when), tag="INFO",
-                     message="started", session_id=session_id,
-                     agent_id=agent_id, model=model, title="Session Start")
+    log_store.append(db_path, log_store.LogRow(
+        logged_at=minutes_ago(when), tag="INFO", message="started",
+        session_id=session_id, agent_id=agent_id, model=model,
+        title="Session Start"))
 
 
 def G_a_session_is_named_W_the_sessions_to_draw_are_asked_T_it_is_the_only_one():
@@ -269,10 +269,10 @@ def G_an_agent_was_measured_W_a_tick_is_polled_T_the_poll_carries_its_context():
     db_path = create_test_db("panel_poll_context")
     read(db_path, "aaaa1111", 1)
     ran(db_path, "aaaa1111", 1, model="claude-opus-5")
-    log_store.append(db_path, logged_at=minutes_ago(1), tag="INFO",
-                     message="finished", session_id="aaaa1111",
-                     agent_id=MAIN_AGENT_ID, title="Main Agent Work Done",
-                     context_tokens=383412)
+    log_store.append(db_path, log_store.LogRow(
+        logged_at=minutes_ago(1), tag="INFO", message="finished",
+        session_id="aaaa1111", agent_id=MAIN_AGENT_ID,
+        title="Main Agent Work Done", context_tokens=383412))
 
     # when
     poll = session_poll.poll(db_path, "aaaa1111")

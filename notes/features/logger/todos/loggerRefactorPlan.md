@@ -224,6 +224,13 @@ message composition out of `claude_hook.py` (after step 17, not before), a
 and one connection per tick — that last one is a correctness question about a
 docstring claim that is not quite true, not a refactor.
 
+The `read_cost.py` adapter was offered its trigger in step 14 and declined it.
+It is not free: `estimate_tokens` reaches `vault_doctor` through the `sys.path`
+bootstrap `file_read` runs at import, so a module of its own either carries a
+second copy of that bootstrap or works only when something else has imported
+`file_read` first. That is the packaging decision this same list rejects a
+shared bootstrap for, arriving by another road.
+
 ## The three bodies that stay over 15 lines
 
 [[suggestionNotLint]] allows an over-length body whose docstring's first line

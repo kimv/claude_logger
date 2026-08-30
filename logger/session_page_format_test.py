@@ -55,18 +55,17 @@ def create_test_db(name):
 
 def read(db_path, agent_id, clock, file_path="notes/codeStandards.md",
          parent=None, tool="Read", window=None, sonnet=1200, opus=1560):
-    file_read_store.append(db_path, read_at=DAY + clock,
-                           session_id=SESSION_ID, agent_id=agent_id,
-                           parent_agent_id=parent, tool_name=tool,
-                           file_path=file_path, sonnet_tokens=sonnet,
-                           opus_tokens=opus, read_range=window)
+    file_read_store.append(db_path, file_read_store.Read(
+        read_at=DAY + clock, session_id=SESSION_ID, agent_id=agent_id,
+        parent_agent_id=parent, tool_name=tool, file_path=file_path,
+        sonnet_tokens=sonnet, opus_tokens=opus, read_range=window))
 
 
 def logged(db_path, agent_id, clock, title="Session Start", message="started",
            **fields):
-    log_store.append(db_path, logged_at=DAY + clock, tag="INFO",
-                     message=message, session_id=SESSION_ID,
-                     agent_id=agent_id, title=title, **fields)
+    log_store.append(db_path, log_store.LogRow(
+        logged_at=DAY + clock, tag="INFO", message=message,
+        session_id=SESSION_ID, agent_id=agent_id, title=title, **fields))
 
 
 def populated_db(name):

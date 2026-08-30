@@ -59,14 +59,39 @@ session, so a failed append is a False and an unreadable database is no rows.
 from collections import namedtuple
 
 import sqlite_store
+from table_schema import TableSchema
 
-# One row, in the order the columns are declared. A namedtuple rather than
-# sqlite3.Row so a caller reads entry.file_path without knowing it came from
-# SQL — the same shape log_store.Entry has, for the same reason.
-Entry = namedtuple(
-    "Entry",
-    "id read_at session_id agent_id parent_agent_id tool_name file_path "
-    "sonnet_tokens opus_tokens read_range")
+# The `file_reads` table, declared once. Both records below and every statement
+# further down come out of this list — see table_schema.py.
+SCHEMA = TableSchema(
+    table="file_reads",
+    columns=(("id", "INTEGER PRIMARY KEY AUTOINCREMENT"),
+             ("read_at", "TEXT NOT NULL"),
+             ("session_id", "TEXT"),
+             ("agent_id", "TEXT"),
+             ("parent_agent_id", "TEXT"),
+             ("tool_name", "TEXT"),
+             ("file_path", "TEXT"),
+             ("sonnet_tokens", "INTEGER"),
+             ("opus_tokens", "INTEGER"),
+             ("read_range", "TEXT")),
+    # Almost every question asked of this table is about one session, so that
+    # is the one index worth its write cost. Ordering is the primary key's job.
+    # The exception is sessions_active_since below, which groups the whole
+    # table and uses no index at all — see the note there for why that is
+    # affordable.
+    index=("file_reads_by_session", "session_id"),
+    # Added after the table already existed in the wild, the same treatment
+    # log_store.py gives `model` and `effort` and for the same reason.
+    later=("parent_agent_id", "read_range"))
+
+# One row on the way out, in the order the columns are declared. A namedtuple
+# rather than sqlite3.Row so a caller reads entry.file_path without knowing it
+# came from SQL — the same shape log_store.Entry has, for the same reason.
+Entry = SCHEMA.row("Entry", with_key=True)
+
+# One row on the way in: the same columns without the id SQLite assigns.
+Read = SCHEMA.row("Read")
 
 # What each agent in one session read, and what it cost — one row per agent
 # rather than one per read. This is what session_panel.py polls; the Entry
@@ -96,50 +121,8 @@ AgentRead = namedtuple(
     "id read_at agent_id tool_name file_path read_range sonnet_tokens "
     "opus_tokens")
 
-_COLUMNS = ("id, read_at, session_id, agent_id, parent_agent_id, tool_name, "
-            "file_path, sonnet_tokens, opus_tokens, read_range")
-
-_CREATE_TABLE = """
-CREATE TABLE IF NOT EXISTS file_reads (
-    id            INTEGER PRIMARY KEY AUTOINCREMENT,
-    read_at       TEXT NOT NULL,
-    session_id    TEXT,
-    agent_id      TEXT,
-    parent_agent_id TEXT,
-    tool_name     TEXT,
-    file_path     TEXT,
-    sonnet_tokens INTEGER,
-    opus_tokens   INTEGER,
-    read_range    TEXT
-)
-"""
-
-# Almost every question asked of this table is about one session, so that is
-# the one index worth its write cost. Ordering is the primary key's job. The
-# exception is sessions_active_since below, which groups the whole table and
-# uses no index at all — see the note there for why that is affordable.
-_CREATE_INDEX = ("CREATE INDEX IF NOT EXISTS file_reads_by_session "
-                 "ON file_reads(session_id)")
-
-# Columns added after the table already existed in the wild. A database made
-# before they did has every other column and none of these, so the schema step
-# adds whichever are missing rather than assuming a fresh file — the same
-# treatment log_store.py gives `model` and `effort`, for the same reason.
-# Names are module constants and never come from a caller, so interpolating
-# them into the statement is safe where a value never would be.
-_LATER_COLUMNS = ("parent_agent_id", "read_range")
-_TABLE_INFO = "PRAGMA table_info(file_reads)"
-_ADD_COLUMN = "ALTER TABLE file_reads ADD COLUMN {} TEXT"
-
-_INSERT = """
-INSERT INTO file_reads (read_at, session_id, agent_id, parent_agent_id,
-                        tool_name, file_path, sonnet_tokens, opus_tokens,
-                        read_range)
-VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
-"""
-
 _SELECT_SINCE = ("SELECT {} FROM file_reads WHERE id > ? ORDER BY id".format(
-    _COLUMNS))
+    SCHEMA.selection))
 _SELECT_LATEST_ID = "SELECT MAX(id) FROM file_reads"
 
 # One session's reads, folded to one row per agent. Grouped by the parent as
@@ -223,15 +206,13 @@ ORDER BY MIN(id)
 """
 
 
-def append(db_path, read_at, session_id=None, agent_id=None,
-           parent_agent_id=None, tool_name=None, file_path=None,
-           sonnet_tokens=None, opus_tokens=None, read_range=None):
-    """One read, as a row. Returns whether it was written.
+def append(db_path, row):
+    """One Read, as a row in the table. Returns whether it was written.
 
-    read_at is the only field a row cannot do without. Everything else is
-    stored as NULL when absent, because a read this could say less about is
-    still a read that happened, and a row saying which agent read something
-    unnameable is worth more than no row at all.
+    read_at is the only field a row cannot do without, and its NOT NULL is what
+    says so. Everything else is stored as NULL when absent, because a read this
+    could say less about is still a read that happened, and a row saying which
+    agent read something unnameable is worth more than no row at all.
 
     parent_agent_id is optional in a second sense as well: the main thread has
     no parent, so NULL there is the answer rather than a gap. An agent whose
@@ -243,9 +224,7 @@ def append(db_path, read_at, session_id=None, agent_id=None,
     changes the two estimates beside it: those stay the whole file's cost, and
     this is what says the read was smaller than they claim.
     """
-    values = (read_at, session_id, agent_id, parent_agent_id, tool_name,
-              file_path, sonnet_tokens, opus_tokens, read_range)
-    return sqlite_store.insert(db_path, _INSERT, values, _create_schema)
+    return sqlite_store.insert(db_path, SCHEMA, tuple(row))
 
 
 def read_since(db_path, last_id):
@@ -350,11 +329,3 @@ def _rows_to_reads(rows):
     return [AgentRead(*row) for row in rows]
 
 
-def _create_schema(connection):
-    """The table, its index, and any column added since this file was made."""
-    with connection:
-        connection.execute(_CREATE_TABLE)
-        connection.execute(_CREATE_INDEX)
-        for column in sqlite_store.missing_columns(
-                connection, _TABLE_INFO, _LATER_COLUMNS):
-            connection.execute(_ADD_COLUMN.format(column))

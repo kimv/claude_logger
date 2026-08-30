@@ -67,7 +67,7 @@ Two ids say which agent read; the third is what lets those agents be arranged
 into a tree — which is what `session_panel.py` draws, off `file_reads` alone
 and without joining to `logs`. It is resolved here rather than passed in from
 claude_hook, which worked it out moments earlier for the log row: this function
-is written to stand on its own, and `agent_ids.observe()` has already run by
+is written to stand on its own, and `agent_spawns.observe()` has already run by
 the time either call is made, so the two cannot disagree about what the lineage
 map says. The cost is one more open of an append-only file the hook has already
 opened once.
@@ -87,6 +87,7 @@ import agent_ids  # noqa: E402
 import bash_read  # noqa: E402
 import file_read_store  # noqa: E402
 import time_utils  # noqa: E402
+from hook_payload import HookPayload  # noqa: E402
 from read_window import ReadWindow, line_number  # noqa: E402
 
 try:
@@ -94,24 +95,14 @@ try:
 except Exception:  # pragma: no cover - a vault_doctor that is not importable
     token_estimate = None
 
-_SESSION_ID_FIELD = "session_id"
-_TOOL_NAME_FIELD = "tool_name"
-_TOOL_INPUT_FIELD = "tool_input"
-_CWD_FIELD = "cwd"
 _PROJECT_DIR_ENV = "CLAUDE_PROJECT_DIR"
 
 _BASH_TOOL_NAME = "Bash"
-_COMMAND_KEY = "command"
 
 # Where a tool that names its file names it, most specific first. Read carries
 # file_path; Grep and Glob carry path, which is as often a directory as a file
 # and is recorded either way — what it estimates to is the estimate's problem.
 _PATH_KEYS = ("file_path", "path")
-
-# The Read tool's two window arguments. Both are line counts, so the window is
-# stated in lines whichever is given.
-_OFFSET_KEY = "offset"
-_LIMIT_KEY = "limit"
 
 # A Grep prints the lines that matched and nothing else, so the read is partial
 # by construction and there is no range to name.
@@ -131,7 +122,8 @@ def is_read_like_bash(tool_input):
     all. It is the same reading of the command that later finds the file, which
     is why one module answers both.
     """
-    return _command(tool_input).is_read_like()
+    return bash_read.BashRead(
+        HookPayload({"tool_input": tool_input}).command).is_read_like()
 
 
 def record(payload, config):
@@ -146,20 +138,22 @@ def record(payload, config):
     os.path.isfile, and there is no version of that worth a broken hook.
     """
     try:
-        named_path, path_on_disk, window = resolve_read(payload)
+        event = HookPayload(payload)
+        named_path, path_on_disk, window = resolve_read(event)
         sonnet_tokens, opus_tokens = estimate_tokens(path_on_disk)
         return file_read_store.append(
             config.db_path,
-            read_at=time_utils.current_iso(),
-            session_id=payload.get(_SESSION_ID_FIELD),
-            agent_id=agent_ids.resolve_agent_id(payload),
-            parent_agent_id=agent_ids.resolve_parent_agent_id(
-                payload, config.lineage_root_path),
-            tool_name=payload.get(_TOOL_NAME_FIELD),
-            file_path=named_path,
-            sonnet_tokens=sonnet_tokens,
-            opus_tokens=opus_tokens,
-            read_range=window)
+            file_read_store.Read(
+                read_at=time_utils.current_iso(),
+                session_id=event.session_id,
+                agent_id=agent_ids.resolve_agent_id(event),
+                parent_agent_id=agent_ids.resolve_parent_agent_id(
+                    event, config.lineage_root_path),
+                tool_name=event.tool_name,
+                file_path=named_path,
+                sonnet_tokens=sonnet_tokens,
+                opus_tokens=opus_tokens,
+                read_range=window))
     except Exception:
         return False
 
@@ -177,13 +171,13 @@ def resolve_read(payload):
     None far more often than that: None there means the call asked for the
     whole file, which is what most calls do.
     """
-    tool_input = _tool_input(payload)
-    if payload.get(_TOOL_NAME_FIELD) == _BASH_TOOL_NAME:
-        return _bash_read(tool_input, payload)
-    named = _first_named_path(tool_input)
+    event = HookPayload(payload)
+    if event.tool_name == _BASH_TOOL_NAME:
+        return _bash_read(event)
+    named = _first_named_path(event.tool_input)
     if named is None:
         return None, None, None
-    return named, _on_disk(named, payload), _tool_range(payload, tool_input)
+    return named, _on_disk(named, event), _tool_range(event)
 
 
 def estimate_tokens(path_on_disk):
@@ -205,17 +199,6 @@ def estimate_tokens(path_on_disk):
         return None, None
 
 
-def _command(tool_input):
-    """The Bash call's command, read as shell syntax."""
-    return bash_read.BashRead(tool_input.get(_COMMAND_KEY))
-
-
-def _tool_input(payload):
-    """The tool call's arguments, or an empty dict when it carries none."""
-    tool_input = payload.get(_TOOL_INPUT_FIELD)
-    return tool_input if isinstance(tool_input, dict) else {}
-
-
 def _first_named_path(tool_input):
     """The path a Read, Grep or Glob call names, or None when it names none."""
     for key in _PATH_KEYS:
@@ -225,7 +208,7 @@ def _first_named_path(tool_input):
     return None
 
 
-def _bash_read(tool_input, payload):
+def _bash_read(event):
     """The first argument of a read-like word in the command that is a file.
 
     Every read-like word is tried, not only the first, so a line whose first
@@ -233,16 +216,16 @@ def _bash_read(tool_input, payload):
     one names — and the window comes off the word that won rather than off the
     word that was tried first.
     """
-    command = _command(tool_input)
+    command = bash_read.BashRead(event.command)
     for candidate in command.candidates():
-        path_on_disk = _on_disk(candidate.argument, payload)
+        path_on_disk = _on_disk(candidate.argument, event)
         if path_on_disk:
             return candidate.argument, path_on_disk, command.window(
                 candidate.word)
     return None, None, None
 
 
-def _tool_range(payload, tool_input):
+def _tool_range(event):
     """The window a Read, Grep or Glob call asked for, or None for the whole file.
 
     Read is the only one that names a window: `offset` is the first line it
@@ -252,10 +235,10 @@ def _tool_range(payload, tool_input):
     contents at all and names nothing here; a Glob row's estimate is NULL far
     more often than not, which already says more than a window would.
     """
-    if payload.get(_TOOL_NAME_FIELD) == _GREP_TOOL_NAME:
+    if event.tool_name == _GREP_TOOL_NAME:
         return ReadWindow.matching_lines()
-    offset = line_number(tool_input.get(_OFFSET_KEY))
-    limit = line_number(tool_input.get(_LIMIT_KEY))
+    offset = line_number(event.offset)
+    limit = line_number(event.limit)
     if offset and limit:
         return ReadWindow.between(offset, offset + limit - 1)
     if offset:
@@ -265,7 +248,7 @@ def _tool_range(payload, tool_input):
     return None
 
 
-def _on_disk(named_path, payload):
+def _on_disk(named_path, event):
     """The named path as a readable regular file, or None if it is not one.
 
     A relative path is resolved against the directory the call ran in, which
@@ -275,16 +258,15 @@ def _on_disk(named_path, payload):
     """
     if os.path.isabs(named_path):
         return named_path if os.path.isfile(named_path) else None
-    for base in _bases(payload):
+    for base in _bases(event):
         candidate = os.path.join(base, named_path)
         if os.path.isfile(candidate):
             return candidate
     return None
 
 
-def _bases(payload):
+def _bases(event):
     """The directories a relative path is tried against, most likely first."""
-    for base in (payload.get(_CWD_FIELD), os.environ.get(_PROJECT_DIR_ENV),
-                 os.getcwd()):
+    for base in (event.cwd, os.environ.get(_PROJECT_DIR_ENV), os.getcwd()):
         if isinstance(base, str) and base:
             yield base

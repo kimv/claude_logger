@@ -32,8 +32,8 @@ def create_test_db(name):
 
 
 def append(db_path, message, tag="INFO", **fields):
-    return log_store.append(db_path, logged_at=LOGGED_AT, tag=tag,
-                            message=message, **fields)
+    return log_store.append(db_path, log_store.LogRow(
+        logged_at=LOGGED_AT, tag=tag, message=message, **fields))
 
 
 def poll(db_path, last_id, level=None):

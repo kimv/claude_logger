@@ -22,9 +22,8 @@ value are coloured, so the expected strings below embed the escape codes.
 import log_format
 from log_store import Entry
 from log_values import (MAIN_AGENT_ID, PARENT_CLAIM_CONTRADICTED,
-                        PARENT_CLAIM_NOT_FOUND, UNKNOWN_AGENT_NAME,
-                        UNKNOWN_EFFORT, UNKNOWN_MODEL,
-                        UNKNOWN_PARENT_AGENT_ID, UNKNOWN_SESSION_NAME)
+                        PARENT_CLAIM_NOT_FOUND, UNKNOWN_EFFORT, UNKNOWN_MODEL,
+                        UNKNOWN_PARENT_AGENT_ID)
 
 SESSION_ID = "session-7"
 SESSION_NAME = "Naming the columns"

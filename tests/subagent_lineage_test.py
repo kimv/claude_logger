@@ -72,6 +72,7 @@ import claude_runner
 import log_reader
 
 import agent_ids
+import agent_spawns
 from claude_events import ClaudeEvent
 from soft_check import SoftChecks
 
@@ -86,7 +87,7 @@ MAIN_AGENT = agent_ids.MAIN_AGENT_ID
 # The agent type both spawns in this chain ask for, and so the name both
 # subagents end up logged under — spawn_instruction below names it in the
 # prompt, and agent_ids falls back to it when a spawn gave no name.
-SPAWNED_AGENT_TYPE = agent_ids.DEFAULT_AGENT_TYPE
+SPAWNED_AGENT_TYPE = agent_spawns.DEFAULT_AGENT_TYPE
 
 # Three turns run one after another here — the main thread's, the child's, and
 # the grandchild's — where a lifecycle scenario waits on one. The default in

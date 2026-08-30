@@ -67,8 +67,9 @@ markers, the environment variables — is [[dataTypes]].
 | `logger/logger.py` | `Logger` — a call in, a row out. No formatting. |
 | `logger/logs_config.py` | `LogsConfig`: `logs.config` read back as absolute paths, and the two environment variables that override the roots. |
 | `logger/log_values.py` | The stored vocabulary every column shares — the `UNKNOWN_*` markers, the unresolved-parent set, `MAIN_AGENT_ID`. |
-| `logger/log_store.py` | The `logs` table: schema, append, read since an id, and what each agent logged under one title. |
-| `logger/sqlite_store.py` | The connection handling both tables share: WAL, the busy timeout, read-only readers, schema on demand. |
+| `logger/log_store.py` | The `logs` table declared once: its columns, the `LogRow` a writer hands over, the `Entry` a reader gets back, and every question asked of it. |
+| `logger/table_schema.py` | `TableSchema` — a table's columns stated once, and the CREATE, INSERT, SELECT and records generated from them. |
+| `logger/sqlite_store.py` | The connection handling both tables share: WAL, the busy timeout, read-only readers, and the one place a declared schema is applied. |
 | `logger/file_read_store.py` | The `file_reads` table: one row per read, with a per-model token estimate and the part of the file the call asked for — [[telemetry]]. |
 | `logger/log_format.py` | Every rendering decision for a log line — what a row prints as, including which colour a title takes. |
 | `logger/ansi.py` | The nine terminal colours and `paint()`, shared by the log line and the panel. |
@@ -94,9 +95,17 @@ markers, the environment variables — is [[dataTypes]].
 | `logger/claude_events.py` | `ClaudeEvent` — the events that get logged and their log titles. |
 | `logger/hook/claude_hook.py` | The single entry point every registered hook runs. |
 | `logger/hook/file_read.py` | Which file a finished call read, what it costs to read, and the `file_reads` row saying so. |
+| `logger/hook/bash_read.py` | What a shell command read, in command order — the syntax half, which never touches the disk. |
+| `logger/hook/read_window.py` | `ReadWindow`: how a partial read is named, in the words `read_range` stores. |
+| `logger/hook/hook_payload.py` | `HookPayload` — the dict Claude Code writes to stdin, named once and read without ever raising. |
 | `logger/hook/skill_command.py` | Whether a typed prompt is a skill's slash command, and what that skill is called. |
-| `logger/hook/agent_ids.py` | The agent and parent agent ids, and which event reveals which lineage edge. |
-| `logger/hook/lineage_store.py` | The append-only lineage records, one file per session. |
+| `logger/hook/agent_ids.py` | The agent and parent agent ids, the model and the two names, read back out of the lineage map. |
+| `logger/hook/agent_spawns.py` | The other half: which event reveals which lineage edge, and the records that write it down. |
+| `logger/hook/agent_effort.py` | What effort an agent ran at — the one value the writing half records and the reading half answers with. |
+| `logger/hook/agent_origin.py` | `AgentOrigin` — the seven identity columns of a log row, settled once for all three hooks that write one. |
+| `logger/hook/lineage_store.py` | The append-only lineage file, one per session, read back as a `SessionLineage` to ask questions of. |
+| `logger/hook/lineage_record.py` | The words one lineage record is written in, and the shapes it reads back as. |
+| `logger/hook/lineage_fold.py` | Which of an agent's lineage records wins, and what the survivors say. |
 | `logger/hook/transcript.py` | The main thread's model and effort, and the session's name and its agent's, read off the tail of its own transcript — the only place any of them is written down. |
 | `logger/hook/live_lineage_check.py` | Drives real headless sessions to check the parents they log. Costs tokens; run by hand. |
 | `guardrail/commit_guard_hook.py` | The [[guardrail]] hook: run the notes integrity check before a git command that writes history, refuse the first failure, stop the session on the second. |

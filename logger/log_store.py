@@ -44,13 +44,47 @@ a whole session did.
 from collections import namedtuple
 
 import sqlite_store
+from table_schema import TableSchema
 
-# One row, in the order the columns are declared. A namedtuple rather than
-# sqlite3.Row so a caller reads entry.title without knowing it came from SQL.
-Entry = namedtuple(
-    "Entry",
-    "id logged_at session_id session_name agent_id agent_name "
-    "parent_agent_id model effort tag message title subtitle context_tokens")
+# The `logs` table, declared once. Every statement below and both records above
+# come out of this list, so a column's name, type and position are stated in
+# exactly one place — see table_schema.py for what that removes.
+SCHEMA = TableSchema(
+    table="logs",
+    columns=(("id", "INTEGER PRIMARY KEY AUTOINCREMENT"),
+             ("logged_at", "TEXT NOT NULL"),
+             ("session_id", "TEXT"),
+             ("session_name", "TEXT"),
+             ("agent_id", "TEXT"),
+             ("agent_name", "TEXT"),
+             ("parent_agent_id", "TEXT"),
+             ("model", "TEXT"),
+             ("effort", "TEXT"),
+             ("tag", "TEXT NOT NULL"),
+             ("message", "TEXT NOT NULL"),
+             ("title", "TEXT"),
+             ("subtitle", "TEXT"),
+             ("context_tokens", "INTEGER")),
+    # Almost every question asked of the log is about one session, so that is
+    # the one index worth its write cost. Ordering is the primary key's job.
+    # The exception is sessions_active_since below, which groups the whole
+    # table rather than one session's rows and uses no index at all.
+    index=("logs_by_session", "session_id"),
+    # Added after the table already existed in the wild. context_tokens is the
+    # first of them that is not TEXT: SQLite would have stored an integer in a
+    # TEXT column happily enough and then compared it as text, which is the
+    # same trap logged_at avoids by being written in a format that sorts as
+    # text — there is no such format for a number.
+    later=("model", "effort", "session_name", "agent_name", "context_tokens"))
+
+# One row on the way out, in the order the columns are declared. A namedtuple
+# rather than sqlite3.Row so a caller reads entry.title without knowing it came
+# from SQL.
+Entry = SCHEMA.row("Entry", with_key=True)
+
+# One row on the way in: the same columns without the id SQLite assigns. What
+# Logger hands over, which is why Logger has nothing left to translate.
+LogRow = SCHEMA.row("LogRow")
 
 # One agent, one distinct message it logged under one title, folded across
 # however many times it logged it. What messages_by_agent returns, and a
@@ -114,61 +148,8 @@ AgentName = namedtuple("AgentName",
 AgentSeen = namedtuple("AgentSeen",
                        "agent_id parent_agent_id first_id last_id")
 
-_COLUMNS = ("id, logged_at, session_id, session_name, agent_id, agent_name, "
-            "parent_agent_id, model, effort, tag, message, title, subtitle, "
-            "context_tokens")
-
-_CREATE_TABLE = """
-CREATE TABLE IF NOT EXISTS logs (
-    id              INTEGER PRIMARY KEY AUTOINCREMENT,
-    logged_at       TEXT NOT NULL,
-    session_id      TEXT,
-    session_name    TEXT,
-    agent_id        TEXT,
-    agent_name      TEXT,
-    parent_agent_id TEXT,
-    model           TEXT,
-    effort          TEXT,
-    tag             TEXT NOT NULL,
-    message         TEXT NOT NULL,
-    title           TEXT,
-    subtitle        TEXT,
-    context_tokens  INTEGER
-)
-"""
-
-# Almost every question asked of the log is about one session, so that is the
-# one index worth its write cost. Ordering is the primary key's job. The
-# exception is sessions_active_since below, which groups the whole table rather
-# than one session's rows and uses no index at all.
-_CREATE_INDEX = "CREATE INDEX IF NOT EXISTS logs_by_session ON logs(session_id)"
-
-# Columns added after the table already existed in the wild, each with the
-# type it is declared as. A database made before they did has every other
-# column and none of these, so the schema step adds whichever are missing
-# rather than assuming a fresh file. Both names and types are module constants
-# and never come from a caller, so interpolating them into the statement is
-# safe where a value never would be.
-#
-# A mapping rather than the tuple this was, because context_tokens is the first
-# of them that is not TEXT. SQLite would have stored an integer in a TEXT
-# column happily enough and then compared it as text, which is the same trap
-# read_at avoids by being written in a format that sorts as text — there is no
-# such format for a number, so the column is declared as what it holds.
-_LATER_COLUMNS = {"model": "TEXT", "effort": "TEXT", "session_name": "TEXT",
-                  "agent_name": "TEXT", "context_tokens": "INTEGER"}
-_TABLE_INFO = "PRAGMA table_info(logs)"
-_ADD_COLUMN = "ALTER TABLE logs ADD COLUMN {} {}"
-
-_INSERT = """
-INSERT INTO logs (logged_at, session_id, session_name, agent_id, agent_name,
-                  parent_agent_id, model, effort, tag, message, title,
-                  subtitle, context_tokens)
-VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-"""
-
 _SELECT_SINCE = ("SELECT {} FROM logs WHERE id > ? ORDER BY id".format(
-    _COLUMNS))
+    SCHEMA.selection))
 _SELECT_LATEST_ID = "SELECT MAX(id) FROM logs"
 
 # What each agent in one session logged under one title, folded to one row per
@@ -334,15 +315,13 @@ ORDER BY MIN(id)
 """
 
 
-def append(db_path, logged_at, tag, message, session_id=None,
-           session_name=None, agent_id=None, agent_name=None,
-           parent_agent_id=None, model=None, effort=None, title=None,
-           subtitle=None, context_tokens=None):
-    """One entry, as a row. Returns whether it was written.
+def append(db_path, row):
+    """One LogRow, as a row in the table. Returns whether it was written.
 
-    logged_at, tag and message are the three a row cannot do without. The rest
-    are optional and are stored as NULL when absent, because absent is a fact
-    the reader renders rather than a gap to fill in here.
+    logged_at, tag and message are the three a row cannot do without, and the
+    NOT NULL on each is what says so — a row missing one is refused rather
+    than half written. The rest are stored as NULL when absent, because absent
+    is a fact the reader renders rather than a gap to fill in here.
 
     context_tokens is how full the context of the agent in agent_id was when
     the row was written, and NULL is "nothing measured it" rather than a small
@@ -351,10 +330,7 @@ def append(db_path, logged_at, tag, message, session_id=None,
     there is nothing to write in an integer column that a reader could tell
     from a measurement.
     """
-    values = (logged_at, session_id, session_name, agent_id, agent_name,
-              parent_agent_id, model, effort, tag, message, title, subtitle,
-              context_tokens)
-    return sqlite_store.insert(db_path, _INSERT, values, _create_schema)
+    return sqlite_store.insert(db_path, SCHEMA, tuple(row))
 
 
 def read_since(db_path, last_id):
@@ -522,12 +498,3 @@ def _first_value_or_zero(rows):
     return rows[0][0]
 
 
-def _create_schema(connection):
-    """The table, its index, and any column added since this file was made."""
-    with connection:
-        connection.execute(_CREATE_TABLE)
-        connection.execute(_CREATE_INDEX)
-        for column in sqlite_store.missing_columns(
-                connection, _TABLE_INFO, _LATER_COLUMNS):
-            connection.execute(
-                _ADD_COLUMN.format(column, _LATER_COLUMNS[column]))

@@ -117,33 +117,24 @@ import sys
 _LOGGER_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, _LOGGER_DIR)
 
-import agent_ids  # noqa: E402
+import agent_spawns  # noqa: E402
 import file_read  # noqa: E402
 import skill_command  # noqa: E402
 import transcript  # noqa: E402
 from claude_events import ClaudeEvent  # noqa: E402
 from log_levels import LogLevel  # noqa: E402
 from log_values import MAIN_AGENT_ID  # noqa: E402
-from log_values import UNKNOWN_AGENT_NAME, UNKNOWN_SESSION_NAME  # noqa: E402
+from agent_origin import AgentOrigin  # noqa: E402
+from hook_payload import HookPayload  # noqa: E402
 from log_values import UNKNOWN_EFFORT, UNKNOWN_MODEL  # noqa: E402
+import log_store  # noqa: E402
 from logger import Logger  # noqa: E402
 from logs_config import LogsConfig  # noqa: E402
 
-_EVENT_NAME_FIELD = "hook_event_name"
-_SESSION_ID_FIELD = "session_id"
-_TOOL_NAME_FIELD = "tool_name"
-_TOOL_INPUT_FIELD = "tool_input"
-_TOOL_RESPONSE_FIELD = "tool_response"
-_PROMPT_FIELD = "prompt"
-_CWD_FIELD = "cwd"
-_TRANSCRIPT_PATH_FIELD = "transcript_path"
 _PRE_TOOL_USE_EVENT = "PreToolUse"
 _POST_TOOL_USE_EVENT = "PostToolUse"
 _USER_PROMPT_SUBMIT_EVENT = "UserPromptSubmit"
 _SKILL_TOOL_NAME = "Skill"
-_SKILL_NAME_KEY = "skill"
-_MODEL_KEY = "model"
-_SUBAGENT_TYPE_KEY = "subagent_type"
 
 # The tool a file is read through indirectly. Unlike Read, Grep and Glob, a
 # Bash call is not a read by itself — most of what runs through it changes
@@ -222,7 +213,7 @@ _EVENTS_BY_HOOK_NAME = {
 # widened.
 _EVENTS_BY_TOOL_NAME = {
     _SKILL_TOOL_NAME: ClaudeEvent.SKILL_TRIGGERED,
-    agent_ids.SPAWNING_TOOL_NAME: ClaudeEvent.SUBAGENT_SPAWNED,
+    agent_spawns.SPAWNING_TOOL_NAME: ClaudeEvent.SUBAGENT_SPAWNED,
 }
 
 # The tools whose every call is a read, recognised on the way out. Bash is not
@@ -253,9 +244,9 @@ def resolve_event(payload):
     call. Every other prompt — a sentence, a built-in command like /clear — is
     left unlogged, the same as any tool this hook does not recognise.
     """
-    hook_name = payload.get(_EVENT_NAME_FIELD)
+    hook_name = HookPayload(payload).event_name
     if hook_name == _PRE_TOOL_USE_EVENT:
-        return _EVENTS_BY_TOOL_NAME.get(payload.get(_TOOL_NAME_FIELD))
+        return _EVENTS_BY_TOOL_NAME.get(HookPayload(payload).tool_name)
     if hook_name == _POST_TOOL_USE_EVENT:
         return _resolve_read_event(payload)
     if hook_name == _USER_PROMPT_SUBMIT_EVENT:
@@ -270,11 +261,11 @@ def _resolve_read_event(payload):
     rather than guessed at, the same as any other tool this hook does not
     recognise.
     """
-    tool_name = payload.get(_TOOL_NAME_FIELD)
-    if tool_name in _READ_TOOL_NAMES:
+    event = HookPayload(payload)
+    if event.tool_name in _READ_TOOL_NAMES:
         return ClaudeEvent.FILE_READ
-    if (tool_name == _BASH_TOOL_NAME
-            and file_read.is_read_like_bash(_tool_input(payload))):
+    if (event.tool_name == _BASH_TOOL_NAME
+            and file_read.is_read_like_bash(event.tool_input)):
         return ClaudeEvent.FILE_READ
     return None
 
@@ -298,8 +289,8 @@ def _typed_skill_name(payload):
     skills, and CLAUDE_PROJECT_DIR would point at the checkout the hook was
     configured from.
     """
-    return skill_command.resolve(payload.get(_PROMPT_FIELD),
-                                 payload.get(_CWD_FIELD))
+    event = HookPayload(payload)
+    return skill_command.resolve(event.prompt, event.cwd)
 
 
 def resolve_tag(event):
@@ -313,7 +304,7 @@ def resolve_tag(event):
 
 def resolve_session_id(payload):
     """The session id, shared by the main thread and every subagent under it."""
-    return payload.get(_SESSION_ID_FIELD)
+    return HookPayload(payload).session_id
 
 
 def resolve_message(event, payload):
@@ -353,15 +344,10 @@ def _skill_message(payload):
     time this is reached, so there is a name there; the tool call is the one
     that can arrive naming nothing, and UNKNOWN_SKILL_NAME is for that.
     """
-    if payload.get(_EVENT_NAME_FIELD) == _USER_PROMPT_SUBMIT_EVENT:
+    event = HookPayload(payload)
+    if event.event_name == _USER_PROMPT_SUBMIT_EVENT:
         return _typed_skill_name(payload)
-    return _tool_input(payload).get(_SKILL_NAME_KEY) or _UNNAMED_SKILL
-
-
-def _tool_input(payload):
-    """The tool call's arguments, or an empty dict when it carries none."""
-    tool_input = payload.get(_TOOL_INPUT_FIELD)
-    return tool_input if isinstance(tool_input, dict) else {}
+    return event.skill_name or _UNNAMED_SKILL
 
 
 def _spawned_message(payload):
@@ -377,13 +363,13 @@ def _spawned_message(payload):
     and it says so on the way out. The spawner's own effort sits on this very
     payload and is deliberately not used — see agent_ids.py.
     """
-    tool_input = _tool_input(payload)
-    model = None if _is_fork(tool_input) else tool_input.get(_MODEL_KEY)
+    event = HookPayload(payload)
+    model = None if _is_fork(event) else event.requested_model
     return _SUBAGENT_MESSAGE.format(model or UNKNOWN_MODEL, UNKNOWN_EFFORT)
 
 
-def _is_fork(tool_input):
-    return tool_input.get(_SUBAGENT_TYPE_KEY) == _FORK_AGENT_TYPE
+def _is_fork(event):
+    return event.subagent_type == _FORK_AGENT_TYPE
 
 
 def _identifying_call_message(payload):
@@ -411,7 +397,7 @@ def _identifying_call_message(payload):
     not another agent: the call and the line are the same event.
     """
     parts = [_PERMISSION_TOOL.format(
-        payload.get(_TOOL_NAME_FIELD) or _UNNAMED_TOOL)]
+        HookPayload(payload).tool_name or _UNNAMED_TOOL)]
     size = _output_size(payload)
     if size is not None:
         parts.append(_OUTPUT_SIZE.format(_human_size(size)))
@@ -427,7 +413,7 @@ def _identifying_input(payload):
     The keys are tried in _PERMISSION_INPUT_KEYS order, which is by how much
     each identifies the action. None when the input names none of them.
     """
-    tool_input = _tool_input(payload)
+    tool_input = HookPayload(payload).tool_input
     for key in _PERMISSION_INPUT_KEYS:
         value = tool_input.get(key)
         if isinstance(value, str) and value:
@@ -444,7 +430,7 @@ def _output_size(payload):
     measured as the JSON it arrived as rather than reached into: the question
     is how much came back, not what was in it.
     """
-    response = payload.get(_TOOL_RESPONSE_FIELD)
+    response = HookPayload(payload).tool_response
     if response is None:
         return None
     if isinstance(response, str):
@@ -501,24 +487,15 @@ def log_event(event, payload, config, ambiguous_parent=False):
     printed — which is also why a session opening, a subagent opening under it
     and work finishing still read apart in a terminal.
     """
-    details = agent_ids.resolve_details(payload, config.lineage_root_path)
-    agent_id = agent_ids.resolve_agent_id(payload)
-    Logger(config).log(
+    origin = AgentOrigin.of(payload, config.lineage_root_path)
+    Logger(config).log(log_store.LogRow(
         message=resolve_message(event, payload),
-        sessionId=resolve_session_id(payload),
-        sessionName=agent_ids.resolve_session_name(payload)
-        or UNKNOWN_SESSION_NAME,
-        agentId=agent_id,
-        agentName=details.name or _nameless_agent(agent_id),
-        parentAgentId=agent_ids.resolve_parent_agent_id(
-            payload, config.lineage_root_path),
-        model=details.model or UNKNOWN_MODEL,
-        effort=details.effort or UNKNOWN_EFFORT,
         tag=resolve_tag(event),
         title=event.value,
         subtitle=_AMBIGUOUS_CLAIM_SUBTITLE if ambiguous_parent else None,
-        contextTokens=resolve_context_tokens(payload, agent_id),
-    )
+        context_tokens=resolve_context_tokens(payload, origin.agent_id),
+        **origin.columns,
+    ))
 
 
 def resolve_context_tokens(payload, agent_id):
@@ -538,23 +515,10 @@ def resolve_context_tokens(payload, agent_id):
     because the column is an integer and there is no number a reader could tell
     from a measurement.
     """
-    transcript_path = payload.get(_TRANSCRIPT_PATH_FIELD)
+    transcript_path = HookPayload(payload).transcript_path
     if agent_id == MAIN_AGENT_ID:
         return transcript.resolve_context(transcript_path)
     return transcript.resolve_subagent_context(transcript_path, agent_id)
-
-
-def _nameless_agent(agent_id):
-    """What agent_name holds when nothing named the agent: NULL, or the marker.
-
-    The main thread of an ordinary session is nameless as a fact rather than as
-    a gap — nothing in Claude Code gives it a name unless the session was
-    started with `--agent` — so it stores NULL, which log_format prints as a
-    quiet null. A subagent always has at least an agent type on its own
-    payload, so reaching here means the payload said neither, which is a gap
-    and is named as one.
-    """
-    return None if agent_id == MAIN_AGENT_ID else UNKNOWN_AGENT_NAME
 
 
 def handle(payload, config=None):
@@ -572,7 +536,7 @@ def handle(payload, config=None):
     """
     if config is None:
         config = LogsConfig()
-    ambiguous_parent = agent_ids.observe(payload, config.lineage_root_path)
+    ambiguous_parent = agent_spawns.observe(payload, config.lineage_root_path)
     event = resolve_event(payload)
     if event is None:
         return None

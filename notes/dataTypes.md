@@ -50,8 +50,10 @@ number without loading the note at all. Jump to the section you need.
 
 ### `logs` table columns
 
-Declared in `logger/log_store.py`, which spells them out three times over — the
-`Entry` namedtuple, `_COLUMNS` and `_CREATE_TABLE`. Rows are never deleted.
+Declared in `logger/log_store.py`, as one `TableSchema` the CREATE, the INSERT,
+the SELECT and both records are generated from — so a column's name, type and
+position are stated once in the code, and the table below is the only other
+place they appear. Rows are never deleted.
 
 | Column | SQL | Holds |
 | --- | --- | --- |
@@ -85,9 +87,9 @@ See [[contextMeasuredReadsEstimated]].
 
 ### `file_reads` table columns
 
-Declared in `logger/file_read_store.py`, in the same database file as `logs`
-and under the same connection settings — both go through
-`logger/sqlite_store.py`. One row per file read, written by
+Declared in `logger/file_read_store.py`, the same way and in the same database
+file as `logs`, under the same connection settings — both go through
+`logger/sqlite_store.py`, which is the only place a declared schema is run. One row per file read, written by
 `logger/hook/file_read.py` after the read's own `logs` line; why it is a table
 of its own is [[readInOwnTable]]. Rows are never deleted.
 
@@ -277,10 +279,10 @@ naming code that is gone, is drift.
 
 | Feature | Code |
 | --- | --- |
-| `logger` | `logger/logger.py`, `log_store.py`, `sqlite_store.py`, `log_format.py`, `log_tail.py`, `claude_events.py`, `log_levels.py`, `time_utils.py` |
-| `telemetry` | `logger/file_read_store.py`, `logger/file_read_tail.py`, `logger/hook/file_read.py`, `logger/session_panel.py`, `logger/session_poll.py`, `logger/session_tree.py`, `logger/agent_claims.py`, `logger/agent_lineage.py`, `logger/session_cost.py`, `logger/session_panel_format.py`, `logger/session_page.py`, `logger/session_page_format.py`, `logger/page_anchors.py` |
-| `hook` | `logger/hook/claude_hook.py`, `logger/hook/transcript.py` |
-| `agentIds` | `logger/hook/agent_ids.py`, `logger/hook/lineage_store.py`, `logger/hook/live_lineage_check.py` |
+| `logger` | `logger/logger.py`, `log_store.py`, `sqlite_store.py`, `table_schema.py`, `log_format.py`, `log_tail.py`, `claude_events.py`, `log_levels.py`, `time_utils.py` |
+| `telemetry` | `logger/file_read_store.py`, `logger/file_read_tail.py`, `logger/hook/file_read.py`, `logger/hook/bash_read.py`, `logger/hook/read_window.py`, `logger/session_panel.py`, `logger/session_poll.py`, `logger/session_tree.py`, `logger/agent_claims.py`, `logger/agent_lineage.py`, `logger/session_cost.py`, `logger/session_panel_format.py`, `logger/session_page.py`, `logger/session_page_format.py`, `logger/page_anchors.py` |
+| `hook` | `logger/hook/claude_hook.py`, `logger/hook/transcript.py`, `logger/hook/hook_payload.py` |
+| `agentIds` | `logger/hook/agent_ids.py`, `logger/hook/agent_spawns.py`, `logger/hook/agent_effort.py`, `logger/hook/agent_origin.py`, `logger/hook/lineage_store.py`, `logger/hook/lineage_record.py`, `logger/hook/lineage_fold.py`, `logger/hook/live_lineage_check.py` |
 | `guardrail` | `guardrail/commit_guard_hook.py`, `guardrail/git_commands.py`, `guardrail/attempts.py` |
 | `vaultDoctor` | `vault_doctor/token_estimate.py`, `vault_doctor/check_notes_integrity.py` |
 | `testing` | `tests/` |

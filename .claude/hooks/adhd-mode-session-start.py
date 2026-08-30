@@ -31,7 +31,6 @@ _REPO = os.path.dirname(
     os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 _LOGGER_DIR = os.path.join(_REPO, "logger")
 
-_SESSION_ID_FIELD = "session_id"
 
 # Said above a loaded skill's line, because the message alone reads exactly
 # like a skill Claude chose for itself. This is the one road where nobody
@@ -133,38 +132,31 @@ def _log_loaded(names, payload):
     thread with no name has none rather than an unobserved one — see
     notes/features/logger/adrs/sessionAgentNameColumns.md.
     """
-    session_id = payload.get(_SESSION_ID_FIELD)
-    if not names or not session_id:
+    if not names:
         return
     try:
         sys.path.insert(0, os.path.join(_LOGGER_DIR, "hook"))
         sys.path.insert(0, _LOGGER_DIR)
 
-        import agent_ids
+        import log_store
+        from agent_origin import AgentOrigin
         from claude_events import ClaudeEvent
-        from log_values import UNKNOWN_EFFORT, UNKNOWN_MODEL
-        from log_values import UNKNOWN_SESSION_NAME
         from logger import Logger
         from logs_config import LogsConfig
 
         config = LogsConfig()
-        details = agent_ids.resolve_details(payload, config.lineage_root_path)
+        origin = AgentOrigin.of(payload, config.lineage_root_path)
+        if not origin.session_id:
+            return
+
         logger = Logger(config)
         for name in names:
-            logger.log(
+            logger.log(log_store.LogRow(
                 message=name,
-                sessionId=session_id,
-                sessionName=agent_ids.resolve_session_name(payload)
-                or UNKNOWN_SESSION_NAME,
-                agentId=agent_ids.resolve_agent_id(payload),
-                agentName=details.name,
-                parentAgentId=agent_ids.resolve_parent_agent_id(
-                    payload, config.lineage_root_path),
-                model=details.model or UNKNOWN_MODEL,
-                effort=details.effort or UNKNOWN_EFFORT,
                 title=ClaudeEvent.SKILL_TRIGGERED.value,
                 subtitle=_LOADED_SUBTITLE,
-            )
+                **origin.columns,
+            ))
     except Exception as error:
         print("{}{}".format(_FAILURE_PREFIX, error), file=sys.stderr)
 

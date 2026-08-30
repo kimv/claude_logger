@@ -44,9 +44,8 @@ def minutes_ago(count):
 
 
 def append(db_path, session_id, read_at, agent_id=MAIN_AGENT_ID, **fields):
-    return file_read_store.append(db_path, read_at=read_at,
-                                  session_id=session_id, agent_id=agent_id,
-                                  **fields)
+    return file_read_store.append(db_path, file_read_store.Read(
+        read_at=read_at, session_id=session_id, agent_id=agent_id, **fields))
 
 
 def G_two_sessions_read_inside_the_window_W_the_active_ones_are_asked_T_both_come_back():

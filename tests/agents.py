@@ -12,7 +12,7 @@ two effort columns differ, and the reason there are two of them:
     Main Agent Work Done   comes off Stop, which Claude Code puts an effort on
                            whenever the model has one. So an absent effort here
                            is an answer — this model takes none — and reads as
-                           lineage_store.NO_EFFORT rather than as a gap.
+                           lineage_record.NO_EFFORT rather than as a gap.
 
     Session End            comes off SessionEnd, which carries no effort at any
                            time. It falls back to the transcript, where a haiku
@@ -30,7 +30,7 @@ from collections import namedtuple
 
 import project_paths  # noqa: F401  (puts logger/ and logger/hook/ on the path)
 
-import lineage_store
+import lineage_record
 from log_values import UNKNOWN_EFFORT
 
 # name            what pytest calls this case
@@ -46,7 +46,7 @@ AGENTS = (
     # effort columns spell that out in their own two ways.
     Agent(name="haiku", model="haiku", effort=None,
           model_fragment="haiku",
-          turn_effort=lineage_store.NO_EFFORT,
+          turn_effort=lineage_record.NO_EFFORT,
           end_effort=UNKNOWN_EFFORT),
     Agent(name="sonnet-low", model="sonnet", effort="low",
           model_fragment="sonnet",
