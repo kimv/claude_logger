@@ -14,12 +14,17 @@ note. See [[TODO]] for vault-wide and cross-feature items.
 ## To test
 Answers live in: [[skills]]
 - [ ] [manual-test] review [[skillVsNote]]
-- [ ] [manual-test] create a /note-editor skill — shipped as `/crud-todo`
-- [ ] [manual-test] cite [[worktreeBeforeLookup]] from `todo`'s SKILL.md — both skills ADRs stay
 
 # Features
-- [ ] [feat] add /grill-me skill from mattpocock
-- [ ] [chore] `/todo`'s mode table has no row for an item whose verb is explain, review or describe — the deliverable is a written answer and a decision from Kim, not an edit
+- [ ] [feat] clean up /notes skill
+	- [ ] [chore] I don't like the `cold` terminology at the start of the skill. Claude must first explain to the user what it means. The user then decides whether to keep it or remove it
+	- [ ] [feat] the skill is currently suggesting to open all adrs -> this will increased token context unnecessarily
+	- [ ] [bug] the instructions are currently to move the todo item to # In test and delete the todo bug file -> it should not delete the bug file
+- [ ] [feat] clean up /worktree skill
+	- [ ] [chore] it's big and feels bloated given how many reference docs it has
+	- [ ] [spike] check online for similar skills -> compare -> review
+- [ ] [feat] clean up /crud-todo
+	- [ ] [chore] /grill-with-docs is not callable -> it's mentioned in the skill but can't be used
 
 # Bugs
 - [ ] [bug] `vault.py todo` resolves wikilinks without stripping inline code, unlike `check` — a backticked `[[name]]` passes `check` and prints `?? UNRESOLVED`

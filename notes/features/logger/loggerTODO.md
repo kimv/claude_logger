@@ -59,6 +59,10 @@ Answers live in: [[eventMessageContents]] · [[e2eBlindSpots]] for why a driven 
 - [ ] [chore] merge back in the logger-session-panel branch from the worktree; check if there was a notes refactoring done and update the notes accordingly
 - [ ] [feat] token cost breakdown per feature ->agentIds, architecture, guardrail, etc
 - [ ] [feat] show agent effort
-- [ ] [feat] token cost breakdown per note type -> todos, main note, 
+- [ ] [feat] token cost breakdown per note type -> todos, main note, ...
+- [ ] [bug] each subagents should display its own total context -> right now the context is always null; check if this stays true after the refactor
+- [ ] [bug] session panel -> unmeasured read bugs
+- [ ] [feat] display effort in session logger
+- [ ] [bug] if session is compacted the panel still shows old data
 
 # Cleanup

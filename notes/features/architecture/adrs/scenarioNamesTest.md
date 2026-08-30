@@ -24,16 +24,6 @@ Test: `G_a_subagent_spawned_another_W_a_line_is_written_T_the_parent_is_the_spaw
 `check` greps `tests/*_test.py` and `vault_doctor/*_test.py` for
 `def <name>(`. Unresolved is a suggestion, never an error.
 
-## Why the function name and not an id comment
-
-The alternative was a `# ac:3` comment above each test, diffed against the
-scenario numbers. Naming the function instead:
-
-- edits no code at all — the names already exist, in the
-  `G_<premise>_W_<action>_T_<assert>` form the project already writes;
-- cannot orphan on a renumber, because it does not depend on the number;
-- breaks loudly when a test is renamed, which is the point of having the link.
-
 ## Why not any suite that happens to hold the name
 
 [[e2eOverUnit]] is the binding decision: new behaviour is covered by

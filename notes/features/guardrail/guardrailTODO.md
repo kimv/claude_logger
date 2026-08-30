@@ -23,3 +23,4 @@ Answers live in: [[guardrail]] · [[commitGuardCriteria]] · [[testing]]
 Answers live in: [[guardrail]] · [[guardedGitCommands]] · [[vaultDoctor]]
 - [ ] [feat] guard a git alias, a command built at runtime and a command inside a heredoc — none of the three is visible to `git_commands.py` today
 - [ ] [feat] decide what the guardrail should do when Claude reaches for `--no-verify`, which a driven session has already offered to use
+- [ ] [spike] is vault_check.py ran at the start of a session? maybe it should and also block on first try -> on Session start???

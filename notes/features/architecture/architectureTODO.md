@@ -27,5 +27,23 @@ Answers live in: [[architecture]] · [[adrTrimReport]] · [[notesStandards]]
 - [ ] [bug] [[scenarioNamesTest]] says `vault.py check` greps `tests/` and `vault_doctor/` for `def <name>(` — no such code exists, so the `Test:` line convention is unenforced
 - [ ] [chore] [[dataTypes]] carries a `mirrors:` block no code reads — it was the input for the drift checker that was never built
 - [ ] [feat] promote the [[adrTrimReport]] rules into [[notesStandards]] — what an ADR is for, and the tests for trimming one
+- [ ] [chore] check where given-when-then is documented within the notes
+- [ ] [chore] clean up dangling todo files
+- [ ] [chore] adr cleanup everywhere
+	- [ ] [chore] delete [[skillCannotCallHidden]]
+	- [x] [chore] cleanup agentIds adrs
+	- [ ] [chore] clean up architecture adrs
+		- [ ] [chore] is [[acceptanceCriteriaFolder]] needed? Feels like it should just be a mention in [[notesStandards]]?
+	- [ ] [chore] clean up logger adrs
+	- [ ] [chore] clean up hook adrs
+	- [ ] [chore] clean up telemetry adrs
+	- [ ] [chore] clean up vault doctor adrs
+	- [ ] [chore] [[notesStandards#Recorded decisions]] promotes recording historical decisions
+	- [ ] [feat] create document with standards for adr to prevent adr bloating
+- [ ] [spike] instructions on how to search online in notes? -> replace and remove the quality research memory 
+- [ ] [chore] adrs have no color in graph
+- [ ] [chore] add parameters and parameter hints to /todo and /crud-todo
+- [ ] [chore] clean up [[projectOverview]] -> it's way too bloated
+- [ ] [chore] clean up [[notesStandards]] -> it's way too bloated
 
 

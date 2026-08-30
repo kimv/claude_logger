@@ -5,23 +5,13 @@ feature: agentIds
 status: active
 ---
 
-# Parent lineage without the sidecar
+# Parent lineage 
 
 `parentAgentId` comes from a lineage map this project records itself. Claude
-Code's internal files are no longer a dependency. Built; the scenarios it has to
+Code's internal files are no longer a dependency. The scenarios it has to
 satisfy are [[parentAgentIdCriteria]].
 
-## Why the sidecar was dropped
-
-The hook used to read `<session dir>/subagents/agent-<agent id>.meta.json`,
-which Claude Code writes beside each subagent transcript. That file exists only
-because a subagent got **its own transcript**, and most never do: on the 23 Aug
-2026 log, 44 of the 47 `Subagent Work Done` events came from agents with no
-transcript and no sidecar, so every one resolved to `UNKNOWN_PARENT_AGENT_ID`.
-The layout is undocumented besides, and the hook read a permanent absence as the
-`SubagentStart` write race it was designed around.
-
-## What replaced it
+## Determining the lineage
 
 One append-only file per session, `logger/lineage/<session id>.jsonl`, written
 by the hook from the three events that expose an edge:
@@ -33,8 +23,7 @@ by the hook from the three events that expose an edge:
 | `PostToolUse` on `Agent` | `tool_response.agentId` is the child's own id, so this edge needs no matching and overrides a claim |
 
 Claiming happens before the line is written, which is what lets a
-`Subagent Start` line name its parent — the one thing the sidecar could never
-do. A claim is exact whenever the unclaimed spawns agree on the spawner, which
+`Subagent Start` line name its parent. A claim is exact whenever the unclaimed spawns agree on the spawner, which
 covers concurrent spawns at one depth and at several. When they disagree, the
 line says `+++ unconfirmed parent — ambiguous spawn claim +++` and the map is
 corrected once the tool result lands.
@@ -46,9 +35,3 @@ what each one means.
 
 Storage is `logger/hook/lineage_store.py`, policy is
 `logger/hook/agent_ids.py` — see [[agentIds]].
-
-## Watch out when replacing it
-
-The sidecar tests passed on the unknown-marker fallback, so the suite stayed
-green while the feature resolved nothing in practice. Any replacement has to
-assert a real parent, end to end — scenario 13.
