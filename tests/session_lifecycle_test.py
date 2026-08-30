@@ -22,8 +22,8 @@ title alone: a session logs several, and only the message says which is which.
 
 The third is the same skill invoked the other way, by typing `/greeting`, which
 never becomes a `Skill` tool call and so needs a whole second road through the
-hook — see notes/features/hook/adrs/A slash command is a skill only if one is
-on disk.md. It runs against one agent rather than three: Claude Code expands
+hook — see notes/features/hook/adrs/slashCommandIsSkill.md. It runs against one
+agent rather than three: Claude Code expands
 the command before the model is asked anything, so no part of what is under
 test depends on which model the session runs.
 
@@ -53,8 +53,7 @@ Which columns are asserted, and which are left alone, is not arbitrary:
                            session not started with `--agent` has no name at
                            all, which is a fact about the session rather than
                            something that went unobserved — see
-                           notes/features/logger/adrs/Session and agent names
-                           as columns.md.
+                           notes/features/logger/adrs/sessionAgentNameColumns.md.
 
     session_name           asserted as UNKNOWN_SESSION_NAME on every row, and
                            that is the answer rather than a gap. Claude Code
@@ -109,7 +108,7 @@ TYPED_SKILL_PROMPT = "/" + GREETING_SKILL
 # times. agents.py's other columns are unused here for the same reason.
 TYPED_SKILL_AGENT = agents.AGENTS[0]
 
-# The skills .claude/settings.local.json has the loader hook put into every
+# The skills .claude/settings.json has the loader hook put into every
 # session's context, spelled as that command's arguments spell them. Nobody
 # invokes these: they are in context because the settings say so, and their
 # rows are the only evidence a reader has that they were — see

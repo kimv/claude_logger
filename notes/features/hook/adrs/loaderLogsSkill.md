@@ -25,7 +25,7 @@ nothing; there is no prompt, so `UserPromptSubmit` sees nothing; and the
 *other* `SessionStart` hook is about to print.
 
 The alternative was to have the logging hook read
-`.claude/settings.local.json`, find the loader's command line and log the names
+`.claude/settings.json`, find the loader's command line and log the names
 argued to it. That is a hook inferring another hook's behaviour from a config
 file, and it is wrong the moment the two disagree — a skill named in the
 settings but missing from disk would be logged as loaded when nothing was

@@ -7,8 +7,8 @@ about to write history".
 
 Six subcommands are guarded, and the set is the decision rather than an
 implementation detail — see
-notes/features/guardrail/architectural_decisions/. Five of them put commits on
-a branch (`commit`, `merge`, `rebase`, `cherry-pick`, `revert`) and the sixth
+notes/features/guardrail/adrs/guardedGitCommands.md. Five of them put commits
+on a branch (`commit`, `merge`, `rebase`, `cherry-pick`, `revert`) and the sixth
 publishes them (`push`). Commands that only move the working tree around —
 `checkout`, `switch`, `stash`, `reset` — are deliberately not here: they change
 what is on disk rather than what is recorded, and guarding them would stop a

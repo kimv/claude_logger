@@ -93,12 +93,6 @@ can see them — [[loaderLogsSkill]]. They fold in here on
 `agent_id` like any other, so the panel's column is what is in an agent's
 context and not only what it reached for, from the moment the session opens.
 
-The two consequences that were predicted here both landed. A row nobody chose
-needs telling apart from one the model picked, which is what that ADR's subtitle
-is for. And `session_lifecycle_test.py` could no longer ask for "the first `Skill
-Triggered` row" as proof the model chose a skill, because the auto-loaded rows
-land ahead of it — its scenarios now name the skill they mean.
-
 ## Related
 - [[telemetry]] — the feature this belongs to
 - [[readInOwnTable]] — why the two tables are separate in the first place

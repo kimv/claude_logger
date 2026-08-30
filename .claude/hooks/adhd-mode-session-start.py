@@ -12,7 +12,7 @@
 # the only thing that can write those rows: a loaded skill reaches the model
 # through this one's stdout, so no tool call and no prompt ever names it and
 # logger/hook/claude_hook.py has nothing to see. See
-# notes/features/hook/adrs/A loaded skill is logged by the loader.md.
+# notes/features/hook/adrs/loaderLogsSkill.md.
 #
 # stdout here is the ruleset itself, which Claude Code reads back into the
 # model's context, so unlike the logging hook nothing else may ever be printed
@@ -83,7 +83,7 @@ def load_skill(name):
 
     return (
         f'{name.upper()} MODE ACTIVE for this project (auto-loaded by '
-        '.claude/settings.local.json SessionStart hook, not a manual '
+        '.claude/settings.json SessionStart hook, not a manual '
         f'/{name} invocation). The ruleset below applies to every response '
         'for the rest of the session.\n\n' + body + '\n'
     )
@@ -124,14 +124,14 @@ def _log_loaded(names, payload):
     Model and effort are resolved the way every other row's are, and at session
     start neither is knowable: this fires before the first turn has been
     written, so both read as their markers. That is by construction and is
-    catalogued in notes/Unknown log values.md.
+    catalogued in notes/unknownLogValues.md.
 
     The session's name is resolved and marked the same way, and for the same
     reason reads as its marker here: Claude Code writes the generated title a
     turn or two in. The agent's name takes no marker at all. This is a
     SessionStart hook, so it only ever fires on the main thread, and a main
     thread with no name has none rather than an unobserved one — see
-    notes/features/logger/adrs/Session and agent names as columns.md.
+    notes/features/logger/adrs/sessionAgentNameColumns.md.
     """
     session_id = payload.get(_SESSION_ID_FIELD)
     if not names or not session_id:

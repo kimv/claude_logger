@@ -97,13 +97,16 @@ python3 vault_doctor/token_estimate.py <dir>    # any other folder of notes
 {
     "features": {
         "agentIds": {
-            "todos": {
-                "sessionIdVsAgentId": {"sonn": 309, "opus": 417}
+            "acceptanceCriteria": {
+                "parentAgentIdCriteria": {"sonn": 1969, "opus": 2658}
             },
-            "agentIds": {"sonn": 476, "opus": 642}
+            "adrs": {
+                "markingMainAgent": {"sonn": 286, "opus": 386}
+            },
+            "agentIds": {"sonn": 414, "opus": 559}
         }
     },
-    "Unknown log values": {"sonn": 3130, "opus": 4225}
+    "unknownLogValues": {"sonn": 4041, "opus": 5455}
 }
 ```
 

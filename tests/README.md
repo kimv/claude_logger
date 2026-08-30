@@ -1,12 +1,12 @@
 # tests
 
 End to end tests. Each case starts a **real Claude Code session** and asserts on
-what the run left behind, so **a full run starts eleven sessions and spends real
-tokens** — and three of those spawn two subagents each, so twenty-three agents
-run in all. They live here rather than beside the code so `cd logger && pytest`
+what the run left behind, so **a full run starts twelve sessions and spends real
+tokens** — and three of those spawn two subagents each, so eighteen agents run
+in all. They live here rather than beside the code so `cd logger && pytest`
 never picks them up by accident.
 
-Two of the eleven commit to a real git branch, and a session driven at
+Two of the twelve commit to a real git branch, and a session driven at
 `bypassPermissions` with a prompt that has to reach `git commit` will commit
 whatever is sitting in the tree. `notes_integrity_guard_test.py` refuses to run
 on a dirty working tree for that reason — read its docstring before running the
@@ -156,7 +156,7 @@ neither touches the session's own context.
 
 Sessions run in the checkout the suite is started from — a worktree of this
 repo, not a stripped-down fixture — against the real
-`.claude/settings.local.json`, so the hooks under test are the ones a normal
+`.claude/settings.json`, so the hooks under test are the ones a normal
 session fires. But each test hands `claude_runner.run()` a `tmp_path`-derived
 `logs_root` (and `lineage_root`), which becomes `CLAUDE_HARNESS_LOGS_ROOT` /
 `CLAUDE_HARNESS_LINEAGE_ROOT` for that subprocess only, so the run writes to a

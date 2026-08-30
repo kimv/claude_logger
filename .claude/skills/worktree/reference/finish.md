@@ -141,8 +141,9 @@ how you apply them.
 
 Step 7's merge is one of the six commands the guardrail guards, so a failing
 `vault_doctor/check_notes_integrity.py` refuses it and hands you what it
-reported. It enforces one rule today: every feature folder holds a file ending
-in `TODO.md`. See `notes/features/guardrail/guardrail.md`.
+reported. It enforces four rules: a TODO note in every feature
+folder, frontmatter on every note, every wikilink resolving, and the filename
+and vocabulary standards. See `notes/features/guardrail/guardrail.md`.
 
 ## 9. Remove the worktree, keep the branch
 

@@ -7,7 +7,7 @@ instructions from the command line": -p makes it non-interactive, --model and
 --effort say what it runs as, and --output-format json makes the result an
 object carrying the session id, which is what ties a run to the rows it caused.
 
-The session runs in this repo, against the real .claude/settings.local.json, so
+The session runs in this repo, against the real .claude/settings.json, so
 the hooks under test are the ones a normal session fires. It therefore also
 loads this project's CLAUDE.md. That is deliberate for now: --bare and
 --safe-mode would strip that context but they also skip hooks, which would

@@ -11,7 +11,7 @@ kind: bug
 The i-have-adhd ruleset should apply to every session for this project without
 Kim typing `/i-have-adhd` first.
 
-Wired as a second `SessionStart` entry in `.claude/settings.local.json` calling
+Wired as a second `SessionStart` entry in `.claude/settings.json` calling
 `.claude/hooks/adhd-mode-session-start.py`, which reads each named skill's
 `SKILL.md` (a plugin skill under `~/.claude/plugins/cache/`, or falling back to
 a project skill under `.claude/skills/`), strips the frontmatter and prints the

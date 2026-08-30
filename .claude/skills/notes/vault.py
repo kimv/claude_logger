@@ -36,14 +36,14 @@ SUBFOLDERS = ("adrs", "acceptanceCriteria", "todos", "promptsForClaude")
 PRIVATE = ("local.md",)
 
 # A feature entry note routes; it does not hold the detail. Past this many body
-# lines it has stopped being a router — see Notes standards.md, "Entry notes
+# lines it has stopped being a router — see notesStandards.md, "Entry notes
 # stay routers". A warning, never an error.
 ENTRY_MAX_LINES = 120
 
 
 # A feature folder is camelCase and its entry note carries the folder's own
 # name, so both filenames fall straight out of the slug — `agentIds/agentIds.md`
-# and `agentIds/agentIdsTODO.md`. See Notes standards.md, "Names are camelCase".
+# and `agentIds/agentIdsTODO.md`. See notesStandards.md, "Names are camelCase".
 def entry_name(slug):
     return slug + ".md"
 
@@ -55,7 +55,7 @@ def todo_name(slug):
 # Obsidian rejects these in note filenames.
 ILLEGAL = set('*"\\/<>:|?#^[]')
 
-# Documented in Notes standards.md; keep the two in sync.
+# Documented in notesStandards.md; keep the two in sync.
 TYPES = ("feature", "todo", "decision", "acceptance", "prompt", "guide",
          "reference", "index")
 STATUSES = ("open", "active", "done", "dropped")
@@ -309,7 +309,7 @@ def cmd_check(notes):
                          % (name, "; ".join(paths)))
     # Every TODO item opens with one tag, and the tag is what lets the item be
     # judged without opening the feature it belongs to. `check` warns; the
-    # guardrail refuses a commit over the same thing — see Notes standards.md.
+    # guardrail refuses a commit over the same thing — see notesStandards.md.
     for n in notes:
         if not n.name.lower().endswith("todo"):
             continue

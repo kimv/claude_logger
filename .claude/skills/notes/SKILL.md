@@ -28,7 +28,7 @@ Each is prefixed `python3 .claude/skills/notes/vault.py`.
 
 | Command | Answers |
 | --- | --- |
-| `map` | What exists, where it lives, and **what each note covers** — a one-line `description` on every note. `map --feature <slug>` describes every leaf of one feature; `map --full`, all 58 |
+| `map` | What exists, where it lives, and **what each note covers** — a one-line `description` on every note. `map --feature <slug>` describes every leaf of one feature; `map --full`, every one |
 | `todo` | What is open, which feature owns it, and **which notes hold the answers** for that section |
 | `find <query>` | Which notes mention X — prints matching lines with line numbers |
 | `links <note>` | What else is affected — outgoing links and backlinks, each resolved to a real path, broken ones flagged |
@@ -68,13 +68,13 @@ inside it.
 - **One branch, not the tree.** Siblings stay closed.
 - **The section, not the note.** Notes are headed so a section stands on its own;
   `find` prints the line number to jump to.
-- **Code the same way.** The "Where things are" table in `notes/Project
-  overview.md` names the file a task needs — open that one, not its neighbours.
+- **Code the same way.** The "Where things are" table in
+  `notes/projectOverview.md` names the file a task needs — open that one, not its neighbours.
 - **Re-reading is cheap.** If a note you skipped turns out to matter, open it
   then. One extra read costs less than ten pre-emptive ones.
 
 The same rule is recorded in the vault so it holds without this skill loaded:
-`Notes standards.md` → Reading rules.
+`notesStandards.md` → Reading rules.
 
 ## Write a note — 3 steps
 
@@ -83,7 +83,7 @@ The same rule is recorded in the vault so it holds without this skill loaded:
    and `description:` rules, the four most-violated conventions, the guardrail,
    and the gotchas that break an edit before it lands. Every time, before any
    vault write.
-2. Make the edit. Absolute paths, and quote every filename — they contain spaces.
+2. Make the edit. Absolute paths; every filename is camelCase with no spaces.
 3. Run `python3 .claude/skills/notes/vault.py check` — it takes well under a
    second, so there is no reason to skip it. Non-zero exit means **not
    finished**, and the warnings matter even when the exit code is 0.
@@ -120,6 +120,6 @@ from small frictions rather than outright failures.
 
 If an action taken under this skill fails because these instructions were
 ambiguous, wrong, or silent on the case at hand, **propose a fix to this file or
-to `Notes standards.md` in the same reply** — do not just work around it. Say
+to `notesStandards.md` in the same reply** — do not just work around it. Say
 what was unclear and what you changed. The skill is meant to improve every time
 it is used.

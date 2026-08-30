@@ -254,9 +254,10 @@ ORDER BY MIN(id)
 # `file_reads` is that agent's bill.
 #
 # No title filter, unlike the query above. model describes the agent named in
-# agent_id on every row it appears on — see notes/features/logger/adrs/Model
-# and effort as columns.md — so every row of that agent is an answer, and the
-# ones that carry a NULL are answers too: they say the writer never spoke.
+# agent_id on every row it appears on — see
+# notes/features/logger/adrs/modelEffortColumns.md — so every row of that agent
+# is an answer, and the ones that carry a NULL are answers too: they say the
+# writer never spoke.
 #
 # Grouped by the model as well as the agent, the same shape
 # _SELECT_MESSAGES_BY_AGENT has, so no bare column is read out from under a
@@ -454,8 +455,7 @@ def models_by_agent(db_path, session_id):
     what an agent's rows claimed; this hands over everything they said.
 
     Re-read in full on every poll, like the two queries around it and for the
-    reasons in notes/features/telemetry/adrs/The panel counts the whole table
-    every second.md.
+    reasons in notes/features/telemetry/adrs/panelCountsEverySecond.md.
     """
     return sqlite_store.read(db_path, _SELECT_MODELS_BY_AGENT,
                              (session_id,), _rows_to_models, [])
@@ -474,8 +474,7 @@ def names_by_agent(db_path, session_id):
     makes about two models; this hands over everything the rows said.
 
     Re-read in full on every poll, like the three queries around it and for the
-    reasons in notes/features/telemetry/adrs/The panel counts the whole table
-    every second.md.
+    reasons in notes/features/telemetry/adrs/panelCountsEverySecond.md.
     """
     return sqlite_store.read(db_path, _SELECT_NAMES_BY_AGENT,
                              (session_id,), _rows_to_names, [])
@@ -496,8 +495,7 @@ def context_by_agent(db_path, session_id):
     for session_tree.py to make.
 
     Re-read in full on every poll, like the four queries around it and for the
-    reasons in notes/features/telemetry/adrs/The panel counts the whole table
-    every second.md.
+    reasons in notes/features/telemetry/adrs/panelCountsEverySecond.md.
     """
     return sqlite_store.read(db_path, _SELECT_CONTEXT_BY_AGENT,
                              (session_id,), _rows_to_contexts, [])

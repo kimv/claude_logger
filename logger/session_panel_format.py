@@ -97,9 +97,10 @@ what makes them worth printing.
 thing is called. That is log_format's own rule for the same pair, arrived at
 for the same reason — the `/` means "the thing on the right says the thing on
 the left again, in a form a person reads" — so one shape means one thing across
-the panel and the log. See notes/features/logger/adrs/Session and agent names
-as columns.md. The separator is brown like every other separator here, and the
-name takes its id's colour, because the two halves are one field.
+the panel and the log. See
+notes/features/logger/adrs/sessionAgentNameColumns.md. The separator is brown
+like every other separator here, and the name takes its id's colour, because
+the two halves are one field.
 
 Names are cut to _NAME_LIMIT characters, log_format's limit for the same values
 and cut from the same end: the front of a session title or an agent name is

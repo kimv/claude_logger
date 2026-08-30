@@ -428,7 +428,6 @@ def G_a_bash_call_names_no_command_W_the_event_is_resolved_T_nothing_is_logged()
 def G_an_unregistered_event_arrives_W_the_event_is_resolved_T_nothing_is_logged():
     # given
     # PreCompact is a real Claude Code event this project does not register.
-    # It used to be PermissionRequest, which is registered now.
     payload = {"hook_event_name": "PreCompact"}
 
     # when

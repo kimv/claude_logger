@@ -109,7 +109,8 @@ def case_prompt(case, model):
 # --- Running one case -----------------------------------------------------
 
 def write_settings(project_dir):
-    """The same five registrations as .claude/settings.local.json in this repo."""
+    """A deliberate subset of `.claude/settings.json`: the five event keys a
+    lineage check needs, and no more. The repo registers nine."""
     command = {"type": "command",
                "command": 'python3 "{}"'.format(_HOOK_PATH),
                "timeout": 10}

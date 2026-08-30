@@ -20,7 +20,6 @@ the agent that spawned it at any depth.
   subagent claims its spawn.
 
 ## Notes
-- [[sessionIdVsAgentId]] — the two bugs, both closed
 - [[parentAgentIdCriteria]] — given/when/then, and the payload
   evidence the design rests on. In `acceptanceCriteria/` since
   [[acceptanceCriteriaFolder]]
@@ -34,8 +33,6 @@ the agent that spawned it at any depth.
   the parents they log; run by hand, it spends real tokens
 
 ## Related
-- [[deferredTriggerPoints]] (hook) — `parentAgentId` was deferred from v1;
-  its `SubagentStart` question is now answered there.
 - [[agentIdsLogging]] (logger) — the log method's `agentId`/`parentAgentId`
   columns and their colours.
 - [[unknownLogValues]] — every reason `parentAgentId` resolves to one of its

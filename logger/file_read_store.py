@@ -165,9 +165,8 @@ ORDER BY MIN(id)
 #
 # No index covers this, so it is a scan and a group over the whole table rather
 # than over one session's rows. That is the same bet the panel already makes
-# every second — see notes/features/telemetry/adrs/The panel counts the whole
-# table every second.md — and this runs once per poll rather than once per
-# session drawn.
+# every second — see notes/features/telemetry/adrs/panelCountsEverySecond.md —
+# and this runs once per poll rather than once per session drawn.
 _SELECT_SESSIONS_ACTIVE_SINCE = """
 SELECT session_id
 FROM file_reads

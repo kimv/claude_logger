@@ -36,9 +36,10 @@ into.
 `git commit`, `merge`, `rebase`, `cherry-pick`, `revert` and `push` all wait on
 `vault_doctor/check_notes_integrity.py`. A failing check refuses the command and
 hands you what it reported; a second failure in a row stops the session. It
-enforces one rule today — every feature folder holds a file ending in
-`TODO.md` — so a feature folder you add needs its TODO note in the same change,
-or the commit is refused. See `notes/features/guardrail/guardrail.md`.
+enforces four rules — a TODO note in every feature folder, frontmatter on
+every note, every wikilink resolving, and the standards that need no opinion
+— so a feature folder you add needs its TODO note in the same change, and one
+dead link is enough on its own to refuse the commit. See `notes/features/guardrail/guardrail.md`.
 
 ## Gotchas that bite first
 

@@ -41,7 +41,7 @@ The name that worktree needs comes out of Kim's words alone.
    | `/todo logger Log permission denied` | `logger-permission-denied` |
    | `/todo telemetry Spike: can I get context size when a turn is finished` | `telemetry-context-size` |
    | `/todo first item in logger Session logger` | `logger-session` |
-   | `/todo all the items in # note names update` | `notes-names-update` |
+   | `/todo all the items in # the session panel` | `session-panel` |
 
    **The feature slug is not always the first word.** Kim can write the item
    around it — `first item in logger Session logger` names the feature in the
@@ -51,10 +51,10 @@ The name that worktree needs comes out of Kim's words alone.
    `ls notes/features/` to settle it — that is the read this ordering exists to
    stop, and phase 2 catches a wrong guess anyway.
 
-   **A `#` marks a section, and a section is not a feature.** `# note names
-   update` names a heading inside some TODO file, and the feature owning that
-   file can be absent from the invocation entirely — `notes-names-update`
-   turned out to be `architecture`'s `# Note structure updates`. So do not
+   **A `#` marks a section, and a section is not a feature.** `# the session
+   panel` names a heading inside some TODO file, and the feature owning that
+   file can be absent from the invocation entirely — `session-panel`
+   turns out to be `logger`'s `# Session panel`. So do not
    force a feature out of the words: when nothing marks one, build the slug
    from the section words alone and let phase 2 find the file. Kim's wording of
    a section is approximate — it is a handle, not a quotation — so match on its
@@ -103,7 +103,7 @@ The name that worktree needs comes out of Kim's words alone.
 
    | Matches Kim's phrase | Do |
    | --- | --- |
-   | Kim named a line (`architectureTODO.md:29`) | take it as given, step 3 — the blank `- [ ] [feat]` there has no other handle |
+   | Kim named a line (`<feature>TODO.md:<n>`) | take it as given, step 3 — an item too terse to quote has no other handle |
    | Kim named a section (`# note names update`) | find the file first, below, then step 3 with every item under that heading |
    | exactly 1 | pin it down, step 3 |
    | 2 or more | print them and ask which. Never take the first |
@@ -112,8 +112,8 @@ The name that worktree needs comes out of Kim's words alone.
 
    **Kim named a section and no feature.** `--feature` needs a slug you do not
    have, so read the headings across every TODO file instead and match on the
-   section's content words — Kim's wording is approximate, so `# note names
-   update` is what finds `# Note structure updates`:
+   section's content words — Kim's wording is approximate, so `# the session
+   panel` is what finds `# Session panel`:
 
    ```bash
    grep -rn '^#' "$WT/notes/features/"*/*TODO.md "$WT/notes/TODO.md" | grep -i '<word>'
@@ -186,7 +186,7 @@ named in the invocation beats the table. Say which row decided it, in one line.
    (cd "$WT/vault_doctor" && python3 -m pytest)
    ```
 
-   **Not `tests/` here** — eleven real Claude sessions at real token cost, two of
+   **Not `tests/` here** — twelve real Claude sessions at real token cost, two of
    which check out a branch and commit for real, so it needs a worktree released the
    moment the run ends (`notes/features/testing/adrs/testsInReleasedWorktree.md`)
    and phase 5 leaves this one standing. Say in the hand-off that it went unrun.
@@ -197,13 +197,12 @@ named in the invocation beats the table. Say which row decided it, in one line.
    (`## Features`, `## Bugs`, `## Cleanup`, `## TODO now`) into `## To test` in the
    same file. The one edit allowed is the tag: `[feat]`/`[bug]`/`[chore]` becomes
    `[manual-test]`, `[automated-test]` or `[manual-and-automated-test]` by how it
-   will be verified. `hookTODO.md`, `telemetryTODO.md` and `skillsTODO.md` have no
-   `## To test` — create it above the section the item came from, with an
-   `Answers live in:` line under the heading. `loggerTODO.md` is the other
-   shape: two top-level `#` sections, and the `## To test` under the first is
-   the file's only one. An item from `# Session logger` still moves there — a
-   second section of that name would make `todo --section "to test"` match two
-   — and its routing goes on that existing `Answers live in:` line.
+   will be verified. If the file has no `## To test`, create it above the section
+   the item came from, with an `Answers live in:` line under the heading. Some
+   files carry two top-level `#` sections, and then the `## To test` under the
+   first is the file's only one: an item from the second section still moves
+   there — a second heading of that name would make `todo --section "to test"`
+   match two — and its routing goes on that existing `Answers live in:` line.
    From `## Bugs` with a `todos/` note
    documenting that bug, that note goes in the same change — never an
    `acceptanceCriteria/` note, whose regression scenario outlives the bug.
@@ -211,14 +210,14 @@ named in the invocation beats the table. Say which row decided it, in one line.
    tagged, → Scenarios.
 
    **A source section the move empties goes with it.** Taking every item out of
-   `# Note structure updates` leaves a heading standing over nothing, which
+   a section leaves a heading standing over nothing, which
    `todo` still prints as a section. Delete the heading and its
    `Answers live in:` line, carrying any link on that line that is still worth
    keeping onto the `## To test` line first. A section that keeps even one item
    stays exactly as it was.
 2. **spike and plan — the item stays open and its wording is untouched.** The new
    note's glossed link goes on that section's `Answers live in:` line, the line that
-   is free to change — `Notes standards.md` → A TODO section says where its answers
+   is free to change — `notesStandards.md` → A TODO section says where its answers
    live, and the `worktree` skill's Finish step 8. **verify** — the checkbox, nothing else.
 3. **Commit.** Run `check` *before* you reach for git, not after the refusal:
 
@@ -230,7 +229,7 @@ named in the invocation beats the table. Say which row decided it, in one line.
    in a row stops the session — `notes/features/guardrail/guardrail.md`. The three
    ways this skill trips it are a new note under `todos/` or `adrs/` with no
    frontmatter, a wikilink to something you renamed or deleted, and a TODO item whose
-   tag is not on the list — `Notes standards.md` → Check your work. Commit as often
+   tag is not on the list — `notesStandards.md` → Check your work. Commit as often
    as suits, imperative subject; Finish squashes the branch anyway.
    `git status --short` must end empty.
 4. **Stop there.** Do not rebase, do not merge, do not `ExitWorktree`, do not touch

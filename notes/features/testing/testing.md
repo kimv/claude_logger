@@ -26,11 +26,12 @@ how: it does not restate the README.
 
 ## The scenarios
 
-Six scenarios. Three run once per agent in `tests/agents.py` — haiku, sonnet at
-low, and sonnet at medium — for nine iterations; the two guardrail scenarios run
-once each, against sonnet, because that is what their criteria name, and the
-typed-skill scenario once against haiku, because nothing it asserts depends on
-the model.
+Seven scenarios, thirteen cases, twelve sessions. Three scenarios run once per
+agent in `tests/agents.py` — haiku, sonnet at low, and sonnet at medium — for
+nine iterations; the two guardrail scenarios that drive a session run once each,
+against sonnet, because that is what their criteria name, and the typed-skill
+scenario once against haiku, because nothing it asserts depends on the model.
+The seventh starts no session at all — it fires the hook directly.
 
 - `session_lifecycle_test.py` holds three, all about the main thread. The first
   proves that a session logs its start, its finished turn and its end — naming
@@ -39,12 +40,14 @@ the model.
   [[sessionPicksOwnSkill]]. The third proves the other
   road into the same row: a skill typed as `/greeting`, which never becomes a
   `Skill` tool call — [[slashCommandIsSkill]].
-- `subagent_lineage_test.py` holds the third, which is about everyone else: a
+- `subagent_lineage_test.py` holds the fourth, which is about everyone else: a
   session that spawns down two levels, and the parent each line names —
   [[grandchildProves]].
-- `notes_integrity_guard_test.py` holds the last two, which are about the
+- `notes_integrity_guard_test.py` holds the last three, which are about the
   [[guardrail]]: a session asked to commit, once with the notes integrity check
-  failing and once with it passing. They are the only scenarios that run a git
+  failing and once with it passing, then the escalation — the same payload fired
+  at the hook twice with nothing fixed between, which is the one case a driven
+  session never reaches. The first two are the only scenarios that run a git
   command, so they are also the only ones that need `bypassPermissions` and a
   branch of their own — [[commitGuardCriteria]] has both, and what
   a driven session turned out not to do.
@@ -108,10 +111,9 @@ root to every `log_reader.py` call so it reads back only what that run wrote.
 
 # Running a session from the command line
 
-The exact flags now live in one place, `tests/claude_runner.py`'s
-`build_command` and module docstring, so they cannot drift from what the tests
-actually run — this note used to keep its own copy and it went stale against
-`build_command`. Worth remembering here rather than there: `--bare` and
+The exact flags live in one place, `tests/claude_runner.py`'s `build_command`
+and module docstring, so they cannot drift from what the tests actually run.
+Do not copy them here. Worth remembering here rather than there: `--bare` and
 `--safe-mode` look like the barebones flags to reach for, but both skip hooks,
 so a session run under either logs nothing and there is nothing left to
 assert on.

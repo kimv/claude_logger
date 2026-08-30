@@ -17,7 +17,6 @@ Answers live in: [[guardrail]] · [[vaultDoctor]]
 
 ## To test
 Answers live in: [[guardrail]] · [[commitGuardCriteria]] · [[testing]]
-- [ ] [automated-test] the guardrail refuses a commit when the integrity check fails, and stays out of the way when it passes
 - [ ] [manual-test] a real interactive session hits the stop, since a headless one asks Kim after one refusal instead of retrying
 
 ## Features

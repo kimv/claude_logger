@@ -46,7 +46,7 @@ costlier.
 
 ## How it works
 
-One hook, wired in `.claude/settings.local.json` alongside the logging [[hook]]:
+One hook, wired in `.claude/settings.json` alongside the logging [[hook]]:
 `PreToolUse` on the `Bash` tool → `guardrail/commit_guard_hook.py`. Every Bash
 call Claude makes arrives there. The command is read for a guarded git
 subcommand, and only then is the check run.

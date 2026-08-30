@@ -1,13 +1,13 @@
 ---
 type: decision
-description: Why every hook command in `.claude/settings.local.json` resolves the repo root with `git rev-parse --show-toplevel` rather than trusting `CLAUDE_PROJECT_DIR` to be the root, and what broke before it did.
+description: Why every hook command in `.claude/settings.json` resolves the repo root with `git rev-parse --show-toplevel` rather than trusting `CLAUDE_PROJECT_DIR` to be the root, and what broke before it did.
 feature: hook
 status: active
 ---
 
 # Hook commands resolve the repo root themselves
 
-Every registered command in `.claude/settings.local.json` builds its script path
+Every registered command in `.claude/settings.json` builds its script path
 from the repo root it computes, not from `CLAUDE_PROJECT_DIR` directly:
 
 ```
@@ -27,10 +27,5 @@ what a session working there should run.
 
 The `${CLAUDE_PROJECT_DIR:-.}` fallback covers the case where the variable is
 unset: `git -C .` then resolves from the process's own working directory.
-
-The `SessionStart` hook for [[adhdOnSessionStart]] escaped the original
-bug by registering an absolute `/home/kim/...` path. It uses this form too now,
-which drops a hardcode that would have stopped the wiring being shared — see
-[[moveHookConfig]].
 
 Part of [[hook]].

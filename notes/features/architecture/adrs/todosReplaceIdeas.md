@@ -33,8 +33,10 @@ note can change kind without moving.
 
 ## What happened to the existing ideas
 
-All eight moved to their feature's `todos/`, including the two whose bug is
-already fixed ([[logSpillsIntoContext]], [[sessionIdVsAgentId]]). Both carry an
-explanation worth keeping — why a hook's stdout reaches the model, and how the
-main agent is identified — so the standard rule of deleting a bug note once the
-bug is fixed was not applied to them. They keep `status: done`.
+All eight moved to their feature's `todos/`, including the two whose bug was
+already fixed. [[logSpillsIntoContext]] is still there with `status: done`,
+because it carries an explanation worth keeping — why a hook's stdout reaches
+the model, which constrains every hook written since — so the rule of deleting a
+bug note once the bug is fixed was not applied to it. The other has since gone:
+its explanation had drained into the notes it pointed at, and [[agentIds]] now
+says what it said.

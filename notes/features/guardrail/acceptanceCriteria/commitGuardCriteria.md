@@ -47,8 +47,8 @@ real interactive session is open in [[guardrailTODO]].
 ## Two things the scenarios have to do
 
 The vault is **broken for real**, not swapped for a fixture. The check enforces
-one rule — every feature folder holds a TODO note — so scenario 1 commits a new
-feature folder that has none. The break is in the very work being committed: a
+four rules, and the first of them — every feature folder holds a TODO note — is
+the one scenario 1 breaks: it commits a new feature folder that has none. The break is in the very work being committed: a
 session refused over problems in notes it was not asked to touch will not edit
 them, and rightly so.
 

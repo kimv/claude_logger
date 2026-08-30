@@ -319,9 +319,9 @@ def _agent_tokens(totals, model):
     """One agent's cost: the estimate for the model it ran, and nothing else.
 
     Both estimates are in `file_reads` and only one of them is this agent's
-    bill — see notes/features/telemetry/adrs/An agent is costed by the model it
-    ran.md. An agent that never said what it ran gets the sonnet figure, which
-    is the one the estimate measured, under a marked label saying so.
+    bill — see notes/features/telemetry/adrs/costedByModelRan.md. An agent that
+    never said what it ran gets the sonnet figure, which is the one the estimate
+    measured, under a marked label saying so.
     """
     family = model_family.of(model)
     if totals is None:

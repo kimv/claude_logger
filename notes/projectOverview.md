@@ -50,11 +50,10 @@ after. The long markers a column can hold print short: `UNKNOWN_MODEL` as
 tag as `I` — the stored values are unchanged, only the rendering. See
 [[unknownLogValues#How the markers print]].
 
-Nothing else prints a log line. The logger used to echo to stdout, and Claude
-Code feeds a `SessionStart` hook's stdout back into the model's context, so
-those lines landed in the session as well —
-see [[logSpillsIntoContext]]. Why the table replaced the daily log
-file is [[tableNotLogFile]].
+Nothing else prints a log line: the logger writes rows and echoes nothing,
+because Claude Code feeds a hook's stdout back into the model's context —
+[[logSpillsIntoContext]]. Why a table rather than a daily log file is
+[[tableNotLogFile]].
 
 ## Where things are
 
@@ -95,8 +94,8 @@ markers, the environment variables — is [[dataTypes]].
 | `tools/kgit.py` | `kgit`: stage the whole working tree and commit it as `Updated [a, b, c, ...]`. Kim's own shortcut, wired to nothing else here. |
 | `logger/*_test.py`, `logger/hook/*_test.py` | Tests, next to the code they cover. |
 | `vault_doctor/check_notes_integrity_test.py` | One test per integrity rule, each over a throwaway vault. The one unit suite this project still adds to — [[e2eOverUnit]]. |
-| `tests/` | End to end tests: drive a real `claude` session, assert on the rows it caused. Three scenarios, one run each per agent — haiku, sonnet low, sonnet medium — so a full run starts nine sessions, three of which spawn two subagents apiece, and spends real tokens — [[testing]]. |
-| `.claude/settings.local.json` | Which Claude Code hooks call `claude_hook.py`. |
+| `tests/` | End to end tests: drive a real `claude` session, assert on the rows it caused. Seven scenarios, three of them run once per agent — haiku, sonnet low, sonnet medium — so a full run starts twelve sessions, three of which spawn two subagents apiece, and spends real tokens — [[testing]]. |
+| `.claude/settings.json` | Which Claude Code hooks call `claude_hook.py`. |
 | `.claude/skills/` | Skills. `notes/SKILL.md` and `notes/vault.py` drive this vault. |
 | `notes/` | This vault. The product owner: [[notesStandards]]. |
 
@@ -112,7 +111,7 @@ now.
 
 ## Run it
 
-The hook runs itself — it is already wired into `.claude/settings.local.json`
+The hook runs itself — it is already wired into `.claude/settings.json`
 for `SessionStart`, `SessionEnd`, `SubagentStart`, `SubagentStop`, `Stop`,
 `PermissionRequest`, `UserPromptSubmit`, `PreToolUse` on the `Skill` and `Agent`
 tools and `PostToolUse` on `Agent`, `Read`, `Grep`, `Glob` and `Bash`.
@@ -177,7 +176,7 @@ where they belong. See [[testsInReleasedWorktree]].
 ```bash
 cd logger       && python3 -m pytest  # 322 tests, logger and hook
 cd vault_doctor && python3 -m pytest  # every notes integrity rule
-cd tests        && python3 -m pytest  # 5 scenarios, 11 real sessions, real tokens
+cd tests        && python3 -m pytest  # 7 scenarios, 12 real sessions, real tokens
 cd tools        && python3 -m pytest  # the kgit commit subject, at its cap
 ```
 

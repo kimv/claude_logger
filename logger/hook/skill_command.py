@@ -5,8 +5,7 @@ A skill Claude picks for itself arrives as a `Skill` tool call, which
 at all: Claude Code expands it and hands the body straight to the model, so the
 only event that ever mentions it is `UserPromptSubmit`, whose payload carries
 the prompt exactly as it was typed. That is why a slash-invoked skill needs a
-second way in — see notes/features/hook/adrs/A slash command is a skill only if
-one is on disk.md.
+second way in — see notes/features/hook/adrs/slashCommandIsSkill.md.
 
 The whole difficulty is that `UserPromptSubmit` fires for every prompt, and a
 prompt starting with a slash is as likely to be `/clear`, `/context` or

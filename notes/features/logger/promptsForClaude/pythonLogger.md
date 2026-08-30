@@ -2,8 +2,18 @@
 status: done
 feature: logger
 type: prompt
-description: The original prompt Kim handed Claude to build the python logger, kept as a record of what was asked for.
+description: The original prompt Kim handed Claude to build the python logger, kept as a record of what was asked for, headed by the parts since superseded.
 ---
+
+**Partly superseded.** The daily `app_<ddMMMYY>.log` file, the `print(log_line)`
+echo and the dashed banner above and below a title are all gone —
+[[tableNotLogFile]] and [[logSpillsIntoContext]]. `default_log_file_name` is now
+`default_db_file_name`. Everything else still holds, and some of it is recorded
+nowhere else: `logs_root_path` and `default_log_tag` in `logger/logs.config`, the
+`+++ ` and ` +++` subtitle affixes, the `ddMMMYY-hh:mm:ss:ms` time format, the
+two file-size limits — 150 lines for the logger, 100 for `time_utils.py` — and
+the `G_<premise>_W_<action>_T_<assert>` test naming. `logger/logger.py` is at 152
+lines against that 150, which is the number [[splitLogger]] means by too much.
 
 # Context
 You will assist me ub updating a python logger script. Follow these steps: 

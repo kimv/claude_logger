@@ -30,8 +30,8 @@ Answers live in: [[eventMessageContents]] · [[e2eBlindSpots]] for why a driven 
 
 ## Architecture refactor
 - [ ] [feat] separation of concerns 
-	- [ ] data classes + mappers
-	- [ ] repositories
+	- [ ] [feat] data classes + mappers
+	- [ ] [feat] repositories
 - [ ] [feat] no methods over 15 lines -> strong enforcement (9/10 strength)
 
 # Session panel

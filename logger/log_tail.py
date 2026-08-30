@@ -6,8 +6,8 @@
 
 This is how the log is read now. The table holds no formatting, so nothing
 prints a log line except this script: it polls for rows it has not seen, hands
-each to log_format, and writes the result to stdout, colours and all. What it
-prints is what the old daily log file held, line for line.
+each to log_format, and writes the result to stdout, colours and all. The three
+lines it prints per row are spelled out in notes/projectOverview.md.
 
 Polling once a second rather than watching the file is deliberate. SQLite
 offers no notification a separate process can wait on, and a second is well

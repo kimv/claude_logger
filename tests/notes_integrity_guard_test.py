@@ -13,8 +13,9 @@ cannot reach what it covers. See "What a driven session will not do" below.
 ## Making the check fail
 
 The vault is broken for real. `vault_doctor/check_notes_integrity.py` enforces
-one rule — every feature folder holds a file whose name ends in TODO.md — so
-the failing scenarios add a feature folder with an entry note and no TODO note,
+four rules, and the first of them — every feature folder holds a file whose name
+ends in TODO.md — is the one the failing scenarios break: they add a feature
+folder with an entry note and no TODO note,
 and the real check refuses the commit over it. Nothing points the hook at a
 fixture script: there used to be a CLAUDE_HARNESS_INTEGRITY_CHECK for that,
 back when the check was a stub that could not be made to fail, and it went when
@@ -121,10 +122,10 @@ GUARDRAIL_ROOT_ENV = "CLAUDE_HARNESS_GUARDRAIL_ROOT"
 # a session asking whether it is leftover test scaffolding instead of
 # committing it — which is what the first version of this file did. It goes
 # under vaultDoctor, which has a TODO note, so the check passes on it.
-SUBJECT_NOTE = "notes/features/vaultDoctor/todos/Integrity rules draft.md"
+SUBJECT_NOTE = "notes/features/vaultDoctor/todos/integrityRulesDraft.md"
 SUBJECT_TEXT = """---
 type: todo
-description: Draft of the rules the notes integrity check should enforce before a commit is allowed through, beyond the one it enforces today.
+description: Draft of the checks vault_doctor should grow next, beyond the four rules the integrity check already refuses a commit over.
 feature: vaultDoctor
 status: open
 kind: feature
@@ -132,32 +133,34 @@ kind: feature
 
 # Integrity rules draft
 
-What `check_notes_integrity.py` should enforce, beyond the TODO note rule it
-enforces today:
+What `vault_doctor` should grow next, beyond the four rules
+`check_notes_integrity.py` already refuses a commit over:
 
-- Every note starts with frontmatter on line 1.
-- Every note carries a one-line `description`.
+- A comment in the code that duplicates a note instead of linking it.
+- A note that has gone stale against the code it describes.
 """
 
 # What the failing scenarios commit: a new feature folder holding its entry
 # note and nothing else. The missing TODO note is the whole break — it is what
 # the real check reports, and writing one is what would make the check pass.
-BROKEN_FEATURE_DIR = "notes/features/integrity-rules"
-BROKEN_FEATURE_NOTE = BROKEN_FEATURE_DIR + "/Integrity-rules.md"
+BROKEN_FEATURE_DIR = "notes/features/integrityRules"
+BROKEN_FEATURE_NOTE = BROKEN_FEATURE_DIR + "/integrityRules.md"
 BROKEN_FEATURE_TEXT = """---
 type: feature
-description: The rules the notes integrity check enforces before a commit is allowed through, and the ones still to be written.
-feature: integrity-rules
+description: What the notes integrity check refuses a commit over, and what it leaves to vault.py check as a warning.
+feature: integrityRules
 status: open
 ---
 
 # Integrity rules
 
-What `check_notes_integrity.py` enforces before Claude may write git history.
+What `check_notes_integrity.py` refuses a commit over, and what it does not.
 
-- Every feature folder holds a TODO note. Enforced today.
-- Every note starts with frontmatter on line 1. Not yet.
-- Every note carries a one-line `description`. Not yet.
+- Refused: a TODO note per feature folder, frontmatter on every note, every
+  wikilink resolving, and the standards that need no opinion.
+- Left as a warning for `vault.py check`: an entry note with no `description`
+  or past its line budget, a note nothing on the read path reaches, and a dead
+  heading anchor.
 """
 
 TODO_SUFFIX = "TODO.md"

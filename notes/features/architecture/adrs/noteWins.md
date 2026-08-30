@@ -15,8 +15,8 @@ applied to something specific enough to check.
 
 ## What made this necessary
 
-Not duplication. The opposite: the vault did not know its own data. The eleven
-`logs` columns are spelled out three times inside `logger/log_store.py` — the
+Not duplication. The opposite: the vault did not know its own data. The
+`logs` columns were spelled out three times inside `logger/log_store.py` — the
 `Entry` namedtuple, `_COLUMNS`, and `_CREATE_TABLE` — and appeared nowhere in
 these notes at all. `CLAUDE_HARNESS_GUARDRAIL_ROOT` lived in
 `guardrail/` and in no note. A product owner that cannot name the

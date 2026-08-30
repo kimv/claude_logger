@@ -26,7 +26,7 @@ The two refusals use different mechanisms because Claude Code gives them
 different meanings:
 
     refuse   exit 2. stderr goes back to Claude, the Bash call does not run,
-             and the turn carries on. Same code the old guardrail used on Stop.
+             and the turn carries on.
     stop     `{"continue": false}` on stdout. Claude Code stops processing the
              turn entirely, so nothing runs and nothing retries. A `deny`
              decision goes out alongside it so the call is refused even if the

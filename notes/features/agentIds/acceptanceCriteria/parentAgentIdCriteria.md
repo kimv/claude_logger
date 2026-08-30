@@ -8,8 +8,8 @@ audience: kim
 
 # Parent agent id acceptance criteria
 
-The scenarios the `parentAgentId` fix had to satisfy, and does. Diagnosis:
-[[sessionIdVsAgentId]]. Design: [[parentLineageNoSidecar]].
+The scenarios the `parentAgentId` fix had to satisfy, and does. Diagnosis and
+design: [[parentLineageNoSidecar]].
 One test per scenario in `logger/hook/agent_ids_test.py`,
 `logger/hook/lineage_store_test.py` and `logger/hook/claude_hook_test.py`;
 scenarios 1–4, 6, 7 and 14 also run against real sessions from
@@ -25,8 +25,7 @@ work — see [[driftIsSuggestion]].
 
 ## Premises
 
-Where the map's edges come from — the open question [[sessionIdVsAgentId]]
-held. Verified against Claude Code `2.1.241`: the zod hook schemas in the
+Where the map's edges come from. Verified against Claude Code `2.1.241`: the zod hook schemas in the
 binary, and the `Agent` tool results in the session transcripts under
 `~/.claude/projects/`.
 

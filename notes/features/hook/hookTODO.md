@@ -19,8 +19,7 @@ Answers live in: [[hook]] · [[hooksResolveRepoRoot]] · [[moveHookConfig]]
 Answers live in: [[hook]]
 
 ## Features
-Answers live in: [[hook]] · [[eventMessageContents]] · [[deferredTriggerPoints]]
-- [ ] [feat] Deferred v1 trigger points — [[deferredTriggerPoints]]
+Answers live in: [[hook]] · [[eventMessageContents]] — the permission-use item is [[loggerTODO]]'s
 
 ## Cleanup
 Answers live in: [[splitHookScript]]

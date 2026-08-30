@@ -9,8 +9,8 @@ status: active
 
 Python logging for the harness. Writes one row per entry to a SQLite table,
 with no formatting stored — see [[tableNotLogFile]]. Reading it
-back is `logger/log_tail.py`, which polls once a second and prints what the old
-daily log file held, line for line. Code lives in `logger/`.
+back is `logger/log_tail.py`, which polls once a second and prints each new row
+as three lines — [[projectOverview]] has the shape. Code lives in `logger/`.
 
 ## Decisions
 - [[tableNotLogFile]] — why SQLite, and what changed with it

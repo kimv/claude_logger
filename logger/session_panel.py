@@ -334,8 +334,8 @@ def poll(db_path, session_id):
 
     The third is the model each agent ran, off the same `logs` table under the
     same index, and it is what makes each line's token figure that agent's own
-    rather than the same reads costed twice — notes/features/telemetry/adrs/An
-    agent is costed by the model it ran.md.
+    rather than the same reads costed twice —
+    notes/features/telemetry/adrs/costedByModelRan.md.
 
     The fourth is what each agent and the session itself are called, off that
     same table and index again — the two columns

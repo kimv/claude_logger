@@ -14,9 +14,7 @@ and, from here on, the only kind of test written.
 Why: [[testing]] already named the gap a unit suite cannot close — "only a
 driven session proves the wiring." The unit suites under [[logger]] and
 [[hook]] proved code against payloads this project wrote itself; they could
-never catch a real session producing something different. [[TODO]] had
-carried "Tests should be more E2E" as an open idea before this settled it as
-the rule.
+never catch a real session producing something different.
 
 The existing unit suites (`logger/*_test.py`, `logger/hook/*_test.py`) stay in
 place and keep running — this decision does not ask anyone to delete or stop
@@ -49,8 +47,8 @@ scenario.** The concern that motivated this decision — a suite proving code
 against payloads this project wrote itself — does not apply to a checker whose
 whole input is a folder of notes.
 
-Two consequences worth stating. `vault_doctor/` is now a third pytest rootdir
-beside `logger/` and `tests/`. And [[scenarioNamesTest]] had to widen:
+Two consequences worth stating. `vault_doctor/` is a pytest rootdir of its own,
+beside `logger/`, `tests/` and `tools/`. And [[scenarioNamesTest]] had to widen:
 a `Test:` line may now resolve against `vault_doctor/` as well as `tests/`,
 which that note anticipated — it said the thing to reopen would be the
 e2e-only choice, not the check.

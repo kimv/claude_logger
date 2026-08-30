@@ -217,7 +217,7 @@ _EVENTS_BY_HOOK_NAME = {
 
 # The tools that get a line of their own on the way in, since neither a skill
 # nor a spawn has an event of its own. Every other tool is silent there, which
-# keeps the hook quiet should the matchers in settings.local.json ever be
+# keeps the hook quiet should the matchers in settings.json ever be
 # widened.
 _EVENTS_BY_TOOL_NAME = {
     _SKILL_TOOL_NAME: ClaudeEvent.SKILL_TRIGGERED,
@@ -532,8 +532,8 @@ def resolve_context_tokens(payload, agent_id):
     None means nothing has measured this agent yet. That covers the first line
     of a session, whose turn is not on disk when the hook fires, and every
     agent Claude Code starts internally, which has no transcript at all — see
-    notes/features/agentIds/acceptanceCriteria/Parent agent id acceptance
-    criteria.md for that population. It is stored as NULL rather than a marker
+    notes/features/agentIds/acceptanceCriteria/parentAgentIdCriteria.md for that
+    population. It is stored as NULL rather than a marker
     because the column is an integer and there is no number a reader could tell
     from a measurement.
     """

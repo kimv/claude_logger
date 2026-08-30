@@ -11,9 +11,9 @@ exists, rather than naming a step to take.
 
 1. **Obsidian cannot wikilink to a folder.** `[[features/logger]]` resolves to
    nothing — no note opens, no backlink, no graph edge. Hence the entry-note
-   convention: each feature folder holds `<Feature>.md` and links target that.
+   convention: each feature folder holds `<feature>.md` and links target that.
 2. **Link resolution is case-insensitive and by basename**, matching Obsidian.
-   `[[hook]]` and `[[hook]]` both reach `features/hook/hook.md`.
+   `[[Hook]]` and `[[hook]]` both reach `features/hook/hook.md`.
 3. **`vault.py` ignores fenced blocks, inline code and `%%comments%%`** when
    extracting links, matching what Obsidian actually renders. That is what lets
    the standards docs show literal `[[…]]` examples without tripping `check`.

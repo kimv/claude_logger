@@ -1,6 +1,6 @@
 ---
 type: feature
-description: The Claude Code hooks that feed session events into the logger — which events are registered, when each fires, and how the wiring in `.claude/settings.local.json` is put together. Per-event message contracts live in their own notes.
+description: The Claude Code hooks that feed session events into the logger — which events are registered, when each fires, and how the wiring in `.claude/settings.json` is put together. Per-event message contracts live in their own notes.
 feature: hook
 status: active
 ---
@@ -8,7 +8,7 @@ status: active
 # Hook
 
 Claude Code hooks that feed session events into the [[logger]]. Code lives in
-`logger/hook/`, wiring lives in `.claude/settings.local.json`.
+`logger/hook/`, wiring lives in `.claude/settings.json`.
 
 Registered: `SessionStart`, `SessionEnd`, `SubagentStart`, `SubagentStop`,
 `Stop`, `PermissionRequest`, `UserPromptSubmit`, `PreToolUse` on the `Skill` and
@@ -27,7 +27,7 @@ its own `Skill Triggered` row per skill it loaded —
 
 `Stop` fires when the main thread finishes a turn, the same moment
 `SubagentStop` marks one level down, and is logged as `Main Agent Work Done`.
-This is no longer the only hook in settings.local.json. The [[guardrail]]'s
+This is not the only hook in `.claude/settings.json`. The [[guardrail]]'s
 `commit_guard_hook.py` sits alongside it on `PreToolUse`, matching `Bash`,
 where this one matches `Skill` and `Agent` — separate entries, separate
 reasons, one file.

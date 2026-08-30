@@ -44,6 +44,10 @@ and cut to 120 characters on a single line. A tool whose input names none of
 them logs `tool=<tool>` alone; a payload naming no tool logs
 `UNKNOWN_TOOL_NAME`.
 
+Its payload shape was read off the Claude Code binary's own hook input schema:
+the base fields every hook gets, plus `tool_name`, `tool_input` and an optional
+`permission_suggestions`, with no `tool_use_id` — unlike `PreToolUse`.
+
 `PermissionRequest` fires immediately **before** the permission prompt is
 shown, so it only ever marks a call no rule, mode or sandbox already allowed.
 That is what makes it a request rather than a use, and why logging every

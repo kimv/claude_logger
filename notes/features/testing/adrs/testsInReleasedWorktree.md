@@ -13,7 +13,7 @@ the work is already branched — this is Kim's rule for running tests at all.
 
 ## Why
 
-Two of the five scenarios in `tests/` **check out a branch and make real
+Two of the seven scenarios in `tests/` **check out a branch and make real
 commits**. `notes_integrity_guard_test.py` puts uncommitted work in the vault,
 asks a real session to commit it, and asserts on what reached history; it
 refuses to run at all on a dirty tree, and that refusal is not politeness — a
@@ -38,7 +38,7 @@ reads back only the rows it wrote. See `tests/README.md` → Isolation. The
 worktree isolates the filesystem and git; `logs_root` isolates the log. Neither
 covers the other.
 
-It also does not make the suite free. A full run still starts eleven real
+It also does not make the suite free. A full run still starts twelve real
 sessions and spends real tokens — the worktree changes where they run, not what
 they cost.
 

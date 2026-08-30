@@ -31,8 +31,8 @@ import os
 import re
 
 # Where the per-session files go, and the environment variable that moves them.
-# Same shape and the same name as the guardrail root the deleted snapshot
-# implementation used, so notes/Data types.md keeps one row for it.
+# The name notes/dataTypes.md carries a row for, so one row covers the
+# guardrail root wherever it is read.
 _ROOT_ENV = "CLAUDE_HARNESS_GUARDRAIL_ROOT"
 _DEFAULT_ROOT = os.path.join(
     os.path.dirname(os.path.abspath(__file__)), "attempts")

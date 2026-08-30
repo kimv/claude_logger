@@ -136,10 +136,13 @@ either table records it. Counting subagents in the panel and in `log_tail.py`
 can therefore give different answers, and the panel is not the one that is
 wrong.
 
-The footer's agent count is agents that read, not lines on the frame: a
-synthesised node has no totals to sum, so it is drawn and not counted. That was
-already true of an agent named as a parent and is now true of a skill-only one
-as well.
+The footer's count and the token figures beside it are taken over different
+populations. The count is lines on the frame; the sums are only the agents with
+something to sum, and a synthesised node or a `logs`-only agent has nothing. So
+the two do not divide into each other — an average taken off the footer has
+agents in its denominator holding `null` for all three numbers. That is why
+`_session_totals` takes the count from `_agents_drawn` as an argument rather
+than deriving it from the rows it sums.
 
 ## Related
 - [[telemetry]] — the feature this belongs to
