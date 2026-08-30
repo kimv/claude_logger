@@ -29,6 +29,7 @@ Answers live in: [[testing]] · [[e2eBlindSpots]] · [[grandchildProves]] · [[e
 - [ ] [feat] create tests for children agents main fields
 - [ ] [feat] create tests for child agents invoking skills
 - [ ] [automated-test] test hooks get called
+- [ ] [feat] only create worktree to run tests if not already in a worktree -> docs currently say to always create a worktree which prevents them from running if its already inside one
 
 ## Cleanup
 Answers live in: [[testing]] · `tests/README.md`
