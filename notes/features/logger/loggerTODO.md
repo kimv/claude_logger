@@ -37,3 +37,4 @@ Answers live in: [[eventMessageContents]] · [[e2eBlindSpots]] for why a driven 
 # Session panel
 - [ ] [feat] when clicking on session id it must show each file read, mention partial file reads, estimated token usage, current context and name
 - [ ] [feat] max subagents displayed -> scale back to fit window better; subagents with biggest context are shown first; always show number of subagents, total file reads for subagents, and total token usage by subagents for each session
+- [ ] [chore] merge back in the logger-session-panel branch from the worktree; check if there was a notes refactoring done and update the notes accordingly
