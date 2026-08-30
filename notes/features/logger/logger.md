@@ -22,6 +22,8 @@ as three lines — [[projectOverview]] has the shape. Code lives in `logger/`.
   NULL rather than a marker
 - [[logLevels]] — the four values the `tag` column holds, why `--level` names
   a floor rather than one level, and why a file read is `DEBUG`
+- [[storesAreRepositories]] — why the two table modules get no repository
+  layer over them, and what building one would have cost
 
 `log_tail.py` takes `--level` to drop everything below a floor on that scale;
 `--level info` is the log without its file reads.
@@ -29,6 +31,8 @@ as three lines — [[projectOverview]] has the shape. Code lives in `logger/`.
 ## Related
 - [[unknownLogValues]] — the `UNKNOWN_*` markers a row can hold, what each
   one means, and which renderings only look like gaps
+- [[loggerRefactorPlan]] — the nineteen ordered steps that bring `logger/`
+  and `logger/hook/` up to [[codeStandards]], and the seams not taken
 - [[collapseTestPatterns]] — idea, undecided; collapse the logger tests
   into format patterns instead of one scenario each
 - [[pythonLogger]] — the prompt this logger was built from, kept as a record

@@ -41,11 +41,18 @@ default and a note is for an item that needs explaining — `notesStandards.md`
 
 ## Refine
 
-`python3 .claude/skills/notes/vault.py refine` lists what is waiting. Refining
+`python3 .claude/skills/notes/vault.py refine` lists what is waiting, and Kim
+naming any open item refines that one whether or not it was ever flagged — an
+empty refine list is not a reason to stop. Refining
 writes the item's `todos/` note, or adds to the one it has, from whichever Kim
 asks for: information they hand you, an investigation, a test run written up, or
 a spike. Clear `[needs-refinement]` from the item and `status: needs-refinement`
 from the note once it is answered.
+
+Kim can ask to be grilled on a refine too, and it is the same stop as in Create:
+say the command and wait, because Claude cannot invoke it. The command is
+`/grill-with-docs`. `grill-me` and `grill-with-docs` are two separate skills, so
+`/grill-me-with-docs` resolves to neither.
 
 A `[spike]` item is refined by running the spike, and always produces a new
 `todos/` note — the deliverable `/todo` already gives one.

@@ -1,6 +1,6 @@
 ---
 type: index
-description: Open work on the logger — skills not logged when invoked with a slash, permission logging, file-read logging, and splitting `logger.py`.
+description: Open work on the logger — permission logging, session panel breakdowns, and the nineteen-step architecture refactor that brings `logger/` up to the code standards.
 feature: logger
 status: active
 ---
@@ -21,6 +21,8 @@ Answers live in: [[hook]] · [[skills]] · [[eventMessageContents]] · [[dataTyp
 - [ ] [chore] rename vault to brain :)
 
 ## To test
+Answers live in: [[codeStandards]] · [[suggestionNotLint]]
+- [ ] [manual-test] the 15 code-line cap is written down — confirm Claude honours it in new code, and that an over-length body arrives with its docstring reason
 
 
 ## Features
@@ -29,10 +31,30 @@ Answers live in: [[eventMessageContents]] · [[e2eBlindSpots]] for why a driven 
 - [ ] [feat] Log permission denied
 
 ## Architecture refactor
-- [ ] [feat] separation of concerns 
-	- [ ] [feat] data classes + mappers
-	- [ ] [feat] repositories
-- [ ] [feat] no methods over 15 lines -> strong enforcement (9/10 strength)
+Answers live in: [[loggerRefactorPlan]] — every step below in detail · [[codeStandards]] · [[suggestionNotLint]] · [[storesAreRepositories]]
+- [ ] [chore] Wave A — mechanical, no dependencies
+	- [ ] [chore] 1 delete `file_read.resolve_paths` and `session_tree.agents`
+	- [ ] [chore] 2 `log_values.py` — the stored-value vocabulary leaves `log_store.py` and `logger.py`
+	- [ ] [chore] 3 `logs_config.py` — `LogsConfig` leaves `logger.py`
+	- [ ] [chore] 4 `db_option.py` — the `--db`/`--env` block, written three times today
+	- [ ] [chore] 5 `ansi.py` and `field_display.py`; `format_time` joins `time_utils.py`
+	- [ ] [chore] 6 `file_read_format.py` — and the first test for the seven-column contract
+- [ ] [chore] Wave B — the data class the rest need
+	- [ ] [chore] 7 `SessionPoll` names the seven-element tuple
+	- [ ] [chore] 8 split `session_panel.py` into the tick and the terminal driver
+- [ ] [chore] Wave C — build the net, then cut
+	- [ ] [chore] 9 characterization tests for `session_page.py`, `hook/file_read.py`, `sqlite_store.py`
+	- [ ] [chore] 10 split `session_page.py` into file, render and anchors; build `SummaryRow`
+	- [ ] [chore] 11 `agent_claims.py` — the claim fold leaves `session_tree.py`
+	- [ ] [chore] 12 `session_cost.py` — the costing leaves `session_tree.py`, four copies become one
+	- [ ] [chore] 13 `agent_lineage.py` — and settle the NULL parent the two renderers disagree on
+- [ ] [chore] Wave D — the hook cluster, highest silent-failure risk
+	- [ ] [chore] 14 `hook/bash_read.py` — shell syntax leaves `file_read.py`
+	- [ ] [chore] 15 `lineage_record.py` and `lineage_fold.py`; `lineage_store` becomes question-shaped
+	- [ ] [chore] 16 split `agent_ids.py` into observing, answering and effort
+	- [ ] [chore] 17 `HookPayload` names the dict Claude Code writes to stdin
+	- [ ] [chore] 18 `AgentOrigin` — one record for the seven identity columns
+	- [ ] [chore] 19 write-side records and a declarative `TableSchema`
 
 # Session panel
 - [ ] [feat] breakdown of which files were read by each agent?

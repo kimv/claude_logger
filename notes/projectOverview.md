@@ -9,7 +9,8 @@ status: active
 
 Orientation for this repo: what it is, where the code lives, how to run and
 test it. Read this first, then [[TODO]] for what is open. Vault conventions are
-in [[notesStandards]]; the human-facing map is [[vaultGuide]].
+in [[notesStandards]], how the code itself is shaped is [[codeStandards]], and
+the human-facing map is [[vaultGuide]].
 
 ## What it does
 
