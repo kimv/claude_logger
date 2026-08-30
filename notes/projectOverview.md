@@ -91,7 +91,7 @@ markers, the environment variables — is [[dataTypes]].
 | `guardrail/attempts.py` | How many checks a session has failed in a row, kept in a file because a hook remembers nothing. |
 | `vault_doctor/check_notes_integrity.py` | The check the guardrail runs. Four rules: a TODO note per feature folder, frontmatter on every note, every link resolving, and the standards that need no opinion — [[vaultDoctor]]. |
 | `vault_doctor/token_estimate.py` | What every note costs to read, as JSON shaped like `notes/` — [[vaultDoctor]]. |
-| `tools/kgit.py` | `kgit`: stage the whole working tree and commit it as `Updated [a, b, c, ...]`. Kim's own shortcut, wired to nothing else here. |
+| `tools/kgit.py` | `kgit`: stage the whole working tree and commit it as `Updated [a, b, c, ...]`. Kim's own shortcut, run by hand outside any session the guardrail hook sees — so it runs `vault_doctor/check_notes_integrity.py` itself first and refuses to stage or commit if the vault fails it. |
 | `logger/*_test.py`, `logger/hook/*_test.py` | Tests, next to the code they cover. |
 | `vault_doctor/check_notes_integrity_test.py` | One test per integrity rule, each over a throwaway vault. The one unit suite this project still adds to — [[e2eOverUnit]]. |
 | `tests/` | End to end tests: drive a real `claude` session, assert on the rows it caused. Seven scenarios, three of them run once per agent — haiku, sonnet low, sonnet medium — so a full run starts twelve sessions, three of which spawn two subagents apiece, and spends real tokens — [[testing]]. |
@@ -177,14 +177,17 @@ where they belong. See [[testsInReleasedWorktree]].
 cd logger       && python3 -m pytest  # 322 tests, logger and hook
 cd vault_doctor && python3 -m pytest  # every notes integrity rule
 cd tests        && python3 -m pytest  # 7 scenarios, 12 real sessions, real tokens
-cd tools        && python3 -m pytest  # the kgit commit subject, at its cap
+cd tools        && python3 -m pytest  # the kgit commit subject, and its vault doctor gate
 ```
 
 The first is existing coverage only — no new unit tests get added to it; see
 [[e2eOverUnit]]. The second is the one exception that decision carries:
 the integrity check's rules are predicates over a folder of notes, so each has
-a test instead of a paid session. The fourth covers `tools/kgit.py`, which is a
-pure function over a file list and no part of the harness. Everything else new
+a test instead of a paid session. The fourth covers `tools/kgit.py`, which is no
+part of the harness: the commit subject is a pure function over a file list,
+and the vault doctor gate is tested against a stand-in script rather than the
+real `check_notes_integrity.py`, so the test owns no opinion about the vault's
+rules — only that kgit reads a pass or fail correctly. Everything else new
 is covered by extending the third, [[testing]]'s suite in `tests/`.
 
 The third is [[testing]]: it starts a real headless session and checks what the
