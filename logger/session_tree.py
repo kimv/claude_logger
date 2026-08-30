@@ -48,6 +48,25 @@ Siblings are ordered by the id of their first read, which is the order a person
 watching saw them start, so a new agent appears below the ones already there
 rather than pushing into the middle of a frame being redrawn.
 
+## Which agents there are, and where each hangs
+
+`file_reads` answers that for every agent that has read something, and `logs`
+answers it for the rest — an agent that has logged and not yet read. The reads
+win wherever both speak, so the shape of the tree over a database with no
+`logs` rows at all is the shape it always was, and adding the second source can
+only add agents rather than move one.
+
+That second source is what puts an agent on the panel in its first seconds. An
+agent reads nothing until it has been told to do something, and until this it
+was invisible for exactly that long — which is when a person watching a session
+start is looking hardest.
+
+Its parent comes from the same rows. `logs` carries the parent column too, and
+an agent placed by it is placed by the same rules everything else is: an
+unresolvable parent still hangs under the session with the `?`, and the cycle
+walk still runs, over both sources at once, since a cycle among agents that
+have read nothing is still a cycle.
+
 ## The skills beside each agent
 
 The reads are one table; which skills an agent reached for is in the other one,
@@ -62,11 +81,10 @@ neither is an error:
 
   * **Read files, triggered no skill.** The ordinary case. Its skills are the
     empty tuple, which the panel draws as nothing at all.
-  * **Triggered a skill, read nothing.** It gets a synthesised node under the
-    session, the same node an agent named as a parent but never seen reading
-    would get, and for the same reason: dropping it would lose the one thing
-    known about it. Its numbers print as `null`, because a `0` would claim the
-    reads were measured and came to nothing.
+  * **Triggered a skill, read nothing.** It gets a node of its own, hung under
+    whatever parent its `logs` rows claimed — see below. Its numbers print as
+    `null`, because a `0` would claim the reads were measured and came to
+    nothing.
 
 A skill the harness loaded rather than anybody invoking it is shown the same
 way as the rest. The SessionStart hook in .claude/hooks/ prints a ruleset
@@ -232,7 +250,7 @@ SessionTotals = namedtuple(
 
 
 def build(session_id, rows, skill_rows=(), model_rows=(), name_rows=(),
-          context_rows=()):
+          context_rows=(), agent_rows=()):
     """One session's per-agent rows, as a Tree.
 
     `rows` is what file_read_store.totals_by_agent returned: possibly several
@@ -261,16 +279,25 @@ def build(session_id, rows, skill_rows=(), model_rows=(), name_rows=(),
     per agent, so it is turned into a lookup rather than folded. Empty reads as
     nothing having been measured, which draws a `null` on every line — the
     shape of a frame over a database written before the column existed.
+
+    `agent_rows` is what log_store.agents_by_session returned: every agent that
+    logged anything, and the parent each claimed. It is what puts an agent on
+    the tree before it has read a file — the other four say what an agent is
+    and this one says where it hangs. Folded here like the parents in `rows`
+    and for the same reason. Empty reads as no agent being known from `logs`
+    alone, which is the tree every caller got before this argument existed.
     """
     folded = _fold_by_agent(rows)
     skills = _skills_by_agent(skill_rows)
     models = _models_by_agent(model_rows)
     names = _names_by_agent(name_rows)
     contexts = _contexts_by_agent(context_rows)
+    logged = _parents_by_agent(agent_rows)
     main = folded.pop(MAIN_AGENT_ID, None)
-    children = _attach(folded, skills, models, names, contexts)
+    children = _attach(folded, skills, models, names, contexts, logged)
     return Tree(session_id=session_id, main=main, children=children,
-                totals=_session_totals(main, folded, models),
+                totals=_session_totals(main, folded, models,
+                                       _agents_drawn(children, main, logged)),
                 main_skills=skills.get(MAIN_AGENT_ID, ()),
                 main_model=models.get(MAIN_AGENT_ID),
                 session_name=_session_name(name_rows),
@@ -406,6 +433,30 @@ def _models_by_agent(model_rows):
     return {agent_id: row.model
             for agent_id, row in _best_per_agent(model_rows,
                                                  _names_a_model).items()}
+
+
+def _parents_by_agent(agent_rows):
+    """{agent id: the one parent it claimed}, from everything its rows said.
+
+    Settled by the same rule as its model and its name, and for the same
+    reason: an agent's parent does not change under it, so two claims are one
+    of the rows being wrong. A row naming a real parent — or MAIN_AGENT_ID,
+    which names the session — beats one carrying a marker or a NULL however
+    late the marker arrived, because those two say nothing rather than
+    something else. Between two rows that both name one, the later wins.
+
+    That is `_merge`'s rule for the parent on a read row, stated once more over
+    the `logs` side. Ordered by the agent first heard from, which is the order
+    the query hands them over in and the order _attach roots them in.
+    """
+    return {agent_id: row.parent_agent_id
+            for agent_id, row in _best_per_agent(agent_rows,
+                                                 _names_a_parent).items()}
+
+
+def _names_a_parent(row):
+    """Whether this row said anything about where its agent hangs."""
+    return not _is_unplaceable(row.parent_agent_id)
 
 
 def _contexts_by_agent(context_rows):
@@ -584,28 +635,40 @@ def _latest(left, right):
     return max(left, right)
 
 
-def _attach(folded, skills, models, names, contexts):
+def _attach(folded, skills, models, names, contexts, logged=None):
     """Every agent hung under its parent; the session's own children returned.
 
-    Built in two passes because a parent may be met after its child, and
-    because an agent that read nothing has no row of its own and only exists
-    once something names it — see _ensure.
+    Two sources say where an agent hangs, and they are asked in that order. A
+    `file_reads` row is preferred where there is one: it is the same claim, and
+    keeping the reads authoritative means a tree over a database with no `logs`
+    rows at all is the tree it always was. `logged` — what `logs` said, from
+    _parents_by_agent — covers the rest, which is every agent that has logged
+    something and read nothing yet. That is most agents for their first few
+    seconds, and it is why one shows up on the panel at all before it reads.
 
-    An agent known only from a Skill Triggered row is added the same way, after
-    the reads, so that a skill and a read for one agent land on one node rather
-    than two. The main thread is skipped there: its skills go on the session
-    line, which is not a node.
+    The main thread is not among them: it is popped off in build, and its own
+    skills go on the session line, which is not a node.
+
+    Placement is one pass over the merged claims, but `children` is seeded from
+    all of them first, because a parent may be met after its child and an
+    _ensure that met it early would root it twice.
+
+    An agent named as a parent by something that did read, and never heard from
+    itself, still reaches _ensure and still hangs under the session — that case
+    is the one thing `logs` cannot help with, since an agent that logged
+    nothing has no rows to ask.
     """
-    children = {agent_id: [] for agent_id in folded}
+    parent_of = _claimed_parents(folded, logged)
+    children = {agent_id: [] for agent_id in parent_of}
     unresolved = set()
     roots = []
-    for agent_id, row in folded.items():
-        parent_id = _placeable_parent(row.parent_agent_id)
+    for agent_id, claimed in parent_of.items():
+        parent_id = _placeable_parent(claimed)
         if parent_id is None:
-            if _is_unplaceable(row.parent_agent_id):
+            if _is_unplaceable(claimed):
                 unresolved.add(agent_id)
             roots.append(agent_id)
-        elif _reaches_session(agent_id, folded):
+        elif _reaches_session(agent_id, parent_of):
             _ensure(children, parent_id, roots)
             children[parent_id].append(agent_id)
         else:
@@ -616,6 +679,22 @@ def _attach(folded, skills, models, names, contexts):
             _ensure(children, agent_id, roots)
     return _nodes_for(_ordered(roots, folded, children), folded, children,
                       unresolved, skills, models, names, contexts)
+
+
+def _claimed_parents(folded, logged):
+    """{agent id: the parent it claimed}, reads first and `logs` for the rest.
+
+    Insertion ordered: every agent that read, in first-read order, then every
+    agent known only from `logs`, in the order it was first heard from. That
+    order is what breaks the tie between two branches _order cannot separate,
+    since a branch with no reads has no read id to sort by.
+    """
+    parent_of = {agent_id: row.parent_agent_id
+                 for agent_id, row in folded.items()}
+    for agent_id, parent_agent_id in (logged or {}).items():
+        if agent_id != MAIN_AGENT_ID and agent_id not in parent_of:
+            parent_of[agent_id] = parent_agent_id
+    return parent_of
 
 
 def _placeable_parent(parent_agent_id):
@@ -642,36 +721,43 @@ def _is_unplaceable(parent_agent_id):
             or parent_agent_id in UNRESOLVED_PARENT_MARKERS)
 
 
-def _reaches_session(agent_id, folded):
+def _reaches_session(agent_id, parent_of):
     """Whether following this agent's parents ends at the session.
 
     A visited set rather than a depth limit: a cycle is the case this exists
     for, and a cycle of any length has to terminate the walk rather than only a
-    long one. A parent naming an agent with no rows also ends the walk — that
-    agent is synthesised directly under the session, so the chain does
-    reach it.
+    long one. A parent naming an agent nothing is known about also ends the
+    walk — that agent is synthesised directly under the session, so the chain
+    does reach it.
+
+    Walked over every claim the tree has, the `logs` ones included, and not
+    over the reads alone. A cycle among agents that have read nothing is still
+    a cycle, and the reads on their own would not see it.
     """
     seen = {agent_id}
-    current = folded[agent_id].parent_agent_id
+    current = parent_of[agent_id]
     while True:
         if _is_unplaceable(current) or current == MAIN_AGENT_ID:
             return True
         if current in seen:
             return False
-        if current not in folded:
+        if current not in parent_of:
             return True
         seen.add(current)
-        current = folded[current].parent_agent_id
+        current = parent_of[current]
 
 
 def _ensure(children, agent_id, roots):
-    """Make room for an agent with no reads of its own.
+    """Make room for an agent nothing has claimed a parent for.
 
     Two things reach here: an agent named as a parent by something that did
-    read, and an agent seen only on a Skill Triggered row. Both join the
-    session's own children rather than hanging off whatever a row would have
-    said, because neither has a `file_reads` row — and that is the only place
-    this knows a parent from.
+    read, and an agent seen only on a Skill Triggered row by a caller that
+    passed no `logs` parents. Both join the session's own children rather than
+    hanging off whatever a row would have said, because neither is in
+    _claimed_parents — and that is the only place this knows a parent from.
+
+    An agent that logged is not one of them any more. It claims a parent of its
+    own now, and _attach hangs it there.
     """
     if agent_id not in children:
         children[agent_id] = []
@@ -739,7 +825,29 @@ def _collect_parents(node, parent_id, parents):
         _collect_parents(child, node.agent_id, parents)
 
 
-def _session_totals(main, folded, models):
+def _agents_drawn(children, main, logged):
+    """How many agents the frame will put a line on, for the footer to say.
+
+    Lines rather than readers. An agent that has logged and read nothing is a
+    row on the tree now, and a footer counting only the ones with reads would
+    say "0 agents" under a frame showing two — which is the number a person
+    watching a session start would see for its first few seconds.
+
+    The session line is the main thread's, so it counts whenever the main
+    thread has done anything at all: read, or merely logged.
+    """
+    counted = _count_nodes(children)
+    if main is not None or MAIN_AGENT_ID in logged:
+        counted += 1
+    return counted
+
+
+def _count_nodes(nodes):
+    """Every node in these branches, at every depth."""
+    return sum(1 + _count_nodes(node.children) for node in nodes)
+
+
+def _session_totals(main, folded, models, agents):
     """Every agent's reads summed, the main thread's included.
 
     The number beside the tree rather than on the session line: the session
@@ -754,6 +862,11 @@ def _session_totals(main, folded, models):
     An agent that never said what it ran is counted in the sonnet sum, because
     that is the figure the estimate measured, and puts model_family.UNKNOWN in
     `families` so the footer can mark it.
+
+    `agents` is handed in rather than taken from `rows`, because the count on
+    the footer answers a different question from the sums beside it: how many
+    agents are on the frame, not how many of them read anything. See
+    _agents_drawn.
     """
     rows = list(folded.items()) + ([] if main is None
                                    else [(MAIN_AGENT_ID, main)])
@@ -772,7 +885,7 @@ def _session_totals(main, folded, models):
             sonnet = _add_cost(sonnet, Cost(row.sonnet_tokens,
                                             row.unmeasured))
         last_read_at = _latest(last_read_at, row.last_read_at)
-    return SessionTotals(agents=len(rows), files=files, unmeasured=unmeasured,
+    return SessionTotals(agents=agents, files=files, unmeasured=unmeasured,
                          last_read_at=last_read_at,
                          families=_ordered_families(families),
                          sonnet=sonnet, opus=opus)

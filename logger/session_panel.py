@@ -16,26 +16,34 @@ tree of agents that made them, and repaints one frame. Nothing scrolls, and
 nothing accumulates.
 
 Each poll reads two tables, not one: `file_reads` for what each agent read, and
-`logs` for the `Skill Triggered` rows that say which skills it reached for.
-They are folded together on agent_id in session_tree.py rather than joined in
-SQL — see poll below, and the decision note it names.
+`logs` for the skills each reached for, what each ran as and is called, how
+full its context was, and which agents exist at all. They are folded together
+on agent_id in session_tree.py rather than joined in SQL — see poll below, and
+the decision note it names.
 
 The session id is optional, as it is in `file_read_tail.py`. Naming one draws
 that session and nothing else, for as long as the panel runs, whether or not it
-stays busy. Naming none draws every session that read a file or reached for a
-skill in the last minute — one tree each, stacked, under a single
-footer, rather than one tree of all of them, which would not be a tree: they
-have no common root and inventing one would claim a relationship that does not
-exist.
+stays busy. Naming none draws every session that has logged anything in the
+last minute — one tree each, stacked, under a single footer, rather than one
+tree of all of them, which would not be a tree: they have no common root and
+inventing one would claim a relationship that does not exist.
+
+Any row counts as activity, so long as it names both a session and an agent.
+Waiting for a file read or a skill meant a session that had started and was
+working showed nothing at all, and the same widening one level down puts an
+agent on the tree on its first log row rather than on its first read.
 
 The window selects *sessions*, and each selected session is then drawn whole.
 Drawing only the agents that were themselves busy in the window would cut
 branches out of the middle of a tree — a quiet parent whose subagent is still
 reading — and leave a shape that no longer says who spawned whom.
 
-That set is resolved again on every poll rather than once at startup, so a
-session that starts while the panel is running appears on the next frame, and
-one that goes quiet for a minute drops off it.
+The window admits sessions and never removes them. It decides what is on the
+frame when the panel starts, and it lets a session that starts later join —
+but a session already drawn stays drawn until the panel stops, because a
+session that blinks out while it is thinking is the one moment the reader most
+wants it. The ones still active hold the top of the frame and the quiet ones
+sit below them.
 
 The old tailer is untouched and still works exactly as it did.
 
@@ -144,12 +152,15 @@ _SKILL_TITLE = ClaudeEvent.SKILL_TRIGGERED.value
 
 _DEFAULT_INTERVAL_SECONDS = 1.0
 
-# How recently a session must have done something to be drawn when no session
-# is named. One minute because the panel answers "what is running now", and a
-# tight window answers it more literally: a session that has touched nothing
-# for a minute is not what the reader is watching. The cost is that a session
-# thinking for longer than that blinks out and comes back on its next read —
-# `--window` buys the slower view back.
+# How recently a session must have logged something to join the frame when no
+# session is named. One minute because the panel answers "what is running now",
+# and a tight window answers it more literally: a session that has said nothing
+# for a minute was not started by whoever just opened this panel.
+#
+# It gates joining and never leaving — see ShownSessions. So this decides what
+# the panel opens with, and after that it only ever lets more in. `--window`
+# widens what a fresh panel starts with, which is the one thing a person still
+# wants a knob for.
 _DEFAULT_WINDOW_MINUTES = 1.0
 
 _DEFAULT_ENV = "dev"
@@ -196,8 +207,7 @@ _NOTHING_YET = (
 # and on the way out. It states the window because the window is the whole
 # reason the frame is empty, and a panel that just showed nothing would read
 # like one that had lost the database.
-_NOTHING_ACTIVE = (
-    "No session has read a file or reached for a skill in the last {}.")
+_NOTHING_ACTIVE = "No session has logged anything in the last {}."
 _WATCHING = "Watching for one that does."
 
 
@@ -208,26 +218,79 @@ def resolve_db_path(env):
     return LogsConfig().db_path
 
 
-def sessions_to_draw(db_path, session_id, window_minutes, now=None):
+class ShownSessions:
+    """Every session this panel has drawn, in the order it first drew them.
+
+    The panel used to be a window over the tables and nothing more, so a
+    session that thought for longer than the window blinked out and came back
+    on its next read. Watching one vanish mid-thought is the moment that costs
+    most, and it is the moment the panel is open for — so the window now
+    admits a session and nothing ever evicts it. Held here rather than derived
+    from the tables because "has this panel ever drawn you" is a fact about
+    this run and no query can answer it.
+
+    Kept for the life of one run, which is what "until the script stops" means:
+    a new panel starts empty and the window seeds it again.
+    """
+
+    def __init__(self):
+        self._shown = []
+
+    def update(self, active):
+        """The sessions to draw now, given the ones active this poll.
+
+        Active first, then the quiet ones, each in the order it first appeared.
+        Two orders would be one too many for a reader comparing figures down a
+        column, so first-seen is kept inside each group; between the groups it
+        gives way, because a frame taller than the pane is cut from the bottom
+        and the sessions still running are the ones worth the room.
+
+        A session moving between the groups reorders the frame under whoever is
+        reading it, which is the cost this buys the stickiness with. It happens
+        once a minute at most per session, rather than the once a second the
+        sliding window would have cost.
+        """
+        for session_id in active:
+            if session_id not in self._shown:
+                self._shown.append(session_id)
+        busy = set(active)
+        return ([session_id for session_id in self._shown
+                 if session_id in busy]
+                + [session_id for session_id in self._shown
+                   if session_id not in busy])
+
+
+def sessions_to_draw(db_path, session_id, window_minutes, now=None,
+                     shown=None):
     """Which sessions this poll covers, in drawing order.
 
     A named session is always drawn, busy or not: a panel pointed at one
     session must keep showing its totals when it goes quiet, which is exactly
     the question the footer's clock exists to answer. The window applies only
     when nothing was named.
+
+    `shown` is the run's ShownSessions, and is what makes the window admit
+    rather than filter. Without one this is the window alone, which is what a
+    single call — a caller asking who is active right now, rather than a panel
+    keeping a frame — actually wants.
     """
     if session_id is not None:
         return [session_id]
-    return recently_active(db_path, window_minutes, now)
+    active = recently_active(db_path, window_minutes, now)
+    return active if shown is None else shown.update(active)
 
 
 def recently_active(db_path, window_minutes, now=None):
-    """The sessions that read a file or reached for a skill inside the window.
+    """The sessions that logged anything, or read a file, inside the window.
 
-    Both tables, because the panel draws from both. An agent that triggered a
-    skill and read nothing is still a node on the tree, so a session whose only
-    recent row is a skill is still worth drawing — the same asymmetry
-    session_tree.py already handles one level down, per agent.
+    Both tables, because the panel draws from both, and a read is not logged
+    with an agent id of its own — `file_reads` is where a read is recorded, so
+    a session whose only recent activity is reading is only visible there.
+
+    The `logs` side counts any row naming both a session and an agent. It used
+    to count only `Skill Triggered`, which meant a session that had started and
+    was working showed nothing until it happened to read a file or reach for a
+    skill.
 
     The two lists are concatenated, reads first, rather than interleaved. Their
     orders come from MIN(id) over two different tables, and an id from one says
@@ -238,8 +301,7 @@ def recently_active(db_path, window_minutes, now=None):
     since = window_start(window_minutes, now)
     sessions = file_read_store.sessions_active_since(db_path, since)
     seen = set(sessions)
-    for session_id in log_store.sessions_with_title_since(
-            db_path, _SKILL_TITLE, since):
+    for session_id in log_store.sessions_active_since(db_path, since):
         if session_id not in seen:
             seen.add(session_id)
             sessions.append(session_id)
@@ -290,16 +352,23 @@ def poll(db_path, session_id):
     — notes/features/telemetry/adrs/Context is measured, the reads are
     estimated.md.
 
+    The sixth is which agents exist at all and what each claimed as its parent.
+    The other five say what an agent is; this one says where it hangs, and it
+    is the only source that can say so before the agent has read anything —
+    `file_reads` has no row for an agent that has read nothing, and until this
+    query existed such an agent was not on the tree.
+
     Returned as one tuple so the caller has one value to compare against the
-    last tick: a frame is redrawn when any of the five moved, and a poll that
-    returned them separately would have made that five comparisons that could
+    last tick: a frame is redrawn when any of the six moved, and a poll that
+    returned them separately would have made that six comparisons that could
     get out of step.
     """
     return (file_read_store.totals_by_agent(db_path, session_id),
             log_store.messages_by_agent(db_path, session_id, _SKILL_TITLE),
             log_store.models_by_agent(db_path, session_id),
             log_store.names_by_agent(db_path, session_id),
-            log_store.context_by_agent(db_path, session_id))
+            log_store.context_by_agent(db_path, session_id),
+            log_store.agents_by_session(db_path, session_id))
 
 
 def poll_all(db_path, session_ids):
@@ -351,10 +420,10 @@ def _minutes(window_minutes):
 
 
 def _tree(rows, session_id):
-    """One poll's five lists, as the tree everything downstream draws from."""
-    reads, skills, models, names, contexts = rows
+    """One poll's six lists, as the tree everything downstream draws from."""
+    reads, skills, models, names, contexts, agents = rows
     return session_tree.build(session_id, reads, skills, models, names,
-                              contexts)
+                              contexts, agents)
 
 
 def paint_frame(lines):
@@ -373,7 +442,7 @@ def paint_frame(lines):
 
 def follow(db_path, session_id, links,
            window_minutes=_DEFAULT_WINDOW_MINUTES,
-           interval=_DEFAULT_INTERVAL_SECONDS, out=None):
+           interval=_DEFAULT_INTERVAL_SECONDS, out=None, shown=None):
     """Poll until interrupted, repainting whenever anything changed.
 
     A frame is only written when the rows or the pane's size differ from the
@@ -385,6 +454,10 @@ def follow(db_path, session_id, links,
     Which sessions to poll is asked again every tick, not once here, so a
     session that starts after the panel did is drawn on the frame after it
     starts. With a session named that call is a constant and costs nothing.
+
+    `shown` carries what has already been drawn across those ticks, and is the
+    caller's rather than this loop's because the frame printed after the loop
+    ends has to hold the same sessions the last live one did.
     """
     out = sys.stdout if out is None else out
     pages = _Pages(db_path) if links else None
@@ -392,7 +465,8 @@ def follow(db_path, session_id, links,
     last_polls = last_size = None
     while True:
         polls = poll_all(db_path, sessions_to_draw(db_path, session_id,
-                                                   window_minutes))
+                                                   window_minutes,
+                                                   shown=shown))
         size = _terminal_size()
         if (polls, size) != (last_polls, last_size):
             if pages is not None and polls != last_polls:
@@ -406,7 +480,7 @@ def follow(db_path, session_id, links,
 
 def follow_plainly(db_path, session_id,
                    window_minutes=_DEFAULT_WINDOW_MINUTES,
-                   interval=_DEFAULT_INTERVAL_SECONDS, out=None):
+                   interval=_DEFAULT_INTERVAL_SECONDS, out=None, shown=None):
     """The same poll, printed as plain frames, for output that is not a screen.
 
     No escape sequences at all, a blank line between frames, and no page
@@ -418,7 +492,8 @@ def follow_plainly(db_path, session_id,
     last_polls = None
     while True:
         polls = poll_all(db_path, sessions_to_draw(db_path, session_id,
-                                                   window_minutes))
+                                                   window_minutes,
+                                                   shown=shown))
         if polls != last_polls:
             for line in render(polls, _terminal_size(), window_minutes,
                                unicode_safe=unicode_safe, decorated=False):
@@ -560,25 +635,34 @@ def run(db_path, session_id, links, window_minutes, interval, out=None):
     afterwards, on the normal screen: the alternate screen takes the panel with
     it when it goes, and the numbers it was showing are the reason anyone was
     watching.
+
+    The run's ShownSessions is made here rather than inside the loop, because
+    the frame printed on the way out has to hold what the last live frame held.
+    Resolved from the window alone it would drop every session that had gone
+    quiet, which is exactly the disappearance this is here to stop — and it
+    would do it on the one frame that stays on the pane afterwards.
     """
     out = sys.stdout if out is None else out
+    shown = ShownSessions()
     out.write(_ENTER_ALT_SCREEN + _HIDE_CURSOR)
     out.flush()
     try:
-        follow(db_path, session_id, links, window_minutes, interval, out)
+        follow(db_path, session_id, links, window_minutes, interval, out,
+               shown)
     except KeyboardInterrupt:
         pass
     finally:
         out.write(_SHOW_CURSOR + _LEAVE_ALT_SCREEN)
         out.flush()
-        _print_last_frame(db_path, session_id, window_minutes, out)
+        _print_last_frame(db_path, session_id, window_minutes, out, shown)
 
 
-def _print_last_frame(db_path, session_id, window_minutes, out):
+def _print_last_frame(db_path, session_id, window_minutes, out, shown=None):
     """One plain frame on the way out, so the pane keeps the final numbers."""
     try:
         polls = poll_all(db_path, sessions_to_draw(db_path, session_id,
-                                                   window_minutes))
+                                                   window_minutes,
+                                                   shown=shown))
         if not any(any(rows) for _, rows in polls):
             print(_nothing_drawn(session_id, window_minutes), file=out)
             return
@@ -606,13 +690,14 @@ def _nothing_drawn(session_id, window_minutes):
 def parse_arguments(argv=None):
     parser = argparse.ArgumentParser(
         description="Watch what a session has read, as a live panel. With no "
-                    "session named, every one active in the last --window "
-                    "minutes is drawn, a tree each.")
+                    "session named, every one that has logged something in "
+                    "the last --window minutes is drawn, a tree each, and "
+                    "stays drawn until the panel stops.")
     parser.add_argument(
         "session_id", nargs="?", default=None,
         help="the Claude Code session to draw; with none named, every session "
-             "active in the last --window minutes is drawn, one tree each, "
-             "because a single tree of all of them would not be a tree")
+             "that logged in the last --window minutes is drawn, one tree "
+             "each, because a single tree of all of them would not be a tree")
     parser.add_argument(
         "--hyperlink", choices=_HYPERLINK_CHOICES, default=_DEFAULT_HYPERLINK,
         help="make each truncated id a clickable link to a page listing the "
@@ -632,9 +717,10 @@ def parse_arguments(argv=None):
     parser.add_argument(
         "--window", type=float, default=_DEFAULT_WINDOW_MINUTES,
         metavar="MINUTES",
-        help="how recently a session must have read a file or reached for a "
-             "skill to be drawn when no session is named; ignored when one is "
-             "(default: %(default)s)")
+        help="how recently a session must have logged something to join the "
+             "frame when no session is named; one already drawn stays drawn "
+             "until the panel stops, and this is ignored when a session is "
+             "named (default: %(default)s)")
     arguments = parser.parse_args(argv)
     if arguments.window <= 0:
         parser.error("--window must be greater than zero; a window of nothing "
@@ -658,7 +744,7 @@ def _run_plainly(db_path, arguments):
     """The not-a-terminal path: no pane to take, so nothing to give back."""
     try:
         follow_plainly(db_path, arguments.session_id, arguments.window,
-                       arguments.interval)
+                       arguments.interval, shown=ShownSessions())
     except KeyboardInterrupt:
         pass
     except BrokenPipeError:

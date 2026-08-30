@@ -71,7 +71,7 @@ markers, the environment variables — is [[Data types]].
 | `logger/log_format.py` | The palette and every rendering decision — what a row prints as, including which colour a title takes. |
 | `logger/log_tail.py` | Polls the `logs` table once a second and prints new rows. The only thing that prints a log line. |
 | `logger/file_read_tail.py` | The same, over `file_reads`: bare values, pipe separated, no colour. One session, or every session. |
-| `logger/session_panel.py` | A session's reads and loaded skills as a live, non-scrolling panel: the agent tree, redrawn in place, with clickable ids. One named session, or every recently active one — [[Telemetry]]. |
+| `logger/session_panel.py` | A session's reads and loaded skills as a live, non-scrolling panel: the agent tree, redrawn in place, with clickable ids. One named session, or every session that has logged anything since the panel opened — [[Telemetry]]. |
 | `logger/session_tree.py` | The tree behind that panel: rows in, agents arranged, nothing else. Where an orphan hangs and why. |
 | `logger/session_panel_format.py` | What one frame of the panel looks like — box drawing, colour, the OSC 8 hyperlink, what gets cut when the pane is narrow. |
 | `logger/session_page.py` | The `session-<id>.html` a clicked id opens, listing every agent's full id and the skills it loaded. |
@@ -175,7 +175,7 @@ ends** — two of the e2e scenarios commit for real, so the main checkout is not
 where they belong. See [[Tests run in a released worktree]].
 
 ```bash
-cd logger       && python3 -m pytest  # 219 tests, logger and hook
+cd logger       && python3 -m pytest  # 322 tests, logger and hook
 cd vault_doctor && python3 -m pytest  # every notes integrity rule
 cd tests        && python3 -m pytest  # 5 scenarios, 11 real sessions, real tokens
 cd tools        && python3 -m pytest  # the kgit commit subject, at its cap

@@ -326,59 +326,55 @@ def minutes_ago(count):
     return (NOW - timedelta(minutes=count)).isoformat()
 
 
-def G_two_sessions_logged_the_title_inside_the_window_W_they_are_asked_for_T_both_come_back():
+def G_two_sessions_logged_inside_the_window_W_the_active_ones_are_asked_for_T_both_come_back():
     # given
-    db_path = create_test_db("sessions_with_title_two")
+    db_path = create_test_db("sessions_active_two")
     append(db_path, "notes", session_id="first", agent_id="aaaa",
            title=SKILL_TITLE, logged_at=minutes_ago(10))
     append(db_path, "todo", session_id="second", agent_id="bbbb",
            title=SKILL_TITLE, logged_at=minutes_ago(2))
 
     # when
-    sessions = log_store.sessions_with_title_since(db_path, SKILL_TITLE,
-                                                   minutes_ago(15))
+    sessions = log_store.sessions_active_since(db_path, minutes_ago(15))
 
     # then
     assert sessions == ["first", "second"]
 
 
-def G_a_session_that_logged_only_another_title_W_the_skill_title_is_asked_for_T_it_is_left_out():
-    # given - the panel draws skills and nothing else off this table, so a
-    # session with rows it cannot draw is not a session worth drawing.
-    db_path = create_test_db("sessions_with_title_other_title")
-    append(db_path, "read a file", session_id="reader", agent_id="aaaa",
-           title="File Read", logged_at=minutes_ago(1))
+def G_a_session_that_logged_under_another_title_W_the_active_ones_are_asked_for_T_it_comes_back_too():
+    # given - any row is activity. This used to be filtered to Skill
+    # Triggered, which meant a session that had started and was working
+    # showed nothing on the panel until it happened to reach for a skill.
+    db_path = create_test_db("sessions_active_other_title")
+    append(db_path, "started", session_id="starter", agent_id="aaaa",
+           title="Session Start", logged_at=minutes_ago(1))
     append(db_path, "notes", session_id="skiller", agent_id="bbbb",
            title=SKILL_TITLE, logged_at=minutes_ago(1))
 
-    # when
-    sessions = log_store.sessions_with_title_since(db_path, SKILL_TITLE,
-                                                   minutes_ago(15))
-
     # then
-    assert sessions == ["skiller"]
+    assert log_store.sessions_active_since(db_path, minutes_ago(15)) == \
+        ["starter", "skiller"]
 
 
-def G_a_session_that_last_logged_before_the_window_W_the_title_is_asked_for_T_it_is_left_out():
+def G_a_session_that_last_logged_before_the_window_W_the_active_ones_are_asked_for_T_it_is_left_out():
     # given
-    db_path = create_test_db("sessions_with_title_stale")
+    db_path = create_test_db("sessions_active_stale")
     append(db_path, "notes", session_id="stale", agent_id="aaaa",
            title=SKILL_TITLE, logged_at=minutes_ago(40))
     append(db_path, "todo", session_id="fresh", agent_id="bbbb",
            title=SKILL_TITLE, logged_at=minutes_ago(1))
 
     # when
-    sessions = log_store.sessions_with_title_since(db_path, SKILL_TITLE,
-                                                   minutes_ago(15))
+    sessions = log_store.sessions_active_since(db_path, minutes_ago(15))
 
     # then
     assert sessions == ["fresh"]
 
 
-def G_an_old_session_still_logging_and_a_new_one_W_the_title_is_asked_for_T_the_older_session_is_first():
-    # given - ordered by each session's first row under the title, so the
-    # order holds as the window slides and a new session appears below.
-    db_path = create_test_db("sessions_with_title_order")
+def G_an_old_session_still_logging_and_a_new_one_W_the_active_ones_are_asked_for_T_the_older_session_is_first():
+    # given - ordered by each session's first row ever, so the order holds as
+    # the window slides and a new session appears below.
+    db_path = create_test_db("sessions_active_order")
     append(db_path, "notes", session_id="started_first", agent_id="aaaa",
            title=SKILL_TITLE, logged_at=minutes_ago(90))
     append(db_path, "todo", session_id="started_second", agent_id="bbbb",
@@ -387,38 +383,39 @@ def G_an_old_session_still_logging_and_a_new_one_W_the_title_is_asked_for_T_the_
            title=SKILL_TITLE, logged_at=minutes_ago(1))
 
     # when
-    sessions = log_store.sessions_with_title_since(db_path, SKILL_TITLE,
-                                                   minutes_ago(15))
+    sessions = log_store.sessions_active_since(db_path, minutes_ago(15))
 
     # then
     assert sessions == ["started_first", "started_second"]
 
 
-def G_a_row_with_no_session_id_W_the_title_is_asked_for_T_it_is_dropped():
-    # given
-    db_path = create_test_db("sessions_with_title_null_session")
-    append(db_path, "notes", agent_id="aaaa", title=SKILL_TITLE,
-           logged_at=minutes_ago(1))
+def G_rows_missing_either_id_W_the_active_ones_are_asked_for_T_they_are_dropped():
+    # given - both halves of the predicate. A row that cannot say which
+    # session it came from has no session to put on the panel, and one that
+    # cannot say which agent has nothing for the tree under it to hang.
+    db_path = create_test_db("sessions_active_null_ids")
+    append(db_path, "notes", agent_id="aaaa", logged_at=minutes_ago(1))
     append(db_path, "notes", session_id="", agent_id="bbbb",
-           title=SKILL_TITLE, logged_at=minutes_ago(1))
+           logged_at=minutes_ago(1))
+    append(db_path, "notes", session_id="no_agent", logged_at=minutes_ago(1))
+    append(db_path, "notes", session_id="empty_agent", agent_id="",
+           logged_at=minutes_ago(1))
     append(db_path, "todo", session_id="real", agent_id="cccc",
-           title=SKILL_TITLE, logged_at=minutes_ago(1))
+           logged_at=minutes_ago(1))
 
     # when
-    sessions = log_store.sessions_with_title_since(db_path, SKILL_TITLE,
-                                                   minutes_ago(15))
+    sessions = log_store.sessions_active_since(db_path, minutes_ago(15))
 
     # then
     assert sessions == ["real"]
 
 
-def G_a_database_that_does_not_exist_W_the_title_is_asked_for_T_it_is_no_sessions_and_nothing_raises():
+def G_a_database_that_does_not_exist_W_the_active_ones_are_asked_for_T_it_is_no_sessions_and_nothing_raises():
     # given
-    db_path = create_test_db("sessions_with_title_missing_database")
+    db_path = create_test_db("sessions_active_missing_database")
 
     # when
-    sessions = log_store.sessions_with_title_since(db_path, SKILL_TITLE,
-                                                   minutes_ago(15))
+    sessions = log_store.sessions_active_since(db_path, minutes_ago(15))
 
     # then
     assert sessions == []

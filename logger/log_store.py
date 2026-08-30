@@ -35,8 +35,8 @@ the schema-on-demand retry are sqlite_store.py's — shared with the `file_reads
 table, which lives in the same database under the same constraints. What is
 here is this table alone: its schema, its statements, and the shapes a query
 reads back as — an Entry per row for a reader walking the log in order, and an
-AgentMessage, AgentModel or AgentName per agent for one asking what a whole
-session did.
+AgentMessage, AgentModel, AgentName or AgentSeen per agent for one asking what
+a whole session did.
 """
 
 from collections import namedtuple
@@ -93,6 +93,24 @@ AgentContext = namedtuple("AgentContext", "agent_id context_tokens last_id")
 # has — so the two are folded by one rule rather than two.
 AgentName = namedtuple("AgentName",
                        "agent_id agent_name session_name last_id")
+
+# One agent, one distinct parent it claimed, and the ids of the first and last
+# rows it claimed it on. What agents_by_session returns: every agent that has
+# logged anything at all, whether or not it has read a file.
+#
+# This is the shape that puts an agent on the panel before it has done any
+# reading. `file_reads` cannot answer that — an agent with no read has no row
+# there — so the parent comes from `logs` for exactly those agents, and
+# session_tree.py hangs them by it.
+#
+# Two ids rather than one because they answer different questions and neither
+# can be derived from the other here: `last_id` is what the parent fold orders
+# by, so a claim resolved late in a session wins over the marker it carried
+# early, and `first_id` says when the agent was first heard from. Unfolded, the
+# same as AgentModel and AgentName and for the same reason — which of two
+# parents wins is a judgement, and session_tree.py is where those live.
+AgentSeen = namedtuple("AgentSeen",
+                       "agent_id parent_agent_id first_id last_id")
 
 # What a column holds for a fact a session event should have carried and
 # nothing observed, as opposed to the NULL that means the caller never spoke
@@ -167,8 +185,8 @@ CREATE TABLE IF NOT EXISTS logs (
 
 # Almost every question asked of the log is about one session, so that is the
 # one index worth its write cost. Ordering is the primary key's job. The
-# exception is sessions_with_title_since below, which groups the whole table
-# under one title and uses no index at all.
+# exception is sessions_active_since below, which groups the whole table rather
+# than one session's rows and uses no index at all.
 _CREATE_INDEX = "CREATE INDEX IF NOT EXISTS logs_by_session ON logs(session_id)"
 
 # Columns added after the table already existed in the wild, each with the
@@ -212,8 +230,8 @@ _SELECT_LATEST_ID = "SELECT MAX(id) FROM logs"
 #
 # parent_agent_id is deliberately not selected. It is a bare column under a
 # GROUP BY that does not contain it, which SQLite answers from an arbitrary row
-# of the group, and the caller has a better source for it anyway: `file_reads`
-# carries the same column and session_tree.py already folds it.
+# of the group, and this query is not the place to ask: agents_by_session below
+# groups by the pair, so the parent is inside its group rather than beside it.
 #
 # A NULL or empty agent_id is dropped, the same as in file_read_store: a row
 # that cannot say which agent it came from is one a per-agent view has nowhere
@@ -312,21 +330,51 @@ JOIN (SELECT agent_id, MAX(id) AS last_id
 ORDER BY logs.id
 """
 
-# Which sessions logged something under one title lately, oldest session first.
-# The panel's second source for "has this session been active": an agent that
-# reached for a skill and read no file is still a node on the tree, so a
-# session whose only recent row is a skill is still a tree worth drawing.
+# Which sessions logged anything lately, oldest session first. The panel's
+# second source for "has this session been active", and the wider of the two:
+# a session appears the moment it logs a row, before it has read a file or
+# reached for a skill. Waiting for either of those meant a session that had
+# started and was working showed nothing at all.
+#
+# A row counts when it can say both which session and which agent it came from.
+# Neither is a title filter: any event at all is activity, and an agent id is
+# what the row has to carry for the tree below it to have somewhere to put it.
+# The same agent_id predicate the three per-agent queries above already use,
+# and the same session_id one file_read_store applies.
 #
 # Grouped and filtered exactly the way file_read_store.sessions_active_since
 # is, and for the reasons given there — HAVING over the group rather than a
 # WHERE over the rows is what keeps ORDER BY MIN(id) from shifting as the
 # window slides.
-_SELECT_SESSIONS_WITH_TITLE_SINCE = """
+_SELECT_SESSIONS_ACTIVE_SINCE = """
 SELECT session_id
 FROM logs
-WHERE title = ? AND session_id IS NOT NULL AND session_id <> ''
+WHERE session_id IS NOT NULL AND session_id <> ''
+  AND agent_id IS NOT NULL AND agent_id <> ''
 GROUP BY session_id
 HAVING MAX(logged_at) >= ?
+ORDER BY MIN(id)
+"""
+
+# Every agent that has logged anything in one session, and the parent each
+# claimed. The panel's sixth query, and the one that gets an agent onto the
+# tree before it has read a file — the three per-agent queries above say what
+# an agent is called and what it ran as, but none of them says where it hangs.
+#
+# Grouped by the pair, so parent_agent_id is inside the group rather than a
+# bare column beside it, which is the same shape _SELECT_MESSAGES_BY_AGENT
+# uses and the reason that one could not answer this. An agent that named two
+# parents comes back as two rows for session_tree.py to settle, exactly as two
+# models or two names do.
+_SELECT_AGENTS_BY_SESSION = """
+SELECT agent_id,
+       parent_agent_id,
+       MIN(id),
+       MAX(id)
+FROM logs
+WHERE session_id = ?
+  AND agent_id IS NOT NULL AND agent_id <> ''
+GROUP BY agent_id, parent_agent_id
 ORDER BY MIN(id)
 """
 
@@ -455,19 +503,36 @@ def context_by_agent(db_path, session_id):
                              (session_id,), _rows_to_contexts, [])
 
 
-def sessions_with_title_since(db_path, title, since):
-    """The sessions that logged under `title` at or after `since`, oldest first.
+def sessions_active_since(db_path, since):
+    """The sessions that logged anything at or after `since`, oldest first.
 
-    `since` is an ISO timestamp of the kind logged_at holds. The title is named
-    by the caller rather than assumed here, the same way messages_by_agent
-    takes one: this table knows nothing about what any one title means.
+    `since` is an ISO timestamp of the kind logged_at holds. Any row counts, so
+    long as it says both which session and which agent it came from: a session
+    is on the panel because it is doing something, and there is no one event
+    that means "doing something" more than the others do.
 
-    Ordered by the id of each session's first row under that title ever, so the
-    order is stable as the window slides — see
-    file_read_store.sessions_active_since, which this mirrors.
+    Ordered by the id of each session's first row ever, so the order is stable
+    as the window slides — see file_read_store.sessions_active_since, which
+    this mirrors in name as well as in shape.
     """
-    return sqlite_store.read(db_path, _SELECT_SESSIONS_WITH_TITLE_SINCE,
-                             (title, since), _rows_to_session_ids, [])
+    return sqlite_store.read(db_path, _SELECT_SESSIONS_ACTIVE_SINCE,
+                             (since,), _rows_to_session_ids, [])
+
+
+def agents_by_session(db_path, session_id):
+    """Every agent that logged in this session, and the parents each claimed.
+
+    One row per agent and distinct parent, oldest agent first. Unfolded, like
+    models_by_agent and names_by_agent: an agent whose early rows carried a
+    marker and whose later ones named a real parent has said two things, and
+    which one wins is session_tree.py's judgement to make.
+
+    A NULL or empty agent_id is dropped, the same as in the three queries
+    beside it: a row that cannot say which agent it came from is one the tree
+    has nowhere to hang.
+    """
+    return sqlite_store.read(db_path, _SELECT_AGENTS_BY_SESSION,
+                             (session_id,), _rows_to_agents_seen, [])
 
 
 def _rows_to_entries(rows):
@@ -476,6 +541,10 @@ def _rows_to_entries(rows):
 
 def _rows_to_session_ids(rows):
     return [row[0] for row in rows]
+
+
+def _rows_to_agents_seen(rows):
+    return [AgentSeen(*row) for row in rows]
 
 
 def _rows_to_messages(rows):

@@ -250,17 +250,17 @@ def _note(node):
     """Why this agent sits where it does, when its rows claimed otherwise.
 
     A synthesised agent gets one of two notes, because there are two ways to
-    have no reads and they are different facts about the session. One was
-    named as a parent by an agent that did read; the other was seen only
-    reaching for a skill. Saying "named as a parent" about the second would
+    have no reads and they are different facts about the session. One has
+    something under it and was placed by that; the other is a leaf, seen in
+    `logs` and nowhere else. Saying "named as a parent" about the second would
     invent a child it never had.
     """
     if node.synthetic and node.children:
-        return ("named as a parent by another agent, but read nothing itself, "
-                "so nothing else about it was recorded")
+        return ("read nothing itself, so it is on the tree for what is under "
+                "it rather than for anything it did")
     if node.synthetic:
-        return ("seen only on a Skill Triggered row — it read no files, so "
-                "nothing else about it was recorded, its parent included")
+        return ("has logged but read no files, so it is on the tree with no "
+                "figures of its own")
     if node.unresolved:
         return ("parent unresolved — shown under the session; see "
                 "notes/Unknown log values.md for the causes")

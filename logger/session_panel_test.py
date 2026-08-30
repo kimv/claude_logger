@@ -329,8 +329,7 @@ def G_nothing_has_been_active_W_a_frame_is_rendered_T_it_says_so_and_names_the_w
     lines = plain_frame(db_path, None)
 
     # then
-    assert lines[0] == ("No session has read a file or reached for a skill "
-                        "in the last 15 minutes.")
+    assert lines[0] == "No session has logged anything in the last 15 minutes."
     assert lines[1] == "Watching for one that does."
 
 
@@ -354,8 +353,7 @@ def G_a_window_of_one_minute_W_an_idle_frame_is_rendered_T_it_says_minute_rather
     lines = plain_frame(db_path, None, window=1.0)
 
     # then
-    assert lines[0] == ("No session has read a file or reached for a skill "
-                        "in the last minute.")
+    assert lines[0] == "No session has logged anything in the last minute."
 
 
 def G_no_session_is_given_on_the_command_line_W_the_arguments_are_parsed_T_the_session_id_is_none():
@@ -406,7 +404,8 @@ def G_an_agent_logged_a_model_W_a_tick_is_polled_T_the_poll_carries_it():
     ran(db_path, "aaaa1111", 1, model="claude-opus-5")
 
     # when
-    reads, skills, models, _, _ = session_panel.poll(db_path, "aaaa1111")
+    reads, skills, models, _, _, _ = session_panel.poll(db_path,
+                                                        "aaaa1111")
 
     # then
     assert len(reads) == 1
@@ -474,7 +473,7 @@ def G_an_agent_was_measured_W_a_tick_is_polled_T_the_poll_carries_its_context():
                      context_tokens=383412)
 
     # when
-    _, _, _, _, contexts = session_panel.poll(db_path, "aaaa1111")
+    _, _, _, _, contexts, _ = session_panel.poll(db_path, "aaaa1111")
 
     # then the fifth query is on the tuple the redraw check compares
     assert [(row.agent_id, row.context_tokens) for row in contexts] == [

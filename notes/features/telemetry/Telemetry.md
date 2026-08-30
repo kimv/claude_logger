@@ -55,8 +55,8 @@ python3 logger/file_read_tail.py --from-start --main-only
 the question a scrolling list cannot: how much has this session spent so far,
 and which agent spent it. It polls once a second, redraws one non-scrolling
 frame, and takes an optional session id: that one session, or every session
-active in the last minute, a tree each, re-resolved on every poll —
-[[Every recent session, one tree each]].
+that has logged anything since it opened — one tree each, the active ones
+first, and none of them ever leaves — [[Every recent session, one tree each]].
 
 ```bash
 python3 logger/session_panel.py            # or <session id> for just that one

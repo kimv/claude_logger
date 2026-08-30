@@ -1,6 +1,6 @@
 ---
 type: decision
-description: Why the session panel reads the skills each agent loaded with a second query against the `logs` table instead of joining it to `file_reads`, what the join key is, and which kind of loaded skill it can and cannot see.
+description: Why the session panel reads the skills each agent loaded — and everything else it wants off `logs`, five queries now — with separate statements instead of joining that table to `file_reads`, what the join key is, and which kind of loaded skill it can and cannot see.
 feature: telemetry
 status: active
 ---
@@ -66,8 +66,18 @@ full every second. That is the same bargain
 reason: the rows for one session are few, and a count recomputed from the rows
 cannot drift from them.
 
-The two queries are returned as one tuple so the panel has one value to compare
-against the last tick. A frame is redrawn when either table moved, and two
+Every later thing the panel wanted off `logs` was another query on the same
+terms, and there are five of them now beside the one over `file_reads`: the
+skills, the model each agent ran ([[An agent is costed by the model it ran]]),
+what each is called ([[Session and agent names as columns]]), how full its
+context was ([[Context is measured, the reads are estimated]]), and which
+agents exist at all with the parent each claimed
+([[Where an agent with no parent hangs]]). A join was rejected once for the
+skills and each of these would have needed the same one, so the decision paid
+five times over rather than once.
+
+The six queries are returned as one tuple so the panel has one value to compare
+against the last tick. A frame is redrawn when any of them moved, and six
 values compared separately could get out of step.
 
 ## The skill this could not see, and now can

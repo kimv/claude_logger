@@ -1,14 +1,15 @@
 ---
 type: decision
-description: Where the session panel draws an agent whose parent is a marker, a pre-migration NULL, an agent that read nothing, or a cycle — plus an agent seen only on a skill row — and why each of those is drawn rather than dropped.
+description: Where the session panel draws an agent whose parent is a marker, a pre-migration NULL, an agent that read nothing, or a cycle — plus an agent seen only in `logs`, which hangs where its own rows say — and why each of those is drawn rather than dropped.
 feature: telemetry
 status: active
 ---
 
 # Where an agent with no parent hangs
 
-`session_tree.py` builds the panel's tree from `file_reads`, and the skills
-beside each agent from `logs` — see
+`session_tree.py` builds the panel's tree from `file_reads` where an agent has
+read something and from `logs` where it has not, with everything beside each
+agent — its skills, its model, its name, its context — coming from `logs` — see
 [[Two tables, folded in Python rather than joined in SQL]]. Most rows place
 themselves: the agent's parent is another agent with rows of its own, and it
 hangs under it. Five cases do not, and each is a fact about the session rather
@@ -65,20 +66,42 @@ are both worse: dropping it loses its child's reads with it, and re-parenting
 the child straight onto the session claims a depth that is not true. A
 placeholder says the true thing — this agent exists, and it read nothing.
 
-## An agent seen only on a skill row gets a line too
+## An agent seen only in `logs` gets a line, and hangs where its rows say
 
-The skills come from the other table, so an agent can be in `logs` and not in
-`file_reads` at all: it reached for a skill and read nothing. The `Skill` tool
-loads `SKILL.md` itself rather than going through `Read`, so this is reachable
-rather than hypothetical.
+An agent can be in `logs` and not in `file_reads` at all — it has logged
+something and read nothing. That is every agent for its first seconds, and it
+stays that way for one that reached for a skill and read no file, since the
+`Skill` tool loads `SKILL.md` itself rather than going through `Read`.
 
-It gets the same synthesised node the case above gets, under the session, with
-`null` for all three numbers rather than a `0` — nothing about its reads was
-measured, which is not the same as measured and found to be nothing. Its parent
-is not read off its `logs` row even though the column is there: the tree places
-every agent from one table, and mixing a second table's answer in for some
-agents and not others would make the shape of the tree depend on which table an
-agent happened to be in.
+It gets a node with `null` for all three numbers rather than a `0` — nothing
+about its reads was measured, which is not the same as measured and found to be
+nothing. Its parent **is** read off its `logs` rows, which carry the same
+parent column `file_reads` does, and it hangs under it like any other agent.
+
+This reverses the rule that stood here before: that the tree should place every
+agent from one table, because mixing a second table's answer in for some agents
+and not others would make the shape depend on which table an agent happened to
+be in. What that rule bought was determinism, and it is bought more cheaply by
+ordering the two sources instead of refusing one — `file_reads` answers
+wherever it can and `logs` answers only for agents it has no row for, so the
+shape is fixed and adding the second source can only add agents, never move
+one. What the rule cost was the whole first stretch of every agent's life:
+until it read a file it was not on the tree, which is exactly the stretch a
+person watching a session start is watching.
+
+The parent is settled the way the model and the name are, by
+[[Two tables, folded in Python rather than joined in SQL]]'s fold: a row naming
+a real parent beats one carrying a marker however late the marker arrived, and
+between two that both name one the later wins.
+
+An agent that has logged nothing at all and is known only because something
+else named it as its parent is still synthesised under the session, as the
+section above says. `logs` cannot help there — an agent with no rows has none
+to ask.
+
+The footer counts every agent with a line, these included. It used to count
+only the ones with reads, which was invisible while such an agent was rare and
+would now read `0 agents` under a frame showing two.
 
 ## A cycle terminates
 
@@ -86,6 +109,10 @@ A corrupt lineage could give `a → b → a`. Each agent's parent chain is walke
 with a visited set before it is attached, and a chain that does not reach the
 session attaches to the session, marked unresolved. A panel that redraws once a
 second must not be able to spin.
+
+The walk covers every claim the tree has, the `logs` ones included, and not the
+reads alone. A cycle between two agents that have read nothing is still a
+cycle, and a walk over the reads would step straight past it.
 
 ## Siblings sort by when they started
 

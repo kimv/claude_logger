@@ -118,10 +118,10 @@ See [[Where an agent with no parent hangs]].
 
 ### `logs` read shapes
 
-`logs` reads back as four namedtuples, all declared in `logger/log_store.py`.
-`Entry` is one row, listed column by column above. The other three are one
-agent each, folded across however many of its rows carried the answer, and each
-is what one of the session panel's queries returns.
+`logs` reads back as five namedtuples, all declared in `logger/log_store.py`.
+`Entry` is one row, listed column by column above. The other four are one agent
+each, folded across however many of its rows carried the answer, and each is
+what one of the session panel's queries returns.
 
 `AgentMessage` is one distinct message an agent logged under one title — what
 `messages_by_agent` returns, and what `session_panel.py` draws the skills line
@@ -137,8 +137,15 @@ under each agent from.
 The title is not a field: the caller named it in the query and every row shares
 it. See [[Two tables, folded in Python rather than joined in SQL]].
 
+`AgentSeen` is one distinct parent an agent claimed — what `agents_by_session`
+returns, and the shape that puts an agent on the panel's tree before it has
+read anything, since `file_reads` has no row for an agent that has read
+nothing. It carries both a `first_id` and a `last_id`: the later row settles
+which parent wins, and the first says when the agent was first heard from. See
+[[Where an agent with no parent hangs]].
+
 `AgentContext` is how full one agent's context was when it was last measured,
-and is the odd one of the four: it is already folded to one row per agent,
+and is the odd one of the five: it is already folded to one row per agent,
 because a context size is a measurement rather than a claim and the newest
 simply supersedes the one before it. Its `last_id` is the row it was measured
 on. Where the other three hand `session_tree.py` the material for a judgement,
@@ -148,8 +155,9 @@ this hands it an answer — [[Context is measured, the reads are estimated]].
 distinct pair of `agent_name` and `session_name` they carried. Both end in
 `last_id`, the `logs.id` of the latest row carrying that value, rather than
 `first_id`: an agent has one model and one name, so two values are one row
-being wrong rather than two facts, and the later row saw more. Which of them
-wins is `session_tree.py`'s judgement and not the store's — see
+being wrong rather than two facts, and the later row saw more. That is the same
+rule `AgentSeen`'s parent is settled by. Which of them wins is
+`session_tree.py`'s judgement and not the store's — see
 [[An agent is costed by the model it ran]] and
 [[Session and agent names as columns]].
 
