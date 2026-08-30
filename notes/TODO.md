@@ -9,7 +9,7 @@ status: active
 Titles only. An item scoped to one feature lives in that feature's own
 `<feature>TODO.md` (e.g. [[hookTODO]]) — `vault.py todo` reads all of them
 together. This file holds items that don't belong to a single feature. Every
-item is tagged `[bug]`, `[feat]`, `[chore]`, `[manual-test]`,
+item is tagged `[bug]`, `[feat]`, `[chore]`, `[spike]`, `[manual-test]`,
 `[automated-test]` or `[manual-and-automated-test]`.
 
 Feature TODO files: [[agentIdsTODO]] · [[architectureTODO]] ·

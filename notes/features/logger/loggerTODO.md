@@ -7,7 +7,7 @@ status: active
 
 # Logger TODO
 
-Titles only, each tagged `[bug]` `[feat]` `[chore]` `[manual-test]`
+Titles only, each tagged `[bug]` `[feat]` `[chore]` `[spike]` `[manual-test]`
 `[automated-test]` or `[manual-and-automated-test]`. Detail lives in the linked
 note. See [[TODO]] for vault-wide and cross-feature items.
 
@@ -17,7 +17,7 @@ Answers live in: [[hook]] · [[skills]] · [[eventMessageContents]] · [[dataTyp
 - [ ] [bug] name sometimes doesn't appear in session logger
 	- [ ] [feat] If session has no name yet use the prompt that was given to it as a placeholder. Trim the tail
 - [ ] [feat] refine the output when clicking session details -> prototype with me
-- [ ] [chore] spike: how does the initial context cache work when starting a session? am I being inefficient by loading skills via the hook instead of CLAUDE.md? Does adding stuff to CLAUDE.md automatically get added to the cache?
+- [ ] [spike] how does the initial context cache work when starting a session? am I being inefficient by loading skills via the hook instead of CLAUDE.md? Does adding stuff to CLAUDE.md automatically get added to the cache?
 - [ ] [chore] rename vault to brain :)
 
 ## To test

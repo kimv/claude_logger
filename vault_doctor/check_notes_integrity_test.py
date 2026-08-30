@@ -293,6 +293,31 @@ def G_a_TODO_item_carries_a_documented_tag_W_the_check_runs_T_it_is_accepted(tmp
     assert _reported(repo) == []
 
 
+@pytest.mark.parametrize("marker", vault.MARKERS)
+def G_a_TODO_item_carries_a_documented_marker_after_its_tag_W_the_check_runs_T_it_is_accepted(tmp_path, marker):
+    repo = _sound_vault(tmp_path)
+    _write(repo, "notes/features/demo/demoTODO.md",
+           _note("Demo TODO",
+                 "## Features\n- [ ] [feat] [{}] work".format(marker),
+                 type="index"))
+
+    assert _reported(repo) == []
+
+
+def G_a_TODO_item_carries_an_unknown_marker_W_the_check_runs_T_the_documented_markers_are_listed(tmp_path):
+    repo = _sound_vault(tmp_path)
+    _write(repo, "notes/features/demo/demoTODO.md",
+           _note("Demo TODO", "## Features\n- [ ] [feat] [urgent] do it now",
+                 type="index"))
+
+    problem = _one(_reported(repo))
+
+    assert "'urgent'" in problem
+    assert "marker" in problem
+    for known in vault.MARKERS:
+        assert known in problem
+
+
 # --- what it deliberately does not refuse over ----------------------------
 def G_an_entry_note_carries_no_description_W_the_check_runs_T_it_is_not_a_refusal(tmp_path):
     """`vault.py check` warns on this. Refusing a commit over it would block on

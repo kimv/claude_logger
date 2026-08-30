@@ -22,7 +22,7 @@ it: read `notes/projectOverview.md` first.
 **Cold on the work** — follow the links to any detail: `vault.py todo` → the
 feature entry note it points at → the one note that entry's gloss says you need.
 
-## The five commands
+## The six commands
 
 Each is prefixed `python3 .claude/skills/notes/vault.py`.
 
@@ -33,6 +33,7 @@ Each is prefixed `python3 .claude/skills/notes/vault.py`.
 | `find <query>` | Which notes mention X — prints matching lines with line numbers |
 | `links <note>` | What else is affected — outgoing links and backlinks, each resolved to a real path, broken ones flagged |
 | `check` | Did I break anything — exit 1 on errors |
+| `refine` | What is waiting on me — TODO items marked `[needs-refinement]`, and notes whose `status:` says the same |
 
 **Filter `todo` rather than reading all of it.** The whole backlog is ~55 items
 across ten files; a scoped task needs one or two of them, and the rest is
@@ -41,7 +42,7 @@ distraction that measurably degrades the answer.
 | Flag | Example |
 | --- | --- |
 | `--feature <slug>` | `todo --feature logger`, `--feature agentIds`, `--feature root` |
-| `--tag <tag>` | `todo --tag bug` — also `feat`, `chore`, `manual-test`, `automated-test` |
+| `--tag <tag>` | `todo --tag bug` — also `feat`, `chore`, `spike`, `manual-test`, `automated-test`, and the `needs-refinement` marker |
 | `--section <name>` | `todo --section "to test"` — substring, case-insensitive |
 | `--open` / `--done` | by checkbox state |
 
@@ -77,6 +78,11 @@ The same rule is recorded in the vault so it holds without this skill loaded:
 `notesStandards.md` → Reading rules.
 
 ## Write a note — 3 steps
+
+**Adding, changing or deleting a TODO item, or the note behind one, is
+`/crud-todo`** — load it (`Skill` tool, `skill: crud-todo`) and it maps the
+action onto these three steps and onto `notesStandards.md`. The steps below stay
+authoritative; that skill routes to them rather than restating them.
 
 1. Read `notes/notesManagement/notesStandards.md` — authoritative — **and**
    `reference/writing-notes.md` next to this file, which carries the frontmatter

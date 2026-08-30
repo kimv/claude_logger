@@ -89,6 +89,8 @@ _STRAY_AT_ROOT = ("{}: a note at a feature folder's root is either the entry "
                   "note or the feature TODO. Expected {} or {}.")
 _UNTAGGED_ITEM = "{}: this TODO item opens with no tag: {!r}. One of: {}."
 _UNKNOWN_TAG = "{}: unknown tag {!r} on a TODO item. One of: {}."
+_UNKNOWN_MARKER = ("{}: unknown marker {!r} after a TODO item's tag. "
+                   "One of: {}.")
 
 # Said on a pass rather than exiting silently, so a person running it by hand
 # can tell "checked and found nothing" apart from "checked nothing". The hook
@@ -216,19 +218,25 @@ def _feature_shape(v, n, where):
 
 def _item_tags(n, where):
     """Every TODO item opens with one of the documented tags — it is what lets
-    an item be judged without opening the feature it belongs to."""
+    an item be judged without opening the feature it belongs to — and may carry
+    a documented marker after it. `vault.parse_item_tags` is the one splitter,
+    so a second tag cannot mean one thing here and another to `vault.py todo`."""
     problems = []
     for line in n.body.split("\n"):
         item = vault.ITEM.match(line)
         if not item:
             continue
-        tag = vault.TAG.match(item.group(2))
-        if not tag:
+        kind, markers, _ = vault.parse_item_tags(item.group(2))
+        if not kind:
             problems.append(_UNTAGGED_ITEM.format(
                 where, item.group(2)[:60], ", ".join(vault.TAGS)))
-        elif tag.group(1) not in vault.TAGS:
+        elif kind not in vault.TAGS:
             problems.append(_UNKNOWN_TAG.format(
-                where, tag.group(1), ", ".join(vault.TAGS)))
+                where, kind, ", ".join(vault.TAGS)))
+        for marker in markers:
+            if marker not in vault.MARKERS:
+                problems.append(_UNKNOWN_MARKER.format(
+                    where, marker, ", ".join(vault.MARKERS)))
     return problems
 
 

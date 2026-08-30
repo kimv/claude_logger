@@ -14,6 +14,8 @@ How to get around your own notes. Conventions are in [[notesStandards]].
   `--feature logger`, `--tag bug`, `--section "to test"`, `--open`.
 - `vault.py map` — every note with a one-line description. The fastest answer to
   "which note was that in". Both live in `.claude/skills/notes/`.
+- `vault.py refine` — what you wrote down but never thought through: items
+  marked `[needs-refinement]` and notes whose `status:` says the same.
 - [[TODO]] — items no single feature owns. Feature-scoped work lives in that
   feature's own file: [[agentIdsTODO]] · [[architectureTODO]] ·
   [[guardrailTODO]] · [[hookTODO]] · [[loggerTODO]] · [[skillsTODO]] ·
@@ -65,3 +67,7 @@ Claude's next commit refused; `vault.py check` says the same without it.
 ## Asking me to do it instead
 Say "add a note about X" or "what's open on the logger" and I use the `notes`
 skill, which follows [[notesStandards]] and keeps [[TODO]] in sync.
+
+Adding, refining or deleting a TODO item is `/crud-todo` — it does the same
+under those rules, and you can type it directly rather than describing the
+change. It runs in its own worktree, so nothing lands until you finish that.

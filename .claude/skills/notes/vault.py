@@ -9,11 +9,13 @@ Usage:
   vault.py todo [filters]   open TODO items and where the answers live
   vault.py find <query>     case-insensitive search across note bodies
   vault.py links <note>     outgoing links and backlinks for one note
+  vault.py refine           TODO items and notes marked as needing refinement
 
 `todo` filters — combine freely, unfiltered is the default:
   --feature <slug>          one feature's file only (`logger`, `agentIds`, `root`)
-  --tag <tag>               one tag only (`bug`, `feat`, `chore`, `manual-test`,
-                            `automated-test`)
+  --tag <tag>               one tag only (`bug`, `feat`, `chore`, `spike`,
+                            `manual-test`, `automated-test`), or a marker
+                            (`needs-refinement`)
   --section <name>          sections whose heading contains <name> ("to test")
   --open / --done           by checkbox state
 
@@ -58,12 +60,16 @@ ILLEGAL = set('*"\\/<>:|?#^[]')
 # Documented in notesStandards.md; keep the two in sync.
 TYPES = ("feature", "todo", "decision", "acceptance", "prompt", "guide",
          "reference", "index")
-STATUSES = ("open", "active", "done", "dropped")
+STATUSES = ("open", "active", "done", "dropped", "needs-refinement")
 # The tag that opens every TODO item. Also read by
 # vault_doctor/check_notes_integrity.py, which refuses a commit over an unknown
 # one — one vocabulary, two readers.
-TAGS = ("bug", "feat", "chore", "manual-test", "automated-test",
+TAGS = ("bug", "feat", "chore", "spike", "manual-test", "automated-test",
         "manual-and-automated-test")
+# A marker sits after the kind tag and says something about the item's state
+# rather than its kind, so one item carries one of each. A note says the same
+# thing with `status: needs-refinement`; `refine` prints both.
+MARKERS = ("needs-refinement",)
 # One tab nests a TODO item under the one above it. Deeper than that and the
 # item has outgrown a TODO line — see notesStandards.md, "A TODO item nests
 # one level deep".
@@ -85,6 +91,28 @@ TAG = re.compile(r"^\[([a-z][a-z-]*)\]\s*")
 INDENT = re.compile(r"^\t*")
 # The routing line under a TODO section heading — see cmd_todo.
 ANSWERS = re.compile(r"^\s*Answers live in:\s*(.+)$", re.I)
+
+
+def parse_item_tags(text):
+    """Split a TODO item's body into its kind tag, its markers and its title.
+
+    `[feat] [needs-refinement] refine the panel` becomes
+    `("feat", ["needs-refinement"], "refine the panel")`; the kind is None when
+    the item opens with no tag at all. One definition and three readers —
+    `cmd_todo`, `cmd_check` and vault_doctor/check_notes_integrity.py — so a
+    second tag cannot mean one thing to the renderer and another to the
+    guardrail."""
+    kind, markers = None, []
+    hit = TAG.match(text)
+    if hit:
+        kind, text = hit.group(1), text[hit.end():]
+        while True:
+            hit = TAG.match(text)
+            if not hit:
+                break
+            markers.append(hit.group(1))
+            text = text[hit.end():]
+    return kind, markers, text
 
 
 def strip_noncontent(text):
@@ -323,13 +351,17 @@ def cmd_check(notes):
             hit = ITEM.match(line)
             if not hit:
                 continue
-            tm = TAG.match(hit.group(2))
-            if not tm:
+            kind, markers, _ = parse_item_tags(hit.group(2))
+            if not kind:
                 warns.append("%s: TODO item carries no tag: %s"
                              % (n.rel, hit.group(2)[:60]))
-            elif tm.group(1) not in TAGS:
+            elif kind not in TAGS:
                 warns.append("%s: unknown tag %r (documented: %s)"
-                             % (n.rel, tm.group(1), ", ".join(TAGS)))
+                             % (n.rel, kind, ", ".join(TAGS)))
+            for m in markers:
+                if m not in MARKERS:
+                    warns.append("%s: unknown marker %r after the tag "
+                                 "(documented: %s)" % (n.rel, m, ", ".join(MARKERS)))
             depth = len(INDENT.match(line).group())
             if depth > MAX_TODO_DEPTH:
                 warns.append("%s: TODO item indented %d levels (max %d) — split "
@@ -383,9 +415,9 @@ def cmd_todo(notes, feature=None, tag=None, section=None, state=None):
                 continue
             depth = len(INDENT.match(line).group())
             done, text = hit.group(1) == "x", hit.group(2)
-            tm = TAG.match(text)
-            itag, title = (tm.group(1), text[tm.end():]) if tm else ("", text)
-            if tag and tag.lower() != itag:
+            itag, markers, title = parse_item_tags(text)
+            itag = itag or ""
+            if tag and tag.lower() != itag and tag.lower() not in markers:
                 continue
             if section and section.lower() not in sect.lower():
                 continue
@@ -395,7 +427,8 @@ def cmd_todo(notes, feature=None, tag=None, section=None, state=None):
             where = [idx[t.lower()][0].rel if t.lower() in idx else "?? UNRESOLVED"
                      for t in targets]
             title = re.sub(r"\s*[—-]\s*\[\[.*", "", title).strip()
-            rows.append((sect, answers, done, itag, title, where, depth))
+            rows.append((sect, answers, done, " ".join([itag] + markers).strip(),
+                         title, where, depth))
         if not rows:
             continue
         print("── %s ──" % todo.rel)
@@ -409,6 +442,38 @@ def cmd_todo(notes, feature=None, tag=None, section=None, state=None):
             total += 1
         print()
     print("%d item(s)" % total)
+    return 0
+
+
+def cmd_refine(notes):
+    """Everything waiting on refinement: TODO items carrying a
+    `[needs-refinement]` marker after their kind tag, and notes saying the same
+    in frontmatter. The marker is not exclusive to TODO items, so one command
+    has to look in both places."""
+    items = []
+    for n in sorted(notes, key=lambda n: n.rel):
+        if not n.name.lower().endswith("todo"):
+            continue
+        for i, line in enumerate(n.raw.split("\n"), 1):
+            hit = ITEM.match(line)
+            if not hit:
+                continue
+            kind, markers, title = parse_item_tags(hit.group(2))
+            if "needs-refinement" in markers:
+                items.append(("%s:%d" % (n.rel, i), kind or "", title))
+    marked = [n for n in sorted(notes, key=lambda n: n.rel)
+              if n.get("status", "") == "needs-refinement"]
+    print("items:")
+    for where, kind, title in items:
+        print("  %-44s %-7s %s" % (where, kind, title[:90]))
+    if not items:
+        print("  (none)")
+    print("\nnotes:")
+    for n in marked:
+        print("  %-44s %s" % (n.rel, n.description[:90]))
+    if not marked:
+        print("  (none)")
+    print("\n%d item(s), %d note(s) needing refinement" % (len(items), len(marked)))
     return 0
 
 
@@ -497,6 +562,11 @@ def main():
     if cmd == "todo":
         opts = parse_todo_flags(args[1:])
         return 1 if opts is None else cmd_todo(notes, **opts)
+    if cmd == "refine":
+        if len(args) > 1:
+            print("usage: vault.py refine")
+            return 1
+        return cmd_refine(notes)
     if cmd == "find":
         if len(args) < 2:
             print("usage: vault.py find <query>")

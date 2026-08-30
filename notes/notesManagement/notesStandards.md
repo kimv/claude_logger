@@ -49,7 +49,7 @@ breaks it.
 type: feature | todo | decision | acceptance | prompt | guide | reference | index
 description: What the note covers and when you would need it. One line.
 feature: logger          # matches the folder under features/
-status: open | active | done | dropped
+status: open | active | done | dropped | needs-refinement
 kind: bug | cleanup | feature   # todos only, optional
 audience: claude | kim          # optional
 verified: 2026-08-23            # reference notes only
@@ -217,15 +217,42 @@ without touching wording that readers and tools match on.
 
 ### Every TODO item is tagged
 An item's line starts with one tag right after the checkbox: `[bug]`, `[feat]`,
-`[chore]`, `[manual-test]`, `[automated-test]` or `[manual-and-automated-test]`
-— e.g. `- [ ] [bug] the log tail drops a row at depth 2`. The three test tags
-are for an implemented item awaiting confirmation in a **To test** section; pick
-whichever matches how it will be verified. The tag lets an item be judged at a
-glance.
+`[chore]`, `[spike]`, `[manual-test]`, `[automated-test]` or
+`[manual-and-automated-test]` — e.g. `- [ ] [bug] the log tail drops a row at
+depth 2`. The three test tags are for an implemented item awaiting confirmation
+in a **To test** section; pick whichever matches how it will be verified. The
+tag lets an item be judged at a glance.
+
+`[spike]` is a question rather than a piece of work, so it is the one tag whose
+deliverable is fixed: answering it always produces a note under that feature's
+`todos/` saying what was tried, what the answer is and what it cost, and never a
+code change on its own. Both the `todo` and `crud-todo` skills hand back that
+note — [[skills]].
 
 The list lives in `vault.py`'s `TAGS`, which
 `vault_doctor/check_notes_integrity.py` also reads — so an undocumented tag has
 its commit refused, and documenting a new one is one edit.
+
+### `[needs-refinement]` marks what is written down but not thought through
+A marker sits after the kind tag — `- [ ] [feat] [needs-refinement] refine the
+session panel output` — and says something about the item's **state** rather
+than its kind, so one item carries one of each. It exists so an item can be
+captured the moment it is thought of and answered later, without either half
+being lost.
+
+It is not exclusive to TODO items: a note carries the same thing as
+`status: needs-refinement`, in place of `open`. One command finds both, and it
+is where the `crud-todo` skill starts:
+
+```bash
+python3 .claude/skills/notes/vault.py refine
+```
+
+`todo --tag needs-refinement` filters on it like any other tag. Markers live in
+`vault.py`'s `MARKERS`, read by the same two readers as `TAGS`, so an
+undocumented one has its commit refused. Clear the marker once the item is
+answered — an item that keeps it after the answer lands is worse than one that
+never carried it.
 
 ### A TODO item nests one level deep
 A line indented one tab under an item is its sub-item, tagged the same way and

@@ -17,6 +17,12 @@ SessionStart hook that loads a plugin skill without Kim invoking it.
 - `notes` — drives this vault; `SKILL.md`, `vault.py`, and a `reference/` folder
   for writing notes and for troubleshooting. Conventions live in
   [[notesStandards]].
+- `crud-todo` — `/crud-todo [create|refine|delete]`, and the one skill here the
+  `notes` skill routes to rather than Kim invoking it. Maps a vault change onto
+  the rules that already state it: which file a new item goes in, when it earns
+  a `todos/` note, what refining a `[needs-refinement]` or `[spike]` item
+  produces, and what has to be unlinked before anything is deleted. It states no
+  convention of its own — [[notesStandards]] holds all of them.
 - `todo` — Kim-invoked, `/todo <feature> <item(s)>`. Creates the worktree from
   Kim's words before reading anything, finds the item in that feature's TODO
   file, picks a mode — implement, spike, plan or verify — does the work, moves
@@ -43,6 +49,8 @@ SessionStart hook that loads a plugin skill without Kim invoking it.
   between the two, and which duplication is deliberate
 - [[oneWorktreeOneCommit]] — why the `worktree` skill squashes a branch into
   exactly one commit, and skips the squash when there already is one
+- [[skillCannotCallHidden]] — why `crud-todo` ships without
+  `disable-model-invocation`, and why `/grill-with-docs` has to be typed by hand
 - [[worktreeBeforeLookup]] — why `/todo` worktrees first and
   reads second, where its fourth `verify` mode came from, and why it never merges
 
