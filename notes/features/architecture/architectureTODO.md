@@ -28,3 +28,9 @@ Answers live in: [[Data types]] · [[The note wins, and Data types says what it 
 - [ ] [feat] split data types and move to each feature
 - [ ] [feat] 
 - [ ] [chore] Kim's call, and it conflicts with the item above: the recommendation is to keep [[Data types]] as one authority and enter it with `vault.py find`, which returns the exact table row without loading the note. It now carries a `What is in here` table of contents. Splitting it across nine features turns one place to look into nine and leaves the drift check with no single target. Resolve one way or the other and drop the loser.
+
+# note names updates 
+- [ ] [feat] shorter note names where possible
+- [ ] [feat] remove the 3 hops folder limit
+- [ ] [feat] camelCase for everything except the TODO
+- [ ] [feat] folder has same name as the notes -> no more agent-ids/Agent-ids.md; it becomes agentIds/agentIds.md and agentIds/agentIdsTODO.md
