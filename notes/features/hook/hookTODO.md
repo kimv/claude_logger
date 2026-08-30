@@ -13,7 +13,6 @@ note. See [[TODO]] for vault-wide and cross-feature items.
 
 ## To test
 Answers live in: [[Hook]] · [[Hook commands resolve the repo root themselves]]
-- [ ] [manual-test] Logger hooks fail when `CLAUDE_PROJECT_DIR` is not the repo root — [[Hook commands resolve the repo root themselves]]
 
 ## Bugs
 Answers live in: [[Hook]]
@@ -24,5 +23,4 @@ Answers live in: [[Hook]] · [[What each event's message carries]] · [[Deferred
 
 ## Cleanup
 Answers live in: [[Split up the hook script]] · [[Move hook config into settings.json]]
-- [ ] [chore] Split up the hook script — [[Split up the hook script]]
 - [ ] [chore] Move hook config into settings.json — [[Move hook config into settings.json]]
