@@ -109,7 +109,8 @@ At `SubagentStart` the child looked for an unclaimed spawn of its own
 4. **The map was not readable.** No `session_id` on the payload, the session's
    `.jsonl` pruned after two days, a half-written tail line skipped by the
    reader, or the writing and reading hooks disagreeing about the lineage root —
-   `CLAUDE_HARNESS_LINEAGE_ROOT`, or the `CLAUDE_PROJECT_DIR` bug in [[TODO]].
+   `CLAUDE_HARNESS_LINEAGE_ROOT`, or a hook that never ran at all —
+   [[Hook commands resolve the repo root themselves]].
 
 These are not distinguished from each other in the marker: whatever the reason,
 `_claim_pending_spawn` in `logger/hook/agent_ids.py` found no candidate, so

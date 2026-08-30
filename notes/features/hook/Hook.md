@@ -77,6 +77,9 @@ their own feature: [[Agent-ids]]. Both are fixed.
   lines that still leaves unanswerable
 - [[A slash command is a skill only if one is on disk]] — why a typed skill is
   logged from `UserPromptSubmit`, and what tells it apart from `/clear`
+- [[Hook commands resolve the repo root themselves]] — why every registered
+  command builds its script path from `git rev-parse --show-toplevel` rather
+  than trusting `CLAUDE_PROJECT_DIR`
 
 No new unit tests get added to `logger/hook/*_test.py` — see
 [[E2E over unit tests]]. New coverage goes into [[Testing]]'s e2e suite.

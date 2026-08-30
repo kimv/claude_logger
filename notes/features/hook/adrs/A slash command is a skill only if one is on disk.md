@@ -45,7 +45,8 @@ The skills searched are the ones the session could actually invoke, so the
 project root is read from the payload's `cwd` rather than from the hook script's
 own location. A session running in a worktree has its own `.claude/skills/`, and
 `CLAUDE_PROJECT_DIR` would name the checkout the hook was configured from —
-which is the same confusion behind [[Hook script not found via CLAUDE_PROJECT_DIR]].
+which is the same confusion behind
+[[Hook commands resolve the repo root themselves]].
 
 ## The name is logged as it was typed
 

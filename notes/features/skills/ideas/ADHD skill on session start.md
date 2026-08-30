@@ -16,10 +16,9 @@ Wired as a second `SessionStart` entry in `.claude/settings.local.json` calling
 `SKILL.md` (a plugin skill under `~/.claude/plugins/cache/`, or falling back to
 a project skill under `.claude/skills/`), strips the frontmatter and prints the
 body. The skills to load are arguments, so the hook is not tied to this one —
-it currently runs with `i-have-adhd math`. That hook is registered with an
-absolute path rather than a `${CLAUDE_PROJECT_DIR}`-relative one, which is what
-the logger hooks use — see
-[[Hook script not found via CLAUDE_PROJECT_DIR]].
+it currently runs with `i-have-adhd math`. That hook resolves the repo root the
+same way every other registered command does — see
+[[Hook commands resolve the repo root themselves]].
 
 Observed firing on both the `startup` and `fork` matchers in a session on
 2026-08-27, after the hook was committed. Left open because this note was filed
