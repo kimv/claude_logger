@@ -16,3 +16,4 @@ Answers live in: [[skills]]
 
 # Features
 - [ ] [feat] create a /note-editor skill
+- [ ] [feat] add /grill-me skill from mattpocock

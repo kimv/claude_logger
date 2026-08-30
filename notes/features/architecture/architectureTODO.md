@@ -10,6 +10,8 @@ status: active
 Open work on how the vault itself is structured — see [[architecture]].
 Titles only, same rules as [[TODO]].
 
+# Low hanging fruit
+- [ ] [bug] missing links in notes + dangling files
 ## To test
 Answers live in: [[architecture]] · [[notesStandards]] · [[acceptanceCriteriaFolder]] · [[camelCaseNames]] · [[todosReplaceIdeas]]
 - [ ] [manual-test] shorter note names where possible -> make suggestions and ask the user if he agrees with the suggestion

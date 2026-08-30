@@ -13,6 +13,7 @@ note. See [[TODO]] for vault-wide and cross-feature items.
 
 ## Bugs
 Answers live in: [[hook]] · [[skills]] · [[eventMessageContents]] · [[dataTypes]] · [[sessionPicksOwnSkill]] — none of it is in [[logger]]
+- [ ] [bug] a lot of unmeasured reads reported when clicking on the id in the session panel logger
 
 ## To test
 Answers live in: [[unknownLogValues]] · [[dataTypes]] · [[eventMessageContents]] · [[agentIds]] · [[slashCommandIsSkill]] · [[telemetry]] · [[oneTreePerSession]] · [[loaderLogsSkill]] · [[costedByModelRan]] for the one token figure per line and where its model comes from · [[sessionAgentNameColumns]] · [[namesNotOnPayload]] · [[orphanAgentPlacement]] for the agent that has logged and read nothing
@@ -27,7 +28,12 @@ Answers live in: [[eventMessageContents]] · [[e2eBlindSpots]] for why a driven 
 - [ ] [feat] Log permission used (even if not requested, ex: when already approved)
 - [ ] [feat] Log permission denied
 
-## Cleanup
+## Architecture refactor
+- [ ] [feat] separation of concerns 
+	- [ ] data classes + mappers
+	- [ ] repositories
+- [ ] [feat] no methods over 15 lines -> strong enforcement (9/10 strength)
 
 # Session panel
 - [ ] [feat] when clicking on session id it must show each file read, mention partial file reads, estimated token usage, current context and name
+- [ ] [feat] max subagents displayed -> scale back to fit window better; subagents with biggest context are shown first; always show number of subagents, total file reads for subagents, and total token usage by subagents for each session
