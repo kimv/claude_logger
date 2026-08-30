@@ -13,4 +13,4 @@ note. See [[TODO]] for vault-wide and cross-feature items.
 
 ## To test
 Answers live in: [[Agent-ids]] · [[Parent lineage without the sidecar]] · [[Parent agent id acceptance criteria]]
-- [ ] [automated-test] `live_lineage_check.py` still reports the right parents now that it reads rows instead of parsing lines
+- [ ] [automated-test] come up with a comprehensive test suite for how agent ids are discovered

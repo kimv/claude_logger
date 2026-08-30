@@ -16,12 +16,6 @@ Answers live in: [[Testing]] · `tests/README.md`
 - [ ] [bug] there's a failing test — seen again on 2.1.251: the lineage scenario's `[haiku]` case builds a chain of 1, not 2. Haiku spawns the child and the child replies instead of spawning the grandchild, so the hard assert on `CHAIN_DEPTH` fails before any soft check runs. `[sonnet-low]` passes. It is the prompt's hold on a weaker model, not the lineage — [[A grandchild proves what a child cannot]]
 ## To test
 Answers live in: [[Testing]] · [[Soft fail until the test is over]] · [[Driving a session that picks its own skill]] · [[Log levels]] · [[Notes standards]]
-- [ ] [manual-test] `manual-and-automated-test` is a documented tag — [[Notes standards]] lists it and the integrity check accepts it
-- [ ] [chore] Soft fail: enforce soft fails until test is over -> then report all failures; make it an architectural decision
-- [ ] [chore] add an optional -env parameter to the log_tail.py script -> default=dev(has the current value of the logs db path) and test(points to the test db)
-- [ ] [feat] create test for skill invocation log for main agent; add it to the existing file testing the main agent as a new test
-- [ ] [chore] think what a skill might look like for tests to test a log is created when skill is invoked -> very lightweight + 100% assurance it triggers + absolute minimal context usage
-- [ ] [automated-test] grandchildren agents: a session spawns A, A spawns B, and every line names the agent that spawned it
 
 ## Features
 Answers live in: [[Testing]] · [[What the e2e suite cannot reach]] · [[A grandchild proves what a child cannot]] · [[What each event's message carries]]
