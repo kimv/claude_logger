@@ -14,11 +14,6 @@ now the formatted line exists only where it is read. Run log_tail.py to watch
 the log as it fills. It matters for the hooks too: Claude Code feeds a hook's
 stdout into the model's context, so a logger that cannot print is one less way
 to spend tokens by accident.
-
-UNKNOWN_PARENT_AGENT_ID, PARENT_CLAIM_NOT_FOUND, PARENT_CLAIM_CONTRADICTED,
-UNKNOWN_MODEL, UNKNOWN_EFFORT, UNKNOWN_SESSION_NAME, UNKNOWN_AGENT_NAME and
-MAIN_AGENT_ID are re-exported here because callers reach for them alongside
-Logger — they are defined in log_store.py, which owns what goes in the columns.
 """
 
 import configparser
@@ -26,14 +21,6 @@ import os
 
 import log_store
 import time_utils
-from log_store import MAIN_AGENT_ID  # noqa: F401  (re-exported)
-from log_store import PARENT_CLAIM_CONTRADICTED  # noqa: F401  (re-exported)
-from log_store import PARENT_CLAIM_NOT_FOUND  # noqa: F401  (re-exported)
-from log_store import UNKNOWN_AGENT_NAME  # noqa: F401  (re-exported)
-from log_store import UNKNOWN_EFFORT  # noqa: F401  (re-exported)
-from log_store import UNKNOWN_MODEL  # noqa: F401  (re-exported)
-from log_store import UNKNOWN_PARENT_AGENT_ID  # noqa: F401  (re-exported)
-from log_store import UNKNOWN_SESSION_NAME  # noqa: F401  (re-exported)
 
 _CONFIG_SECTION = "logs"
 _DEFAULT_CONFIG_FILE = "logs.config"
@@ -113,7 +100,7 @@ class Logger:
         mandatory to the caller, and log_format prints their absence as an
         error. parentAgentId is genuinely optional, because a root agent has no
         parent; a parent that should exist but could not be resolved is passed
-        in as one of log_store.UNRESOLVED_PARENT_MARKERS — which cause names
+        in as one of log_values.UNRESOLVED_PARENT_MARKERS — which cause names
         why — so the two never read alike.
 
         model and effort describe the agent named by agentId, not any agent the

@@ -123,9 +123,9 @@ import skill_command  # noqa: E402
 import transcript  # noqa: E402
 from claude_events import ClaudeEvent  # noqa: E402
 from log_levels import LogLevel  # noqa: E402
-from logger import MAIN_AGENT_ID  # noqa: E402
-from logger import UNKNOWN_AGENT_NAME, UNKNOWN_SESSION_NAME  # noqa: E402
-from logger import UNKNOWN_EFFORT, UNKNOWN_MODEL  # noqa: E402
+from log_values import MAIN_AGENT_ID  # noqa: E402
+from log_values import UNKNOWN_AGENT_NAME, UNKNOWN_SESSION_NAME  # noqa: E402
+from log_values import UNKNOWN_EFFORT, UNKNOWN_MODEL  # noqa: E402
 from logger import Logger, LogsConfig  # noqa: E402
 
 _EVENT_NAME_FIELD = "hook_event_name"
@@ -164,7 +164,7 @@ _FAILURE_PREFIX = "claude-hook logger failed: "
 _UNNAMED_SKILL = "UNKNOWN_SKILL_NAME"
 
 # What a spawn line says about the child being started. UNKNOWN_MODEL and
-# UNKNOWN_EFFORT come from logger, which owns what goes in the two columns; the
+# UNKNOWN_EFFORT come from log_values, which owns what goes in the two columns; the
 # same two markers stand in here, so a reader meets one spelling of a gap
 # whether it is in a column or in this message.
 _SUBAGENT_MESSAGE = "model={} effort={}"

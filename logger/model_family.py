@@ -27,7 +27,7 @@ guess dressed as one. The three way distinction it belongs to — a value, a
 marker, a NULL — is catalogued in notes/unknownLogValues.md.
 """
 
-from log_store import UNKNOWN_MODEL
+from log_values import UNKNOWN_MODEL
 
 # The two estimates, named by the family that reads each. These strings are
 # also the unit word the panel prints after the figure: one name for the

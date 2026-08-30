@@ -24,7 +24,7 @@ the old data it looks like it is guarding.
 Four cases put an agent somewhere other than under its named parent, and each
 of them is a fact about the session rather than an error:
 
-  * **A parent that is one of log_store.UNRESOLVED_PARENT_MARKERS.** The agent
+  * **A parent that is one of log_values.UNRESOLVED_PARENT_MARKERS.** The agent
     has a parent; the lineage map could not name it. It attaches directly under
     the session, which is log_format._depth's rule and its reasoning: per
     notes/unknownLogValues.md the dominant cause is a subagent Claude Code
@@ -156,8 +156,8 @@ import math
 from collections import namedtuple
 
 import model_family
-from log_store import (MAIN_AGENT_ID, UNKNOWN_AGENT_NAME, UNKNOWN_SESSION_NAME,
-                      UNRESOLVED_PARENT_MARKERS)
+from log_values import (MAIN_AGENT_ID, UNKNOWN_AGENT_NAME,
+                        UNKNOWN_SESSION_NAME, is_unresolved_parent)
 
 # Where a branch with no reads at all sorts among its siblings — see _order.
 # An infinity rather than a large integer, so it stays last however many rows
@@ -709,7 +709,7 @@ def _is_unplaceable(parent_agent_id):
     not present a guess as a fact.
     """
     return (parent_agent_id is None
-            or parent_agent_id in UNRESOLVED_PARENT_MARKERS)
+            or is_unresolved_parent(parent_agent_id))
 
 
 def _reaches_session(agent_id, parent_of):

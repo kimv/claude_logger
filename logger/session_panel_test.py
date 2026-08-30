@@ -20,7 +20,7 @@ from datetime import datetime, timedelta
 import file_read_store
 import log_store
 import session_panel
-from log_store import MAIN_AGENT_ID
+from log_values import MAIN_AGENT_ID
 
 TEST_LOGS_ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)),
                               "test_logs")

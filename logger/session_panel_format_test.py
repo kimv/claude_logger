@@ -16,7 +16,7 @@ import file_read_store
 import log_store
 import session_panel_format
 import session_tree
-from log_store import MAIN_AGENT_ID
+from log_values import MAIN_AGENT_ID
 
 READ_AT = "2026-08-30T14:07:03.482516"
 

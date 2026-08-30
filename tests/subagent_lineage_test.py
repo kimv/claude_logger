@@ -238,7 +238,7 @@ def G_a_subagent_spawned_another_W_a_line_is_written_T_the_parent_is_the_spawner
                       sorted(map(str, parents[started_agent]))))
 
         # The main thread is still a root. Its parent is a genuine null, not
-        # one of log_store.UNRESOLVED_PARENT_MARKERS: nothing spawned it, so
+        # one of log_values.UNRESOLVED_PARENT_MARKERS: nothing spawned it, so
         # there is nothing to resolve.
         check(parents.get(MAIN_AGENT) == {None},
               "main thread was logged with parent(s) {}, wanted {{None}}".format(

@@ -20,7 +20,7 @@ filters on.
 
 parent_agent_id came later, and holds what the `logs` column of the same name
 holds for the same agent: NULL for the main thread, which has no spawner, one
-of log_store.UNRESOLVED_PARENT_MARKERS when a parent should exist and the
+of log_values.UNRESOLVED_PARENT_MARKERS when a parent should exist and the
 lineage map could not name it, and otherwise the id of the agent that spawned
 this one. Two ids say which agent read; the third is what lets those agents be
 arranged into the tree session_panel.py draws, without joining to `logs`.
@@ -236,7 +236,7 @@ def append(db_path, read_at, session_id=None, agent_id=None,
     parent_agent_id is optional in a second sense as well: the main thread has
     no parent, so NULL there is the answer rather than a gap. An agent whose
     parent should exist and could not be resolved passes a marker instead —
-    see log_store.UNRESOLVED_PARENT_MARKERS — so the two never read alike.
+    see log_values.UNRESOLVED_PARENT_MARKERS — so the two never read alike.
 
     read_range is NULL for a call that asked for the whole file, which is the
     ordinary case, and a short phrase naming the window otherwise. It never

@@ -73,7 +73,7 @@ import log_reader
 
 import agent_ids
 from claude_events import ClaudeEvent
-from logger import UNKNOWN_EFFORT, UNKNOWN_MODEL, UNKNOWN_SESSION_NAME
+from log_values import UNKNOWN_EFFORT, UNKNOWN_MODEL, UNKNOWN_SESSION_NAME
 from soft_check import SoftChecks
 
 # Asks for a one word reply and no tool, so the run is as short and as cheap as
@@ -150,7 +150,7 @@ def G_a_repo_with_logging_hooks_W_a_session_runs_as_an_agent_T_its_start_its_tur
     # worth of tokens. Collect every failure and report them together.
     with SoftChecks() as check:
         # Every row belongs to this run's main thread. parent_agent_id is a
-        # genuine null rather than one of log_store.UNRESOLVED_PARENT_MARKERS:
+        # genuine null rather than one of log_values.UNRESOLVED_PARENT_MARKERS:
         # nothing spawned the main thread, so it has no parent to resolve.
         for row in rows:
             check(row.session_id == session_id,

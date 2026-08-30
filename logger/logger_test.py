@@ -16,8 +16,9 @@ never turns up in another's read.
 import os
 
 import log_store
-from logger import (Logger, LogsConfig, UNKNOWN_EFFORT, UNKNOWN_MODEL,
-                    UNKNOWN_PARENT_AGENT_ID)
+from log_values import (UNKNOWN_EFFORT, UNKNOWN_MODEL,
+                        UNKNOWN_PARENT_AGENT_ID)
+from logger import Logger, LogsConfig
 
 TEST_LOGS_ROOT = "./test_logs"
 SESSION_ID = "session-7"

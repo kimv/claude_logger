@@ -82,10 +82,11 @@ from datetime import datetime
 import time_utils
 from claude_events import ClaudeEvent
 from log_levels import LogLevel
-from log_store import (MAIN_AGENT_ID, PARENT_CLAIM_CONTRADICTED,
-                       PARENT_CLAIM_NOT_FOUND, UNKNOWN_AGENT_NAME,
-                       UNKNOWN_EFFORT, UNKNOWN_MODEL, UNKNOWN_PARENT_AGENT_ID,
-                       UNKNOWN_SESSION_NAME, UNRESOLVED_PARENT_MARKERS)
+from log_values import (MAIN_AGENT_ID, PARENT_CLAIM_CONTRADICTED,
+                        PARENT_CLAIM_NOT_FOUND, UNKNOWN_AGENT_NAME,
+                        UNKNOWN_EFFORT, UNKNOWN_MODEL,
+                        UNKNOWN_PARENT_AGENT_ID, UNKNOWN_SESSION_NAME,
+                        is_unresolved_parent)
 
 _SUBTITLE_PREFIX = "+++ "
 _SUBTITLE_SUFFIX = " +++"
@@ -119,7 +120,7 @@ MISSING_AGENT_ID = "noAgent"
 MISSING_PARENT_AGENT_ID = "null"
 
 # The main agent's parent slot names it with a marker rather than a real id
-# (see log_store.MAIN_AGENT_ID), so there is no generated tail to box down to
+# (see log_values.MAIN_AGENT_ID), so there is no generated tail to box down to
 # four characters the way last4 does everywhere else — the marker reads the
 # same however you slice it. It gets a fixed short form instead.
 MAIN_AGENT_ID_SHORT = "agt0"
@@ -147,8 +148,8 @@ MISSING_AGENT_NAME = "null"
 _NAME_LIMIT = 20
 _NAME_ELLIPSIS = "…"
 
-# UNRESOLVED_PARENT_MARKERS, UNKNOWN_MODEL and UNKNOWN_EFFORT are stored values
-# rather than renderings, so they are log_store's to define; all are printed in
+# The unresolved parent markers, UNKNOWN_MODEL and UNKNOWN_EFFORT are stored
+# values rather than renderings, so they are log_values' to define; all are printed in
 # red here so a gap never reads as an answer — an unresolved parent as a root
 # agent that simply has no parent, an unobserved effort as none.
 #
@@ -157,7 +158,7 @@ _NAME_ELLIPSIS = "…"
 # it stands next to in a log line, and the id line is now positional rather
 # than labelled, so a long marker is the widest thing on it. The short form
 # names the same gap in the same camelCase shape as the fields around it. Only
-# the rendering changes: log_store keeps the stored spelling, and a marker
+# the rendering changes: log_values keeps the stored spelling, and a marker
 # missing from this map prints exactly as stored.
 _SHORT_NAMES = {
     UNKNOWN_PARENT_AGENT_ID: "nullParent",
@@ -269,7 +270,7 @@ def _depth(parent_agent_id):
     if parent_agent_id is None:
         return 0
     if (parent_agent_id == MAIN_AGENT_ID
-            or parent_agent_id in UNRESOLVED_PARENT_MARKERS):
+            or is_unresolved_parent(parent_agent_id)):
         return 1
     return 2
 
@@ -397,7 +398,7 @@ def _parent_agent_id(parent_agent_id):
         return paint(MISSING_PARENT_AGENT_ID, GRAY)
     if parent_agent_id == MAIN_AGENT_ID:
         return MAIN_AGENT_ID_SHORT
-    if parent_agent_id in UNRESOLVED_PARENT_MARKERS:
+    if is_unresolved_parent(parent_agent_id):
         return paint(last4(_short(parent_agent_id)), RED)
     return last4(parent_agent_id)
 

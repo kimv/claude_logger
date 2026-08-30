@@ -58,7 +58,7 @@ import time
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 import file_read_store  # noqa: E402
-from log_store import MAIN_AGENT_ID  # noqa: E402
+from log_values import MAIN_AGENT_ID  # noqa: E402
 from logger import LogsConfig  # noqa: E402
 
 _DEFAULT_INTERVAL_SECONDS = 1.0

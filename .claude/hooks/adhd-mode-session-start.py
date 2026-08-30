@@ -142,8 +142,8 @@ def _log_loaded(names, payload):
 
         import agent_ids
         from claude_events import ClaudeEvent
-        from logger import UNKNOWN_EFFORT, UNKNOWN_MODEL
-        from logger import UNKNOWN_SESSION_NAME
+        from log_values import UNKNOWN_EFFORT, UNKNOWN_MODEL
+        from log_values import UNKNOWN_SESSION_NAME
         from logger import Logger, LogsConfig
 
         config = LogsConfig()

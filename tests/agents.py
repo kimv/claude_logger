@@ -31,7 +31,7 @@ from collections import namedtuple
 import project_paths  # noqa: F401  (puts logger/ and logger/hook/ on the path)
 
 import lineage_store
-from logger import UNKNOWN_EFFORT
+from log_values import UNKNOWN_EFFORT
 
 # name            what pytest calls this case
 # model, effort   what claude is asked to run as; effort None omits the flag

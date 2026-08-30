@@ -79,7 +79,7 @@ import re
 
 import model_family
 import session_tree
-from log_store import MAIN_AGENT_ID
+from log_values import MAIN_AGENT_ID
 
 _FILE_PREFIX = "session-"
 _FILE_SUFFIX = ".html"

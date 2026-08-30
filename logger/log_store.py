@@ -7,7 +7,8 @@ those fields is log_format.py's business, and log_tail.py's.
 
 A missing value is a NULL rather than a marker. session_id and agent_id are
 mandatory to a caller and NULL only when one was not passed; parent_agent_id is
-NULL for an agent that has no parent, and holds one of UNRESOLVED_PARENT_MARKERS
+NULL for an agent that has no parent, and holds one of
+log_values.UNRESOLVED_PARENT_MARKERS
 for one whose parent should exist but could not be worked out. Those three
 cases print differently and are read back apart, which is why the distinction
 lives in the data rather than in a rendered string.
@@ -16,7 +17,8 @@ model and effort say what the agent named in agent_id was running as, on every
 row rather than only on the subagent ones — that is what makes "which model
 wrote this" a question the table can answer instead of a substring search
 through messages. They follow the same three way distinction: NULL when the
-caller said nothing about them at all, UNKNOWN_MODEL or UNKNOWN_EFFORT when a
+caller said nothing about them at all, log_values.UNKNOWN_MODEL or
+log_values.UNKNOWN_EFFORT when a
 session event should have had one and nothing observed it.
 
 session_name and agent_name are the two ids said in words: what a person calls
@@ -111,54 +113,6 @@ AgentName = namedtuple("AgentName",
 # parents wins is a judgement, and session_tree.py is where those live.
 AgentSeen = namedtuple("AgentSeen",
                        "agent_id parent_agent_id first_id last_id")
-
-# What a column holds for a fact a session event should have carried and
-# nothing observed, as opposed to the NULL that means the caller never spoke
-# about it. Public and defined here because they are values that go into
-# columns: callers store them rather than inventing their own markers, and
-# log_format prints all three in red. Every reason each one can appear is
-# catalogued in notes/unknownLogValues.md.
-#
-# parent_agent_id gets one of three, depending on why the lineage map has no
-# edge for the agent, rather than one marker standing in for every cause:
-# PARENT_CLAIM_NOT_FOUND when SubagentStart had nothing unclaimed to match
-# itself to, PARENT_CLAIM_CONTRADICTED when it did claim a spawn but a later
-# tool result proved the claim wrong, and UNKNOWN_PARENT_AGENT_ID as the
-# fallback for a genuinely unexpected failure while resolving either.
-UNKNOWN_PARENT_AGENT_ID = "UNKNOWN_PARENT_AGENT_ID"
-PARENT_CLAIM_NOT_FOUND = "The claim found no match"
-PARENT_CLAIM_CONTRADICTED = "The claim was contradicted"
-UNKNOWN_MODEL = "UNKNOWN_MODEL"
-UNKNOWN_EFFORT = "UNKNOWN_EFFORT"
-
-# The same again for the two names. A session is named by its transcript and
-# is nameless until Claude Code has generated a title for it, which is what
-# UNKNOWN_SESSION_NAME stands for; UNKNOWN_AGENT_NAME is for a subagent whose
-# payload named neither a given name nor even an agent type, which should not
-# happen and is written down rather than blanked when it does.
-#
-# There is no marker for the main thread of an ordinary session, which is
-# genuinely nameless the way a root agent genuinely has no parent: agent_name
-# is NULL there, and the three way distinction is the same one parent_agent_id
-# draws — see notes/unknownLogValues.md.
-UNKNOWN_SESSION_NAME = "UNKNOWN_SESSION_NAME"
-UNKNOWN_AGENT_NAME = "UNKNOWN_AGENT_NAME"
-
-# Every value parent_agent_id can hold when the lineage map could not name a
-# parent, as opposed to NULL for a genuine root. log_format checks membership
-# in this rather than equality to one literal, so each cause paints red
-# without every caller having to enumerate them by hand.
-UNRESOLVED_PARENT_MARKERS = (UNKNOWN_PARENT_AGENT_ID, PARENT_CLAIM_NOT_FOUND,
-                             PARENT_CLAIM_CONTRADICTED)
-
-# What agent_id holds for the main thread, and what parent_agent_id holds for
-# a subagent the main thread spawned directly. Defined here rather than in the
-# hook that resolves it, because it is a value stored in a column, like the
-# markers above, and log_format reads it too — to tell a direct child of the
-# main agent apart from a grandchild when indenting. Three dashes each side, so
-# the main thread is unmistakable in the agent id column next to the hex ids of
-# the subagents under it.
-MAIN_AGENT_ID = "---MAIN AGENT---"
 
 _COLUMNS = ("id, logged_at, session_id, session_name, agent_id, agent_name, "
             "parent_agent_id, model, effort, tag, message, title, subtitle, "

@@ -58,12 +58,13 @@ _LOGGER_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, _LOGGER_DIR)
 
 import log_store  # noqa: E402
+import log_values  # noqa: E402
 
 _HOOK_PATH = os.path.abspath(__file__).replace(
     "live_lineage_check.py", "claude_hook.py")
 
 MAIN_AGENT = "---MAIN AGENT---"
-UNKNOWN_PARENT = log_store.UNKNOWN_PARENT_AGENT_ID
+UNKNOWN_PARENT = log_values.UNKNOWN_PARENT_AGENT_ID
 # A root agent's parent is a NULL in the table, not a marker string.
 NO_PARENT = None
 DEFAULT_MODELS = ("sonnet", "haiku")

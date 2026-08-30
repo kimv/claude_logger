@@ -98,8 +98,8 @@ undocumented, and absent for most subagents, so nothing here opens it.
 
 import lineage_store
 import transcript
-from logger import (MAIN_AGENT_ID, PARENT_CLAIM_CONTRADICTED,
-                    PARENT_CLAIM_NOT_FOUND, UNKNOWN_PARENT_AGENT_ID)
+from log_values import (MAIN_AGENT_ID, PARENT_CLAIM_CONTRADICTED,
+                        PARENT_CLAIM_NOT_FOUND, UNKNOWN_PARENT_AGENT_ID)
 
 # The tool Claude Code spawns a subagent through, and the agent type it means
 # when the call does not say.
