@@ -12,7 +12,8 @@ First argument is a feature slug under `notes/features/`, or `root` for
 Five phases, in order. **Phase 1 reads nothing about the work** — no `notes/`, no
 `vault.py`, no grep, no source file; only what the worktree cannot be created
 without, which is the `worktree` skill's own text and the git checks its Start runs.
-The name that worktree needs comes out of Kim's words alone.
+The name that worktree needs comes out of Kim's words alone. The ordering is
+Kim's rule, not an accident — `notes/features/skills/adrs/worktreeBeforeLookup.md`.
 
 ## 1. Enter, before any read
 
@@ -156,6 +157,10 @@ named in the invocation beats the table. Say which row decided it, in one line.
 | Asks to decide, standardise, research or "come up with a plan" — or nobody can name the first file to edit, because the answer is a choice | **plan** | an ADR under `adrs/` once it is settled, `todos/` while it is still Kim's call, given-when-then under `acceptanceCriteria/` when the answer is behaviour. No production code |
 | Anything else — you can name the files to change | **implement** | the change, its tests, and the item moved to `## To test` in phase 5 |
 
+**`verify` keys on the tag, never on the section heading.** A `[feat]` item filed
+under `## To test` is misfiled, and verifying it would confirm work nobody built —
+`notes/features/skills/adrs/worktreeBeforeLookup.md`.
+
 - **The section is not a signal, the tag is.** A `[feat]`/`[bug]`/`[chore]` item
   sitting in a `## To test` section is misfiled, not done — `architectureTODO.md`
   has three. Say so in the hand-off and read on down the table.
@@ -251,7 +256,8 @@ named in the invocation beats the table. Say which row decided it, in one line.
    second refusal that stops the session. Name the file, say it is not yours,
    and ask Kim before removing anything from their live editing surface.
 4. **Stop there.** Do not rebase, do not merge, do not `ExitWorktree`, do not touch
-   the parent branch. Finish is Kim-invoked, in the `worktree` skill.
+   the parent branch. Finish is Kim-invoked, in the `worktree` skill —
+   `notes/features/skills/adrs/worktreeBeforeLookup.md`.
 5. **Report, next action first, five lines**: how it lands (the `worktree` skill's
    Finish, into `$PARENT`), worktree path and branch, the mode per item and why, the
    deliverable paths and where each item now sits, what is left for Kim — `tests/`

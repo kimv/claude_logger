@@ -15,9 +15,9 @@ note. See [[TODO]] for vault-wide and cross-feature items.
 Answers live in: [[skills]]
 - [ ] [manual-test] review [[skillVsNote]]
 - [ ] [manual-test] create a /note-editor skill — shipped as `/crud-todo`
+- [ ] [manual-test] cite [[worktreeBeforeLookup]] from `todo`'s SKILL.md — both skills ADRs stay
 
 # Features
 - [ ] [feat] add /grill-me skill from mattpocock
 
 # Bugs
-- [ ] [bug] what's up with the [[oneWorktreeOneCommit]] and [[worktreeBeforeLookup]] adrs? what do they bring to the table? are they ever read? Can they be removed?
