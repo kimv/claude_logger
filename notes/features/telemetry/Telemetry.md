@@ -117,7 +117,7 @@ sits beside.
 - [[A read is measured in its own table]] — why `file_reads` is separate from `logs`, why both rows are written, and why the parent column came later
 - [[A panel owns its pane]] — the alternate screen, one write per frame, and what happens on Ctrl+C or a pipe
 - [[The panel counts the whole table every second]] — a fresh connection and a full re-aggregate every poll, and why a NULL is never a zero
-- [[Where an agent with no parent hangs]] — the session as the root, and the four agents that do not hang under their named parent
+- [[Where an agent with no parent hangs]] — the session as the root, and the five agents that do not hang under their named parent
 - [[A truncated id links to the page that spells it out]] — OSC 8, the local page it opens, and Terminator's Ctrl+click
 - [[Two tables, folded in Python rather than joined in SQL]] — why the skills beside each agent are a second query and not a JOIN, and the one kind of loaded skill no row exists for
 
