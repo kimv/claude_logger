@@ -8,7 +8,8 @@ its unknown-value markers.
 Every entry prints as three lines, in this order:
 
     <time>[ <title>]
-    <agent id> | <session id> | <parent agent id> | <model>/<effort>
+    <agent id>/<agent name> | <session id>/<session name> | <parent agent id>
+        | <model>/<effort>
     <tag> -> <message>
 
 The id line is positional: the fields always appear in that order, so they are
@@ -17,6 +18,11 @@ entry has one, joins the time on that first line; nothing separates it from
 the entry before or after, so the log stays as dense as the ids line under it.
 A subtitle, when present, prints as its own `+++ text +++` line between the
 time(+title) line and the ids line.
+
+The bare `/` inside a field means "that is": what is on the right says what is
+on the left again, in the form a person reads rather than the one a query joins
+on. An id keeps its name beside it that way, instead of the two ending up at
+opposite ends of the line.
 
 The agent id and parent agent id are boxed to exactly four characters, so
 those two columns line up the same way on every row: the last four characters
@@ -28,6 +34,12 @@ instead. A NULL parent already prints as the four-character `null`, so it is
 untouched. The session id prints in full instead: a session is looked up by
 its whole id (see `file_read_tail.py`), so a truncated form would not be
 something you could paste back anywhere.
+
+The two names are cut to _NAME_LIMIT rather than boxed. A name is written by a
+person or by a model, so its length is not something the log can rely on the
+way it relies on an id's, and the id line is the width the whole entry sits in
+— the message under it is cut to fit inside that same width. What survives is
+the front, which is the part that tells one session apart from the next.
 
 Short names stand in for the long markers the table stores. UNKNOWN_MODEL
 prints as `nullModel`, PARENT_CLAIM_NOT_FOUND as `noMatch`, and so on — see
@@ -71,13 +83,17 @@ import time_utils
 from claude_events import ClaudeEvent
 from log_levels import LogLevel
 from log_store import (MAIN_AGENT_ID, PARENT_CLAIM_CONTRADICTED,
-                       PARENT_CLAIM_NOT_FOUND, UNKNOWN_EFFORT, UNKNOWN_MODEL,
-                       UNKNOWN_PARENT_AGENT_ID, UNRESOLVED_PARENT_MARKERS)
+                       PARENT_CLAIM_NOT_FOUND, UNKNOWN_AGENT_NAME,
+                       UNKNOWN_EFFORT, UNKNOWN_MODEL, UNKNOWN_PARENT_AGENT_ID,
+                       UNKNOWN_SESSION_NAME, UNRESOLVED_PARENT_MARKERS)
 
 _SUBTITLE_PREFIX = "+++ "
 _SUBTITLE_SUFFIX = " +++"
 _FIELD_SEPARATOR = " | "
-_MODEL_EFFORT_SEPARATOR = "/"
+# Inside a field, between two renderings of one thing: an id and its name, or
+# a model and the effort it ran at. No spaces around it, so the pair reads as
+# one field against the spaced `|` between fields.
+_PAIR_SEPARATOR = "/"
 _MESSAGE_SEPARATOR = " -> "
 
 # The longest a message prints as, ellipsis included, so that the tag/message
@@ -115,6 +131,22 @@ MAIN_AGENT_ID_SHORT = "agt0"
 MISSING_MODEL = "null"
 MISSING_EFFORT = "null"
 
+# A name reads as a quiet null the same way. For session_name that is a row no
+# session event wrote — a hand written entry, or one from before the column
+# existed. For agent_name it is that too, and also the ordinary main thread,
+# which has no name to print: nothing in Claude Code gives one to a session not
+# started with `--agent`.
+MISSING_SESSION_NAME = "null"
+MISSING_AGENT_NAME = "null"
+
+# How much of a name prints. Both are written by people or by a model — a
+# session title is a sentence and an agent name is up to 64 characters — and
+# the id line is the width the whole entry sits in, so a name is cut the way a
+# message is rather than allowed to set that width. The front survives, because
+# that is the part that tells two sessions apart.
+_NAME_LIMIT = 20
+_NAME_ELLIPSIS = "…"
+
 # UNRESOLVED_PARENT_MARKERS, UNKNOWN_MODEL and UNKNOWN_EFFORT are stored values
 # rather than renderings, so they are log_store's to define; all are printed in
 # red here so a gap never reads as an answer — an unresolved parent as a root
@@ -133,6 +165,8 @@ _SHORT_NAMES = {
     PARENT_CLAIM_CONTRADICTED: "contradicted",
     UNKNOWN_MODEL: "nullModel",
     UNKNOWN_EFFORT: "nullEffort",
+    UNKNOWN_SESSION_NAME: "unnamed",
+    UNKNOWN_AGENT_NAME: "unnamed",
 }
 
 # Tags shortened the same way. A tag is on every line, and INFO — the default
@@ -247,30 +281,40 @@ def _indent(lines, entry_depth):
 
 
 def format_ids(entry):
-    """The id line: agent, session and parent ids, then model and effort.
+    """The id line: agent, session and parent, each with what it is called.
 
-    <agent id> | <session id> | <parent id> | <model>/<effort>
+    <agent id>/<agent name> | <session id>/<session name> | <parent id>
+        | <model>/<effort>
 
     These describe the agent named in agent_id — see
     [[Model and effort as columns]] — so they sit together on their own line,
     one level below the time and title. The fields are unlabelled: they are
-    always these five in this order, so a prefix on each repeats on every line
+    always these four in this order, so a prefix on each repeats on every line
     of the log to say what position already says. The `|` separators between
-    fields are dark brown; model and effort are close enough kin to read as one
-    field, so they are joined by a bare `/` instead, with no spaces around it.
+    fields are dark brown.
+
+    A bare `/` joins the pairs inside a field, with no spaces around it. It
+    means the same thing all three times it appears: the thing on the right
+    says the thing on the left again, in a form a person reads rather than one
+    a query joins on. So an id keeps its name beside it instead of the two
+    drifting to opposite ends of the line — see
+    [[Session and agent names as columns]].
+
     Each NULL prints as its own marker — see the constants above. The agent id
-    and parent agent id are boxed to exactly four characters — see last4 —
-    the session id prints in full, and model and effort are not boxed at all,
-    since they read as words rather than ids.
+    and parent agent id are boxed to exactly four characters — see last4 — the
+    session id prints in full, the two names are cut to _NAME_LIMIT, and model
+    and effort are not boxed at all, since they read as words rather than ids.
     """
-    fields = [
-        _agent_id(entry.agent_id),
-        _session_id(entry.session_id),
+    agent = _pair(_agent_id(entry.agent_id), _agent_name(entry.agent_name))
+    session = _pair(_session_id(entry.session_id),
+                    _session_name(entry.session_name))
+    model_and_effort = _pair(_model(entry.model), _effort(entry.effort))
+    return _separator().join([
+        agent,
+        session,
         _parent_agent_id(entry.parent_agent_id),
-    ]
-    model_and_effort = "{}{}{}".format(
-        _model(entry.model), _model_effort_separator(), _effort(entry.effort))
-    return _separator().join(fields + [model_and_effort])
+        model_and_effort,
+    ])
 
 
 def format_tag_message(entry):
@@ -358,6 +402,36 @@ def _parent_agent_id(parent_agent_id):
     return last4(parent_agent_id)
 
 
+def _session_name(session_name):
+    if session_name is None:
+        return paint(MISSING_SESSION_NAME, GRAY)
+    if session_name == UNKNOWN_SESSION_NAME:
+        return paint(_short(UNKNOWN_SESSION_NAME), RED)
+    return _cut_name(session_name)
+
+
+def _agent_name(agent_name):
+    if agent_name is None:
+        return paint(MISSING_AGENT_NAME, GRAY)
+    if agent_name == UNKNOWN_AGENT_NAME:
+        return paint(_short(UNKNOWN_AGENT_NAME), RED)
+    return _cut_name(agent_name)
+
+
+def _cut_name(name):
+    """A name at most _NAME_LIMIT characters, ellipsis included.
+
+    Cut from the end for the same reason a message is: the front of a session
+    title or an agent name is the part that tells it apart from the next one.
+    A single character ellipsis, rather than the message's three dots, because
+    the budget here is a fifth of the size and three of it would be spent
+    saying that something was cut.
+    """
+    if len(name) <= _NAME_LIMIT:
+        return name
+    return name[:_NAME_LIMIT - len(_NAME_ELLIPSIS)] + _NAME_ELLIPSIS
+
+
 def _model(model):
     if model is None:
         return paint(MISSING_MODEL, GRAY)
@@ -396,12 +470,17 @@ def _short(stored_value):
     return _SHORT_NAMES.get(stored_value, stored_value)
 
 
+def _pair(value, said_again):
+    """Two renderings of one thing, joined by the `/` that means "that is"."""
+    return "{}{}{}".format(value, _pair_separator(), said_again)
+
+
 def _separator():
     return paint(_FIELD_SEPARATOR, DARK_BROWN)
 
 
-def _model_effort_separator():
-    return paint(_MODEL_EFFORT_SEPARATOR, DARK_BROWN)
+def _pair_separator():
+    return paint(_PAIR_SEPARATOR, DARK_BROWN)
 
 
 def _arrow():

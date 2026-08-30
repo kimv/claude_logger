@@ -1,8 +1,9 @@
 """Writes one log entry per call to the log table.
 
 The logger records facts and nothing else. A call becomes a row in the `logs`
-table — a timestamp, three ids, the model and effort the agent was running as,
-a tag, a message, and optionally a title and a subtitle — with no colours, no
+table — a timestamp, three ids, the names of the session and the agent, the
+model and effort the agent was running as, a tag, a message, and optionally a
+title and a subtitle — with no colours, no
 separators and no banner, because none of those are things that happened.
 Turning a row back into the line a person reads is log_format.py's job, and
 printing it is log_tail.py's.
@@ -15,9 +16,9 @@ stdout into the model's context, so a logger that cannot print is one less way
 to spend tokens by accident.
 
 UNKNOWN_PARENT_AGENT_ID, PARENT_CLAIM_NOT_FOUND, PARENT_CLAIM_CONTRADICTED,
-UNKNOWN_MODEL, UNKNOWN_EFFORT and MAIN_AGENT_ID are re-exported here because
-callers reach for them alongside Logger — they are defined in log_store.py,
-which owns what goes in the columns.
+UNKNOWN_MODEL, UNKNOWN_EFFORT, UNKNOWN_SESSION_NAME, UNKNOWN_AGENT_NAME and
+MAIN_AGENT_ID are re-exported here because callers reach for them alongside
+Logger — they are defined in log_store.py, which owns what goes in the columns.
 """
 
 import configparser
@@ -28,9 +29,11 @@ import time_utils
 from log_store import MAIN_AGENT_ID  # noqa: F401  (re-exported)
 from log_store import PARENT_CLAIM_CONTRADICTED  # noqa: F401  (re-exported)
 from log_store import PARENT_CLAIM_NOT_FOUND  # noqa: F401  (re-exported)
+from log_store import UNKNOWN_AGENT_NAME  # noqa: F401  (re-exported)
 from log_store import UNKNOWN_EFFORT  # noqa: F401  (re-exported)
 from log_store import UNKNOWN_MODEL  # noqa: F401  (re-exported)
 from log_store import UNKNOWN_PARENT_AGENT_ID  # noqa: F401  (re-exported)
+from log_store import UNKNOWN_SESSION_NAME  # noqa: F401  (re-exported)
 
 _CONFIG_SECTION = "logs"
 _DEFAULT_CONFIG_FILE = "logs.config"
@@ -100,8 +103,9 @@ class Logger:
         self.default_tag = config.default_log_tag
         self.time_utils = time_utils
 
-    def log(self, message, sessionId=None, agentId=None, parentAgentId=None,
-            model=None, effort=None, tag=None, title=None, subtitle=None):
+    def log(self, message, sessionId=None, sessionName=None, agentId=None,
+            agentName=None, parentAgentId=None, model=None, effort=None,
+            tag=None, title=None, subtitle=None):
         """One entry. Returns whether the row was written.
 
         Every id is optional here and stored as NULL when it is missing, which
@@ -117,6 +121,13 @@ class Logger:
         caller with nothing to say about them leaves them NULL, and one logging
         a session event whose model or effort nothing observed passes
         UNKNOWN_MODEL or UNKNOWN_EFFORT.
+
+        sessionName and agentName are those same two agents said in words
+        rather than in ids, and follow the same rule: NULL when the caller has
+        nothing to say, UNKNOWN_SESSION_NAME or UNKNOWN_AGENT_NAME when a
+        session event should have had one and nothing observed it. An agentName
+        of NULL is also how the main thread of an ordinary session reads, since
+        it has no name to observe in the first place.
         """
         return log_store.append(
             self.db_path,
@@ -124,7 +135,9 @@ class Logger:
             tag=self.default_tag if tag is None else tag,
             message=message,
             session_id=sessionId,
+            session_name=sessionName,
             agent_id=agentId,
+            agent_name=agentName,
             parent_agent_id=parentAgentId,
             model=model,
             effort=effort,

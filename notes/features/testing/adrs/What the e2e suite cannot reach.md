@@ -1,16 +1,16 @@
 ---
 type: decision
-description: The two things the end to end suite does not cover and why each is unreachable rather than merely unwritten — `log_format`'s indentation, and the `Permission Request` event. Read it before assuming a gap in coverage is an oversight.
+description: The three things the end to end suite does not cover and why each is unreachable rather than merely unwritten — `log_format`'s indentation, the `Permission Request` event, and a subagent spawned with a name. Read it before assuming a gap in coverage is an oversight.
 feature: testing
 status: active
 ---
 
 # What the e2e suite cannot reach
 
-Two exemptions from [[Testing]], for opposite reasons. Indentation is
-unreachable because of what the suite *reads*. `Permission Request` is
-unreachable because of what a driven session *is*. Both are also exempt from
-the unit-test ban in [[E2E over unit tests]], since no test of either kind
+Three exemptions from [[Testing]], for different reasons. Indentation is
+unreachable because of what the suite *reads*. The other two are unreachable
+because of what a driven session *is*. All three are also exempt from the
+unit-test ban in [[E2E over unit tests]], since no test of either kind
 currently covers them.
 
 ## `log_format`'s indentation
@@ -49,3 +49,20 @@ So it is verified by hand instead: run `python3 logger/log_tail.py`, trigger a
 permission prompt in an interactive session, and watch the orange banner
 arrive. Closing that gap needs a runner that can drive an interactive session —
 see [[testingTODO]].
+
+## A subagent spawned with a name
+
+`agent_name` holds the name an `Agent` call gave its child, falling back to the
+child's agent type — [[Session and agent names as columns]]. Only the fallback
+is reachable here: the `name` parameter exists so a running agent can be
+addressed with `SendMessage`, and a headless session does not get it. A driven
+session on 2.1.251 was told in as many words to set `name` and answered that
+the tool's schema has no such parameter, twice, on two wordings.
+
+So the suite asserts the type on every subagent row, which is what a spawn
+without a name produces and what every row this project logs will hold. The
+named branch has no automated coverage at all: it was verified by replaying a
+`PreToolUse` payload carrying `tool_input.name` through the hook by hand. It
+becomes reachable the day a runner can drive a session that addresses agents,
+which is the same runner [[What the e2e suite cannot reach#`Permission Request`]]
+is waiting on. The item is open in [[testingTODO]].

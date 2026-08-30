@@ -72,6 +72,12 @@ own `SubagentStop`, and nothing here asks one to run at a named effort. That is
 its own scenario — see `testingTODO`'s open item on children agents' main
 fields.
 
+`agent_name` is asserted, as the agent type on both subagents and as NULL on
+the main thread. A driven session cannot reach the other branch: the `Agent`
+tool's `name` parameter is not offered to a headless run, so no spawn here can
+give its child a name — see
+`notes/features/testing/adrs/What the e2e suite cannot reach.md`.
+
 ## The skill-trigger scenario
 
 The second scenario sends one word — `hello` — and asserts a `Skill Triggered`

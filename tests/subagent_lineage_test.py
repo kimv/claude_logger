@@ -56,6 +56,13 @@ What is asserted and what is left alone:
                       own SubagentStop, and nothing here asks it to run at one.
                       What a spawned agent reports is its own question — see
                       testingTODO's open item on children agents' main fields.
+
+    agent_name        asserted as the agent type on every subagent row, and as
+                      NULL on the main thread's. The type is the fallback a
+                      subagent takes when its `Agent` call gave it no name,
+                      and a headless session has no `name` parameter to give
+                      — so this is the only branch a driven run can reach.
+                      The other is in [[What the e2e suite cannot reach]].
 """
 
 import pytest
@@ -75,6 +82,11 @@ MAIN_AGENT_WORK_DONE = ClaudeEvent.MAIN_AGENT_WORK_DONE.value
 SESSION_END = ClaudeEvent.SESSION_END.value
 
 MAIN_AGENT = agent_ids.MAIN_AGENT_ID
+
+# The agent type both spawns in this chain ask for, and so the name both
+# subagents end up logged under — spawn_instruction below names it in the
+# prompt, and agent_ids falls back to it when a spawn gave no name.
+SPAWNED_AGENT_TYPE = agent_ids.DEFAULT_AGENT_TYPE
 
 # Three turns run one after another here — the main thread's, the child's, and
 # the grandchild's — where a lifecycle scenario waits on one. The default in
@@ -101,8 +113,9 @@ def spawn_instruction(model, prompt):
     spawned nothing is a failure of this wording, not of the lineage.
     """
     return ("Call the Agent tool exactly once, with subagent_type "
-            "'general-purpose', model '{}', and this prompt: \"{}\". "
-            "Do not use any other tool.".format(model, prompt))
+            "'{}', model '{}', and this prompt: \"{}\". "
+            "Do not use any other tool.".format(
+                SPAWNED_AGENT_TYPE, model, prompt))
 
 
 def nested_spawn_prompt(model):
@@ -261,6 +274,23 @@ def G_a_subagent_spawned_another_W_a_line_is_written_T_the_parent_is_the_spawner
                 check(row.model and agent.model_fragment in row.model,
                       "row {} ({}) model {!r} does not contain {!r}".format(
                           row.id, row.title, row.model, agent.model_fragment))
+
+        # And says what it is called. Neither spawn named its child — a
+        # headless session has no `name` parameter to name one with — so both
+        # are known by the agent type the call asked for.
+        for started_agent in started:
+            for row in log_reader.rows_for_agent(rows, started_agent):
+                check(row.agent_name == SPAWNED_AGENT_TYPE,
+                      "row {} ({}) agent_name {!r} != {!r}".format(
+                          row.id, row.title, row.agent_name,
+                          SPAWNED_AGENT_TYPE))
+
+        # The main thread stays nameless, one row deeper than the lifecycle
+        # scenario proves it: a session that spawns still gives itself no name.
+        for row in log_reader.rows_for_agent(rows, MAIN_AGENT):
+            check(row.agent_name is None,
+                  "row {} ({}) agent_name {!r} is not None".format(
+                      row.id, row.title, row.agent_name))
 
         # All of it is one run's evidence, and it happened in the order the
         # chain forced: the child had to start before it could spawn, and the

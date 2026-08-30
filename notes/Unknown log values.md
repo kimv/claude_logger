@@ -37,6 +37,7 @@ the mistake this section exists to prevent.
 | `null`, grey, in the parent column | A genuine root: the main thread, which has no parent. Stored as SQL null, not as a marker. |
 | `none`, in the effort column | Observed, and there is none — the agent's model takes no effort parameter. Stored as `NO_EFFORT`. |
 | `null`, grey, in the model or effort column | The caller said nothing about them at all: an entry logged by hand, or a row written before the columns existed. Not a session event whose value went unobserved, which is the marker. |
+| `null`, grey, in the agent name column | The agent has no name. The main thread of an ordinary session is the case: nothing in Claude Code names it unless the session was started with `--agent` — see [[Session and agent names as columns]]. A row predating the column reads the same. |
 | `sion`, `gent`, red | The row itself is malformed: a stored null in a column that must never be null (`noSession` / `noAgent`, boxed to its last four characters — see [[Unknown log values#How the markers print]]). A logger bug, not an unobservable fact. |
 
 ## How the markers print
@@ -54,6 +55,8 @@ nothing about prints exactly as stored.
 | `The claim was contradicted` | `contradicted` | `cted` |
 | `UNKNOWN_MODEL` | `nullModel` | `nullModel` |
 | `UNKNOWN_EFFORT` | `nullEffort` | `nullEffort` |
+| `UNKNOWN_SESSION_NAME` | `unnamed` | `unnamed` |
+| `UNKNOWN_AGENT_NAME` | `unnamed` | `unnamed` |
 | a null `session_id` / `agent_id` | `noSession` / `noAgent` | `sion` / `gent` |
 
 The colours are unchanged: all of the above are red. `UNKNOWN_SKILL_NAME` and
@@ -217,6 +220,47 @@ The payload evidence behind all of these is
 [[Model and effort come from the spawn]] for a subagent and
 [[The main thread reads its own transcript]] for the main thread.
 
+## UNKNOWN_SESSION_NAME
+
+Stored in the `session_name` column of any row, and printed `unnamed` in red.
+The session is named from its transcript, or from a `session_title` on the two
+events that carry one — [[Neither name is on the payload]].
+
+1. **The session has no generated title yet.** Claude Code writes the first
+   `ai-title` record a turn or two in, so every line before that has nothing to
+   read. This is the ordinary case, not a fault, and it is permanent for a
+   headless run short enough to finish first — which is every session the e2e
+   suite drives.
+2. **No `transcript_path` on the payload**, or no file at it.
+3. **The naming records fell outside the tail.** They are re-appended as the
+   session runs, so this needs a stretch longer than 256 kB, or 400 records,
+   with no metadata block in it.
+4. **The transcript format changed.** A record type or key renamed answers
+   nothing rather than raising, the same as for the model.
+
+A `session_title` on the payload cannot supply the missing case: it holds a
+title set by hand and is empty for a session that only ever had a generated
+one.
+
+## UNKNOWN_AGENT_NAME
+
+Stored in the `agent_name` column, printed `unnamed` in red, and only ever on a
+subagent line — the main thread reads a quiet `null` instead, since it has no
+name rather than an unobserved one.
+
+A subagent falls back to the `agent_type` on its own payload when the `Agent`
+call that spawned it named no name, which is almost every spawn. So this marker
+means the payload carried no `agent_type` either, which Claude Code's hook input
+schema says it always does inside a subagent: a schema change, or something
+other than Claude Code writing to the hook's stdin. It also covers anything
+raised while resolving.
+
+The row where a name is *missed* rather than marked is a named subagent whose
+`PreToolUse` on `Agent` was never observed — every cause listed under
+PARENT_CLAIM_NOT_FOUND above. That agent reads its type instead of its name,
+and nothing later corrects it: the `Agent` tool result names the child's id and
+type and never its name.
+
 ## UNKNOWN_SKILL_NAME
 
 On a `Skill Triggered` line, written by `logger/hook/claude_hook.py` when the
@@ -251,5 +295,9 @@ case for an MCP tool. The tool was the question, and the tool is named.
 - [[Hook]] — what writes these lines, and what each one carries
 - [[Model and effort as columns]] — why the last two live in columns rather
   than in a message, and which agent they describe
+- [[Session and agent names as columns]] — why the two name columns exist, and
+  why a nameless main thread is NULL rather than a marker
+- [[Neither name is on the payload]] — what a payload actually says about
+  either name, and where each is read from instead
 - [[TODO]] — open: `UNKNOWN_SKILL_NAME` is the one left that does not print
   red, because it sits in a message rather than a column

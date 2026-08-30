@@ -4,7 +4,8 @@ No hook payload names a parent, so who spawned whom is worked out from what the
 hooks did see and written down here. One file per session,
 `<lineage root>/<session id>.jsonl`, holding two kinds of record:
 
-    {"k":"spawn","tool_use_id":...,"spawner":...,"agent_type":...,"model":...}
+    {"k":"spawn","tool_use_id":...,"spawner":...,"agent_type":...,"model":...,
+     "name":...}
     {"k":"edge","agent_id":...,"parent":...,"tool_use_id":...,"src":...,
      "model":...}
     {"k":"detail","agent_id":...,"effort":...}
@@ -16,6 +17,12 @@ child and its parent.
 A spawn also carries the model the call asked for, because no payload about the
 child itself does. An edge from a tool result adds the model the Agent tool
 resolved, which is a full model id rather than the alias the call used.
+
+A spawn carries the child's name for the same reason: the `Agent` call is the
+only place a name given to a subagent is ever written down, and the child's own
+`SubagentStart` carries an id and an agent type and nothing else. Most calls
+name no name, since a name is only needed to address a running agent with
+SendMessage, and then the child is known by its type instead.
 
 A detail is an agent's own effort, read off a payload the agent itself
 triggered. It is separate from the two above because it is the child speaking
@@ -55,6 +62,7 @@ _KIND_KEY = "k"
 _TOOL_USE_ID_KEY = "tool_use_id"
 _SPAWNER_KEY = "spawner"
 _AGENT_TYPE_KEY = "agent_type"
+_NAME_KEY = "name"
 _MODEL_KEY = "model"
 _EFFORT_KEY = "effort"
 _AGENT_ID_KEY = "agent_id"
@@ -80,27 +88,32 @@ NO_EFFORT = "none"
 
 # Everything a caller needs from a spawn record, so the key strings above stay
 # inside this module.
-Spawn = namedtuple("Spawn", "tool_use_id spawner agent_type model")
+Spawn = namedtuple("Spawn", "tool_use_id spawner agent_type model name")
 
-# What an agent was started with, as fold_details reports it. Either field is
+# What an agent was started with, as fold_details reports it. Any field is
 # None when nothing observed it, which the caller spells out rather than fills.
-Details = namedtuple("Details", "model effort")
+# `name` is None for the ordinary spawn that named none, and the caller falls
+# back to the agent type its own payload carries.
+Details = namedtuple("Details", "model effort name")
 
 # One folded edge, before it is reduced to just a parent or just the details.
 _Edge = namedtuple("_Edge", "parent tool_use_id model")
 
 _FILE_EXTENSION = ".jsonl"
 _MAX_RECORD_BYTES = 1024
-# Dropped in this order when a record would otherwise exceed the cap. Neither
-# is needed to resolve a parent that is already known.
-_DROPPABLE_KEYS = (_MODEL_KEY, _AGENT_TYPE_KEY)
+# Dropped in this order when a record would otherwise exceed the cap, least
+# missed first: a name is what a child would have been called, a model what it
+# would have been logged as, and an agent type is only needed while a claim is
+# still looking for its spawn. None of the three is needed to resolve a parent
+# that is already known.
+_DROPPABLE_KEYS = (_NAME_KEY, _MODEL_KEY, _AGENT_TYPE_KEY)
 _RETENTION_SECONDS = 2 * 24 * 60 * 60
 _SAFE_NAME_CHARACTERS = set(
     "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789-_.")
 
 
 def record_spawn(root_path, session_id, tool_use_id, spawner, agent_type=None,
-                 model=None):
+                 model=None, name=None):
     """A call to the Agent tool, before the agent it starts exists.
 
     spawner is the agent that made the call, or None for the main thread.
@@ -108,6 +121,11 @@ def record_spawn(root_path, session_id, tool_use_id, spawner, agent_type=None,
     model is what the call asked for, which is absent whenever the call let the
     agent definition or the parent decide. No effort is recorded here: the one
     on this payload belongs to the spawner, not to the child it is starting.
+
+    name is what the call chose to call the child, and is absent from almost
+    every spawn: a name is only given so a running agent can be addressed by
+    it. There is nowhere else to read it from afterwards, which is why it is
+    recorded here at the one moment it is visible.
     """
     record = {
         _KIND_KEY: _SPAWN_KIND,
@@ -119,6 +137,8 @@ def record_spawn(root_path, session_id, tool_use_id, spawner, agent_type=None,
         record[_AGENT_TYPE_KEY] = agent_type
     if model is not None:
         record[_MODEL_KEY] = model
+    if name is not None:
+        record[_NAME_KEY] = name
     return _append(root_path, session_id, record)
 
 
@@ -199,6 +219,7 @@ def spawns(records):
             spawner=record.get(_SPAWNER_KEY),
             agent_type=record.get(_AGENT_TYPE_KEY),
             model=record.get(_MODEL_KEY),
+            name=record.get(_NAME_KEY),
         ))
     return found
 
@@ -246,7 +267,11 @@ def fold_details(records):
     An agent with a detail but no edge still appears here: its effort is known
     even though its spawn was not.
 
-    Either field is None when nothing observed it, and is left that way rather
+    The name comes from the spawn alone. Nothing corrects it later the way a
+    tool result corrects the model, because the `Agent` tool hands back the
+    child's id and type and never the name the call chose for it.
+
+    Any field is None when nothing observed it, and is left that way rather
     than guessed at.
     """
     try:
@@ -257,10 +282,12 @@ def fold_details(records):
             spawn = spawn_of.get(edge.tool_use_id)
             details[agent_id] = Details(
                 model=edge.model or (spawn.model if spawn else None),
-                effort=efforts.get(agent_id))
+                effort=efforts.get(agent_id),
+                name=spawn.name if spawn else None)
         for agent_id, effort in efforts.items():
             if agent_id not in details:
-                details[agent_id] = Details(model=None, effort=effort)
+                details[agent_id] = Details(
+                    model=None, effort=effort, name=None)
         return details
     except Exception:
         return {}

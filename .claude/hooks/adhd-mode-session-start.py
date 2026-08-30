@@ -125,6 +125,13 @@ def _log_loaded(names, payload):
     start neither is knowable: this fires before the first turn has been
     written, so both read as their markers. That is by construction and is
     catalogued in notes/Unknown log values.md.
+
+    The session's name is resolved and marked the same way, and for the same
+    reason reads as its marker here: Claude Code writes the generated title a
+    turn or two in. The agent's name takes no marker at all. This is a
+    SessionStart hook, so it only ever fires on the main thread, and a main
+    thread with no name has none rather than an unobserved one — see
+    notes/features/logger/adrs/Session and agent names as columns.md.
     """
     session_id = payload.get(_SESSION_ID_FIELD)
     if not names or not session_id:
@@ -136,6 +143,7 @@ def _log_loaded(names, payload):
         import agent_ids
         from claude_events import ClaudeEvent
         from logger import UNKNOWN_EFFORT, UNKNOWN_MODEL
+        from logger import UNKNOWN_SESSION_NAME
         from logger import Logger, LogsConfig
 
         config = LogsConfig()
@@ -145,7 +153,10 @@ def _log_loaded(names, payload):
             logger.log(
                 message=name,
                 sessionId=session_id,
+                sessionName=agent_ids.resolve_session_name(payload)
+                or UNKNOWN_SESSION_NAME,
                 agentId=agent_ids.resolve_agent_id(payload),
+                agentName=details.name,
                 parentAgentId=agent_ids.resolve_parent_agent_id(
                     payload, config.lineage_root_path),
                 model=details.model or UNKNOWN_MODEL,

@@ -71,7 +71,7 @@ def G_a_spawn_was_recorded_W_the_records_are_read_T_the_spawn_is_returned(tmp_pa
     # then
     assert spawns == [lineage_store.Spawn(
         tool_use_id=TOOL_USE_ONE, spawner=AGENT_A,
-        agent_type=GENERAL_PURPOSE, model="sonnet")]
+        agent_type=GENERAL_PURPOSE, model="sonnet", name=None)]
 
 
 def G_an_edge_was_recorded_W_the_records_are_folded_T_the_child_maps_to_its_parent(tmp_path):
@@ -200,8 +200,8 @@ def G_a_claimed_spawn_named_a_model_W_the_details_are_folded_T_the_child_carries
         lineage_store.read(str(tmp_path), SESSION_ID))
 
     # then
-    assert details == {AGENT_B: lineage_store.Details(model="sonnet",
-                                                      effort=EFFORT)}
+    assert details == {AGENT_B: lineage_store.Details(
+        model="sonnet", effort=EFFORT, name=None)}
 
 
 def G_the_tool_result_resolved_a_model_W_the_details_are_folded_T_it_beats_the_one_asked_for(tmp_path):
@@ -224,8 +224,8 @@ def G_the_tool_result_resolved_a_model_W_the_details_are_folded_T_it_beats_the_o
         lineage_store.read(str(tmp_path), SESSION_ID))
 
     # then
-    assert details == {AGENT_B: lineage_store.Details(model=RESOLVED_MODEL,
-                                                      effort=EFFORT)}
+    assert details == {AGENT_B: lineage_store.Details(
+        model=RESOLVED_MODEL, effort=EFFORT, name=None)}
 
 
 def G_the_call_named_no_model_W_the_details_are_folded_T_the_model_is_none_and_the_effort_stands(tmp_path):
@@ -243,8 +243,8 @@ def G_the_call_named_no_model_W_the_details_are_folded_T_the_model_is_none_and_t
         lineage_store.read(str(tmp_path), SESSION_ID))
 
     # then
-    assert details == {AGENT_B: lineage_store.Details(model=None,
-                                                      effort=EFFORT)}
+    assert details == {AGENT_B: lineage_store.Details(
+        model=None, effort=EFFORT, name=None)}
 
 
 def G_the_agents_model_takes_no_effort_W_a_detail_is_recorded_T_that_is_kept_apart_from_unobserved(tmp_path):
@@ -258,7 +258,7 @@ def G_the_agents_model_takes_no_effort_W_a_detail_is_recorded_T_that_is_kept_apa
 
     # then
     assert details == {AGENT_B: lineage_store.Details(
-        model=None, effort=lineage_store.NO_EFFORT)}
+        model=None, effort=lineage_store.NO_EFFORT, name=None)}
     assert lineage_store.NO_EFFORT is not None
 
 
@@ -272,8 +272,8 @@ def G_nothing_saw_an_agents_spawn_W_its_effort_is_recorded_T_it_still_folds(tmp_
         lineage_store.read(str(tmp_path), SESSION_ID))
 
     # then
-    assert details == {AGENT_B: lineage_store.Details(model=None,
-                                                      effort=EFFORT)}
+    assert details == {AGENT_B: lineage_store.Details(
+        model=None, effort=EFFORT, name=None)}
 
 
 def G_an_edge_has_no_spawn_behind_it_W_the_details_are_folded_T_both_fields_are_none(tmp_path):
@@ -287,7 +287,8 @@ def G_an_edge_has_no_spawn_behind_it_W_the_details_are_folded_T_both_fields_are_
         lineage_store.read(str(tmp_path), SESSION_ID))
 
     # then
-    assert details == {AGENT_B: lineage_store.Details(model=None, effort=None)}
+    assert details == {AGENT_B: lineage_store.Details(
+        model=None, effort=None, name=None)}
 
 
 def G_a_claim_took_a_spawn_the_tool_result_gave_elsewhere_W_the_details_are_folded_T_that_claim_is_dropped(tmp_path):
@@ -310,8 +311,8 @@ def G_a_claim_took_a_spawn_the_tool_result_gave_elsewhere_W_the_details_are_fold
         lineage_store.read(str(tmp_path), SESSION_ID))
 
     # then
-    assert details == {AGENT_C: lineage_store.Details(model=RESOLVED_MODEL,
-                                                      effort=EFFORT)}
+    assert details == {AGENT_C: lineage_store.Details(
+        model=RESOLVED_MODEL, effort=EFFORT, name=None)}
 
 
 def G_the_last_line_is_half_written_W_the_records_are_read_T_the_whole_ones_are_still_returned(tmp_path):
@@ -392,7 +393,7 @@ def G_the_model_is_far_over_the_record_cap_W_a_spawn_is_recorded_T_it_is_dropped
     assert lineage_store.spawns(
         lineage_store.read(str(tmp_path), SESSION_ID)) == [
         lineage_store.Spawn(tool_use_id=TOOL_USE_ONE, spawner=AGENT_A,
-                            agent_type=GENERAL_PURPOSE, model=None)]
+                            agent_type=GENERAL_PURPOSE, model=None, name=None)]
 
 
 def G_two_processes_append_at_once_W_both_have_returned_T_every_record_is_intact(tmp_path):

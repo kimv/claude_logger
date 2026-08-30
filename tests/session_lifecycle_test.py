@@ -48,6 +48,20 @@ Which columns are asserted, and which are left alone, is not arbitrary:
     Session End            both asserted. By then the turn is on disk, so the
                            model is the resolved id and the effort is what the
                            transcript recorded.
+
+    agent_name             asserted as NULL on every row. The main thread of a
+                           session not started with `--agent` has no name at
+                           all, which is a fact about the session rather than
+                           something that went unobserved — see
+                           notes/features/logger/adrs/Session and agent names
+                           as columns.md.
+
+    session_name           asserted as UNKNOWN_SESSION_NAME on every row, and
+                           that is the answer rather than a gap. Claude Code
+                           writes the generated title into the transcript a
+                           turn or two in, and a headless run this short has
+                           always finished first. A run that ever does earn a
+                           title fails here, which is the right way to find out.
 """
 
 from datetime import datetime
@@ -60,7 +74,7 @@ import log_reader
 
 import agent_ids
 from claude_events import ClaudeEvent
-from logger import UNKNOWN_EFFORT, UNKNOWN_MODEL
+from logger import UNKNOWN_EFFORT, UNKNOWN_MODEL, UNKNOWN_SESSION_NAME
 from soft_check import SoftChecks
 
 # Asks for a one word reply and no tool, so the run is as short and as cheap as
@@ -149,6 +163,17 @@ def G_a_repo_with_logging_hooks_W_a_session_runs_as_an_agent_T_its_start_its_tur
             check(row.parent_agent_id is None,
                   "row {} parent_agent_id {!r} is not None".format(
                       row.id, row.parent_agent_id))
+            # Nameless for the same kind of reason: nothing gives the main
+            # thread a name unless the session was started with --agent, so
+            # this is NULL rather than a marker.
+            check(row.agent_name is None,
+                  "row {} agent_name {!r} is not None".format(
+                      row.id, row.agent_name))
+            # And the session has not earned a title in the time it took to
+            # run — see the module docstring.
+            check(row.session_name == UNKNOWN_SESSION_NAME,
+                  "row {} session_name {!r} != {!r}".format(
+                      row.id, row.session_name, UNKNOWN_SESSION_NAME))
 
         # A session opens once and closes once. It may finish more than one
         # turn, so the turn is counted differently from the two that bracket

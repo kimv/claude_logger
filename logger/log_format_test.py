@@ -9,9 +9,10 @@ An entry with no title prints three lines: the time alone, then the ids line,
 then the tag/message line. An entry with a title prints "<time> <title>" in
 place of the bare time line — still three lines total, nothing added above or
 below it. The ids line reads
-<agent id> | <session id> | <parent agent id> | <model>/<effort>, unlabelled
-and positional, with the agent id and parent agent id boxed to their last
-four characters and the session id printed in full, and the last line reads
+<agent id>/<agent name> | <session id>/<session name> | <parent agent id> |
+<model>/<effort>, unlabelled and positional, with the agent id and parent
+agent id boxed to their last four characters, the session id printed in full
+and the two names cut to twenty characters, and the last line reads
 <tag> -> <message>, with the tag in the short form
 log_format prints it in — INFO as "I" — and the message cut to 50 characters.
 The separators and the placeholders that stand in for a NULL or an unobserved
@@ -20,11 +21,14 @@ value are coloured, so the expected strings below embed the escape codes.
 
 import log_format
 from log_store import (Entry, MAIN_AGENT_ID, PARENT_CLAIM_CONTRADICTED,
-                       PARENT_CLAIM_NOT_FOUND, UNKNOWN_EFFORT, UNKNOWN_MODEL,
-                       UNKNOWN_PARENT_AGENT_ID)
+                       PARENT_CLAIM_NOT_FOUND, UNKNOWN_AGENT_NAME,
+                       UNKNOWN_EFFORT, UNKNOWN_MODEL, UNKNOWN_PARENT_AGENT_ID,
+                       UNKNOWN_SESSION_NAME)
 
 SESSION_ID = "session-7"
+SESSION_NAME = "Naming the columns"
 AGENT_ID = "agent-42"
+AGENT_NAME = "general-purpose"
 PARENT_AGENT_ID = "agent-1"
 MODEL = "claude-sonnet-5"
 EFFORT = "xhigh"
@@ -52,7 +56,10 @@ YELLOW = "\033[38;5;11m"
 LIGHT_BLUE = "\033[38;5;117m"
 INDENT = "    "
 SEPARATOR = DARK_BROWN + " | " + RESET
-MODEL_EFFORT_SEPARATOR = DARK_BROWN + "/" + RESET
+# Between the two halves of one field: an id and its name, or a model and its
+# effort. Three of these on a line now, against three separators between the
+# four fields.
+PAIR_SEPARATOR = DARK_BROWN + "/" + RESET
 ARROW = DARK_BROWN + " -> " + RESET
 # The short forms are spelled out here rather than imported, for the same
 # reason the palette is: a changed rendering should fail a test, not slip past
@@ -68,26 +75,35 @@ CLAIM_NOT_FOUND_SHORT = RED + "atch" + RESET
 CLAIM_CONTRADICTED_SHORT = RED + "cted" + RESET
 MISSING_MODEL = GRAY + "null" + RESET
 MISSING_EFFORT = GRAY + "null" + RESET
+MISSING_SESSION_NAME = GRAY + "null" + RESET
+MISSING_AGENT_NAME = GRAY + "null" + RESET
 UNOBSERVED_MODEL = RED + "nullModel" + RESET
 UNOBSERVED_EFFORT = RED + "nullEffort" + RESET
+UNOBSERVED_SESSION_NAME = RED + "unnamed" + RESET
+UNOBSERVED_AGENT_NAME = RED + "unnamed" + RESET
 SHORT_INFO_TAG = "I"
 
 
-def entry(message="Some message", session_id=SESSION_ID, agent_id=AGENT_ID,
+def entry(message="Some message", session_id=SESSION_ID,
+          session_name=SESSION_NAME, agent_id=AGENT_ID, agent_name=AGENT_NAME,
           parent_agent_id=PARENT_AGENT_ID, model=MODEL, effort=EFFORT,
           tag="INFO", title=None, subtitle=None, logged_at=LOGGED_AT, id=1):
     return Entry(id=id, logged_at=logged_at, session_id=session_id,
-                 agent_id=agent_id, parent_agent_id=parent_agent_id,
+                 session_name=session_name, agent_id=agent_id,
+                 agent_name=agent_name, parent_agent_id=parent_agent_id,
                  model=model, effort=effort, tag=tag, message=message,
                  title=title, subtitle=subtitle)
 
 
-def ids_line(session_id=SESSION_ID, agent_id=AGENT_ID_SHORT,
+def ids_line(session_id=SESSION_ID, session_name=SESSION_NAME,
+             agent_id=AGENT_ID_SHORT, agent_name=AGENT_NAME,
              parent_agent_id=PARENT_AGENT_ID_SHORT, model=MODEL, effort=EFFORT):
-    """The full id line, unlabelled: agent, session, parent, model, effort."""
-    return "{}{}{}{}{}{}{}{}{}".format(
-        agent_id, SEPARATOR, session_id, SEPARATOR, parent_agent_id,
-        SEPARATOR, model, MODEL_EFFORT_SEPARATOR, effort)
+    """The full id line: agent, session, parent, model — each with its pair."""
+    return "{}{}{}{}{}{}{}{}{}{}{}{}{}".format(
+        agent_id, PAIR_SEPARATOR, agent_name, SEPARATOR,
+        session_id, PAIR_SEPARATOR, session_name, SEPARATOR,
+        parent_agent_id, SEPARATOR,
+        model, PAIR_SEPARATOR, effort)
 
 
 def tag_message_line(message, tag=SHORT_INFO_TAG):
@@ -130,7 +146,7 @@ def G_an_agent_id_is_present_W_the_ids_line_is_formatted_T_it_is_the_first_field
     line = log_format.format_ids(row)
 
     # then
-    assert line.startswith(AGENT_ID_SHORT + SEPARATOR)
+    assert line.startswith(AGENT_ID_SHORT + PAIR_SEPARATOR)
 
 
 def G_the_session_id_is_null_W_the_ids_line_is_formatted_T_it_prints_as_the_missing_id_error():
@@ -330,7 +346,7 @@ def G_an_ids_line_is_formatted_W_the_line_is_read_T_all_separators_are_dark_brow
 
     # then
     assert line.count("\033[38;5;94m | \033[0m") == 3
-    assert line.count("\033[38;5;94m/\033[0m") == 1
+    assert line.count("\033[38;5;94m/\033[0m") == 3
 
 
 def G_every_id_is_present_W_the_ids_line_is_formatted_T_the_ids_stay_uncoloured():
@@ -342,10 +358,11 @@ def G_every_id_is_present_W_the_ids_line_is_formatted_T_the_ids_stay_uncoloured(
 
     # then
     uncoloured = line.replace(SEPARATOR, " | ").replace(
-        MODEL_EFFORT_SEPARATOR, "/")
+        PAIR_SEPARATOR, "/")
     assert "\033[" not in uncoloured
     assert uncoloured == (
-        "t-42 | session-7 | nt-1 | claude-sonnet-5/xhigh")
+        "t-42/general-purpose | session-7/Naming the columns | nt-1"
+        " | claude-sonnet-5/xhigh")
 
 
 def G_a_row_has_a_title_with_no_colour_W_it_is_formatted_T_the_time_and_title_share_one_line():

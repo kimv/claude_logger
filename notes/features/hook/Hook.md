@@ -62,6 +62,13 @@ own payload and its model off its transcript
 ([[The main thread reads its own transcript]]). A model that takes no effort
 parameter reads `none`, which is an answer and not a gap.
 
+Two more columns say the session and that same agent in words rather than in
+ids — `session_name` and `agent_name`, whose shape is
+[[Session and agent names as columns]]. Neither name is on a payload in a form
+worth trusting, so both are read from the transcript and the lineage map:
+[[Neither name is on the payload]] is the measured evidence and the fallback
+order.
+
 Every reason each marker can appear — `UNKNOWN_PARENT_AGENT_ID`,
 `UNKNOWN_MODEL`, `UNKNOWN_EFFORT`, `UNKNOWN_SKILL_NAME`, `UNKNOWN_TOOL_NAME` —
 is catalogued in [[Unknown log values]], along with the renderings that look
@@ -78,6 +85,8 @@ their own feature: [[Agent-ids]]. Both are fixed.
   colour when adding an event
 - [[Model and effort come from the spawn]] — why a subagent's row reads its
   model and effort out of the lineage map rather than its own payload
+- [[Neither name is on the payload]] — what a hook payload really says about
+  the session's name and the agent's, and the three sources that answer instead
 - [[The main thread reads its own transcript]] — why the one agent the map
   cannot answer for gets its model from a file rather than a payload, and which
   lines that still leaves unanswerable

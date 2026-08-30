@@ -19,6 +19,14 @@ through messages. They follow the same three way distinction: NULL when the
 caller said nothing about them at all, UNKNOWN_MODEL or UNKNOWN_EFFORT when a
 session event should have had one and nothing observed it.
 
+session_name and agent_name are the two ids said in words: what a person calls
+this session, and what Claude Code calls the agent in agent_id. They sit beside
+the ids rather than replacing them, because an id is what a query joins on and
+a name is what a person recognises, and neither does the other's job. Both
+follow the same three way distinction again, with one addition: agent_name is
+NULL for the main thread of an ordinary session, which has no name at all in
+the same way a root agent has no parent.
+
 Rows are never deleted. A log file rotated daily; this does not, because the
 point of a table is that a question can span days.
 
@@ -38,8 +46,8 @@ import sqlite_store
 # sqlite3.Row so a caller reads entry.title without knowing it came from SQL.
 Entry = namedtuple(
     "Entry",
-    "id logged_at session_id agent_id parent_agent_id model effort tag "
-    "message title subtitle")
+    "id logged_at session_id session_name agent_id agent_name "
+    "parent_agent_id model effort tag message title subtitle")
 
 # One agent, one distinct message it logged under one title, folded across
 # however many times it logged it. What messages_by_agent returns, and a
@@ -79,6 +87,19 @@ PARENT_CLAIM_CONTRADICTED = "The claim was contradicted"
 UNKNOWN_MODEL = "UNKNOWN_MODEL"
 UNKNOWN_EFFORT = "UNKNOWN_EFFORT"
 
+# The same again for the two names. A session is named by its transcript and
+# is nameless until Claude Code has generated a title for it, which is what
+# UNKNOWN_SESSION_NAME stands for; UNKNOWN_AGENT_NAME is for a subagent whose
+# payload named neither a given name nor even an agent type, which should not
+# happen and is written down rather than blanked when it does.
+#
+# There is no marker for the main thread of an ordinary session, which is
+# genuinely nameless the way a root agent genuinely has no parent: agent_name
+# is NULL there, and the three way distinction is the same one parent_agent_id
+# draws — see notes/Unknown log values.md.
+UNKNOWN_SESSION_NAME = "UNKNOWN_SESSION_NAME"
+UNKNOWN_AGENT_NAME = "UNKNOWN_AGENT_NAME"
+
 # Every value parent_agent_id can hold when the lineage map could not name a
 # parent, as opposed to NULL for a genuine root. log_format checks membership
 # in this rather than equality to one literal, so each cause paints red
@@ -95,15 +116,17 @@ UNRESOLVED_PARENT_MARKERS = (UNKNOWN_PARENT_AGENT_ID, PARENT_CLAIM_NOT_FOUND,
 # the subagents under it.
 MAIN_AGENT_ID = "---MAIN AGENT---"
 
-_COLUMNS = ("id, logged_at, session_id, agent_id, parent_agent_id, model, "
-            "effort, tag, message, title, subtitle")
+_COLUMNS = ("id, logged_at, session_id, session_name, agent_id, agent_name, "
+            "parent_agent_id, model, effort, tag, message, title, subtitle")
 
 _CREATE_TABLE = """
 CREATE TABLE IF NOT EXISTS logs (
     id              INTEGER PRIMARY KEY AUTOINCREMENT,
     logged_at       TEXT NOT NULL,
     session_id      TEXT,
+    session_name    TEXT,
     agent_id        TEXT,
+    agent_name      TEXT,
     parent_agent_id TEXT,
     model           TEXT,
     effort          TEXT,
@@ -125,14 +148,15 @@ _CREATE_INDEX = "CREATE INDEX IF NOT EXISTS logs_by_session ON logs(session_id)"
 # adds whichever are missing rather than assuming a fresh file. Names are
 # module constants and never come from a caller, so interpolating them into the
 # statement is safe where a value never would be.
-_LATER_COLUMNS = ("model", "effort")
+_LATER_COLUMNS = ("model", "effort", "session_name", "agent_name")
 _TABLE_INFO = "PRAGMA table_info(logs)"
 _ADD_COLUMN = "ALTER TABLE logs ADD COLUMN {} TEXT"
 
 _INSERT = """
-INSERT INTO logs (logged_at, session_id, agent_id, parent_agent_id, model,
-                  effort, tag, message, title, subtitle)
-VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+INSERT INTO logs (logged_at, session_id, session_name, agent_id, agent_name,
+                  parent_agent_id, model, effort, tag, message, title,
+                  subtitle)
+VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
 """
 
 _SELECT_SINCE = ("SELECT {} FROM logs WHERE id > ? ORDER BY id".format(
@@ -214,7 +238,8 @@ ORDER BY MIN(id)
 """
 
 
-def append(db_path, logged_at, tag, message, session_id=None, agent_id=None,
+def append(db_path, logged_at, tag, message, session_id=None,
+           session_name=None, agent_id=None, agent_name=None,
            parent_agent_id=None, model=None, effort=None, title=None,
            subtitle=None):
     """One entry, as a row. Returns whether it was written.
@@ -223,8 +248,8 @@ def append(db_path, logged_at, tag, message, session_id=None, agent_id=None,
     are optional and are stored as NULL when absent, because absent is a fact
     the reader renders rather than a gap to fill in here.
     """
-    values = (logged_at, session_id, agent_id, parent_agent_id, model, effort,
-              tag, message, title, subtitle)
+    values = (logged_at, session_id, session_name, agent_id, agent_name,
+              parent_agent_id, model, effort, tag, message, title, subtitle)
     return sqlite_store.insert(db_path, _INSERT, values, _create_schema)
 
 

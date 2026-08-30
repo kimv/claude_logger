@@ -59,6 +59,36 @@ spawned it. Its effort is on its own payloads, wherever Claude Code sends one:
 model is on no payload at all. Both come from its transcript instead, which is
 what answers the events that carry no effort of their own — see transcript.py.
 
+## The two names
+
+Neither the session's name nor the agent's is on a payload in any form this
+project can rely on, so both are read the same way the model is: from wherever
+Claude Code does write them down. The evidence is
+[[Neither name is on the payload]]; the short of it is three sources.
+
+    session name   the transcript, whose `custom-title` and `ai-title` records
+                   Claude Code re-appends as the session runs. `SessionStart`
+                   and `UserPromptSubmit` also carry a `session_title` field,
+                   and it is preferred on those two events because it is the
+                   more current of the two — but it holds a title set by hand
+                   and is empty for every session that only ever had a
+                   generated one.
+    agent name     for a subagent, the `name` the `Agent` call gave it, out of
+                   the lineage map; for the main thread, the transcript's
+                   `agent-name` record, which only an `--agent` session has.
+    agent type     the fallback for both, and the one of the three that is on
+                   the payload — `agent_type`, present whenever the hook fired
+                   inside a subagent, and on the main thread of an `--agent`
+                   session.
+
+The session name is the same at every depth, exactly as the session id is: a
+subagent's `transcript_path` points at the session's transcript and not at its
+own, so one read answers for every agent under it.
+
+An ordinary main thread ends up with no name at all, and that is written as
+NULL rather than as a marker — it is a fact about the session, the same shape
+as the NULL parent of a root agent, and not a gap in what was observed.
+
 Anything nothing observed stays None, and the caller spells the gap out rather
 than filling it.
 
@@ -86,8 +116,10 @@ _TOOL_RESPONSE_FIELD = "tool_response"
 _TOOL_USE_ID_FIELD = "tool_use_id"
 _EFFORT_FIELD = "effort"
 _TRANSCRIPT_PATH_FIELD = "transcript_path"
+_SESSION_TITLE_FIELD = "session_title"
 
 _SUBAGENT_TYPE_KEY = "subagent_type"
+_NAME_KEY = "name"
 _MODEL_KEY = "model"
 _EFFORT_LEVEL_KEY = "level"
 _CHILD_AGENT_ID_KEY = "agentId"
@@ -99,6 +131,11 @@ _PERMISSION_REQUEST_EVENT = "PermissionRequest"
 _SUBAGENT_START_EVENT = "SubagentStart"
 _SUBAGENT_STOP_EVENT = "SubagentStop"
 _STOP_EVENT = "Stop"
+
+# What resolve_details answers when it knows nothing at all — a map with no
+# record of the agent, or a failure while reading one. Spelled once so the two
+# cases cannot drift apart.
+_NOTHING_KNOWN = lineage_store.Details(model=None, effort=None, name=None)
 
 # The events Claude Code puts an effort on, whenever the agent's model takes an
 # effort parameter at all. That makes an absent effort on one of these an
@@ -119,6 +156,30 @@ _EFFORT_BEARING_EVENTS = (_PRE_TOOL_USE_EVENT, _POST_TOOL_USE_EVENT,
 def resolve_agent_id(payload):
     """The subagent a hook fired inside, or the main thread's label."""
     return payload.get(_AGENT_ID_FIELD) or MAIN_AGENT_ID
+
+
+def resolve_session_name(payload):
+    """What this session is called, or None when nothing has named it yet.
+
+    A `session_title` on the payload wins, because it is the current value at
+    the moment the hook fired rather than the last one written to a file — but
+    only two events carry the field at all, and it holds a title set by hand
+    and never the generated one, so almost every line falls through to the
+    transcript.
+
+    None is the ordinary state of a session Claude Code has not yet generated a
+    title for, which is every session for its first turn or two and every
+    headless run that finishes inside one. The caller names that gap rather
+    than leaving the column blank.
+    """
+    try:
+        title = payload.get(_SESSION_TITLE_FIELD)
+        if isinstance(title, str) and title:
+            return title
+        return transcript.resolve_names(
+            payload.get(_TRANSCRIPT_PATH_FIELD)).session
+    except Exception:
+        return None
 
 
 def resolve_parent_agent_id(payload, lineage_root_path):
@@ -154,17 +215,18 @@ def resolve_parent_agent_id(payload, lineage_root_path):
 
 
 def resolve_details(payload, lineage_root_path):
-    """The model and effort of the agent this hook fired inside.
+    """The model, effort and name of the agent this hook fired inside.
 
-    Always a lineage_store.Details, with either field None when nothing
-    observed it, so that the caller has one shape to spell gaps out of. Every
-    failure reads as unobserved rather than raising, the same as everything
-    else the lineage answers.
+    Always a lineage_store.Details, with any field None when nothing observed
+    it, so that the caller has one shape to spell gaps out of. Every failure
+    reads as unobserved rather than raising, the same as everything else the
+    lineage answers.
 
     The two agents are answered from different places. For a subagent the map
-    holds both, from the spawn that started it and from its own stop. For the
-    main thread there is no spawn to read, so the model comes from its
-    transcript and the effort from this very payload.
+    holds the model and the name, from the spawn that started it, and the
+    effort from its own stop. For the main thread there is no spawn to read, so
+    the model and the name come from its transcript and the effort from this
+    very payload.
 
     An effort spelled out on this payload wins in both cases, because it is the
     firing agent's own and is about the turn happening now. What was recorded
@@ -172,26 +234,35 @@ def resolve_details(payload, lineage_root_path):
     the main thread, which is what answers a session ending. Only then comes
     this payload's silence, which on an effort bearing event means the model
     takes no effort parameter: an answer, but the weakest of the three.
+
+    The name falls back to the payload's own agent type, which is the last
+    thing either agent can be called: a subagent that was spawned without a
+    name is known by its type, and so is the main thread of a session started
+    with `--agent`. An ordinary main thread has neither and stays None.
     """
     try:
         agent_id = payload.get(_AGENT_ID_FIELD)
         if not agent_id:
             turn = transcript.resolve(payload.get(_TRANSCRIPT_PATH_FIELD))
+            names = transcript.resolve_names(
+                payload.get(_TRANSCRIPT_PATH_FIELD))
             return lineage_store.Details(
                 model=turn.model,
                 effort=(_resolve_effort_level(payload) or turn.effort
-                        or _own_effort(payload)))
+                        or _own_effort(payload)),
+                name=names.agent or payload.get(_AGENT_TYPE_FIELD))
 
         records = lineage_store.read(
             lineage_root_path, payload.get(_SESSION_ID_FIELD))
         known = lineage_store.fold_details(records).get(
-            agent_id, lineage_store.Details(model=None, effort=None))
+            agent_id, _NOTHING_KNOWN)
         return lineage_store.Details(
             model=known.model,
             effort=(_resolve_effort_level(payload) or known.effort
-                    or _own_effort(payload)))
+                    or _own_effort(payload)),
+            name=known.name or payload.get(_AGENT_TYPE_FIELD))
     except Exception:
-        return lineage_store.Details(model=None, effort=None)
+        return _NOTHING_KNOWN
 
 
 def observe(payload, lineage_root_path):
@@ -238,6 +309,7 @@ def _record_pending_spawn(payload, lineage_root_path, session_id):
         spawner=payload.get(_AGENT_ID_FIELD),
         agent_type=tool_input.get(_SUBAGENT_TYPE_KEY) or DEFAULT_AGENT_TYPE,
         model=tool_input.get(_MODEL_KEY),
+        name=tool_input.get(_NAME_KEY),
     )
 
 

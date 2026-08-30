@@ -61,7 +61,9 @@ Declared in `logger/log_store.py`, which spells them out three times over — th
 | `id` | INTEGER PRIMARY KEY AUTOINCREMENT | Row order, and what a reader resumes from |
 | `logged_at` | TEXT NOT NULL | ISO timestamp — formats in `logger/time_utils.py` |
 | `session_id` | TEXT | The Claude Code session. NULL only if a caller passed none |
+| `session_name` | TEXT | What that session is called. A marker until Claude Code has named it |
 | `agent_id` | TEXT | The agent that logged. `MAIN_AGENT_ID` for the main thread |
+| `agent_name` | TEXT | What that agent is called: its given name, else its agent type. NULL for an ordinary main thread, which has none |
 | `parent_agent_id` | TEXT | The spawner. NULL for a genuine root, a marker when unresolved |
 | `model` | TEXT | What the agent in `agent_id` ran as |
 | `effort` | TEXT | The effort that agent ran at |
@@ -71,7 +73,10 @@ Declared in `logger/log_store.py`, which spells them out three times over — th
 | `subtitle` | TEXT | Qualifier under the title, or NULL |
 
 `model` and `effort` are added by `_LATER_COLUMNS` to a database that predates
-them — see [[Model and effort as columns]].
+them — see [[Model and effort as columns]]. `session_name` and `agent_name`
+join them there for the same reason — see
+[[Session and agent names as columns]], and
+[[Neither name is on the payload]] for where each is read from.
 
 ### `file_reads` table columns
 
@@ -150,6 +155,8 @@ is [[Unknown log values]] — that note is the causes, this table is the names.
 | `PARENT_CLAIM_CONTRADICTED` | The claim was contradicted | `contradicted` | `log_store.py` |
 | `UNKNOWN_MODEL` | UNKNOWN_MODEL | `nullModel` | `log_store.py` |
 | `UNKNOWN_EFFORT` | UNKNOWN_EFFORT | `nullEffort` | `log_store.py` |
+| `UNKNOWN_SESSION_NAME` | UNKNOWN_SESSION_NAME | `unnamed` | `log_store.py` |
+| `UNKNOWN_AGENT_NAME` | UNKNOWN_AGENT_NAME | `unnamed` | `log_store.py` |
 | `MAIN_AGENT_ID` | ---MAIN AGENT--- | (boxed to `agt0`) | `log_store.py` |
 | `MISSING_SESSION_ID` | — render only | `noSession` | `log_format.py` |
 | `MISSING_AGENT_ID` | — render only | `noAgent` | `log_format.py` |

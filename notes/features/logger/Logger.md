@@ -17,6 +17,9 @@ daily log file held, line for line. Code lives in `logger/`.
 - [[Model and effort as columns]] — why every row says what model wrote it and
   at what effort, which agent those two describe, and how an older `app.db` is
   brought up to the schema
+- [[Session and agent names as columns]] — why the session and the agent are
+  also said in words beside their ids, and why a nameless main thread stores
+  NULL rather than a marker
 - [[Log levels]] — the four values the `tag` column holds, why `--level` names
   a floor rather than one level, and why a file read is `DEBUG`
 

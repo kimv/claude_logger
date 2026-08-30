@@ -17,8 +17,9 @@ A logging harness for Claude Code. Claude Code fires [[Hook]] scripts on
 session and subagent events; each one writes a single row through the
 [[Logger]] to a SQLite table, so a session and the subagents under it can be
 read back afterwards. Every row carries three ids — session, agent, parent
-agent — which is what [[Agent-ids]] is about, and the model and effort that
-agent was running as, which is [[Model and effort as columns]].
+agent — which is what [[Agent-ids]] is about, the model and effort that agent
+was running as, which is [[Model and effort as columns]], and the session and
+that agent said in words, which is [[Session and agent names as columns]].
 
 A file read is the one event that writes twice. Its `logs` line puts it in
 order beside everything else, and a second row goes to the `file_reads` table
@@ -31,15 +32,18 @@ The table stores facts and no formatting, one column per field. Printing it is
 
 ```
 <time>[ <title>]
-<agent id> | <session id> | <parent agent id> | <model> | <effort>
+<agent id>/<agent name> | <session id>/<session name> | <parent agent id> | <model>/<effort>
 <tag> -> <message>
 ```
 
-The id line is unlabelled — the five fields are always in that order, so
-position says what an `id=` style prefix would. Each of the three ids is
-boxed to its last four characters, so the column lines up the same way on
-every row; the main agent marker prints as the fixed `agt0` instead, since it
-has no generated tail to cut down. A title, when the row has one, joins the
+The id line is unlabelled — the four fields are always in that order, so
+position says what an `id=` style prefix would, and the bare `/` inside a field
+means "that is": the right half says the left half again, in the form a person
+reads. The agent id and parent agent id are boxed to their last four
+characters, so those columns line up the same way on every row; the main agent
+marker prints as the fixed `agt0` instead, since it has no generated tail to
+cut down. The session id prints in full and the two names are cut to twenty
+characters — [[Session and agent names as columns]]. A title, when the row has one, joins the
 time on the first line — nothing separates it from the entry before or
 after. The long markers a column can hold print short: `UNKNOWN_MODEL` as
 `nullModel`, `The claim found no match` as `noMatch`, and the default `INFO`
@@ -81,7 +85,7 @@ markers, the environment variables — is [[Data types]].
 | `logger/hook/skill_command.py` | Whether a typed prompt is a skill's slash command, and what that skill is called. |
 | `logger/hook/agent_ids.py` | The agent and parent agent ids, and which event reveals which lineage edge. |
 | `logger/hook/lineage_store.py` | The append-only lineage records, one file per session. |
-| `logger/hook/transcript.py` | The main thread's model and effort, read off the tail of its own transcript — the only place either is written down. |
+| `logger/hook/transcript.py` | The main thread's model and effort, and the session's name and its agent's, read off the tail of its own transcript — the only place any of them is written down. |
 | `logger/hook/live_lineage_check.py` | Drives real headless sessions to check the parents they log. Costs tokens; run by hand. |
 | `guardrail/commit_guard_hook.py` | The [[Guardrail]] hook: run the notes integrity check before a git command that writes history, refuse the first failure, stop the session on the second. |
 | `guardrail/git_commands.py` | Whether a shell command runs one of the six guarded git subcommands. |

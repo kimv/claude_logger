@@ -13,7 +13,7 @@ note. See [[TODO]] for vault-wide and cross-feature items.
 
 ## Bugs
 Answers live in: [[Testing]] · `tests/README.md`
-- [ ] [bug] there's a failing test
+- [ ] [bug] there's a failing test — seen again on 2.1.251: the lineage scenario's `[haiku]` case builds a chain of 1, not 2. Haiku spawns the child and the child replies instead of spawning the grandchild, so the hard assert on `CHAIN_DEPTH` fails before any soft check runs. `[sonnet-low]` passes. It is the prompt's hold on a weaker model, not the lineage — [[A grandchild proves what a child cannot]]
 ## To test
 Answers live in: [[Testing]] · [[Soft fail until the test is over]] · [[Driving a session that picks its own skill]] · [[Log levels]] · [[Notes standards]]
 - [ ] [manual-test] `manual-and-automated-test` is a documented tag — [[Notes standards]] lists it and the integrity check accepts it
@@ -29,6 +29,7 @@ Answers live in: [[Testing]] · [[What the e2e suite cannot reach]] · [[A grand
 - [ ] [feat] assert `log_tail.py`'s indentation on a depth-2 row, the last thing keeping the Formatter uncovered
 - [ ] [feat] build a runner that drives an interactive claude session (a pty), so permission prompts can be answered and `Permission Request` rows asserted for the main agent; actually, find a way to do it through CLI first
 - [ ] [feat] create test for permission request logs for child agents, once that runner exists
+- [ ] [feat] assert `agent_name` on a subagent spawned *with* a name, once a runner can drive a session whose `Agent` tool has the `name` parameter — a headless one does not — [[What the e2e suite cannot reach]]
 - [ ] [feat] create tests for children agents main fields
 - [ ] [feat] create tests for child agents invoking skills
 - [ ] [automated-test] test hooks get called

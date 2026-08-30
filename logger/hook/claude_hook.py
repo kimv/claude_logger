@@ -70,6 +70,12 @@ subagent shares the session id of the Claude Code window that started it, so it
 already links a subagent's lines back to their session and needs no lookup. The
 other two, and the lineage the parent comes from, are agent_ids.py.
 
+Two of those three ids also go on the line in words: session_name, which is
+what a person calls this session, and agent_name, which is what Claude Code
+calls the agent in agent_id. Both come from agent_ids.py as well, out of the
+transcript and the lineage map, since no payload can be relied on for either —
+see notes/features/hook/adrs/Neither name is on the payload.md.
+
 So do the model and effort, which go on every line too and always describe the
 agent named in the agent_id column — the one this hook fired inside, never the
 one a spawn is about. They are columns rather than words in a message because
@@ -106,6 +112,8 @@ import file_read  # noqa: E402
 import skill_command  # noqa: E402
 from claude_events import ClaudeEvent  # noqa: E402
 from log_levels import LogLevel  # noqa: E402
+from logger import MAIN_AGENT_ID  # noqa: E402
+from logger import UNKNOWN_AGENT_NAME, UNKNOWN_SESSION_NAME  # noqa: E402
 from logger import UNKNOWN_EFFORT, UNKNOWN_MODEL  # noqa: E402
 from logger import Logger, LogsConfig  # noqa: E402
 
@@ -464,6 +472,13 @@ def log_event(event, payload, config, ambiguous_parent=False):
     inside, on every event rather than only on the subagent ones, and either
     that nothing observed is written as its marker rather than left blank.
 
+    The two name columns are resolved the same way and marked the same way,
+    with one exception: an agent with no name is only a gap when it is a
+    subagent, since every subagent has at least an agent type to be called by.
+    The main thread of an ordinary session has no name for the same reason a
+    root agent has no parent, so it is stored as NULL and reads as a quiet
+    null rather than as something that went unobserved.
+
     The tag is the event's own level where it has one — only a read does — and
     otherwise the default from logs.config, which the logger fills in when this
     passes None.
@@ -474,10 +489,14 @@ def log_event(event, payload, config, ambiguous_parent=False):
     and work finishing still read apart in a terminal.
     """
     details = agent_ids.resolve_details(payload, config.lineage_root_path)
+    agent_id = agent_ids.resolve_agent_id(payload)
     Logger(config).log(
         message=resolve_message(event, payload),
         sessionId=resolve_session_id(payload),
-        agentId=agent_ids.resolve_agent_id(payload),
+        sessionName=agent_ids.resolve_session_name(payload)
+        or UNKNOWN_SESSION_NAME,
+        agentId=agent_id,
+        agentName=details.name or _nameless_agent(agent_id),
         parentAgentId=agent_ids.resolve_parent_agent_id(
             payload, config.lineage_root_path),
         model=details.model or UNKNOWN_MODEL,
@@ -486,6 +505,19 @@ def log_event(event, payload, config, ambiguous_parent=False):
         title=event.value,
         subtitle=_AMBIGUOUS_CLAIM_SUBTITLE if ambiguous_parent else None,
     )
+
+
+def _nameless_agent(agent_id):
+    """What agent_name holds when nothing named the agent: NULL, or the marker.
+
+    The main thread of an ordinary session is nameless as a fact rather than as
+    a gap — nothing in Claude Code gives it a name unless the session was
+    started with `--agent` — so it stores NULL, which log_format prints as a
+    quiet null. A subagent always has at least an agent type on its own
+    payload, so reaching here means the payload said neither, which is a gap
+    and is named as one.
+    """
+    return None if agent_id == MAIN_AGENT_ID else UNKNOWN_AGENT_NAME
 
 
 def handle(payload, config=None):
