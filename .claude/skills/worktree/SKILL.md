@@ -89,7 +89,7 @@ first failure.
 
    ```bash
    git checkout $PARENT        # only if not already on it
-   git status --short          # print this to Kim, always
+   git status --short          # report the result to Kim, always — say so when it is empty
    git diff --name-only $PARENT worktree-<name>   # what the merge touches
    git merge --ff-only worktree-<name>
    ```

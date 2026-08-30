@@ -34,6 +34,12 @@ standing preferences no project doc carries.
 | `features/<feature>/prompts_for_claude/` | Prompts handed to Claude. |
 | `notes_management/` | Vault meta: this note, [[Vault guide]], [[obsidian-markdown-reference]]. |
 
+**Work that owns no feature gets no folder.** A standalone script or utility
+wired to nothing else here — `tools/kgit.py` is the example — is documented by a
+row in [[Project overview]]'s *Where things are* table and nothing more. A
+feature folder costs an entry note, a TODO note and the ADRs to justify it; open
+one only when there are decisions to record.
+
 ## Frontmatter
 Frontmatter is the very first line of the file — a blank line above it silently
 breaks it.

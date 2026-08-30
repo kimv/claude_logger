@@ -84,9 +84,11 @@ aimed at the shared checkout — both `git ...` and
 `ExitWorktree` tool with `action: "keep"`; it returns the session to the main
 checkout and leaves the worktree on disk for step 9 to remove.
 
-`$PARENT` may hold uncommitted changes Kim made in the main checkout. Print
-`git status --short` to Kim first, always. Then decide whether they are in the
-way, rather than stashing on reflex:
+`$PARENT` may hold uncommitted changes Kim made in the main checkout. Report
+`git status --short` to Kim first, always — a clean tree prints nothing, so say
+"clean" in words rather than showing an empty block, which reads as a command
+that failed. Then decide whether the changes are in the way, rather than
+stashing on reflex:
 
 ```bash
 git diff --name-only $PARENT worktree-<name>   # against the dirty list above
