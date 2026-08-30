@@ -43,6 +43,7 @@ Answers live in: [[eventMessageContents]] · [[e2eBlindSpots]] for why a driven 
 - [ ] [feat] max subagents displayed -> scale back to fit window better; subagents with biggest context are shown first; always show number of subagents, total file reads for subagents, and total token usage by subagents for each session
 - [ ] [chore] merge back in the logger-session-panel branch from the worktree; check if there was a notes refactoring done and update the notes accordingly
 - [ ] [feat] token cost breakdown per feature ->agentIds, architecture, guardrail, etc
+- [ ] [feat] show agent effort
 - [ ] [feat] token cost breakdown per note type -> todos, main note, 
 
 # Cleanup

@@ -23,7 +23,7 @@ Answers live in: [[architecture]] · [[notesStandards]] · [[acceptanceCriteriaF
 - [ ] [manual-and-automated-test] ideas concept gets replaced completely by todos 
 	Some todo items might be more complex and require a note for it, documenting the task. Such todo items have their note in this new todos folder. Move existing ideas wherever it makes most sense: either the new todo folder or adrs. Ask if unsure where an item should go.
 # TODO
-- [ ] [spike] what's with the path features in skills?
+- [ ] [spike] what's with the path features in skills? Check online docs,  and show a list of pros and cons for whether they should be added to this specific project. 
 - [ ] [chore] review all addrs, trim down the fat, etc
 - [ ] [spike] can I reference files in the notes outside of the vault -> `../logger/log_tail.py` ?
 
