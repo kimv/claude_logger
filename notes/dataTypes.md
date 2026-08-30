@@ -24,9 +24,6 @@ the authority**: when it and the code disagree, the code is what changes — see
 
 The first cell of every row is the bare identifier, in backticks. That shape is
 the contract a checker reads; do not put anything else in the first column.
-What a checker does with a mismatch is
-[[driftIsSuggestion]] — it suggests a TODO line and never
-fails.
 
 `mirrors:` in the frontmatter names the code these tables govern.
 

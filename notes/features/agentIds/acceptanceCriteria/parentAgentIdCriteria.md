@@ -21,7 +21,7 @@ see [[testing]] for why depth 2 is the level that proves anything. Every other
 scenario is proven by the unit suites listed above, and
 [[scenarioNamesTest]] resolves a `Test:` only against `tests/`, which
 does not cover them. Each of those therefore reads as unproven and is suggested
-work — see [[driftIsSuggestion]].
+work rather than an error.
 
 ## Premises
 

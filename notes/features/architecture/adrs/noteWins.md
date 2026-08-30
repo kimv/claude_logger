@@ -13,22 +13,6 @@ Every name the code and the vault must agree on is listed once, in
 the code is what changes** — the rule [[notesStandards]] already states,
 applied to something specific enough to check.
 
-## What made this necessary
-
-Not duplication. The opposite: the vault did not know its own data. The
-`logs` columns were spelled out three times inside `logger/log_store.py` — the
-`Entry` namedtuple, `_COLUMNS`, and `_CREATE_TABLE` — and appeared nowhere in
-these notes at all. `CLAUDE_HARNESS_GUARDRAIL_ROOT` lived in
-`guardrail/` and in no note. A product owner that cannot name the
-data it owns is one in title only.
-
-Where the vault *did* hold a list, it had already started to drift.
-[[unknownLogValues]] tabulates the markers and their short forms while the
-short forms live in `_SHORT_NAMES` in `logger/log_format.py`, and
-`.claude/skills/notes/vault.py` hardcodes `TYPES` and `STATUSES` under a
-comment reading "keep the two in sync" — a duplication the tooling declares
-about itself and then does not check.
-
 ## Why the note and not the code
 
 Two reasons, and the second is the one that decided it.
@@ -56,4 +40,4 @@ list. `parse_frontmatter` in `.claude/skills/notes/vault.py` parses `- item`
 lists only, so the flow form `[a, b]` would be stored as a single string and
 silently name no file at all.
 
-Part of [[architecture]]. What the check does with it: [[driftIsSuggestion]].
+Part of [[architecture]].

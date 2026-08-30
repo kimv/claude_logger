@@ -118,7 +118,7 @@ Given an entry note with no `description`, or a leaf note nothing on the read
 path links to
 When the check runs
 Then nothing is reported, because both need a judgement and
-[[driftIsSuggestion]] says a judgement is not a failure.
+[[notesStandards#Check your work]] says a judgement is not a failure.
 `vault.py check` still warns on both.
 Test: `G_an_entry_note_carries_no_description_W_the_check_runs_T_it_is_not_a_refusal`
 Test: `G_a_leaf_note_is_linked_from_nowhere_W_the_check_runs_T_it_is_not_a_refusal`

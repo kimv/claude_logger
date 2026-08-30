@@ -47,7 +47,7 @@ does not refuse over any of them:
 | A dead heading anchor | Objective, but it breaks a jump rather than the note, so it is not worth a refused commit. |
 
 Each needs an opinion, and
-[[driftIsSuggestion]] settled that a judgement is not a
+[[notesStandards#Check your work]] settles that a judgement is not a
 failure. The consequence, stated rather than left implicit: **`vault.py check`
 and the guardrail now answer different questions.** `check` reports everything
 it can see with a severity attached, for a person deciding what to do next. The

@@ -291,6 +291,12 @@ editing. It errors on broken links, missing frontmatter and structure drift, and
 `description` or past its line budget, a note nothing on the read path reaches,
 and dead heading anchors. Read the warnings, not only the exit status.
 
+**A judgement is not a failure.** Which bucket a finding lands in follows from
+whether anyone has agreed it is wrong: a broken link is an error, and a fact
+that still needs a human call is a warning. A check that goes red for something
+nobody agreed was wrong trains its reader to ignore red, so anything short of a
+settled rule stays soft and the exit code keeps meaning what it means.
+
 `vault_doctor/check_notes_integrity.py` enforces four rules again *before a
 commit*, run by the [[guardrail]] ahead of every git command that writes
 history: a TODO note in every feature folder — which `check` does not look for

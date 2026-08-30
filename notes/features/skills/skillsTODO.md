@@ -19,5 +19,8 @@ Answers live in: [[skills]]
 
 # Features
 - [ ] [feat] add /grill-me skill from mattpocock
+- [ ] [chore] `/todo`'s mode table has no row for an item whose verb is explain, review or describe — the deliverable is a written answer and a decision from Kim, not an edit
 
 # Bugs
+- [ ] [bug] `vault.py todo` resolves wikilinks without stripping inline code, unlike `check` — a backticked `[[name]]` passes `check` and prints `?? UNRESOLVED`
+- [ ] [bug] `/todo`'s phase 5 moves an item byte-for-byte, with no answer for a wikilink the work itself deleted — the move leaves a broken link and the commit is refused

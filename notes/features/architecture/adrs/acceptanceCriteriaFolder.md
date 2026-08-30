@@ -16,14 +16,10 @@ the fourth allowed subfolder, alongside `adrs/`, `todos/` and
 ## The shape
 
 A `## Scenarios` heading, then each scenario as `**N — Title**` followed by
-Given / When / Then lines. This is not invented: it is exactly what
-[[parentAgentIdCriteria]] already does, and that note is the
-pilot.
+Given / When / Then lines — the shape [[parentAgentIdCriteria]] is written in.
 
-Scenario numbers are permanent ids — **append-only, never renumbered**. Also
-already true in practice: the pilot numbers 1–7, then 14–16, then 8, then 9–13,
-because scenarios were added as they were discovered. Writing the rule down
-costs nothing and makes `N` a stable thing to point at.
+Scenario numbers are permanent ids — **append-only, never renumbered** — so `N`
+stays a stable thing to point at.
 
 ## Why not todos/
 
@@ -38,14 +34,13 @@ Two reasons. The second is the one that forced a new folder.
   outlive the bug — the regression scenario is the entire reason to write it
   down. Putting them in `acceptanceCriteria/` puts them outside that rule.
 
-Without the fourth folder, "given-when-then UACs for bugs too" would mean
-writing scenarios that get deleted the moment they start being useful. The
-pilot survives today only because Kim kept it by hand.
+Without the fourth folder, given-when-then criteria for bugs would mean writing
+scenarios that get deleted the moment they start being useful.
 
 ## What this costs
 
-`SUBFOLDERS` in `.claude/skills/notes/vault.py` gains `acceptanceCriteria`,
-and `TYPES` gains `acceptance`. Both are documented in [[notesStandards]] and
+`SUBFOLDERS` in `.claude/skills/notes/vault.py` carries `acceptanceCriteria`,
+and `TYPES` carries `acceptance`. Both are documented in [[notesStandards]] and
 the two must stay in step — which is itself an entry in [[dataTypes]].
 
 Part of [[architecture]]. How a scenario reaches a test:

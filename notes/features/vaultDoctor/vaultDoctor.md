@@ -20,8 +20,7 @@ nobody references is still worth keeping. Those are still open — see
 Distinct from [[architecture]], which owns the shape the vault is supposed to
 have; this feature owns the tooling that reports where reality has drifted from
 it. Conventions themselves stay in [[notesStandards]], and a drift report is a
-suggestion rather than a failure — see
-[[driftIsSuggestion]].
+suggestion rather than a failure — [[notesStandards#Check your work]].
 
 ## Notes integrity check
 
