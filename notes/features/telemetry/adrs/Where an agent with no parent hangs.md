@@ -119,4 +119,4 @@ as well.
 - [[Agent-ids]] — where a parent agent id comes from in the first place
 - [[Unknown log values]] — why each marker appears, cause by cause
 - [[The panel counts the whole table every second]] — the rows this is handed
-- [[Two tables, folded in Python rather than joined in SQL]] — where the skills beside each agent come from
+- [[Two tables, folded in Python rather than joined in SQL]] — where the skills under each agent come from

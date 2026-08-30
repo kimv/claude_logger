@@ -18,6 +18,7 @@ Answers live in: [[Hook]] · [[Skills]] · [[What each event's message carries]]
 Answers live in: [[Unknown log values]] · [[Data types]] · [[What each event's message carries]] · [[Agent-ids]] · [[A slash command is a skill only if one is on disk]] · [[Telemetry]] · [[Every recent session, one tree each]] · [[A loaded skill is logged by the loader]] · [[An agent is costed by the model it ran]] for the one token figure per line and where its model comes from · [[Session and agent names as columns]] · [[Neither name is on the payload]]
 - [ ] [manual-test] every row carries a `session_name` and an `agent_name` beside the ids — check the id line still reads at a real terminal width, since the session name is cut to 20 characters and the pair separator is now a `/` three times over — [[Session and agent names as columns]]
 - [ ] [manual-test] an interactive session shows its generated title in `session_name` a turn or two in, and `UNKNOWN_SESSION_NAME` before that — the e2e suite only ever sees the marker, because a headless run finishes first
+- [ ] [manual-and-automated-test] show the names of the agents next to their ids + move loaded skills one line below agent id/name
 
 ## Features
 Answers live in: [[What each event's message carries]] · [[What the e2e suite cannot reach]] for why a driven session never sees a permission prompt · [[Data types]] · [[Log levels]]
@@ -29,5 +30,4 @@ Answers live in: [[Split up the logger]]
 - [ ] [chore] Split up the logger — [[Split up the logger]]
 
 # Session logger
-- [ ] [feat] show the names of the agents next to their ids + move loaded skills one line below agent id/name
 - [ ] [feat] add skills loaded to total files read and total tokens

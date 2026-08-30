@@ -137,10 +137,12 @@ python3 logger/file_read_tail.py --from-start --main-only
 ```
 
 For a running total per agent rather than a line per read, the same table has a
-panel: one session, drawn as its agent tree and redrawn in place once a second,
-with the skills each agent reached for named beside its id — those come from
-`logs` rather than `file_reads`, folded on the agent id
-([[Two tables, folded in Python rather than joined in SQL]]). Each
+panel: one session, drawn as its agent tree and redrawn in place once a second.
+Each agent's line carries what it is called beside its id, and the skills it
+reached for go on the line under that — both come from `logs` rather than
+`file_reads`, folded on the agent id
+([[Two tables, folded in Python rather than joined in SQL]],
+[[Session and agent names as columns]]). Each
 four-character id is a link to a page spelling the full one out — Ctrl+click in
 Terminator. See [[A panel owns its pane]]:
 

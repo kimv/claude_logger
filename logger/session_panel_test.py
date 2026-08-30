@@ -406,7 +406,7 @@ def G_an_agent_logged_a_model_W_a_tick_is_polled_T_the_poll_carries_it():
     ran(db_path, "aaaa1111", 1, model="claude-opus-5")
 
     # when
-    reads, skills, models = session_panel.poll(db_path, "aaaa1111")
+    reads, skills, models, _ = session_panel.poll(db_path, "aaaa1111")
 
     # then
     assert len(reads) == 1

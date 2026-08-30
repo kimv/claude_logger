@@ -33,9 +33,10 @@ point of a table is that a question can span days.
 The connection handling, the WAL settings that let concurrent hooks write, and
 the schema-on-demand retry are sqlite_store.py's — shared with the `file_reads`
 table, which lives in the same database under the same constraints. What is
-here is this table alone: its schema, its statements, and the two shapes a
-query reads back as — an Entry per row for a reader walking the log in order,
-and an AgentMessage per agent for one asking what a whole session did.
+here is this table alone: its schema, its statements, and the shapes a query
+reads back as — an Entry per row for a reader walking the log in order, and an
+AgentMessage, AgentModel or AgentName per agent for one asking what a whole
+session did.
 """
 
 from collections import namedtuple
@@ -67,6 +68,19 @@ AgentMessage = namedtuple("AgentMessage", "agent_id message first_id uses")
 # disagree — and session_tree.py is where this project keeps those. `last_id`
 # is what the judgement orders by.
 AgentModel = namedtuple("AgentModel", "agent_id model last_id")
+
+# One agent, one distinct pair of names its rows carried, and the id of the
+# last row that carried them. What names_by_agent returns, and the same shape
+# as AgentModel for the same reason: which of two values wins is a judgement,
+# and session_tree.py is where this project keeps those.
+#
+# `session_name` rides along with the agent's own rather than being asked for
+# by a query of its own. It is the same column on the same rows under the same
+# index, and a session that gained its name partway through has said two
+# things about itself exactly the way an agent whose model was observed late
+# has — so the two are folded by one rule rather than two.
+AgentName = namedtuple("AgentName",
+                       "agent_id agent_name session_name last_id")
 
 # What a column holds for a fact a session event should have carried and
 # nothing observed, as opposed to the NULL that means the caller never spoke
@@ -219,6 +233,32 @@ GROUP BY agent_id, model
 ORDER BY MAX(id)
 """
 
+# What each agent in one session is called, and what the session itself is
+# called, one row per agent and distinct pair. The panel's fourth query: it
+# prints each name beside the id that says the same thing again, and an id
+# boxed to four characters is exactly the case a name earns its width in.
+#
+# No title filter, for the reason _SELECT_MODELS_BY_AGENT gives: agent_name
+# describes the agent named in agent_id on every row it appears on, so every
+# row of that agent is an answer and a NULL is an answer too.
+#
+# session_name is grouped rather than aggregated, so no bare column is read
+# from under a GROUP BY that does not contain it. Its value is the same on
+# every row of a session once the session has a name, and one of two while it
+# is being named — which the fold in session_tree.py settles the same way it
+# settles two models.
+_SELECT_NAMES_BY_AGENT = """
+SELECT agent_id,
+       agent_name,
+       session_name,
+       MAX(id)
+FROM logs
+WHERE session_id = ?
+  AND agent_id IS NOT NULL AND agent_id <> ''
+GROUP BY agent_id, agent_name, session_name
+ORDER BY MAX(id)
+"""
+
 # Which sessions logged something under one title lately, oldest session first.
 # The panel's second source for "has this session been active": an agent that
 # reached for a skill and read no file is still a node on the tree, so a
@@ -312,6 +352,26 @@ def models_by_agent(db_path, session_id):
                              (session_id,), _rows_to_models, [])
 
 
+def names_by_agent(db_path, session_id):
+    """What each agent in one session is called, per distinct pair of names.
+
+    A list of AgentName, ordered by the id of the last row each pair appeared
+    on. An agent usually has exactly one, and the list is longer only when its
+    rows disagree — a session named a turn or two in, so its early rows carry
+    UNKNOWN_SESSION_NAME and its later ones the title, or a row written before
+    either column existed.
+
+    Deciding between them is session_tree.py's, beside the same judgement it
+    makes about two models; this hands over everything the rows said.
+
+    Re-read in full on every poll, like the three queries around it and for the
+    reasons in notes/features/telemetry/adrs/The panel counts the whole table
+    every second.md.
+    """
+    return sqlite_store.read(db_path, _SELECT_NAMES_BY_AGENT,
+                             (session_id,), _rows_to_names, [])
+
+
 def sessions_with_title_since(db_path, title, since):
     """The sessions that logged under `title` at or after `since`, oldest first.
 
@@ -341,6 +401,10 @@ def _rows_to_messages(rows):
 
 def _rows_to_models(rows):
     return [AgentModel(*row) for row in rows]
+
+
+def _rows_to_names(rows):
+    return [AgentName(*row) for row in rows]
 
 
 def _first_value_or_zero(rows):

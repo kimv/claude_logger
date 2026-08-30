@@ -91,13 +91,40 @@ rows to one model is a judgement, the same kind as choosing between two claimed
 parents, and because the session's totals need it: an agent is costed by the
 one estimate its own model reads, so the sum cannot be taken without it. See
 notes/features/telemetry/adrs/An agent is costed by the model it ran.md.
+
+## The names beside each agent, and the session's own
+
+`logs` answers that too, in its `agent_name` and `session_name` columns, folded
+on `agent_id` by the same rule as the model and for the same reason — see
+notes/features/logger/adrs/Session and agent names as columns.md for how the
+two columns are filled.
+
+The rule is the model's rule again: a row that named the thing beats a row that
+did not, however late the silent one arrived, and between two rows that both
+named it the later one wins. That is the same judgement, so it is the same
+function — _outranks, told by a predicate which question it is answering.
+
+Two absences reach here and both collapse to None, because a Node keeps only
+the winning row and a marker printed as a name would read as a name. A NULL
+means nobody spoke; UNKNOWN_AGENT_NAME and UNKNOWN_SESSION_NAME mean somebody
+should have and did not — the distinction notes/Unknown log values.md draws. It
+is a distinction for the log, where every row survives; the panel keeps one
+value per agent, and neither absence gives it something to print.
+
+The session's name is folded across every row of every agent rather than per
+agent, because it is a fact about the session and not about whoever wrote the
+row: a subagent's transcript_path points at the session's own transcript, so
+any agent's rows answer for all of them. The ordinary session is nameless for
+its first turn or two and named after that, which this fold reads as one row
+outranking another rather than as a disagreement.
 """
 
 import math
 from collections import namedtuple
 
 import model_family
-from log_store import MAIN_AGENT_ID, UNRESOLVED_PARENT_MARKERS
+from log_store import (MAIN_AGENT_ID, UNKNOWN_AGENT_NAME, UNKNOWN_SESSION_NAME,
+                      UNRESOLVED_PARENT_MARKERS)
 
 # Where a branch with no reads at all sorts among its siblings — see _order.
 # An infinity rather than a large integer, so it stays last however many rows
@@ -127,17 +154,25 @@ _FAMILY_ORDER = (model_family.SONNET, model_family.OPUS, model_family.UNKNOWN)
 # not classified here: None when nothing said so, and the raw name otherwise,
 # so a reader that wants to print `claude-opus-5` still can. model_family.of
 # turns it into which of the two estimates in `totals` is this agent's own.
+#
+# `name` is what Claude Code calls this agent, or None when nothing named it —
+# which for the main thread of an ordinary session is not a gap but a fact, the
+# way a root agent has no parent. UNKNOWN_AGENT_NAME survives as itself, so the
+# renderer can tell that absence apart from this one.
 Node = namedtuple("Node", "agent_id totals children unresolved synthetic "
-                          "skills model")
+                          "skills model name")
 
 # One session. `main` is the main thread's own AgentTotals, or None when the
 # main thread read nothing; `totals` is every agent's summed, which is not the
 # same number and is shown beside it. `children` are the nodes directly under
 # the session. `main_skills` is what the main thread itself reached for, held
 # beside `main` because the session line draws both, and `main_model` is what
-# it ran as, held there for the same reason.
+# it ran as, held there for the same reason. `session_name` is what the session
+# is called — the name the session line pairs with `session_id`, not the main
+# thread's own, which is the NULL every ordinary main thread carries.
 Tree = namedtuple("Tree",
-                  "session_id main children totals main_skills main_model")
+                  "session_id main children totals main_skills main_model "
+                  "session_name")
 
 # One family's share of a session: what its agents' reads came to, and how
 # many of those reads carried no estimate. The two travel together because the
@@ -177,7 +212,7 @@ SessionTotals = namedtuple(
     "agents files unmeasured last_read_at families sonnet opus")
 
 
-def build(session_id, rows, skill_rows=(), model_rows=()):
+def build(session_id, rows, skill_rows=(), model_rows=(), name_rows=()):
     """One session's per-agent rows, as a Tree.
 
     `rows` is what file_read_store.totals_by_agent returned: possibly several
@@ -195,16 +230,24 @@ def build(session_id, rows, skill_rows=(), model_rows=()):
     models has to be reduced to one, and which one wins is a judgement the
     store does not make. It defaults to empty too, which reads as every agent
     having said nothing — the tree still draws, with the estimate marked.
+
+    `name_rows` is what log_store.names_by_agent returned, and is folded twice
+    over the one list: once per agent for what each is called, and once across
+    the whole list for what the session is called. Empty reads as nothing
+    having been named, which draws as a tree of bare ids — the shape every
+    frame had before the two columns existed.
     """
     folded = _fold_by_agent(rows)
     skills = _skills_by_agent(skill_rows)
     models = _models_by_agent(model_rows)
+    names = _names_by_agent(name_rows)
     main = folded.pop(MAIN_AGENT_ID, None)
-    children = _attach(folded, skills, models)
+    children = _attach(folded, skills, models, names)
     return Tree(session_id=session_id, main=main, children=children,
                 totals=_session_totals(main, folded, models),
                 main_skills=skills.get(MAIN_AGENT_ID, ()),
-                main_model=models.get(MAIN_AGENT_ID))
+                main_model=models.get(MAIN_AGENT_ID),
+                session_name=_session_name(name_rows))
 
 
 def combined_totals(trees):
@@ -333,17 +376,76 @@ def _models_by_agent(model_rows):
     change under it, so a disagreement is one of the two rows being wrong about
     it, and the later one saw more.
     """
+    return {agent_id: row.model
+            for agent_id, row in _best_per_agent(model_rows,
+                                                 _names_a_model).items()}
+
+
+def _names_by_agent(name_rows):
+    """{agent id: what it is called}, from everything its rows said.
+
+    The same fold _models_by_agent does and by the same rule: a row that names
+    the agent beats one that does not, whichever came later, and between two
+    rows that both name it the later one wins. What "does not name it" covers
+    is the pair notes/Unknown log values.md draws — a NULL from before the
+    column existed or from a writer that said nothing, and UNKNOWN_AGENT_NAME
+    from a spawn whose payload carried neither a name nor an agent type.
+
+    An agent whose rows never named it is absent from the result rather than
+    present with a None. The main thread of an ordinary session is the ordinary
+    case of that, and it is a fact about the agent rather than a gap — see
+    notes/features/logger/adrs/Session and agent names as columns.md.
+    """
+    return {agent_id: row.agent_name
+            for agent_id, row in _best_per_agent(name_rows,
+                                                 _names_an_agent).items()}
+
+
+def _session_name(name_rows):
+    """What the session is called, from every row any of its agents wrote.
+
+    Folded across the whole list rather than per agent, because session_name
+    holds the same value at every depth — a subagent's transcript_path points
+    at the session's own, so one read answers for all of them.
+
+    The same rule again, one level up: a row that names the session beats one
+    that does not, and the later of two that agree on that much wins. The case
+    it is really for is the ordinary one — a session is nameless until Claude
+    Code has generated a title for it, so its first rows carry
+    UNKNOWN_SESSION_NAME and everything after them the name, and a panel
+    watching a session live sees exactly that switch.
+
+    None when nothing named it, which draws as a bare session id.
+    """
+    chosen = None
+    for row in name_rows:
+        if chosen is None or _outranks(row, chosen, _names_a_session):
+            chosen = row
+    return None if chosen is None else _named_or_none(chosen.session_name,
+                                                      UNKNOWN_SESSION_NAME)
+
+
+def _best_per_agent(rows, names_it):
+    """{agent id: the one row of its that says the most}, by _outranks."""
     chosen = {}
-    for row in model_rows:
+    for row in rows:
         current = chosen.get(row.agent_id)
-        if current is None or _outranks(row, current):
+        if current is None or _outranks(row, current, names_it):
             chosen[row.agent_id] = row
-    return {agent_id: row.model for agent_id, row in chosen.items()}
+    return chosen
 
 
-def _outranks(row, current):
-    """Whether `row`'s model should replace the one already chosen."""
-    named, was_named = _names_a_model(row), _names_a_model(current)
+def _outranks(row, current, names_it):
+    """Whether `row`'s value should replace the one already chosen.
+
+    `names_it` says whether a row answered the question at all. An answer
+    outranks the absence of one however late the absence arrived, because the
+    two are not disagreeing — one of them never spoke. Between two rows that
+    both answered, or neither did, the later row wins: none of these facts
+    changes under an agent, so a disagreement is one of the two rows being
+    wrong and the later one saw more.
+    """
+    named, was_named = names_it(row), names_it(current)
     if named != was_named:
         return named
     return row.last_id > current.last_id
@@ -351,6 +453,26 @@ def _outranks(row, current):
 
 def _names_a_model(row):
     return model_family.of(row.model) != model_family.UNKNOWN
+
+
+def _names_an_agent(row):
+    return _named_or_none(row.agent_name, UNKNOWN_AGENT_NAME) is not None
+
+
+def _names_a_session(row):
+    return _named_or_none(row.session_name, UNKNOWN_SESSION_NAME) is not None
+
+
+def _named_or_none(name, marker):
+    """The name, or None for the two ways a row can carry none of one.
+
+    A NULL and the marker are the two halves of the distinction in
+    notes/Unknown log values.md — nobody spoke, and somebody should have. They
+    are one thing to a fold picking the best row, and the tree keeps only the
+    winner, so both collapse to None here rather than the marker reaching the
+    frame as a name to print.
+    """
+    return None if name is None or name == marker else name
 
 
 def _fold_by_agent(rows):
@@ -418,7 +540,7 @@ def _latest(left, right):
     return max(left, right)
 
 
-def _attach(folded, skills, models):
+def _attach(folded, skills, models, names):
     """Every agent hung under its parent; the session's own children returned.
 
     Built in two passes because a parent may be met after its child, and
@@ -449,7 +571,7 @@ def _attach(folded, skills, models):
         if agent_id != MAIN_AGENT_ID:
             _ensure(children, agent_id, roots)
     return _nodes_for(_ordered(roots, folded, children), folded, children,
-                      unresolved, skills, models)
+                      unresolved, skills, models, names)
 
 
 def _placeable_parent(parent_agent_id):
@@ -512,7 +634,7 @@ def _ensure(children, agent_id, roots):
         roots.append(agent_id)
 
 
-def _nodes_for(agent_ids, folded, children, unresolved, skills, models):
+def _nodes_for(agent_ids, folded, children, unresolved, skills, models, names):
     """Ids to Nodes, children first, in first-read order at every level."""
     built = []
     for agent_id in agent_ids:
@@ -521,11 +643,12 @@ def _nodes_for(agent_ids, folded, children, unresolved, skills, models):
             totals=folded.get(agent_id),
             children=_nodes_for(
                 _ordered(children[agent_id], folded, children),
-                folded, children, unresolved, skills, models),
+                folded, children, unresolved, skills, models, names),
             unresolved=agent_id in unresolved,
             synthetic=agent_id not in folded,
             skills=skills.get(agent_id, ()),
-            model=models.get(agent_id)))
+            model=models.get(agent_id),
+            name=names.get(agent_id)))
     return built
 
 

@@ -33,14 +33,30 @@ def totals(agent_id, first_id, files=1, sonnet=100, opus=130, parent=None,
         first_id=first_id, last_read_at=READ_AT)
 
 
-def tree(session_id, rows, skills=(), models=()):
-    return session_tree.build(session_id, rows, skills, models)
+def tree(session_id, rows, skills=(), models=(), names=()):
+    return session_tree.build(session_id, rows, skills, models, names)
 
 
 def ran(agent_id, name, last_id=1):
     """One agent's model, as log_store.models_by_agent hands it over."""
     return log_store.AgentModel(agent_id=agent_id, model=name,
                                 last_id=last_id)
+
+
+def called(agent_id, agent_name=None, session_name=None, last_id=1):
+    """One agent's names, as log_store.names_by_agent hands them over.
+
+    Both default to None — the row an ordinary main thread writes, which names
+    the session it belongs to and nothing about itself.
+    """
+    return log_store.AgentName(agent_id=agent_id, agent_name=agent_name,
+                               session_name=session_name, last_id=last_id)
+
+
+def triggered(agent_id, name, first_id=1):
+    """One skill one agent reached for, as messages_by_agent hands it over."""
+    return log_store.AgentMessage(agent_id=agent_id, message=name,
+                                  first_id=first_id, uses=1)
 
 
 def one_agent(session_id, first_id, sonnet=100, opus=130, files=1,
@@ -348,3 +364,180 @@ def G_an_agent_that_read_nothing_W_its_line_is_drawn_T_both_figures_are_null():
     # then - the model is still known, so the unit is not marked
     assert "null files" in line
     assert "null opus" in line
+
+
+def G_a_named_agent_W_its_line_is_drawn_T_the_name_follows_the_id_after_a_slash():
+    # given - log_format's own shape for the same pair: the `/` means the
+    # thing on the right says the thing on the left again.
+    trees = [tree("aaaa1111",
+                  [totals(MAIN_AGENT_ID, 1), totals("bbbb3f2a", 2,
+                                                    parent=MAIN_AGENT_ID)],
+                  models=[ran(MAIN_AGENT_ID, "sonnet", 1),
+                          ran("bbbb3f2a", "sonnet", 2)],
+                  names=[called("bbbb3f2a", agent_name="Explore",
+                                last_id=2)])]
+
+    # when
+    lines = lines_for(trees)
+
+    # then
+    assert lines[1].startswith("└─ 3f2a/Explore")
+
+
+def G_a_named_session_W_its_line_is_drawn_T_the_name_follows_the_session_id():
+    # given - the name rides on the main thread's rows, which carry no agent
+    # name of their own.
+    trees = [tree("aaaa1111", [totals(MAIN_AGENT_ID, 1)],
+                  models=[ran(MAIN_AGENT_ID, "sonnet", 1)],
+                  names=[called(MAIN_AGENT_ID,
+                                session_name="logger session 3")])]
+
+    # when
+    lines = lines_for(trees)
+
+    # then
+    assert lines[0].startswith("session 1111/logger session 3")
+
+
+def G_an_agent_nothing_named_W_its_line_is_drawn_T_it_carries_no_separator():
+    # given - the main thread of an ordinary session has no name, and that is
+    # a fact about it rather than a gap to mark.
+    trees = [tree("aaaa1111", [totals(MAIN_AGENT_ID, 1)],
+                  models=[ran(MAIN_AGENT_ID, "sonnet", 1)])]
+
+    # when
+    line = lines_for(trees)[0]
+
+    # then
+    assert line.startswith("session 1111 ")
+    assert "/" not in line
+
+
+def G_a_name_longer_than_the_limit_W_a_line_is_drawn_T_its_front_survives():
+    # given - a name is written by a person or a model, so a wide pane is no
+    # reason to print all forty characters of one.
+    trees = [tree("aaaa1111", [totals(MAIN_AGENT_ID, 1)],
+                  models=[ran(MAIN_AGENT_ID, "sonnet", 1)],
+                  names=[called(MAIN_AGENT_ID,
+                                session_name="a" * 40)])]
+
+    # when
+    line = lines_for(trees)[0]
+
+    # then - twenty characters, the ellipsis included
+    assert line.startswith("session 1111/" + "a" * 19 + "…")
+
+
+def G_an_agent_that_triggered_skills_W_a_frame_is_drawn_T_they_are_on_the_line_below():
+    # given - two ragged things after one id is one too many, so the skills
+    # take a line of their own.
+    trees = [tree("aaaa1111",
+                  [totals(MAIN_AGENT_ID, 1), totals("bbbb3f2a", 2,
+                                                    parent=MAIN_AGENT_ID)],
+                  skills=[triggered("bbbb3f2a", "todo", 2),
+                          triggered("bbbb3f2a", "notes", 3)],
+                  models=[ran(MAIN_AGENT_ID, "sonnet", 1),
+                          ran("bbbb3f2a", "sonnet", 2)])]
+
+    # when
+    lines = lines_for(trees)
+
+    # then - in the order the agent first reached for each, and no figures
+    assert lines[1].startswith("└─ 3f2a")
+    assert lines[2] == "     todo, notes"
+
+
+def G_an_agent_with_siblings_below_it_W_its_skills_line_is_drawn_T_the_bars_continue():
+    # given - a skills line that broke the tree it sits inside would be worse
+    # than no skills line.
+    trees = [tree("aaaa1111",
+                  [totals(MAIN_AGENT_ID, 1),
+                   totals("bbbb3f2a", 2, parent=MAIN_AGENT_ID),
+                   totals("cccc7e15", 3, parent=MAIN_AGENT_ID)],
+                  skills=[triggered("bbbb3f2a", "notes", 2)],
+                  models=[ran(MAIN_AGENT_ID, "sonnet", 1),
+                          ran("bbbb3f2a", "sonnet", 2),
+                          ran("cccc7e15", "sonnet", 3)])]
+
+    # when
+    lines = lines_for(trees)
+
+    # then - the bar at the agent's own level carries on down to its sibling
+    assert lines[1].startswith("├─ 3f2a")
+    assert lines[2] == "│    notes"
+    assert lines[3].startswith("└─ 7e15")
+
+
+def G_an_agent_with_skills_and_children_W_the_frame_is_drawn_T_the_child_still_indents():
+    # given - the children come after the skills line and are deeper, so they
+    # never make their parent's level continue on their account.
+    trees = [tree("aaaa1111",
+                  [totals(MAIN_AGENT_ID, 1),
+                   totals("bbbb3f2a", 2, parent=MAIN_AGENT_ID),
+                   totals("cccc9b71", 3, parent="bbbb3f2a")],
+                  skills=[triggered("bbbb3f2a", "notes", 2)],
+                  models=[ran(MAIN_AGENT_ID, "sonnet", 1),
+                          ran("bbbb3f2a", "sonnet", 2),
+                          ran("cccc9b71", "sonnet", 3)])]
+
+    # when
+    lines = lines_for(trees)
+
+    # then
+    assert lines[1].startswith("└─ 3f2a")
+    assert lines[2] == "     notes"
+    assert lines[3].startswith("   └─ 9b71")
+
+
+def G_a_long_skill_list_W_a_frame_is_drawn_T_it_does_not_move_the_numbers():
+    # given - the numbers are what the panel is watched for, and a skills line
+    # carries no figures to line up with.
+    names = ["skill-{}".format(index) for index in range(12)]
+    trees = [tree("aaaa1111", [totals(MAIN_AGENT_ID, 1)],
+                  skills=[triggered(MAIN_AGENT_ID, name, index + 1)
+                          for index, name in enumerate(names)],
+                  models=[ran(MAIN_AGENT_ID, "sonnet", 1)])]
+    plain = [tree("aaaa1111", [totals(MAIN_AGENT_ID, 1)],
+                  models=[ran(MAIN_AGENT_ID, "sonnet", 1)])]
+
+    # when
+    with_skills = lines_for(trees)
+    without = lines_for(plain)
+
+    # then - the session line is byte for byte the one it was
+    assert with_skills[0] == without[0]
+
+
+def G_a_skills_line_among_those_cut_W_the_frame_is_drawn_T_it_is_not_counted_as_an_agent():
+    # given - the dropped count is the only number on that line.
+    rows = [totals(MAIN_AGENT_ID, 1)] + [
+        totals("agent{}".format(index), index + 2, parent=MAIN_AGENT_ID)
+        for index in range(5)]
+    trees = [tree("aaaa1111", rows,
+                  skills=[triggered("agent0", "notes", 2)],
+                  models=[ran(agent_id, "sonnet", 1)
+                          for agent_id in [MAIN_AGENT_ID] + [
+                              "agent{}".format(index) for index in range(5)]])]
+
+    # when - room for the session line and the first agent under it
+    lines = lines_for(trees, size=(110, 5))
+
+    # then - that agent's skills line was cut with the four agents below it,
+    # and is not counted as a fifth
+    assert lines[-3].endswith("4 more agents")
+
+
+def G_a_pane_too_narrow_for_a_name_W_the_line_is_drawn_T_the_id_survives_it():
+    # given - the label column is what gives way, and an id with no name is
+    # still a usable line where a name with no id is not.
+    trees = [tree("aaaa1111", [totals(MAIN_AGENT_ID, 1, sonnet=1234567)],
+                  models=[ran(MAIN_AGENT_ID, "sonnet", 1)],
+                  names=[called(MAIN_AGENT_ID,
+                                session_name="logger session 3")])]
+
+    # when
+    lines = lines_for(trees, size=(40, 20))
+
+    # then
+    assert lines[0].startswith("session 1111")
+    assert all(len(line) <= 40 for line in lines)

@@ -110,11 +110,14 @@ See [[Where an agent with no parent hangs]].
 
 ### `logs` read shapes
 
-`logs` reads back as two namedtuples, both declared in `logger/log_store.py`.
-`Entry` is one row, listed column by column above. `AgentMessage` is one agent
-and one distinct message it logged under one title, folded across however many
-rows carried it — what `messages_by_agent` returns, and what
-`session_panel.py` draws its skills column from.
+`logs` reads back as four namedtuples, all declared in `logger/log_store.py`.
+`Entry` is one row, listed column by column above. The other three are one
+agent each, folded across however many of its rows carried the answer, and each
+is what one of the session panel's queries returns.
+
+`AgentMessage` is one distinct message an agent logged under one title — what
+`messages_by_agent` returns, and what `session_panel.py` draws the skills line
+under each agent from.
 
 | Field | Holds |
 | --- | --- |
@@ -125,6 +128,15 @@ rows carried it — what `messages_by_agent` returns, and what
 
 The title is not a field: the caller named it in the query and every row shares
 it. See [[Two tables, folded in Python rather than joined in SQL]].
+
+`AgentModel` is one distinct `model` an agent's rows named, and `AgentName` one
+distinct pair of `agent_name` and `session_name` they carried. Both end in
+`last_id`, the `logs.id` of the latest row carrying that value, rather than
+`first_id`: an agent has one model and one name, so two values are one row
+being wrong rather than two facts, and the later row saw more. Which of them
+wins is `session_tree.py`'s judgement and not the store's — see
+[[An agent is costed by the model it ran]] and
+[[Session and agent names as columns]].
 
 ### `ClaudeEvent` members
 

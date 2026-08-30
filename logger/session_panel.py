@@ -259,30 +259,38 @@ def window_start(window_minutes, now=None):
 
 
 def poll(db_path, session_id):
-    """This session's reads, skills and models, per agent. One tick's data.
+    """This session's reads, skills, models and names, per agent. One tick.
 
-    Three queries against the same database rather than one join. The two
-    tables answer different questions and an agent can be in either without
-    being in the other, so a join would have to be an outer one in both
-    directions — which SQLite cannot write directly — and would multiply a
-    five-read agent's rows by its three skills before anything was summed.
-    Folding them together is session_tree.build's job, on agent_id. See the
-    decision note notes/features/telemetry/adrs/Two tables, folded in Python
-    rather than joined in SQL.md.
+    Four queries against the same database rather than one join. The two tables
+    answer different questions and an agent can be in either without being in
+    the other, so a join would have to be an outer one in both directions —
+    which SQLite cannot write directly — and would multiply a five-read agent's
+    rows by its three skills before anything was summed. Folding them together
+    is session_tree.build's job, on agent_id. See the decision note
+    notes/features/telemetry/adrs/Two tables, folded in Python rather than
+    joined in SQL.md.
 
     The third is the model each agent ran, off the same `logs` table under the
     same index, and it is what makes each line's token figure that agent's own
     rather than the same reads costed twice — notes/features/telemetry/adrs/An
     agent is costed by the model it ran.md.
 
+    The fourth is what each agent and the session itself are called, off that
+    same table and index again — the two columns
+    notes/features/logger/adrs/Session and agent names as columns.md added. A
+    query of its own rather than a widening of the third, because its rows are
+    grouped by a different pair and a group by both would multiply an agent
+    that was renamed by the models it ran.
+
     Returned as one tuple so the caller has one value to compare against the
-    last tick: a frame is redrawn when any of the three moved, and a poll that
-    returned them separately would have made that three comparisons that could
+    last tick: a frame is redrawn when any of the four moved, and a poll that
+    returned them separately would have made that four comparisons that could
     get out of step.
     """
     return (file_read_store.totals_by_agent(db_path, session_id),
             log_store.messages_by_agent(db_path, session_id, _SKILL_TITLE),
-            log_store.models_by_agent(db_path, session_id))
+            log_store.models_by_agent(db_path, session_id),
+            log_store.names_by_agent(db_path, session_id))
 
 
 def poll_all(db_path, session_ids):
@@ -334,9 +342,9 @@ def _minutes(window_minutes):
 
 
 def _tree(rows, session_id):
-    """One poll's three lists, as the tree everything downstream draws from."""
-    reads, skills, models = rows
-    return session_tree.build(session_id, reads, skills, models)
+    """One poll's four lists, as the tree everything downstream draws from."""
+    reads, skills, models, names = rows
+    return session_tree.build(session_id, reads, skills, models, names)
 
 
 def paint_frame(lines):
