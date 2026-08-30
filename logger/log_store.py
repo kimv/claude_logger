@@ -67,14 +67,14 @@ AgentMessage = namedtuple("AgentMessage", "agent_id message first_id uses")
 #
 # Folded to one model per agent by the caller rather than here, because which
 # of two values wins is a judgement — a NULL loses to a name whenever the two
-# disagree — and session_tree.py is where this project keeps those. `last_id`
-# is what the judgement orders by.
+# disagree — and agent_claims.py is where this project keeps those.
+# `last_id` is what the judgement orders by.
 AgentModel = namedtuple("AgentModel", "agent_id model last_id")
 
 # One agent and how full its context was the last time anything measured it.
 # What context_by_agent returns, and the one of these shapes that is already
 # folded: a model or a name is a fact about the agent, so two values are two
-# claims for session_tree.py to settle, but a context size is a measurement
+# claims for agent_claims.py to settle, but a context size is a measurement
 # taken over and over and the newest is simply the current one. There is no
 # disagreement to hand over, and handing over every distinct value would be
 # one row per tool call on a panel that re-reads once a second.
@@ -86,7 +86,7 @@ AgentContext = namedtuple("AgentContext", "agent_id context_tokens last_id")
 # One agent, one distinct pair of names its rows carried, and the id of the
 # last row that carried them. What names_by_agent returns, and the same shape
 # as AgentModel for the same reason: which of two values wins is a judgement,
-# and session_tree.py is where this project keeps those.
+# and agent_claims.py is where this project keeps those.
 #
 # `session_name` rides along with the agent's own rather than being asked for
 # by a query of its own. It is the same column on the same rows under the same
@@ -110,7 +110,7 @@ AgentName = namedtuple("AgentName",
 # by, so a claim resolved late in a session wins over the marker it carried
 # early, and `first_id` says when the agent was first heard from. Unfolded, the
 # same as AgentModel and AgentName and for the same reason — which of two
-# parents wins is a judgement, and session_tree.py is where those live.
+# parents wins is a judgement, and agent_claims.py is where those live.
 AgentSeen = namedtuple("AgentSeen",
                        "agent_id parent_agent_id first_id last_id")
 
@@ -216,7 +216,7 @@ ORDER BY MIN(id)
 # Grouped by the model as well as the agent, the same shape
 # _SELECT_MESSAGES_BY_AGENT has, so no bare column is read out from under a
 # GROUP BY that does not contain it. MAX(id) is the group's own aggregate and
-# is what the fold in session_tree.py orders by.
+# is what the fold in agent_claims.py orders by.
 _SELECT_MODELS_BY_AGENT = """
 SELECT agent_id,
        model,
@@ -240,7 +240,7 @@ ORDER BY MAX(id)
 # session_name is grouped rather than aggregated, so no bare column is read
 # from under a GROUP BY that does not contain it. Its value is the same on
 # every row of a session once the session has a name, and one of two while it
-# is being named — which the fold in session_tree.py settles the same way it
+# is being named — which the fold in agent_claims.py settles the same way it
 # settles two models.
 _SELECT_NAMES_BY_AGENT = """
 SELECT agent_id,
@@ -257,7 +257,7 @@ ORDER BY MAX(id)
 # How full each agent's context was when it was last measured. The panel's
 # fifth query, and the only one that hands back an answer rather than the
 # material for one — see AgentContext for why this fold belongs here and the
-# other three belong in session_tree.py.
+# other three belong in agent_claims.py.
 #
 # The inner query is a plain GROUP BY with nothing bare under it: it finds the
 # id of each agent's newest measured row and nothing else. The join then reads
@@ -319,7 +319,7 @@ ORDER BY MIN(id)
 # Grouped by the pair, so parent_agent_id is inside the group rather than a
 # bare column beside it, which is the same shape _SELECT_MESSAGES_BY_AGENT
 # uses and the reason that one could not answer this. An agent that named two
-# parents comes back as two rows for session_tree.py to settle, exactly as two
+# parents comes back as two rows for agent_claims.py to settle, exactly as two
 # models or two names do.
 _SELECT_AGENTS_BY_SESSION = """
 SELECT agent_id,
@@ -405,7 +405,7 @@ def models_by_agent(db_path, session_id):
     rows disagree — a pre-migration NULL followed by a real name, or a spawn
     whose model was not observed until later.
 
-    Deciding between them is session_tree.py's, next to the other rules about
+    Deciding between them is agent_claims.py's, next to the other rules about
     what an agent's rows claimed; this hands over everything they said.
 
     Re-read in full on every poll, like the two queries around it and for the
@@ -424,7 +424,7 @@ def names_by_agent(db_path, session_id):
     UNKNOWN_SESSION_NAME and its later ones the title, or a row written before
     either column existed.
 
-    Deciding between them is session_tree.py's, beside the same judgement it
+    Deciding between them is agent_claims.py's, beside the same judgement it
     makes about two models; this hands over everything the rows said.
 
     Re-read in full on every poll, like the three queries around it and for the
@@ -446,7 +446,7 @@ def context_by_agent(db_path, session_id):
     Already folded to one row per agent, unlike the three queries above it. The
     reason is in AgentContext: a context size is a measurement rather than a
     claim, so the newest is simply the current one and there is no judgement
-    for session_tree.py to make.
+    for agent_claims.py to make.
 
     Re-read in full on every poll, like the four queries around it and for the
     reasons in notes/features/telemetry/adrs/panelCountsEverySecond.md.
@@ -477,7 +477,7 @@ def agents_by_session(db_path, session_id):
     One row per agent and distinct parent, oldest agent first. Unfolded, like
     models_by_agent and names_by_agent: an agent whose early rows carried a
     marker and whose later ones named a real parent has said two things, and
-    which one wins is session_tree.py's judgement to make.
+    which one wins is agent_claims.py's judgement to make.
 
     A NULL or empty agent_id is dropped, the same as in the three queries
     beside it: a row that cannot say which agent it came from is one the tree

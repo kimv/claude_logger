@@ -25,7 +25,7 @@ import log_store
 import time_utils
 from claude_events import ClaudeEvent
 
-# Six lists session_tree.build folds into a tree, and `reads` — every read, one
+# Six lists agent_claims.settled folds for the tree, and `reads` — every read, one
 # row each, which no frame has room for and only the click-through page lists.
 # It rides on the same poll so that list and the counts above it come from one
 # instant. Which store method fills each is in session_panel.poll, the only

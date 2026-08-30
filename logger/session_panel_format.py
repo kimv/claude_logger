@@ -109,7 +109,7 @@ what tells it apart from the next one. The limit is a ceiling and not a column
 from where the label actually ends.
 
 An agent with no name prints its id and nothing else, with no marker where the
-name would go. session_tree collapses both of the log's absences to None before
+name would go. agent_claims collapses both of the log's absences to None before
 a frame sees them — a NULL that means nobody spoke, and the marker that means
 somebody should have — because the log keeps every row and can afford to tell
 them apart, while the panel keeps one value per agent and neither absence gives
@@ -591,7 +591,7 @@ def _name(name, color, marks, style):
     """What a thing is called, as the text trailing the id that says it too.
 
     An empty Cell when nothing named it — no marker where the name would go.
-    session_tree has already turned both of the log's absences into None by the
+    agent_claims has already turned both of the log's absences into None by the
     time a frame sees them; see the module docstring for why the panel does not
     keep them apart the way the log does.
 

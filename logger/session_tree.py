@@ -100,64 +100,32 @@ commands built into the claude binary, typed by hand. Nothing on disk names it,
 so no road through the hook recognises it — see
 notes/features/hook/adrs/slashCommandIsSkill.md.
 
-## The model each agent ran
+## What the rows claim, and which claim wins
 
-`logs` answers that too, in its `model` column, and it is folded on `agent_id`
-by the same rule and for the same reason as the skills — a third query rather
-than a join. It is here rather than in the renderer because reducing an agent's
-rows to one model is a judgement, the same kind as choosing between two claimed
-parents, and because the session's totals need it: an agent is costed by the
-one estimate its own model reads, so the sum cannot be taken without it. See
-notes/features/telemetry/adrs/costedByModelRan.md.
+The model each agent ran, its name, its parent and the session's own name are
+each carried by several rows that disagree, and every one of them has to be one
+value before a tree can be built. Settling that is agent_claims.py's — one
+precedence rule, applied to both tables, rather than the four prose copies of
+it that used to sit here. What arrives is one answer per agent per question, so
+the only judgements left below are about shape: where an agent hangs, in what
+order its siblings are drawn, and what the session's line adds up to.
 
-## How full each agent's context is
+Two of the five are worth knowing about from here. A context size is a
+measurement rather than a claim, so it is a lookup and not a fold — and an
+agent nothing measured is absent from it, which a Node fills in as None and the
+panel draws as `null`, never a zero. And the session's name is folded across
+every row of every agent rather than per agent, because a subagent's
+transcript_path points at the session's own transcript, so any agent's rows
+answer for all of them.
 
-`logs` answers that too, in its `context_tokens` column, and it is the one
-thing folded onto an agent that this module does not have to judge. A model or
-a name is a fact about the agent, so two values are two claims and the rules
-above pick between them; a context size is a measurement taken again on every
-line, so the newest is simply the current one. `log_store.context_by_agent`
-has therefore already reduced it to one row per agent, and all that happens
-here is a lookup.
-
-An agent absent from those rows keeps None, which the panel draws as `null`.
-Three things reach here that way and none of them is an error: an agent whose
-first turn is not on disk yet, an agent Claude Code started internally and gave
-no transcript, and every row written before the column existed.
-
-## The names beside each agent, and the session's own
-
-`logs` answers that too, in its `agent_name` and `session_name` columns, folded
-on `agent_id` by the same rule as the model and for the same reason — see
-notes/features/logger/adrs/sessionAgentNameColumns.md for how the
-two columns are filled.
-
-The rule is the model's rule again: a row that named the thing beats a row that
-did not, however late the silent one arrived, and between two rows that both
-named it the later one wins. That is the same judgement, so it is the same
-function — _outranks, told by a predicate which question it is answering.
-
-Two absences reach here and both collapse to None, because a Node keeps only
-the winning row and a marker printed as a name would read as a name. A NULL
-means nobody spoke; UNKNOWN_AGENT_NAME and UNKNOWN_SESSION_NAME mean somebody
-should have and did not — the distinction notes/unknownLogValues.md draws. It
-is a distinction for the log, where every row survives; the panel keeps one
-value per agent, and neither absence gives it something to print.
-
-The session's name is folded across every row of every agent rather than per
-agent, because it is a fact about the session and not about whoever wrote the
-row: a subagent's transcript_path points at the session's own transcript, so
-any agent's rows answer for all of them. The ordinary session is nameless for
-its first turn or two and named after that, which this fold reads as one row
-outranking another rather than as a disagreement.
 """
 
 import math
 from collections import namedtuple
 
+import agent_claims
 import model_family
-from log_values import (MAIN_AGENT_ID, UNKNOWN_AGENT_NAME,
-                        UNKNOWN_SESSION_NAME, is_unresolved_parent)
+from log_values import MAIN_AGENT_ID
 
 # Where a branch with no reads at all sorts among its siblings — see _order.
 # An infinity rather than a large integer, so it stays last however many rows
@@ -257,38 +225,22 @@ def build(session_id, poll):
     agents, and a list of individual reads is not an arrangement but detail
     hung off the agents once they are placed, which is the page's business.
 
-    `read_totals` is possibly several rows per agent, since the store groups by
-    the parent as well. Folding those is the first thing done here, because
-    which parent an agent really has is a judgement and the store deliberately
-    does not make it. `models` and `agents` are folded for the same reason: an
-    agent whose rows named two models has to be reduced to one, and an agent
-    that claimed two parents to one parent, and neither is the store's call.
-
-    `names` is folded twice over the one list: once per agent for what each is
-    called, and once across the whole list for what the session is called.
-    `contexts` arrives already one row per agent, because a context size is a
-    measurement rather than a claim, so it is turned into a lookup instead.
-
-    Every list but `read_totals` defaults to empty on the poll, and each empty
-    one draws the shape a frame had before that list existed: no skills beside
-    an agent, the estimate marked rather than a model named, a tree of bare
-    ids, a `null` context on every line, and no agent placed from `logs` alone.
+    What each of those lists claims is settled first, in one call, by
+    agent_claims.settled — so nothing below has to choose between two rows.
+    The main thread comes out of the totals before anything is attached,
+    because it is the root line rather than a node under one.
     """
-    folded = _fold_by_agent(poll.read_totals)
-    skills = _skills_by_agent(poll.skills)
-    models = _models_by_agent(poll.models)
-    names = _names_by_agent(poll.names)
-    contexts = _contexts_by_agent(poll.contexts)
-    logged = _parents_by_agent(poll.agents)
-    main = folded.pop(MAIN_AGENT_ID, None)
-    children = _attach(folded, skills, models, names, contexts, logged)
+    facts = agent_claims.settled(poll)
+    main, folded = agent_claims.split_main_thread(facts.totals)
+    children = _attach(folded, facts)
     return Tree(session_id=session_id, main=main, children=children,
-                totals=_session_totals(main, folded, models,
-                                       _agents_drawn(children, main, logged)),
-                main_skills=skills.get(MAIN_AGENT_ID, ()),
-                main_model=models.get(MAIN_AGENT_ID),
-                session_name=_session_name(poll.names),
-                main_context=contexts.get(MAIN_AGENT_ID))
+                totals=_session_totals(main, folded, facts.models,
+                                       _agents_drawn(children, main,
+                                                     facts.parents)),
+                main_skills=facts.skills.get(MAIN_AGENT_ID, ()),
+                main_model=facts.models.get(MAIN_AGENT_ID),
+                session_name=facts.session_name,
+                main_context=facts.contexts.get(MAIN_AGENT_ID))
 
 
 def combined_totals(trees):
@@ -321,7 +273,7 @@ def combined_totals(trees):
         unmeasured += totals.unmeasured
         sonnet = _add_cost(sonnet, totals.sonnet)
         opus = _add_cost(opus, totals.opus)
-        last_read_at = _latest(last_read_at, totals.last_read_at)
+        last_read_at = agent_claims.latest(last_read_at, totals.last_read_at)
         families.extend(totals.families)
     return SessionTotals(agents=agents, files=files, unmeasured=unmeasured,
                          last_read_at=last_read_at,
@@ -377,244 +329,12 @@ def parent_ids(tree):
     return parents
 
 
-def _skills_by_agent(skill_rows):
-    """{agent id: (skill, ...)}, each agent's in the order it first used them.
+def _attach(folded, facts):
+    """Over fifteen lines: one placement decision, four branches, shared state.
 
-    The store already grouped by agent and message and ordered by first use, so
-    this only has to keep that order while collecting — which is what makes the
-    result deterministic across polls, and so what lets equal polls skip a
-    redraw. A tuple rather than a list, so a Node holding one compares and
-    hashes.
-    """
-    collected = {}
-    for row in skill_rows:
-        collected.setdefault(row.agent_id, []).append(row.message)
-    return {agent_id: tuple(names) for agent_id, names in collected.items()}
-
-
-def _models_by_agent(model_rows):
-    """{agent id: the one model it ran as}, from everything its rows said.
-
-    An agent usually says one thing on every row and this is a rename. It says
-    two when its rows disagree: a pre-migration NULL before the column existed
-    and a real name after, or a spawn whose model nothing observed until a
-    later event carried it.
-
-    A row that names a model beats one that does not, whichever came later.
-    NULL and UNKNOWN_MODEL are both "nothing observed" — the two halves of the
-    distinction in notes/unknownLogValues.md — and an answer outranks the
-    absence of one however late it arrived. Between two rows that both name a
-    model, or neither does, the later row wins: an agent's model does not
-    change under it, so a disagreement is one of the two rows being wrong about
-    it, and the later one saw more.
-    """
-    return {agent_id: row.model
-            for agent_id, row in _best_per_agent(model_rows,
-                                                 _names_a_model).items()}
-
-
-def _parents_by_agent(agent_rows):
-    """{agent id: the one parent it claimed}, from everything its rows said.
-
-    Settled by the same rule as its model and its name, and for the same
-    reason: an agent's parent does not change under it, so two claims are one
-    of the rows being wrong. A row naming a real parent — or MAIN_AGENT_ID,
-    which names the session — beats one carrying a marker or a NULL however
-    late the marker arrived, because those two say nothing rather than
-    something else. Between two rows that both name one, the later wins.
-
-    That is `_merge`'s rule for the parent on a read row, stated once more over
-    the `logs` side. Ordered by the agent first heard from, which is the order
-    the query hands them over in and the order _attach roots them in.
-    """
-    return {agent_id: row.parent_agent_id
-            for agent_id, row in _best_per_agent(agent_rows,
-                                                 _names_a_parent).items()}
-
-
-def _names_a_parent(row):
-    """Whether this row said anything about where its agent hangs."""
-    return not _is_unplaceable(row.parent_agent_id)
-
-
-def _contexts_by_agent(context_rows):
-    """{agent id: how full its context was}, straight off the rows.
-
-    A lookup and not a fold, which is what makes this the shortest of the four
-    and is the whole point of AgentContext: the store hands over one row per
-    agent because there is nothing to settle. A measurement supersedes the one
-    before it rather than disagreeing with it, so `_outranks` has no question
-    to answer here.
-
-    An agent nothing measured is absent rather than present with a None, the
-    same shape _names_by_agent leaves. A Node fills the gap in with None, and
-    the panel prints `null` — never a zero, which would claim a window with
-    nothing in it.
-    """
-    return {row.agent_id: row.context_tokens for row in context_rows}
-
-
-def _names_by_agent(name_rows):
-    """{agent id: what it is called}, from everything its rows said.
-
-    The same fold _models_by_agent does and by the same rule: a row that names
-    the agent beats one that does not, whichever came later, and between two
-    rows that both name it the later one wins. What "does not name it" covers
-    is the pair notes/unknownLogValues.md draws — a NULL from before the
-    column existed or from a writer that said nothing, and UNKNOWN_AGENT_NAME
-    from a spawn whose payload carried neither a name nor an agent type.
-
-    An agent whose rows never named it is absent from the result rather than
-    present with a None. The main thread of an ordinary session is the ordinary
-    case of that, and it is a fact about the agent rather than a gap — see
-    notes/features/logger/adrs/sessionAgentNameColumns.md.
-    """
-    return {agent_id: row.agent_name
-            for agent_id, row in _best_per_agent(name_rows,
-                                                 _names_an_agent).items()}
-
-
-def _session_name(name_rows):
-    """What the session is called, from every row any of its agents wrote.
-
-    Folded across the whole list rather than per agent, because session_name
-    holds the same value at every depth — a subagent's transcript_path points
-    at the session's own, so one read answers for all of them.
-
-    The same rule again, one level up: a row that names the session beats one
-    that does not, and the later of two that agree on that much wins. The case
-    it is really for is the ordinary one — a session is nameless until Claude
-    Code has generated a title for it, so its first rows carry
-    UNKNOWN_SESSION_NAME and everything after them the name, and a panel
-    watching a session live sees exactly that switch.
-
-    None when nothing named it, which draws as a bare session id.
-    """
-    chosen = None
-    for row in name_rows:
-        if chosen is None or _outranks(row, chosen, _names_a_session):
-            chosen = row
-    return None if chosen is None else _named_or_none(chosen.session_name,
-                                                      UNKNOWN_SESSION_NAME)
-
-
-def _best_per_agent(rows, names_it):
-    """{agent id: the one row of its that says the most}, by _outranks."""
-    chosen = {}
-    for row in rows:
-        current = chosen.get(row.agent_id)
-        if current is None or _outranks(row, current, names_it):
-            chosen[row.agent_id] = row
-    return chosen
-
-
-def _outranks(row, current, names_it):
-    """Whether `row`'s value should replace the one already chosen.
-
-    `names_it` says whether a row answered the question at all. An answer
-    outranks the absence of one however late the absence arrived, because the
-    two are not disagreeing — one of them never spoke. Between two rows that
-    both answered, or neither did, the later row wins: none of these facts
-    changes under an agent, so a disagreement is one of the two rows being
-    wrong and the later one saw more.
-    """
-    named, was_named = names_it(row), names_it(current)
-    if named != was_named:
-        return named
-    return row.last_id > current.last_id
-
-
-def _names_a_model(row):
-    return model_family.of(row.model) != model_family.UNKNOWN
-
-
-def _names_an_agent(row):
-    return _named_or_none(row.agent_name, UNKNOWN_AGENT_NAME) is not None
-
-
-def _names_a_session(row):
-    return _named_or_none(row.session_name, UNKNOWN_SESSION_NAME) is not None
-
-
-def _named_or_none(name, marker):
-    """The name, or None for the two ways a row can carry none of one.
-
-    A NULL and the marker are the two halves of the distinction in
-    notes/unknownLogValues.md — nobody spoke, and somebody should have. They
-    are one thing to a fold picking the best row, and the tree keeps only the
-    winner, so both collapse to None here rather than the marker reaching the
-    frame as a name to print.
-    """
-    return None if name is None or name == marker else name
-
-
-def _fold_by_agent(rows):
-    """Several rows per agent, folded to one. Insertion ordered by first read.
-
-    Counts sum across the groups, because every group is that agent's reads
-    whatever it said about its parent. The parent is taken from the group whose
-    last read is most recent: a claim that could not be resolved early in a
-    session and was resolved later should read as resolved, not as both.
-    """
-    folded = {}
-    for row in rows:
-        existing = folded.get(row.agent_id)
-        folded[row.agent_id] = row if existing is None else _merge(
-            existing, row)
-    return folded
-
-
-def _merge(existing, row):
-    later = row if _is_later(row, existing) else existing
-    return existing._replace(
-        parent_agent_id=later.parent_agent_id,
-        files=existing.files + row.files,
-        sonnet_tokens=_add(existing.sonnet_tokens, row.sonnet_tokens),
-        opus_tokens=_add(existing.opus_tokens, row.opus_tokens),
-        unmeasured=existing.unmeasured + row.unmeasured,
-        first_id=min(existing.first_id, row.first_id),
-        last_read_at=_latest(existing.last_read_at, row.last_read_at))
-
-
-def _is_later(row, existing):
-    """Whether row's last read came after existing's.
-
-    Falls back to the higher first_id when neither carries a timestamp, so two
-    groups always order deterministically rather than by dict chance.
-    """
-    if row.last_read_at is None:
-        return False
-    if existing.last_read_at is None:
-        return True
-    if row.last_read_at != existing.last_read_at:
-        return row.last_read_at > existing.last_read_at
-    return row.first_id > existing.first_id
-
-
-def _add(left, right):
-    """Two sums added, where either may be None for "not measured".
-
-    None plus a number is that number: the gap is already counted in
-    `unmeasured`, and swallowing the measured half would lose what was known.
-    None plus None stays None, since nothing on either side was measured.
-    """
-    if left is None:
-        return right
-    if right is None:
-        return left
-    return left + right
-
-
-def _latest(left, right):
-    if left is None:
-        return right
-    if right is None:
-        return left
-    return max(left, right)
-
-
-def _attach(folded, skills, models, names, contexts, logged=None):
-    """Every agent hung under its parent; the session's own children returned.
+    Every agent hung under its parent; the session's own children returned.
+    Split, the decision stops being readable in one place, which is the
+    property that makes a delicate function safe to change.
 
     Two sources say where an agent hangs, and they are asked in that order. A
     `file_reads` row is preferred where there is one: it is the same claim, and
@@ -636,14 +356,14 @@ def _attach(folded, skills, models, names, contexts, logged=None):
     is the one thing `logs` cannot help with, since an agent that logged
     nothing has no rows to ask.
     """
-    parent_of = _claimed_parents(folded, logged)
+    parent_of = _claimed_parents(folded, facts.parents)
     children = {agent_id: [] for agent_id in parent_of}
     unresolved = set()
     roots = []
     for agent_id, claimed in parent_of.items():
         parent_id = _placeable_parent(claimed)
         if parent_id is None:
-            if _is_unplaceable(claimed):
+            if agent_claims.is_unplaceable(claimed):
                 unresolved.add(agent_id)
             roots.append(agent_id)
         elif _reaches_session(agent_id, parent_of):
@@ -652,12 +372,11 @@ def _attach(folded, skills, models, names, contexts, logged=None):
         else:
             unresolved.add(agent_id)
             roots.append(agent_id)
-    for agent_id in skills:
+    for agent_id in facts.skills:
         if agent_id != MAIN_AGENT_ID:
             _ensure(children, agent_id, roots)
     return _nodes_for(_ordered(roots, folded, children), folded, children,
-                      unresolved, skills, models, names, contexts)
-
+                      unresolved, facts)
 
 def _claimed_parents(folded, logged):
     """{agent id: the parent it claimed}, reads first and `logs` for the rest.
@@ -682,21 +401,9 @@ def _placeable_parent(parent_agent_id):
     which is the root and not a node — and for every agent whose parent cannot
     be named at all.
     """
-    if _is_unplaceable(parent_agent_id) or parent_agent_id == MAIN_AGENT_ID:
+    if agent_claims.is_unplaceable(parent_agent_id) or parent_agent_id == MAIN_AGENT_ID:
         return None
     return parent_agent_id
-
-
-def _is_unplaceable(parent_agent_id):
-    """Whether this parent value names no agent: a marker, or a NULL.
-
-    A NULL on an agent that is not the main thread is a row written before the
-    column existed. It says nothing about lineage, which is the same as what a
-    marker says, so it is treated the same way — and marked, so the panel does
-    not present a guess as a fact.
-    """
-    return (parent_agent_id is None
-            or is_unresolved_parent(parent_agent_id))
 
 
 def _reaches_session(agent_id, parent_of):
@@ -715,7 +422,7 @@ def _reaches_session(agent_id, parent_of):
     seen = {agent_id}
     current = parent_of[agent_id]
     while True:
-        if _is_unplaceable(current) or current == MAIN_AGENT_ID:
+        if agent_claims.is_unplaceable(current) or current == MAIN_AGENT_ID:
             return True
         if current in seen:
             return False
@@ -742,26 +449,22 @@ def _ensure(children, agent_id, roots):
         roots.append(agent_id)
 
 
-def _nodes_for(agent_ids, folded, children, unresolved, skills, models, names,
-               contexts):
+def _nodes_for(agent_ids, folded, children, unresolved, facts):
     """Ids to Nodes, children first, in first-read order at every level."""
     built = []
     for agent_id in agent_ids:
         built.append(Node(
             agent_id=agent_id,
             totals=folded.get(agent_id),
-            children=_nodes_for(
-                _ordered(children[agent_id], folded, children),
-                folded, children, unresolved, skills, models, names,
-                contexts),
+            children=_nodes_for(_ordered(children[agent_id], folded, children),
+                                folded, children, unresolved, facts),
             unresolved=agent_id in unresolved,
             synthetic=agent_id not in folded,
-            skills=skills.get(agent_id, ()),
-            model=models.get(agent_id),
-            name=names.get(agent_id),
-            context=contexts.get(agent_id)))
+            skills=facts.skills.get(agent_id, ()),
+            model=facts.models.get(agent_id),
+            name=facts.names.get(agent_id),
+            context=facts.contexts.get(agent_id)))
     return built
-
 
 def _ordered(agent_ids, folded, children):
     """Siblings, oldest branch first."""
@@ -862,7 +565,7 @@ def _session_totals(main, folded, models, agents):
         else:
             sonnet = _add_cost(sonnet, Cost(row.sonnet_tokens,
                                             row.unmeasured))
-        last_read_at = _latest(last_read_at, row.last_read_at)
+        last_read_at = agent_claims.latest(last_read_at, row.last_read_at)
     return SessionTotals(agents=agents, files=files, unmeasured=unmeasured,
                          last_read_at=last_read_at,
                          families=_ordered_families(families),
@@ -877,7 +580,7 @@ def _add_cost(left, right):
     the session's whole count to one family would put a `+` on a total nothing
     was missing from.
     """
-    return Cost(_add(left.tokens, right.tokens),
+    return Cost(agent_claims.add(left.tokens, right.tokens),
                 left.unmeasured + right.unmeasured)
 
 

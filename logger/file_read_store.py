@@ -148,7 +148,7 @@ _SELECT_LATEST_ID = "SELECT MAX(id) FROM file_reads"
 # parent_agent_id existed hold NULL, rows written after hold whatever the
 # lineage map could name at the time, and a claim that read as unresolved
 # early in a session can resolve later. Which of those groups wins is a
-# judgement, so the SQL does not make it — session_tree.py folds them.
+# judgement, so the SQL does not make it — agent_claims.py folds them.
 #
 # The two SUMs skip NULLs, which is exactly the trap: three measured reads and
 # two unmeasured ones sum to the three, silently, as though the other two had

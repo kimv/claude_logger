@@ -58,7 +58,7 @@ MAIN_AGENT_ID = "---MAIN AGENT---"
 def is_unresolved_parent(parent_agent_id):
     """Whether this parent value is a marker rather than an agent's id.
 
-    The question log_format asks to paint the value red and session_tree asks
+    The question log_format asks to paint the value red and agent_claims asks
     to hang the agent under the session, each of which wrote the membership
     test out by hand. False for NULL, which is a genuine root rather than a
     parent that could not be worked out.
