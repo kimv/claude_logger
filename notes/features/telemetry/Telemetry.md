@@ -1,6 +1,6 @@
 ---
 type: feature
-description: How much context and how many tokens a session actually costs. The file read log and the live session panel are built — one `file_reads` row per read with a per-model token estimate, read back as a scrolling tail or as `session_panel.py`'s self-updating agent tree, with the skills each agent loaded beside it — and the OTEL route to a real per-turn figure is still open.
+description: How much context and how many tokens a session actually costs. The file read log, the live session panel and the measured context figure are built — one `file_reads` row per read with a per-model token estimate, a `logs.context_tokens` column read off the transcript, and `session_panel.py`'s self-updating agent tree drawing all three — and the OTEL route to a per-turn cost is still open.
 feature: telemetry
 status: active
 ---
@@ -86,28 +86,27 @@ placement rules, the narrow-pane cut, and the skills the harness loads that
 nobody reached for, all in
 [[Two tables, folded in Python rather than joined in SQL]].
 
+The third column, `ctx`, is the one figure here that is recorded rather than
+estimated, the only one that falls on a compaction, and not the token column in
+other units — it adds to nothing: [[Context is measured, the reads are estimated]].
+
 Each four-character id is an OSC 8 hyperlink to `session-<id>.html`, written
 beside the database, which spells the full ids out — **in Terminator that needs
 Ctrl+click** ([[A truncated id links to the page that spells it out]]). The
 panel takes the alternate screen and gives it back on exit
 ([[A panel owns its pane]]), and prints plain frames when piped.
 
-Two things the estimate is not. It is the *whole file*, so a truncated or
-line-ranged read is costed at more than entered the context — an upper bound,
-the right side to budget from. And it is characters over a constant rather than
-a real tokeniser: [[Tokens estimated per character]].
+The token estimate is the *whole file* and is characters over a constant, so it
+is an upper bound rather than a count: [[Tokens estimated per character]].
 
 ## What is still open
 
-- **On demand, per session.** The question is "how much context is this session
-  using right now", not "how much did the project burn this month". The file
-  read log answers part of it; a turn boundary measurement does not exist yet.
 - **OTEL as the source.** Claude Code emits `claude_code.api_request` events
   with `input_tokens`, `output_tokens` and `cache_read_tokens` when
   `CLAUDE_CODE_ENABLE_TELEMETRY` is set; aggregating those by `session_id` is
   the cheapest route to a real number rather than an estimated one.
 - **A budget, not a limit.** Keeping a session under ~120k is a habit to
-  measure, not something to enforce in code.
+  measure — `ctx` is the figure to measure it against — not one to enforce.
 
 Where this touches other features: [[Hook]] owns the trigger points a turn
 boundary measurement would need, and [[Logger]] owns the `logs` table this one
@@ -122,6 +121,7 @@ sits beside.
 - [[Two tables, folded in Python rather than joined in SQL]] — why the skills under each agent are a second query and not a JOIN, and which kind of loaded skill it can and cannot see
 - [[Every recent session, one tree each]] — what the panel draws with no session id: the one minute window, why the sessions are stacked rather than merged, and why the window picks sessions and not agents
 - [[An agent is costed by the model it ran]] — why each line shows one token figure rather than both estimates, where the model comes from, and what an agent that never said what it ran prints
+- [[Context is measured, the reads are estimated]] — where the `ctx` figure comes from, why the hook reads it rather than the panel, why it is a `logs` column, why it must not be compared with the token estimate beside it, and why the footer carries no total of it
 
 ## Open work
 See [[telemetryTODO]].

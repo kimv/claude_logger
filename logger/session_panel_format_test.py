@@ -33,8 +33,20 @@ def totals(agent_id, first_id, files=1, sonnet=100, opus=130, parent=None,
         first_id=first_id, last_read_at=READ_AT)
 
 
-def tree(session_id, rows, skills=(), models=(), names=()):
-    return session_tree.build(session_id, rows, skills, models, names)
+def tree(session_id, rows, skills=(), models=(), names=(), contexts=()):
+    return session_tree.build(session_id, rows, skills, models, names,
+                              contexts)
+
+
+def measured(agent_id, tokens, last_id=1):
+    """One agent's context, as log_store.context_by_agent hands it over.
+
+    Already one row per agent where the other three helpers hand over one per
+    distinct value, because a context size is a measurement rather than a claim
+    and the store has nothing to leave for the tree to settle.
+    """
+    return log_store.AgentContext(agent_id=agent_id, context_tokens=tokens,
+                                  last_id=last_id)
 
 
 def ran(agent_id, name, last_id=1):
@@ -541,3 +553,78 @@ def G_a_pane_too_narrow_for_a_name_W_the_line_is_drawn_T_the_id_survives_it():
     # then
     assert lines[0].startswith("session 1111")
     assert all(len(line) <= 40 for line in lines)
+
+
+# --- The context column ----------------------------------------------------
+
+def G_the_main_thread_was_measured_W_a_frame_is_drawn_T_the_figure_sits_after_the_tokens():
+    # given
+    trees = [tree("aaaa1111",
+                  [totals(MAIN_AGENT_ID, 1, files=142, sonnet=1605758)],
+                  models=[ran(MAIN_AGENT_ID, "sonnet")],
+                  contexts=[measured(MAIN_AGENT_ID, 383412)])]
+
+    # when
+    lines = lines_for(trees)
+
+    # then in full, with separators, because 118k cannot be read against 120k
+    assert lines[0].endswith("142 files    1,605,758 sonnet    383,412 ctx")
+
+
+def G_nothing_measured_an_agent_W_a_frame_is_drawn_T_it_prints_null_and_not_a_zero():
+    # given an agent Claude Code started internally, which has no transcript
+    trees = [one_agent("aaaa1111", 1)]
+
+    # when
+    lines = lines_for(trees)
+
+    # then
+    assert lines[0].endswith("null ctx")
+
+
+def G_an_agent_read_nothing_but_was_measured_W_a_frame_is_drawn_T_only_the_reads_are_null():
+    # given a subagent seen on a Skill Triggered row and nowhere else: the two
+    # absences are independent, so neither may blank the other's figure.
+    trees = [tree("aaaa1111", [totals(MAIN_AGENT_ID, 1)],
+                  skills=[triggered("bbbb", "notes")],
+                  models=[ran(MAIN_AGENT_ID, "sonnet")],
+                  contexts=[measured("bbbb", 16284)])]
+
+    # when
+    lines = lines_for(trees)
+
+    # then
+    assert lines[1].endswith("null files    null sonnet?    16,284 ctx")
+
+
+def G_a_context_was_measured_W_the_footer_is_drawn_T_it_carries_no_context_total():
+    # given two sessions, each with a window of its own
+    trees = [tree("aaaa1111", [totals(MAIN_AGENT_ID, 1)],
+                  models=[ran(MAIN_AGENT_ID, "sonnet")],
+                  contexts=[measured(MAIN_AGENT_ID, 90000)]),
+             tree("bbbb2222", [totals(MAIN_AGENT_ID, 2)],
+                  models=[ran(MAIN_AGENT_ID, "sonnet")],
+                  contexts=[measured(MAIN_AGENT_ID, 12000)])]
+
+    # when
+    footer = lines_for(trees)[-1]
+
+    # then contexts do not add up, so no sum of them reaches the frame
+    assert "ctx" not in footer
+    assert "102,000" not in footer
+
+
+def G_a_pane_too_narrow_for_three_columns_W_a_frame_is_drawn_T_the_context_goes_first():
+    # given
+    trees = [tree("aaaa1111", [totals(MAIN_AGENT_ID, 1, files=142,
+                                      sonnet=1605758)],
+                  models=[ran(MAIN_AGENT_ID, "sonnet")],
+                  contexts=[measured(MAIN_AGENT_ID, 383412)])]
+
+    # when
+    lines = lines_for(trees, size=(44, 40))
+
+    # then a dropped column is visibly gone, where a cut figure would be a
+    # wrong number - and the file count is the last thing kept.
+    assert "ctx" not in lines[0]
+    assert lines[0].endswith("142 files")

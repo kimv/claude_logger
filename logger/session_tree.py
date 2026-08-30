@@ -92,6 +92,21 @@ parents, and because the session's totals need it: an agent is costed by the
 one estimate its own model reads, so the sum cannot be taken without it. See
 notes/features/telemetry/adrs/An agent is costed by the model it ran.md.
 
+## How full each agent's context is
+
+`logs` answers that too, in its `context_tokens` column, and it is the one
+thing folded onto an agent that this module does not have to judge. A model or
+a name is a fact about the agent, so two values are two claims and the rules
+above pick between them; a context size is a measurement taken again on every
+line, so the newest is simply the current one. `log_store.context_by_agent`
+has therefore already reduced it to one row per agent, and all that happens
+here is a lookup.
+
+An agent absent from those rows keeps None, which the panel draws as `null`.
+Three things reach here that way and none of them is an error: an agent whose
+first turn is not on disk yet, an agent Claude Code started internally and gave
+no transcript, and every row written before the column existed.
+
 ## The names beside each agent, and the session's own
 
 `logs` answers that too, in its `agent_name` and `session_name` columns, folded
@@ -159,8 +174,12 @@ _FAMILY_ORDER = (model_family.SONNET, model_family.OPUS, model_family.UNKNOWN)
 # which for the main thread of an ordinary session is not a gap but a fact, the
 # way a root agent has no parent. UNKNOWN_AGENT_NAME survives as itself, so the
 # renderer can tell that absence apart from this one.
+# `context` is how full this agent's window was when it was last measured, or
+# None when nothing has measured it. Unlike every other field folded onto a
+# Node it is a live figure rather than a claim, so it is the newest reading and
+# not the best one — see _contexts_by_agent.
 Node = namedtuple("Node", "agent_id totals children unresolved synthetic "
-                          "skills model name")
+                          "skills model name context")
 
 # One session. `main` is the main thread's own AgentTotals, or None when the
 # main thread read nothing; `totals` is every agent's summed, which is not the
@@ -172,7 +191,7 @@ Node = namedtuple("Node", "agent_id totals children unresolved synthetic "
 # thread's own, which is the NULL every ordinary main thread carries.
 Tree = namedtuple("Tree",
                   "session_id main children totals main_skills main_model "
-                  "session_name")
+                  "session_name main_context")
 
 # One family's share of a session: what its agents' reads came to, and how
 # many of those reads carried no estimate. The two travel together because the
@@ -212,7 +231,8 @@ SessionTotals = namedtuple(
     "agents files unmeasured last_read_at families sonnet opus")
 
 
-def build(session_id, rows, skill_rows=(), model_rows=(), name_rows=()):
+def build(session_id, rows, skill_rows=(), model_rows=(), name_rows=(),
+          context_rows=()):
     """One session's per-agent rows, as a Tree.
 
     `rows` is what file_read_store.totals_by_agent returned: possibly several
@@ -236,18 +256,25 @@ def build(session_id, rows, skill_rows=(), model_rows=(), name_rows=()):
     the whole list for what the session is called. Empty reads as nothing
     having been named, which draws as a tree of bare ids — the shape every
     frame had before the two columns existed.
+
+    `context_rows` is what log_store.context_by_agent returned, already one row
+    per agent, so it is turned into a lookup rather than folded. Empty reads as
+    nothing having been measured, which draws a `null` on every line — the
+    shape of a frame over a database written before the column existed.
     """
     folded = _fold_by_agent(rows)
     skills = _skills_by_agent(skill_rows)
     models = _models_by_agent(model_rows)
     names = _names_by_agent(name_rows)
+    contexts = _contexts_by_agent(context_rows)
     main = folded.pop(MAIN_AGENT_ID, None)
-    children = _attach(folded, skills, models, names)
+    children = _attach(folded, skills, models, names, contexts)
     return Tree(session_id=session_id, main=main, children=children,
                 totals=_session_totals(main, folded, models),
                 main_skills=skills.get(MAIN_AGENT_ID, ()),
                 main_model=models.get(MAIN_AGENT_ID),
-                session_name=_session_name(name_rows))
+                session_name=_session_name(name_rows),
+                main_context=contexts.get(MAIN_AGENT_ID))
 
 
 def combined_totals(trees):
@@ -379,6 +406,23 @@ def _models_by_agent(model_rows):
     return {agent_id: row.model
             for agent_id, row in _best_per_agent(model_rows,
                                                  _names_a_model).items()}
+
+
+def _contexts_by_agent(context_rows):
+    """{agent id: how full its context was}, straight off the rows.
+
+    A lookup and not a fold, which is what makes this the shortest of the four
+    and is the whole point of AgentContext: the store hands over one row per
+    agent because there is nothing to settle. A measurement supersedes the one
+    before it rather than disagreeing with it, so `_outranks` has no question
+    to answer here.
+
+    An agent nothing measured is absent rather than present with a None, the
+    same shape _names_by_agent leaves. A Node fills the gap in with None, and
+    the panel prints `null` — never a zero, which would claim a window with
+    nothing in it.
+    """
+    return {row.agent_id: row.context_tokens for row in context_rows}
 
 
 def _names_by_agent(name_rows):
@@ -540,7 +584,7 @@ def _latest(left, right):
     return max(left, right)
 
 
-def _attach(folded, skills, models, names):
+def _attach(folded, skills, models, names, contexts):
     """Every agent hung under its parent; the session's own children returned.
 
     Built in two passes because a parent may be met after its child, and
@@ -571,7 +615,7 @@ def _attach(folded, skills, models, names):
         if agent_id != MAIN_AGENT_ID:
             _ensure(children, agent_id, roots)
     return _nodes_for(_ordered(roots, folded, children), folded, children,
-                      unresolved, skills, models, names)
+                      unresolved, skills, models, names, contexts)
 
 
 def _placeable_parent(parent_agent_id):
@@ -634,7 +678,8 @@ def _ensure(children, agent_id, roots):
         roots.append(agent_id)
 
 
-def _nodes_for(agent_ids, folded, children, unresolved, skills, models, names):
+def _nodes_for(agent_ids, folded, children, unresolved, skills, models, names,
+               contexts):
     """Ids to Nodes, children first, in first-read order at every level."""
     built = []
     for agent_id in agent_ids:
@@ -643,12 +688,14 @@ def _nodes_for(agent_ids, folded, children, unresolved, skills, models, names):
             totals=folded.get(agent_id),
             children=_nodes_for(
                 _ordered(children[agent_id], folded, children),
-                folded, children, unresolved, skills, models, names),
+                folded, children, unresolved, skills, models, names,
+                contexts),
             unresolved=agent_id in unresolved,
             synthetic=agent_id not in folded,
             skills=skills.get(agent_id, ()),
             model=models.get(agent_id),
-            name=names.get(agent_id)))
+            name=names.get(agent_id),
+            context=contexts.get(agent_id)))
     return built
 
 

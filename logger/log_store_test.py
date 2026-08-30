@@ -148,6 +148,7 @@ def G_a_table_from_before_the_columns_existed_W_an_entry_is_appended_T_the_colum
     assert newer.message == "A newer message"
     assert older.message == "An older message"
     assert (older.model, older.effort) == (None, None)
+    assert older.context_tokens is None
 
 
 def G_a_parent_that_could_not_be_resolved_W_an_entry_is_appended_T_the_marker_is_stored_rather_than_a_null():
@@ -520,3 +521,154 @@ def _append_in_subprocess(db_path, name, count):
     return subprocess.Popen([sys.executable, "-c", script],
                             stdout=subprocess.PIPE, stderr=subprocess.PIPE,
                             text=True)
+
+
+# --- How full each agent's context was -------------------------------------
+
+def declared_type(db_path, column):
+    """What SQLite says the column is declared as, whichever way it was made."""
+    connection = sqlite3.connect(db_path)
+    try:
+        return {row[1]: row[2]
+                for row in connection.execute("PRAGMA table_info(logs)")
+                }.get(column)
+    finally:
+        connection.close()
+
+
+def G_a_context_is_given_W_an_entry_is_appended_T_it_is_read_back_as_a_number():
+    # given
+    db_path = create_test_db("context_stored")
+
+    # when
+    append(db_path, "Some message", context_tokens=383412)
+
+    # then a number and not the text of one, so a comparison is a comparison
+    row = log_store.read_since(db_path, 0)[0]
+    assert row.context_tokens == 383412
+
+
+def G_nothing_measured_the_context_W_an_entry_is_appended_T_it_is_null_and_not_a_zero():
+    # given
+    db_path = create_test_db("context_unmeasured")
+
+    # when
+    append(db_path, "Some message")
+
+    # then NULL means "nothing measured", where a 0 would claim an empty window
+    assert log_store.read_since(db_path, 0)[0].context_tokens is None
+
+
+def G_a_fresh_table_W_the_schema_is_made_T_the_context_column_is_an_integer():
+    # given
+    db_path = create_test_db("context_type_fresh")
+
+    # when
+    append(db_path, "Some message")
+
+    # then
+    assert declared_type(db_path, "context_tokens") == "INTEGER"
+
+
+def G_a_table_from_before_the_column_W_it_is_migrated_T_the_added_column_is_an_integer():
+    # given - the trap this is here for: every column added before this one was
+    # TEXT, and a number in a TEXT column compares as text.
+    db_path = create_test_db("context_type_migrated")
+    write_older_schema(db_path)
+
+    # when
+    append(db_path, "A newer message", context_tokens=120000)
+
+    # then
+    assert declared_type(db_path, "context_tokens") == "INTEGER"
+    assert log_store.read_since(db_path, 0)[1].context_tokens == 120000
+
+
+def G_two_agents_were_measured_W_the_contexts_are_asked_for_T_each_comes_back_with_its_own():
+    # given
+    db_path = create_test_db("context_by_agent_two")
+    append(db_path, session_id="one", agent_id="aaaa", context_tokens=90000)
+    append(db_path, session_id="one", agent_id="bbbb", context_tokens=12000)
+
+    # when
+    contexts = log_store.context_by_agent(db_path, "one")
+
+    # then
+    assert {(row.agent_id, row.context_tokens) for row in contexts} == {
+        ("aaaa", 90000), ("bbbb", 12000)}
+
+
+def G_an_agent_was_measured_many_times_W_the_contexts_are_asked_for_T_only_the_newest_comes_back():
+    # given a window that grew and was then compacted - unlike a model or a
+    # name, two values here are two measurements rather than a disagreement,
+    # so the store folds them instead of handing both over.
+    db_path = create_test_db("context_by_agent_newest")
+    for tokens in (40000, 180000, 24000):
+        append(db_path, session_id="one", agent_id="aaaa",
+               context_tokens=tokens)
+
+    # when
+    contexts = log_store.context_by_agent(db_path, "one")
+
+    # then
+    assert [(row.agent_id, row.context_tokens) for row in contexts] == [
+        ("aaaa", 24000)]
+
+
+def G_the_newest_row_measured_nothing_W_the_contexts_are_asked_for_T_the_last_measured_one_answers():
+    # given a File Read row written before that agent's turn reached the disk
+    db_path = create_test_db("context_by_agent_null_last")
+    append(db_path, session_id="one", agent_id="aaaa", context_tokens=51000)
+    append(db_path, session_id="one", agent_id="aaaa")
+
+    # then a NULL does not win, so a figure on the panel does not blink out
+    assert [row.context_tokens
+            for row in log_store.context_by_agent(db_path, "one")] == [51000]
+
+
+def G_an_agent_was_never_measured_W_the_contexts_are_asked_for_T_it_is_absent():
+    # given an agent Claude Code started internally, which has no transcript
+    db_path = create_test_db("context_by_agent_never")
+    append(db_path, session_id="one", agent_id="aaaa", context_tokens=7000)
+    append(db_path, session_id="one", agent_id="bbbb")
+
+    # when
+    contexts = log_store.context_by_agent(db_path, "one")
+
+    # then absent rather than present with a None - the panel prints `null`
+    assert [row.agent_id for row in contexts] == ["aaaa"]
+
+
+def G_another_session_was_measured_W_the_contexts_are_asked_for_T_only_this_ones_come_back():
+    # given
+    db_path = create_test_db("context_by_agent_one_session")
+    append(db_path, session_id="one", agent_id="aaaa", context_tokens=7000)
+    append(db_path, session_id="two", agent_id="bbbb", context_tokens=9000)
+
+    # when
+    contexts = log_store.context_by_agent(db_path, "one")
+
+    # then
+    assert [row.agent_id for row in contexts] == ["aaaa"]
+
+
+def G_a_row_with_no_agent_id_W_the_contexts_are_asked_for_T_it_is_dropped():
+    # given
+    db_path = create_test_db("context_by_agent_no_agent")
+    append(db_path, session_id="one", context_tokens=7000)
+    append(db_path, session_id="one", agent_id="", context_tokens=8000)
+
+    # when / then a row that cannot say who was measured has nowhere to go
+    assert log_store.context_by_agent(db_path, "one") == []
+
+
+def G_a_database_that_does_not_exist_W_the_contexts_are_asked_for_T_it_is_no_rows():
+    # given
+    db_path = create_test_db("context_by_agent_missing")
+
+    # when
+    contexts = log_store.context_by_agent(db_path, "one")
+
+    # then
+    assert contexts == []
+    assert not os.path.exists(db_path)

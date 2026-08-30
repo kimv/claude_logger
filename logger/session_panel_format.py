@@ -8,20 +8,46 @@ finds again.
 A frame is the session's agent tree, one line per agent, each naming what it
 read, with the skills that agent reached for on the line under it:
 
-    session 0ccf/logger session   142 files    1,605,758 opus
+    session 0ccf/logger session   142 files    1,605,758 opus   383,412 ctx
       notes
-    ├─ 3f2a/Explore                31 files      412,004 sonnet
+    ├─ 3f2a/Explore                31 files      412,004 sonnet  184,650 ctx
     │    greeting
-    │  └─ 9b71                      7 files       88,120 sonnet
-    ├─ c04d/general-purpose ?      12 files      31,455+ sonnet
+    │  └─ 9b71                      7 files       88,120 sonnet   16,284 ctx
+    ├─ c04d/general-purpose ?      12 files      31,455+ sonnet     null ctx
     │    todo, notes
-    └─ 7e15                         2 files         null sonnet?
+    └─ 7e15                         2 files         null sonnet?    null ctx
 
     5 agents · 194 files · 531,579+ sonnet? · 1,605,758 opus · 29Aug26-09:41
 
 The root line is the session, and its numbers are the main thread's own — see
 session_tree.py for why those are the same line. The footer is the whole
 session, which is a different number and is why both are on the frame at once.
+
+## The third column is not the second one again
+
+`ctx` is how full that agent's context was when it was last measured, and it is
+the only figure on the frame that was recorded rather than estimated: the hook
+reads it off the `usage` block of the agent's own last turn, where the token
+column beside it is characters over a constant. The two sit next to each other
+and must not be compared, subtracted or added.
+
+They measure different things. The token figure is what *reading files* cost
+this agent, counted over whole files, and it only ever grows. `ctx` is the
+whole prompt that was last sent — the system prompt, the conversation, the tool
+results, everything — and it falls when the window is compacted. An agent can
+easily show a token figure larger than its context, which is not a
+contradiction: it has read more than it is still carrying.
+
+`ctx` is the figure the budget is read against, which is why it prints in full
+like the others. A `null` means nothing has measured this agent yet: its first
+turn is not on disk, or Claude Code started it internally and gave it no
+transcript of its own to read.
+
+There is no context figure in the footer, and that is deliberate. Contexts do
+not add up — every agent has a window of its own, and a sum of several is a
+number nobody ever paid — which is the argument the section below makes for one
+token figure per line, one level up. The session line carries the main thread's
+own, which is the window a person watching a budget is watching.
 
 ## One token figure per agent, not two
 
@@ -251,12 +277,21 @@ _NAME_LIMIT = 20
 # dropped from the line entirely rather than teased.
 _MIN_TRAILING = 4
 
-# Two number columns on every line: how many files, and what they cost. The
-# unit word after the first is always `files`; after the second it is the
-# family of the model that agent ran, so the column says whose number it is
-# without a header the panel has nowhere to put.
+# Three number columns on every line: how many files, what reading them cost,
+# and how full the context is. The unit word after the first is always `files`
+# and after the third always `ctx`; after the second it is the family of the
+# model that agent ran, so that column says whose number it is without a header
+# the panel has nowhere to put.
+#
+# `ctx` is last, so it is the first column dropped when the pane is too narrow
+# for all three — the rule _widths already follows, from the right. It goes
+# first rather than last despite being the figure a budget is read against,
+# because it is also the one figure a reader can get elsewhere: it is on the
+# `/context` command and in the status line, where a file count is nowhere but
+# here.
 _FILES = "files"
-_COLUMN_COUNT = 2
+_CONTEXT = "ctx"
+_COLUMN_COUNT = 3
 _GUTTER = "    "
 
 # What marks a token figure whose model was never recorded. The figure is the
@@ -447,13 +482,13 @@ def _rows(tree, marks, url_for, style):
     has been decided.
     """
     rows = [(_session_label(tree, url_for, marks, style),
-             _numbers(tree.main, tree.main_model, style))]
+             _numbers(tree.main, tree.main_model, tree.main_context, style))]
     _add_skills(rows, tree.main_skills, _SKILL_INDENT, marks, style)
     flattened = session_tree.flatten(tree)
     for index, (_, node) in enumerate(flattened):
         rows.append((_agent_label(node, _prefix(flattened, index, marks),
                                   url_for, marks, style),
-                     _numbers(node.totals, node.model, style)))
+                     _numbers(node.totals, node.model, node.context, style)))
         _add_skills(rows, node.skills, _skill_prefix(flattened, index, marks),
                     marks, style)
     return rows
@@ -607,8 +642,8 @@ def _linked(cell, agent_id, url_for, session=False):
                           agent_id if agent_id else "session"))
 
 
-def _numbers(totals, model, style):
-    """The two figures for one agent, or two fillers when it read nothing.
+def _numbers(totals, model, context, style):
+    """The three figures for one agent, with a `null` for each it has none of.
 
     One token figure rather than two: the reads are the same reads either way,
     and costing them under both models puts a number on the line that no agent
@@ -619,16 +654,30 @@ def _numbers(totals, model, style):
     A synthesised agent — one named as a parent that read nothing itself — has
     no totals at all, which is not the same as totals that came to zero, and
     prints as the same `null` a missing estimate does.
+
+    The context is asked for separately rather than taken off `totals`, because
+    the two absences are independent: an agent that triggered a skill and read
+    nothing has a measured context and no totals, and an agent Claude Code
+    started internally has read plenty and can never be measured. Neither
+    absence may blank the other's figure.
+
+    It is passed through `number` with no unmeasured count, so it prints as a
+    figure or as `null` and never carries a `+`. The `+` means "some of the
+    reads behind this sum were not estimated", and a context is one reading
+    rather than a sum — there is no part of it that could be missing.
     """
     family = model_family.of(model)
-    units = [_unit(_FILES, style), _token_unit(family, style)]
+    units = [_unit(_FILES, style), _token_unit(family, style),
+             _unit(_CONTEXT, style)]
+    measured = Figure(number(context, 0, style), units[2])
     if totals is None:
         blank = Cell(_MISSING_VALUE, style.paint(_MISSING_VALUE, GRAY))
-        return [Figure(blank, unit) for unit in units]
+        return [Figure(blank, units[0]), Figure(blank, units[1]), measured]
     files = "{:,}".format(totals.files)
     tokens = number(model_family.tokens(totals, family), totals.unmeasured,
                     style)
-    return [Figure(Cell(files, files), units[0]), Figure(tokens, units[1])]
+    return [Figure(Cell(files, files), units[0]), Figure(tokens, units[1]),
+            measured]
 
 
 def _unit(word, style):
@@ -661,8 +710,9 @@ def _widths(rows, width):
     pane is narrow — a connector and an id lose their tail and stay readable.
 
     Below the width where even that leaves nothing, whole columns go instead,
-    from the right: the token figure goes before the file count, which is the
-    last thing worth keeping. Dropping a column is honest in a way squeezing
+    from the right: the context goes first, then the token figure, and the file
+    count is the last thing worth keeping. The order is the columns' own — see
+    _COLUMN_COUNT for why the context sits where it drops first. Dropping a column is honest in a way squeezing
     one is not — a missing column is visibly missing, where a number cut to
     four digits looks like a number.
 
@@ -706,7 +756,7 @@ def _fixed_width(columns, units):
 
 
 def _line(row, label_width, columns, marks, style):
-    """One agent's line: the label, then the two figures with their units.
+    """One agent's line: the label, then the figures with their units.
 
     The units repeat on every line rather than sitting in a header, because a
     panel has no header row that stays put while it is redrawn, and a column of

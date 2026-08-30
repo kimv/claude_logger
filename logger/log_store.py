@@ -48,7 +48,7 @@ import sqlite_store
 Entry = namedtuple(
     "Entry",
     "id logged_at session_id session_name agent_id agent_name "
-    "parent_agent_id model effort tag message title subtitle")
+    "parent_agent_id model effort tag message title subtitle context_tokens")
 
 # One agent, one distinct message it logged under one title, folded across
 # however many times it logged it. What messages_by_agent returns, and a
@@ -68,6 +68,18 @@ AgentMessage = namedtuple("AgentMessage", "agent_id message first_id uses")
 # disagree — and session_tree.py is where this project keeps those. `last_id`
 # is what the judgement orders by.
 AgentModel = namedtuple("AgentModel", "agent_id model last_id")
+
+# One agent and how full its context was the last time anything measured it.
+# What context_by_agent returns, and the one of these shapes that is already
+# folded: a model or a name is a fact about the agent, so two values are two
+# claims for session_tree.py to settle, but a context size is a measurement
+# taken over and over and the newest is simply the current one. There is no
+# disagreement to hand over, and handing over every distinct value would be
+# one row per tool call on a panel that re-reads once a second.
+#
+# `last_id` is the row it was measured on, kept so a reader can say how stale
+# the figure is rather than having to assume it is now.
+AgentContext = namedtuple("AgentContext", "agent_id context_tokens last_id")
 
 # One agent, one distinct pair of names its rows carried, and the id of the
 # last row that carried them. What names_by_agent returns, and the same shape
@@ -131,7 +143,8 @@ UNRESOLVED_PARENT_MARKERS = (UNKNOWN_PARENT_AGENT_ID, PARENT_CLAIM_NOT_FOUND,
 MAIN_AGENT_ID = "---MAIN AGENT---"
 
 _COLUMNS = ("id, logged_at, session_id, session_name, agent_id, agent_name, "
-            "parent_agent_id, model, effort, tag, message, title, subtitle")
+            "parent_agent_id, model, effort, tag, message, title, subtitle, "
+            "context_tokens")
 
 _CREATE_TABLE = """
 CREATE TABLE IF NOT EXISTS logs (
@@ -147,7 +160,8 @@ CREATE TABLE IF NOT EXISTS logs (
     tag             TEXT NOT NULL,
     message         TEXT NOT NULL,
     title           TEXT,
-    subtitle        TEXT
+    subtitle        TEXT,
+    context_tokens  INTEGER
 )
 """
 
@@ -157,20 +171,28 @@ CREATE TABLE IF NOT EXISTS logs (
 # under one title and uses no index at all.
 _CREATE_INDEX = "CREATE INDEX IF NOT EXISTS logs_by_session ON logs(session_id)"
 
-# Columns added after the table already existed in the wild. A database made
-# before they did has every other column and none of these, so the schema step
-# adds whichever are missing rather than assuming a fresh file. Names are
-# module constants and never come from a caller, so interpolating them into the
-# statement is safe where a value never would be.
-_LATER_COLUMNS = ("model", "effort", "session_name", "agent_name")
+# Columns added after the table already existed in the wild, each with the
+# type it is declared as. A database made before they did has every other
+# column and none of these, so the schema step adds whichever are missing
+# rather than assuming a fresh file. Both names and types are module constants
+# and never come from a caller, so interpolating them into the statement is
+# safe where a value never would be.
+#
+# A mapping rather than the tuple this was, because context_tokens is the first
+# of them that is not TEXT. SQLite would have stored an integer in a TEXT
+# column happily enough and then compared it as text, which is the same trap
+# read_at avoids by being written in a format that sorts as text — there is no
+# such format for a number, so the column is declared as what it holds.
+_LATER_COLUMNS = {"model": "TEXT", "effort": "TEXT", "session_name": "TEXT",
+                  "agent_name": "TEXT", "context_tokens": "INTEGER"}
 _TABLE_INFO = "PRAGMA table_info(logs)"
-_ADD_COLUMN = "ALTER TABLE logs ADD COLUMN {} TEXT"
+_ADD_COLUMN = "ALTER TABLE logs ADD COLUMN {} {}"
 
 _INSERT = """
 INSERT INTO logs (logged_at, session_id, session_name, agent_id, agent_name,
                   parent_agent_id, model, effort, tag, message, title,
-                  subtitle)
-VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                  subtitle, context_tokens)
+VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
 """
 
 _SELECT_SINCE = ("SELECT {} FROM logs WHERE id > ? ORDER BY id".format(
@@ -259,6 +281,37 @@ GROUP BY agent_id, agent_name, session_name
 ORDER BY MAX(id)
 """
 
+# How full each agent's context was when it was last measured. The panel's
+# fifth query, and the only one that hands back an answer rather than the
+# material for one — see AgentContext for why this fold belongs here and the
+# other three belong in session_tree.py.
+#
+# The inner query is a plain GROUP BY with nothing bare under it: it finds the
+# id of each agent's newest measured row and nothing else. The join then reads
+# that one row's value. Reading `context_tokens` beside `MAX(id)` in a single
+# grouped select would have been shorter and would have leaned on SQLite's own
+# rule about bare columns beside a max, which is a rule no other query here
+# relies on.
+#
+# NULLs are excluded rather than ranked. A row that measured nothing is not a
+# smaller context, and letting one win would blank a figure that a later poll
+# would then bring back — a number blinking in and out of a frame redrawn once
+# a second is worse than a number a few rows stale.
+_SELECT_CONTEXT_BY_AGENT = """
+SELECT logs.agent_id,
+       logs.context_tokens,
+       logs.id
+FROM logs
+JOIN (SELECT agent_id, MAX(id) AS last_id
+      FROM logs
+      WHERE session_id = ?
+        AND agent_id IS NOT NULL AND agent_id <> ''
+        AND context_tokens IS NOT NULL
+      GROUP BY agent_id) newest
+  ON logs.agent_id = newest.agent_id AND logs.id = newest.last_id
+ORDER BY logs.id
+"""
+
 # Which sessions logged something under one title lately, oldest session first.
 # The panel's second source for "has this session been active": an agent that
 # reached for a skill and read no file is still a node on the tree, so a
@@ -281,15 +334,23 @@ ORDER BY MIN(id)
 def append(db_path, logged_at, tag, message, session_id=None,
            session_name=None, agent_id=None, agent_name=None,
            parent_agent_id=None, model=None, effort=None, title=None,
-           subtitle=None):
+           subtitle=None, context_tokens=None):
     """One entry, as a row. Returns whether it was written.
 
     logged_at, tag and message are the three a row cannot do without. The rest
     are optional and are stored as NULL when absent, because absent is a fact
     the reader renders rather than a gap to fill in here.
+
+    context_tokens is how full the context of the agent in agent_id was when
+    the row was written, and NULL is "nothing measured it" rather than a small
+    one — the same distinction `file_reads` draws between a NULL estimate and a
+    zero. It has no UNKNOWN_ marker beside the others because it is a number:
+    there is nothing to write in an integer column that a reader could tell
+    from a measurement.
     """
     values = (logged_at, session_id, session_name, agent_id, agent_name,
-              parent_agent_id, model, effort, tag, message, title, subtitle)
+              parent_agent_id, model, effort, tag, message, title, subtitle,
+              context_tokens)
     return sqlite_store.insert(db_path, _INSERT, values, _create_schema)
 
 
@@ -372,6 +433,28 @@ def names_by_agent(db_path, session_id):
                              (session_id,), _rows_to_names, [])
 
 
+def context_by_agent(db_path, session_id):
+    """How full each agent's context was when it was last measured.
+
+    A list of AgentContext, one per agent that has ever been measured, ordered
+    by the row each figure was measured on — so the agents read in the order
+    they were last heard from. An agent nothing measured is absent rather than
+    present with a None, which is what lets the panel print `null` for it
+    without having to tell an absent row from a null one.
+
+    Already folded to one row per agent, unlike the three queries above it. The
+    reason is in AgentContext: a context size is a measurement rather than a
+    claim, so the newest is simply the current one and there is no judgement
+    for session_tree.py to make.
+
+    Re-read in full on every poll, like the four queries around it and for the
+    reasons in notes/features/telemetry/adrs/The panel counts the whole table
+    every second.md.
+    """
+    return sqlite_store.read(db_path, _SELECT_CONTEXT_BY_AGENT,
+                             (session_id,), _rows_to_contexts, [])
+
+
 def sessions_with_title_since(db_path, title, since):
     """The sessions that logged under `title` at or after `since`, oldest first.
 
@@ -407,6 +490,10 @@ def _rows_to_names(rows):
     return [AgentName(*row) for row in rows]
 
 
+def _rows_to_contexts(rows):
+    return [AgentContext(*row) for row in rows]
+
+
 def _first_value_or_zero(rows):
     """MAX(id) over an empty table is a single row holding NULL, not no rows."""
     if not rows or rows[0][0] is None:
@@ -421,4 +508,5 @@ def _create_schema(connection):
         connection.execute(_CREATE_INDEX)
         for column in sqlite_store.missing_columns(
                 connection, _TABLE_INFO, _LATER_COLUMNS):
-            connection.execute(_ADD_COLUMN.format(column))
+            connection.execute(
+                _ADD_COLUMN.format(column, _LATER_COLUMNS[column]))

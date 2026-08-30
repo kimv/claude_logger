@@ -11,7 +11,13 @@ None rather than raise, since a hook may not disrupt a session.
 
 The record shape is the one a real session writes, checked by dumping a live
 transcript rather than taken from documentation: the model sits inside the
-message, the effort beside it.
+message, the effort beside it, and the usage block inside the message too.
+
+The context tests at the end are about a second file as much as a second field.
+A subagent's turns are not in the transcript the payload names — they are in
+one derived from it — and every record in that file carries the sidechain flag
+that the session's own reader exists to skip. That inversion is the trap, so it
+is tested from both sides.
 """
 
 import json
@@ -23,7 +29,7 @@ OTHER_MODEL = "claude-haiku-4-5-20251001"
 EFFORT = "xhigh"
 
 
-def turn(model, sidechain=False, type_="assistant", effort=None):
+def turn(model, sidechain=False, type_="assistant", effort=None, usage=None):
     """One assistant record, as Claude Code writes it into a transcript."""
     record = {
         "type": type_,
@@ -33,7 +39,21 @@ def turn(model, sidechain=False, type_="assistant", effort=None):
     }
     if effort is not None:
         record["effort"] = effort
+    if usage is not None:
+        record["message"]["usage"] = usage
     return record
+
+
+def usage(fresh=0, creating=0, cached=0, output=1405):
+    """A usage block with the four figures a real one carries.
+
+    `output` is there to be ignored: it is what came back rather than what was
+    sent, so no test that adds it up should ever reach the total below.
+    """
+    return {"input_tokens": fresh,
+            "cache_creation_input_tokens": creating,
+            "cache_read_input_tokens": cached,
+            "output_tokens": output}
 
 
 def write(tmp_path, *records, name="session.jsonl"):
@@ -222,3 +242,144 @@ def G_the_path_is_a_directory_W_the_model_is_resolved_T_nothing_is_answered(tmp_
 
     # then
     assert model is None
+
+
+# --- How full the context is -----------------------------------------------
+
+def G_a_turn_names_all_three_input_figures_W_the_context_is_resolved_T_they_are_summed(tmp_path):
+    # given the shape a live transcript carries, output_tokens included
+    path = write(tmp_path, turn(MODEL, usage=usage(fresh=2, creating=195,
+                                                   cached=383215)))
+
+    # when
+    context = transcript.resolve_context(path)
+
+    # then output_tokens is not in it: it came back, it was not sent
+    assert context == 383412
+
+
+def G_two_turns_carry_a_usage_W_the_context_is_resolved_T_the_newest_answers(tmp_path):
+    # given a window that grew, then was compacted
+    path = write(tmp_path,
+                 turn(MODEL, usage=usage(cached=180000)),
+                 turn(MODEL, usage=usage(cached=24000)))
+
+    # when
+    context = transcript.resolve_context(path)
+
+    # then the figure falls with the window rather than being a running total
+    assert context == 24000
+
+
+def G_the_last_turn_carries_no_usage_W_the_context_is_resolved_T_the_one_before_answers(tmp_path):
+    # given
+    path = write(tmp_path,
+                 turn(MODEL, usage=usage(cached=51000)),
+                 turn(MODEL))
+
+    # when
+    context = transcript.resolve_context(path)
+
+    # then a record this cannot read is passed over, not counted as nothing
+    assert context == 51000
+
+
+def G_a_usage_names_none_of_the_three_W_the_context_is_resolved_T_nothing_is_answered(tmp_path):
+    # given a block whose shape this does not understand
+    path = write(tmp_path, turn(MODEL, usage={"output_tokens": 12}))
+
+    # when
+    context = transcript.resolve_context(path)
+
+    # then None rather than a zero: a prompt of no tokens was never sent
+    assert context is None
+
+
+def G_the_newest_turn_is_a_subagents_W_the_context_is_resolved_T_the_main_threads_answers(tmp_path):
+    # given a subagent's turn written into the session's own transcript
+    path = write(tmp_path,
+                 turn(MODEL, usage=usage(cached=90000)),
+                 turn(OTHER_MODEL, sidechain=True, usage=usage(cached=7000)))
+
+    # when
+    context = transcript.resolve_context(path)
+
+    # then a sidechain record answers for another agent's window
+    assert context == 90000
+
+
+def G_no_transcript_holds_a_usage_W_the_context_is_resolved_T_nothing_is_answered(tmp_path):
+    # given
+    path = write(tmp_path, turn(MODEL))
+
+    # when / then every way of failing to answer is a None
+    assert transcript.resolve_context(path) is None
+    assert transcript.resolve_context(None) is None
+    assert transcript.resolve_context(str(tmp_path / "gone.jsonl")) is None
+
+
+# --- A subagent's own transcript -------------------------------------------
+
+AGENT_ID = "a2ea5ee8d1f4da89a"
+
+
+def subagent(tmp_path, agent_id, *records, session="session.jsonl"):
+    """A subagent transcript where Claude Code puts one, and the session path.
+
+    The layout is the measured one: the session transcript with its extension
+    dropped becomes a directory, and the agent's own file sits under
+    `subagents/` inside it, named after the same id the payload carries.
+    """
+    session_path = tmp_path / session
+    session_path.write_text("")
+    directory = tmp_path / session_path.stem / "subagents"
+    directory.mkdir(parents=True)
+    agent_path = directory / "agent-{}.jsonl".format(agent_id)
+    agent_path.write_text(
+        "".join(json.dumps(record) + "\n" for record in records))
+    return str(session_path)
+
+
+def G_a_subagent_has_a_transcript_W_its_context_is_resolved_T_its_own_figure_answers(tmp_path):
+    # given every record flagged as a sidechain, which is how they are written
+    session_path = subagent(
+        tmp_path, AGENT_ID,
+        turn(MODEL, sidechain=True, usage=usage(fresh=2, creating=850,
+                                                cached=183800)))
+
+    # when
+    context = transcript.resolve_subagent_context(session_path, AGENT_ID)
+
+    # then the flag that the session's own reader skips is kept here
+    assert context == 184652
+
+
+def G_a_subagent_has_no_transcript_W_its_context_is_resolved_T_nothing_is_answered(tmp_path):
+    # given a session whose subagents directory names another agent entirely
+    session_path = subagent(tmp_path, AGENT_ID,
+                            turn(MODEL, sidechain=True, usage=usage()))
+
+    # when an agent Claude Code started internally is asked about
+    context = transcript.resolve_subagent_context(session_path, "anever")
+
+    # then
+    assert context is None
+
+
+def G_a_subagent_is_asked_about_W_the_path_is_derived_T_it_is_under_the_session(tmp_path):
+    # given
+    session_path = subagent(tmp_path, AGENT_ID,
+                            turn(MODEL, sidechain=True, usage=usage()))
+
+    # when
+    path = transcript.subagent_transcript_path(session_path, AGENT_ID)
+
+    # then
+    assert path.endswith("/session/subagents/agent-{}.jsonl".format(AGENT_ID))
+
+
+def G_neither_a_path_nor_an_id_W_a_subagent_context_is_resolved_T_nothing_is_answered():
+    # when / then a payload missing either field answers None rather than raising
+    assert transcript.resolve_subagent_context(None, AGENT_ID) is None
+    assert transcript.resolve_subagent_context("/tmp/session.jsonl", "") is None
+    assert transcript.subagent_transcript_path(None, AGENT_ID) is None

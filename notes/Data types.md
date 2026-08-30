@@ -71,12 +71,20 @@ Declared in `logger/log_store.py`, which spells them out three times over — th
 | `message` | TEXT NOT NULL | The line itself |
 | `title` | TEXT | A `ClaudeEvent` value from the table below, or NULL |
 | `subtitle` | TEXT | Qualifier under the title, or NULL |
+| `context_tokens` | INTEGER | How full the context of the agent in `agent_id` was when the row was written. NULL when nothing measured it |
 
 `model` and `effort` are added by `_LATER_COLUMNS` to a database that predates
 them — see [[Model and effort as columns]]. `session_name` and `agent_name`
 join them there for the same reason — see
 [[Session and agent names as columns]], and
 [[Neither name is on the payload]] for where each is read from.
+
+`context_tokens` joins them as the fifth, and is the reason `_LATER_COLUMNS` is
+a mapping of name to type rather than a tuple: it is the first added column
+that is not TEXT. It has no `UNKNOWN_` marker in the table below because the
+column is an integer and every number a reader might use for "nothing observed"
+is also a number an agent could genuinely be at — so an unmeasured row is NULL.
+See [[Context is measured, the reads are estimated]].
 
 ### `file_reads` table columns
 
@@ -128,6 +136,13 @@ under each agent from.
 
 The title is not a field: the caller named it in the query and every row shares
 it. See [[Two tables, folded in Python rather than joined in SQL]].
+
+`AgentContext` is how full one agent's context was when it was last measured,
+and is the odd one of the four: it is already folded to one row per agent,
+because a context size is a measurement rather than a claim and the newest
+simply supersedes the one before it. Its `last_id` is the row it was measured
+on. Where the other three hand `session_tree.py` the material for a judgement,
+this hands it an answer — [[Context is measured, the reads are estimated]].
 
 `AgentModel` is one distinct `model` an agent's rows named, and `AgentName` one
 distinct pair of `agent_name` and `session_name` they carried. Both end in

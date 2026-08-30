@@ -84,6 +84,16 @@ at what effort. Whatever nothing observed is written as UNKNOWN_MODEL or
 UNKNOWN_EFFORT rather than left blank; every reason either can appear is
 catalogued in notes/Unknown log values.md.
 
+Every line also says how full the context of the agent in `agent_id` was when
+it was written. That is the one number the harness records rather than
+estimates, and it comes out of the same transcript the model and the names
+already do — transcript.py, which the hook is handed the path to and the panel
+is not. Which transcript is read depends on which agent fired: the main
+thread's turns are in the session's own file, and a subagent's are in a file
+beside it that has to be derived. An agent nothing has measured yet stores
+NULL, which is the ordinary state of a session's first line and of every
+subagent Claude Code starts internally.
+
 PostToolUse on the Agent tool is registered but never logged. It exists to
 confirm the edge a starting subagent had to claim, so a later line for that
 subagent carries the confirmed parent. Every other PostToolUse this hook is
@@ -110,6 +120,7 @@ sys.path.insert(0, _LOGGER_DIR)
 import agent_ids  # noqa: E402
 import file_read  # noqa: E402
 import skill_command  # noqa: E402
+import transcript  # noqa: E402
 from claude_events import ClaudeEvent  # noqa: E402
 from log_levels import LogLevel  # noqa: E402
 from logger import MAIN_AGENT_ID  # noqa: E402
@@ -124,6 +135,7 @@ _TOOL_INPUT_FIELD = "tool_input"
 _TOOL_RESPONSE_FIELD = "tool_response"
 _PROMPT_FIELD = "prompt"
 _CWD_FIELD = "cwd"
+_TRANSCRIPT_PATH_FIELD = "transcript_path"
 _PRE_TOOL_USE_EVENT = "PreToolUse"
 _POST_TOOL_USE_EVENT = "PostToolUse"
 _USER_PROMPT_SUBMIT_EVENT = "UserPromptSubmit"
@@ -504,7 +516,31 @@ def log_event(event, payload, config, ambiguous_parent=False):
         tag=resolve_tag(event),
         title=event.value,
         subtitle=_AMBIGUOUS_CLAIM_SUBTITLE if ambiguous_parent else None,
+        contextTokens=resolve_context_tokens(payload, agent_id),
     )
+
+
+def resolve_context_tokens(payload, agent_id):
+    """How full this agent's context was when it last spoke, or None.
+
+    Which file answers is decided by which agent this hook fired inside, the
+    same split resolve_details makes for the model and the name. The payload's
+    `transcript_path` names the session's transcript at every depth, so it is
+    the answer for the main thread and only the starting point for a subagent,
+    whose own turns are written elsewhere.
+
+    None means nothing has measured this agent yet. That covers the first line
+    of a session, whose turn is not on disk when the hook fires, and every
+    agent Claude Code starts internally, which has no transcript at all — see
+    notes/features/agent-ids/acceptance_criteria/Parent agent id acceptance
+    criteria.md for that population. It is stored as NULL rather than a marker
+    because the column is an integer and there is no number a reader could tell
+    from a measurement.
+    """
+    transcript_path = payload.get(_TRANSCRIPT_PATH_FIELD)
+    if agent_id == MAIN_AGENT_ID:
+        return transcript.resolve_context(transcript_path)
+    return transcript.resolve_subagent_context(transcript_path, agent_id)
 
 
 def _nameless_agent(agent_id):

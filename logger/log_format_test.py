@@ -82,17 +82,23 @@ UNOBSERVED_EFFORT = RED + "nullEffort" + RESET
 UNOBSERVED_SESSION_NAME = RED + "unnamed" + RESET
 UNOBSERVED_AGENT_NAME = RED + "unnamed" + RESET
 SHORT_INFO_TAG = "I"
+CONTEXT_TOKENS = 128_400
 
 
 def entry(message="Some message", session_id=SESSION_ID,
           session_name=SESSION_NAME, agent_id=AGENT_ID, agent_name=AGENT_NAME,
           parent_agent_id=PARENT_AGENT_ID, model=MODEL, effort=EFFORT,
-          tag="INFO", title=None, subtitle=None, logged_at=LOGGED_AT, id=1):
+          tag="INFO", title=None, subtitle=None, logged_at=LOGGED_AT, id=1,
+          context_tokens=CONTEXT_TOKENS):
+    # context_tokens is on the row and on no line: the log narrates a session
+    # and a context size is a measurement of one, which the session panel
+    # draws. It is passed here so an Entry is a whole row.
     return Entry(id=id, logged_at=logged_at, session_id=session_id,
                  session_name=session_name, agent_id=agent_id,
                  agent_name=agent_name, parent_agent_id=parent_agent_id,
                  model=model, effort=effort, tag=tag, message=message,
-                 title=title, subtitle=subtitle)
+                 title=title, subtitle=subtitle,
+                 context_tokens=context_tokens)
 
 
 def ids_line(session_id=SESSION_ID, session_name=SESSION_NAME,

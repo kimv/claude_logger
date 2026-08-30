@@ -51,6 +51,38 @@ and a headless run usually finishes without ever getting one, so a transcript
 naming no title at all is the ordinary case rather than a failure — see
 [[Neither name is on the payload]].
 
+## How full the context is
+
+Each assistant record also carries what that API call actually cost, and the
+three input figures on it are the size of the context that was sent:
+
+    "usage": {"input_tokens": 2, "cache_creation_input_tokens": 195,
+              "cache_read_input_tokens": 383215, "output_tokens": 1405}
+
+Their sum — 383,412 above — is the whole prompt, however it was cached, and so
+is the only observed answer to how full the window is. `output_tokens` is left
+out: it is what came back, not what was sent, and it is already inside the next
+call's input. Nothing has to notice a compaction, either. The figure is not a
+running total, so a compacted window simply reports a smaller prompt on the
+next call.
+
+Everything else in the harness that counts tokens estimates them from
+characters. This does not: it is the number the API was billed for.
+
+A subagent's context is in another file. `transcript_path` names the session's
+transcript at every depth, and a subagent's own turns are not in it — they are
+written to `<session transcript without .jsonl>/subagents/agent-<agent
+id>.jsonl`, where the id is the same `agent_id` the payload carries. So the
+subagent path is derived rather than given, and `subagent_transcript_path`
+answers None when no such file exists, which is the ordinary state of the
+internal agents Claude Code starts without a hook ever seeing them.
+
+The one trap is the sidechain flag. Every record in a subagent's own file
+carries `isSidechain: true`, so the filter that is right for the session
+transcript — where a sidechain record belongs to somebody else — would reject
+every record in the file it is pointed at. The two readers therefore differ in
+exactly that one test.
+
 ## Everything here is best effort
 
 `transcript_path` is a documented field pointing at a file whose format is not
@@ -131,6 +163,21 @@ _NAME_KEYS = {
 # itself falls back in when it displays a session.
 _SESSION_NAME_TYPES = (_CUSTOM_TITLE_TYPE, _AI_TITLE_TYPE)
 
+# The usage block on an assistant record, and the three fields of it that are
+# the prompt. Everything sent on that call is one of the three, whether it was
+# cached, being cached, or neither, so their sum is the context. output_tokens
+# is deliberately not among them — see the module docstring.
+_USAGE_KEY = "usage"
+_CONTEXT_FIELDS = ("input_tokens", "cache_creation_input_tokens",
+                   "cache_read_input_tokens")
+
+# Where a subagent's own transcript sits, relative to the session transcript
+# with its extension dropped. Verified against Claude Code 2.1.250 on 334
+# session transcripts: the id in the file name is byte for byte the `agent_id`
+# on the payload.
+_SUBAGENT_DIR = "subagents"
+_SUBAGENT_FILE = "agent-{}.jsonl"
+
 _NOTHING = Turn(model=None, effort=None)
 _NAMELESS = Names(session=None, agent=None)
 
@@ -191,6 +238,116 @@ def resolve_names(transcript_path):
         if session:
             break
     return Names(session=session, agent=latest.get(_AGENT_NAME_TYPE))
+
+
+def resolve_context(transcript_path):
+    """How full the main thread's context was on its last call, or None.
+
+    The same backwards walk `resolve` makes over the same memoised tail, and
+    the same sidechain rule: a sidechain record is a subagent's turn written
+    into the session's file, so it answers for another agent's window.
+
+    None covers every way this can fail to answer, exactly as `resolve`'s two
+    Nones do — no path, no file, no assistant record in the tail, a record
+    carrying no usage, a changed format. The caller stores the absence; it has
+    nothing it could do differently with the reason.
+    """
+    try:
+        return _last_context(_tail_records(transcript_path), main_thread=True)
+    except Exception:
+        return None
+
+
+def resolve_subagent_context(transcript_path, agent_id):
+    """How full this subagent's context was on its last call, or None.
+
+    `transcript_path` is the session's, which is what the payload carries at
+    every depth; the subagent's own file is derived from it and the agent id.
+    None when no such file exists, which is the ordinary state of an agent
+    Claude Code started internally rather than a failure — see the module
+    docstring.
+
+    Sidechain records are kept rather than skipped here. Every record in a
+    subagent's own transcript carries the flag, so the test that is right for
+    the session's file would answer None for every subagent there is.
+    """
+    try:
+        path = subagent_transcript_path(transcript_path, agent_id)
+        if path is None:
+            return None
+        return _last_context(_tail_records(path), main_thread=False)
+    except Exception:
+        return None
+
+
+def subagent_transcript_path(transcript_path, agent_id):
+    """Where this subagent's own transcript sits, or None if there is none.
+
+    Derived rather than given: no payload names it except `SubagentStop`, and
+    a figure that only appeared on one event would leave every line before it
+    blank. The existence check is what keeps the derivation honest — a rule
+    that stopped holding would answer None rather than a wrong file.
+    """
+    if not transcript_path or not agent_id:
+        return None
+    session_dir = os.path.splitext(transcript_path)[0]
+    path = os.path.join(session_dir, _SUBAGENT_DIR,
+                        _SUBAGENT_FILE.format(agent_id))
+    return path if os.path.isfile(path) else None
+
+
+def _last_context(records, main_thread):
+    """The context on the newest assistant record that carries a usage block.
+
+    Newest first, so a session that has been running for hours reads its
+    current window rather than its first one. A record whose usage names none
+    of the three fields is passed over rather than counted as zero: a prompt of
+    no tokens was never sent, and the next record down is the last one that
+    really was.
+    """
+    for record in reversed(records):
+        usage = _usage_of(record, main_thread)
+        if usage is None:
+            continue
+        context = _context_of(usage)
+        if context is not None:
+            return context
+    return None
+
+
+def _usage_of(record, main_thread):
+    """An assistant record's usage block, or None for any other record.
+
+    `main_thread` is the whole difference between the two readers. Reading the
+    session's transcript, a sidechain record is some subagent's turn and must
+    be skipped; reading a subagent's own transcript, every record is one and
+    skipping them would leave nothing at all.
+    """
+    if record.get(_TYPE_KEY) != _ASSISTANT_TYPE:
+        return None
+    if main_thread and record.get(_SIDECHAIN_KEY):
+        return None
+    message = record.get(_MESSAGE_KEY)
+    if not isinstance(message, dict):
+        return None
+    usage = message.get(_USAGE_KEY)
+    return usage if isinstance(usage, dict) else None
+
+
+def _context_of(usage):
+    """The three input figures summed, or None when none of them is a number.
+
+    A missing field counts as nothing, because the three are alternatives —
+    a call with everything cached genuinely sends no uncached input — but a
+    usage block naming none of them is not a call of size zero, it is a block
+    this does not understand, and answers None.
+    """
+    total = None
+    for field in _CONTEXT_FIELDS:
+        value = usage.get(field)
+        if isinstance(value, int) and not isinstance(value, bool):
+            total = value if total is None else total + value
+    return total
 
 
 def _latest_names(records):

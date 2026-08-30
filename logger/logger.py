@@ -105,7 +105,7 @@ class Logger:
 
     def log(self, message, sessionId=None, sessionName=None, agentId=None,
             agentName=None, parentAgentId=None, model=None, effort=None,
-            tag=None, title=None, subtitle=None):
+            tag=None, title=None, subtitle=None, contextTokens=None):
         """One entry. Returns whether the row was written.
 
         Every id is optional here and stored as NULL when it is missing, which
@@ -128,6 +128,12 @@ class Logger:
         session event should have had one and nothing observed it. An agentName
         of NULL is also how the main thread of an ordinary session reads, since
         it has no name to observe in the first place.
+
+        contextTokens is how full the context of the agent in agentId was when
+        this line was written, measured rather than estimated. It has no marker
+        beside the other four: the column is an integer, and every number a
+        reader might use to mean "nothing observed" is also a number an agent
+        could genuinely be at. So an unmeasured line stores NULL.
         """
         return log_store.append(
             self.db_path,
@@ -142,4 +148,5 @@ class Logger:
             model=model,
             effort=effort,
             title=title,
-            subtitle=subtitle)
+            subtitle=subtitle,
+            context_tokens=contextTokens)

@@ -406,7 +406,7 @@ def G_an_agent_logged_a_model_W_a_tick_is_polled_T_the_poll_carries_it():
     ran(db_path, "aaaa1111", 1, model="claude-opus-5")
 
     # when
-    reads, skills, models, _ = session_panel.poll(db_path, "aaaa1111")
+    reads, skills, models, _, _ = session_panel.poll(db_path, "aaaa1111")
 
     # then
     assert len(reads) == 1
@@ -461,3 +461,21 @@ def G_an_agent_that_logged_before_the_column_existed_and_after_W_a_frame_is_rend
 
     # then
     assert "1,300 opus" in line
+
+
+def G_an_agent_was_measured_W_a_tick_is_polled_T_the_poll_carries_its_context():
+    # given
+    db_path = create_test_db("panel_poll_context")
+    read(db_path, "aaaa1111", 1)
+    ran(db_path, "aaaa1111", 1, model="claude-opus-5")
+    log_store.append(db_path, logged_at=minutes_ago(1), tag="INFO",
+                     message="finished", session_id="aaaa1111",
+                     agent_id=MAIN_AGENT_ID, title="Main Agent Work Done",
+                     context_tokens=383412)
+
+    # when
+    _, _, _, _, contexts = session_panel.poll(db_path, "aaaa1111")
+
+    # then the fifth query is on the tuple the redraw check compares
+    assert [(row.agent_id, row.context_tokens) for row in contexts] == [
+        (MAIN_AGENT_ID, 383412)]

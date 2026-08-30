@@ -12,6 +12,13 @@ long skill list to keep the numbers where they are; here every name is written
 out, one per line, and the `whole session` row carries the distinct set the
 session pulled in altogether.
 
+The context column is that agent's own window when it was last measured, and
+is the one figure here that was recorded rather than estimated — see the
+session panel's own note on why it must not be compared with the token column
+beside it. The `whole session` row leaves it empty rather than summing it:
+every agent has a window of its own and a sum of several is a number nobody
+paid, which is the same rule that row already follows for the token families.
+
 The token column is one figure per agent, not two, for the reason in
 notes/features/telemetry/adrs/An agent is costed by the model it ran.md: an
 agent runs one model, so only one of the two estimates in `file_reads` is its
@@ -211,7 +218,7 @@ def _session_row(tree):
     return "\n".join([
         _row(_SESSION_ANCHOR, 0, "session", tree.session_id, _MISSING,
              tree.main, note=None, skills=tree.main_skills,
-             model=tree.main_model),
+             model=tree.main_model, context=tree.main_context),
         _session_total_row(tree),
     ])
 
@@ -227,7 +234,8 @@ def _session_total_row(tree):
     """
     return _row("total", 0, "whole session", _MISSING, _MISSING, tree.totals,
                 note=None, skills=session_tree.skill_names(tree),
-                model=None, tokens=_session_tokens(tree.totals))
+                model=None, tokens=_session_tokens(tree.totals),
+                context=None)
 
 
 def _agent_row(depth, node, parents, tree):
@@ -235,7 +243,7 @@ def _agent_row(depth, node, parents, tree):
     parent = tree.session_id + " (session)" if parent_id is None else parent_id
     return _row(_anchor(node.agent_id), depth + 1, "subagent", node.agent_id,
                 parent, node.totals, note=_note(node), skills=node.skills,
-                model=node.model)
+                model=node.model, context=node.context)
 
 
 def _note(node):
@@ -260,7 +268,7 @@ def _note(node):
 
 
 def _row(anchor, depth, kind, agent_id, parent, totals, note, skills=(),
-         model=None, tokens=None):
+         model=None, tokens=None, context=None):
     files = _MISSING if totals is None else "{:,}".format(totals.files)
     unmeasured = 0 if totals is None else totals.unmeasured
     gloss = "" if note is None else _NOTE.format(text=html.escape(note))
@@ -277,7 +285,22 @@ def _row(anchor, depth, kind, agent_id, parent, totals, note, skills=(),
         files=files,
         model=_model(model),
         tokens=_agent_tokens(totals, model) if tokens is None else tokens,
+        context=_context(context),
         note=gloss)
+
+
+def _context(context):
+    """How full this agent's window was, or the filler when nothing measured it.
+
+    The same `_MISSING` filler an unmeasured read total gets, for the same
+    reason: a zero would claim a window with nothing in it, and the three ways
+    to reach here are all "not measured yet" rather than "measured as empty" —
+    a first turn not yet on disk, an agent Claude Code started internally, and
+    every row written before the column existed.
+    """
+    if context is None:
+        return _MISSING
+    return "{:,}".format(context)
 
 
 def _model(model):
@@ -364,6 +387,7 @@ _ROW = """    <tr id="{anchor}">
       <td class="n">{files}</td>
       <td>{model}</td>
       <td class="n">{tokens}</td>
+      <td class="n">{context}</td>
     </tr>"""
 
 _DOCUMENT = """<!DOCTYPE html>
@@ -379,7 +403,7 @@ _DOCUMENT = """<!DOCTYPE html>
 <table>
   <thead>
     <tr><th>agent</th><th>what</th><th>parent</th><th>skills</th>
-        <th>files</th><th>model</th><th>tokens</th></tr>
+        <th>files</th><th>model</th><th>tokens</th><th>context</th></tr>
   </thead>
   <tbody>
 {rows}
