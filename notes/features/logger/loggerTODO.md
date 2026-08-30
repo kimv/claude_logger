@@ -21,8 +21,15 @@ Answers live in: [[hook]] · [[skills]] · [[eventMessageContents]] · [[dataTyp
 - [ ] [chore] rename vault to brain :)
 
 ## To test
-Answers live in: [[codeStandards]] · [[suggestionNotLint]]
+Answers live in: [[codeStandards]] · [[suggestionNotLint]] · [[loggerRefactorPlan]] — every wave step in detail
 - [ ] [manual-test] the 15 code-line cap is written down — confirm Claude honours it in new code, and that an over-length body arrives with its docstring reason
+- [ ] [manual-and-automated-test] Wave A — mechanical, no dependencies
+	- [ ] [automated-test] 1 delete `file_read.resolve_paths` and `session_tree.agents`
+	- [ ] [manual-and-automated-test] 2 `log_values.py` — the stored-value vocabulary leaves `log_store.py` and `logger.py`
+	- [ ] [automated-test] 3 `logs_config.py` — `LogsConfig` leaves `logger.py`
+	- [ ] [manual-and-automated-test] 4 `db_option.py` — the `--db`/`--env` block, written three times today
+	- [ ] [manual-and-automated-test] 5 `ansi.py` and `field_display.py`; `format_time` joins `time_utils.py`
+	- [ ] [automated-test] 6 `file_read_format.py` — and the first test for the seven-column contract
 
 
 ## Features
@@ -32,13 +39,6 @@ Answers live in: [[eventMessageContents]] · [[e2eBlindSpots]] for why a driven 
 
 ## Architecture refactor
 Answers live in: [[loggerRefactorPlan]] — every step below in detail · [[codeStandards]] · [[suggestionNotLint]] · [[storesAreRepositories]]
-- [ ] [chore] Wave A — mechanical, no dependencies
-	- [ ] [chore] 1 delete `file_read.resolve_paths` and `session_tree.agents`
-	- [ ] [chore] 2 `log_values.py` — the stored-value vocabulary leaves `log_store.py` and `logger.py`
-	- [ ] [chore] 3 `logs_config.py` — `LogsConfig` leaves `logger.py`
-	- [ ] [chore] 4 `db_option.py` — the `--db`/`--env` block, written three times today
-	- [ ] [chore] 5 `ansi.py` and `field_display.py`; `format_time` joins `time_utils.py`
-	- [ ] [chore] 6 `file_read_format.py` — and the first test for the seven-column contract
 - [ ] [chore] Wave B — the data class the rest need
 	- [ ] [chore] 7 `SessionPoll` names the seven-element tuple
 	- [ ] [chore] 8 split `session_panel.py` into the tick and the terminal driver

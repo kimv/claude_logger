@@ -12,14 +12,9 @@ the file is deliberate for the same reason it is there: SQLite offers no
 notification a separate process can wait on, and a second is well inside what a
 person watching a terminal notices.
 
-Where this differs is what a row looks like on the way out. A log entry is
-three lines with colours, because a log is read for its shape; a read is a row
-of values, because it is read for its numbers. So a row prints as its fields
-joined by " | " and nothing else: no colour, no banner, no indent, nothing that
-has to be stripped before the output goes into a spreadsheet or through `cut`.
-
-    <read at> | <session id> | <agent id> | <tool> | <file>
-              | <sonnet tokens> | <opus tokens>
+Where this differs is what a row looks like on the way out: seven values joined
+by " | " and nothing else. That shape, and the column order it publishes, are
+file_read_format.py's.
 
 Naming a session is optional. With no session named the tail shows every
 session in the table, and those rows interleave, so the session id is a column
@@ -28,13 +23,8 @@ when a session *is* named: it costs a value repeated down the page and buys a
 row whose fields sit at the same position in both modes, so `cut -d'|' -f5` is
 the file whichever way the script was called.
 
-The session id prints in full rather than trimmed to a tail the way log_format
-boxes an agent id. The whole id is what this script takes back as its argument,
-so a column that could not be pasted into the next command would not be worth
-its width.
-
-The row id is not among the fields — it is this script's cursor, not a fact
-about the read. It is still in the table for anyone querying it directly.
+The row id is still in the table for anyone querying it directly; it is this
+script's cursor rather than one of the columns.
 
 --main-only narrows the rows to the main thread's own reads, dropping every
 subagent's. Those are the reads that land in the context a person is watching
@@ -58,27 +48,11 @@ import time
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 import db_option  # noqa: E402
+import file_read_format  # noqa: E402
 import file_read_store  # noqa: E402
-from field_display import FIELD_SEPARATOR, MISSING_VALUE  # noqa: E402
 from log_values import MAIN_AGENT_ID  # noqa: E402
 
 _DEFAULT_INTERVAL_SECONDS = 1.0
-
-
-def format_entry(entry):
-    """One row as its values, separated by " | ".
-
-    Every field goes through the same NULL filler, including the two token
-    counts: a read that could not be measured prints `null` rather than a zero
-    that would sum into a total as though it had cost nothing.
-    """
-    return FIELD_SEPARATOR.join(_value(field) for field in (
-        entry.read_at, entry.session_id, entry.agent_id, entry.tool_name,
-        entry.file_path, entry.sonnet_tokens, entry.opus_tokens))
-
-
-def _value(field):
-    return MISSING_VALUE if field is None else str(field)
 
 
 def wanted(entry, session_id, main_only):
@@ -105,7 +79,7 @@ def print_new_entries(db_path, last_id, session_id, main_only=False,
     for entry in file_read_store.read_since(db_path, last_id):
         last_id = entry.id
         if wanted(entry, session_id, main_only):
-            print(format_entry(entry), file=out)
+            print(file_read_format.format_entry(entry), file=out)
     out.flush()
     return last_id
 

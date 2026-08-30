@@ -51,7 +51,8 @@ literals today. **The trap:** `base_dir` is the module's own directory, so the
 new file must stay inside `logger/` or both roots silently relocate. **Record a
 judgement:** `default_log_tag` in `logs.config` must agree with
 `log_levels.LogLevel.INFO` and nothing enforces it — either validate it or write
-down that you chose not to.
+down that you chose not to. Settled: not validated —
+[[defaultLogTagUnvalidated]].
 
 **4. `logger/db_option.py` — one decision written three times.** The
 `--db`/`--env` block is byte-identical in `log_tail.py`, `file_read_tail.py` and

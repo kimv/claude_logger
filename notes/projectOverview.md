@@ -76,6 +76,7 @@ markers, the environment variables — is [[dataTypes]].
 | `logger/db_option.py` | The `--db`/`--env` pair the three tailing scripts share, and the database `--env` resolves to. |
 | `logger/log_tail.py` | Polls the `logs` table once a second and prints new rows. The only thing that prints a log line. |
 | `logger/file_read_tail.py` | The same, over `file_reads`: bare values, pipe separated, no colour. One session, or every session. |
+| `logger/file_read_format.py` | `COLUMNS`: the seven fields a `file_reads` row prints as, in the order `cut -d'|' -f5` depends on. |
 | `logger/session_panel.py` | A session's reads and loaded skills as a live, non-scrolling panel: the agent tree, redrawn in place, with clickable ids. One named session, or every session that has logged anything since the panel opened — [[telemetry]]. |
 | `logger/session_tree.py` | The tree behind that panel: rows in, agents arranged, nothing else. Where an orphan hangs and why. |
 | `logger/session_panel_format.py` | What one frame of the panel looks like — box drawing, colour, the OSC 8 hyperlink, what gets cut when the pane is narrow. |
