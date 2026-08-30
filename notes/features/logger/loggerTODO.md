@@ -30,3 +30,9 @@ Answers live in: [[What each event's message carries]] · [[What the e2e suite c
 ## Cleanup
 Answers live in: [[Split up the logger]]
 - [ ] [chore] Split up the logger — [[Split up the logger]]
+
+# Session logger
+- [ ] [feat] if ran without session id argument then display all agents that had activity in the last 15 mins, including new ones that could appear
+- [ ]  [feat] don't display the estimate for both models; check which one that agent runs and show only that
+- [ ] [feat] show the names of the agents next to their ids
+- [ ] [feat] show loaded skills one line below agent id/name
