@@ -24,7 +24,7 @@ said, so neither figure can be claimed as the right one. Callers show the
 SONNET figure and mark it rather than picking silently — it is the estimate
 before opus's constant is applied, so it is the measurement rather than a
 guess dressed as one. The three way distinction it belongs to — a value, a
-marker, a NULL — is catalogued in notes/Unknown log values.md.
+marker, a NULL — is catalogued in notes/unknownLogValues.md.
 """
 
 from log_store import UNKNOWN_MODEL

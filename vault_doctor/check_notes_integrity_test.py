@@ -1,7 +1,7 @@
 """The rules the notes integrity check enforces, one test per rule.
 
 These are unit tests, which this project otherwise does not write — see
-notes/features/testing/adrs/E2E over unit tests.md for the rule and the
+notes/features/testing/adrs/e2eOverUnit.md for the rule and the
 exception it now carries. The short version: the e2e suite in `tests/` proves
 the **wiring** — that a real session asked to commit a broken vault is refused
 and that nothing lands — and it costs a paid Claude Code session to do it. The
@@ -54,8 +54,8 @@ def _sound_vault(tmp_path):
     # No wikilinks in here on purpose: a test that removes a note would
     # otherwise break an inbound link as well, and fire two rules where it
     # meant to fire one. The link rule gets its own vault, below.
-    _write(repo, "notes/features/demo/Demo.md",
-           _note("Demo", "The demo feature."))
+    _write(repo, "notes/features/demo/demo.md",
+           _note("demo", "The demo feature."))
     _write(repo, "notes/features/demo/demoTODO.md",
            _note("Demo TODO", "## Features\n- [ ] [feat] something open",
                  type="index"))
@@ -154,7 +154,7 @@ def G_frontmatter_carries_no_type_W_the_check_runs_T_the_documented_types_are_li
 def G_a_link_names_a_note_that_exists_W_the_check_runs_T_nothing_is_reported(tmp_path):
     repo = _sound_vault(tmp_path)
     _write(repo, "notes/features/demo/adrs/Linked.md",
-           _note("Linked", "Back to [[Demo]].", type="decision"))
+           _note("Linked", "Back to [[demo]].", type="decision"))
 
     assert _reported(repo) == []
 
@@ -196,14 +196,14 @@ def G_a_note_name_holds_an_illegal_character_W_the_check_runs_T_the_character_is
 def G_two_notes_share_a_name_W_the_check_runs_T_each_names_the_other(tmp_path):
     repo = _sound_vault(tmp_path)
     _write(repo, "notes/features/demo/adrs/Twin.md", _note("Twin", type="decision"))
-    _write(repo, "notes/features/demo/ideas/Twin.md", _note("Twin", type="idea"))
+    _write(repo, "notes/features/demo/todos/Twin.md", _note("Twin", type="todo"))
 
     problems = _reported(repo)
 
     assert len(problems) == 2, problems
     assert all("ambiguous" in p for p in problems)
     assert any(os.path.join("adrs", "Twin.md") in p for p in problems)
-    assert any(os.path.join("ideas", "Twin.md") in p for p in problems)
+    assert any(os.path.join("todos", "Twin.md") in p for p in problems)
 
 
 def G_a_note_declares_an_unknown_type_W_the_check_runs_T_the_documented_types_are_listed(tmp_path):
@@ -231,16 +231,16 @@ def G_a_note_declares_an_unknown_status_W_the_check_runs_T_the_documented_status
 
 def G_a_feature_folder_has_no_entry_note_W_the_check_runs_T_the_expected_filename_is_named(tmp_path):
     repo = _sound_vault(tmp_path)
-    os.remove(os.path.join(repo, "notes/features/demo/Demo.md"))
+    os.remove(os.path.join(repo, "notes/features/demo/demo.md"))
 
     problems = _reported(repo)
 
-    assert any("Demo.md" in p and "entry note" in p for p in problems), problems
+    assert any("demo.md" in p and "entry note" in p for p in problems), problems
 
 
 def G_a_feature_folder_holds_an_unknown_subfolder_W_the_check_runs_T_the_allowed_ones_are_listed(tmp_path):
     repo = _sound_vault(tmp_path)
-    _write(repo, "notes/features/demo/scratch/Stray.md", _note("Stray", type="idea"))
+    _write(repo, "notes/features/demo/scratch/Stray.md", _note("Stray", type="todo"))
 
     problem = _one(_reported(repo))
 
@@ -251,12 +251,12 @@ def G_a_feature_folder_holds_an_unknown_subfolder_W_the_check_runs_T_the_allowed
 
 def G_a_stray_note_sits_at_a_feature_folder_root_W_the_check_runs_T_the_two_allowed_names_are_given(tmp_path):
     repo = _sound_vault(tmp_path)
-    _write(repo, "notes/features/demo/Loose.md", _note("Loose", type="idea"))
+    _write(repo, "notes/features/demo/Loose.md", _note("Loose", type="todo"))
 
     problem = _one(_reported(repo))
 
     assert "Loose.md" in problem
-    assert "Demo.md" in problem
+    assert "demo.md" in problem
     assert "demoTODO.md" in problem
 
 
@@ -298,7 +298,7 @@ def G_an_entry_note_carries_no_description_W_the_check_runs_T_it_is_not_a_refusa
     """`vault.py check` warns on this. Refusing a commit over it would block on
     a judgement, which is what the drift decision says not to do."""
     repo = _sound_vault(tmp_path)
-    _write(repo, "notes/features/demo/Demo.md",
+    _write(repo, "notes/features/demo/demo.md",
            "---\ntype: feature\nstatus: active\n---\n\n# Demo\n\nNo description.\n")
 
     assert _reported(repo) == []

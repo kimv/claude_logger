@@ -117,7 +117,7 @@ AgentSeen = namedtuple("AgentSeen",
 # about it. Public and defined here because they are values that go into
 # columns: callers store them rather than inventing their own markers, and
 # log_format prints all three in red. Every reason each one can appear is
-# catalogued in notes/Unknown log values.md.
+# catalogued in notes/unknownLogValues.md.
 #
 # parent_agent_id gets one of three, depending on why the lineage map has no
 # edge for the agent, rather than one marker standing in for every cause:
@@ -140,7 +140,7 @@ UNKNOWN_EFFORT = "UNKNOWN_EFFORT"
 # There is no marker for the main thread of an ordinary session, which is
 # genuinely nameless the way a root agent genuinely has no parent: agent_name
 # is NULL there, and the three way distinction is the same one parent_agent_id
-# draws — see notes/Unknown log values.md.
+# draws — see notes/unknownLogValues.md.
 UNKNOWN_SESSION_NAME = "UNKNOWN_SESSION_NAME"
 UNKNOWN_AGENT_NAME = "UNKNOWN_AGENT_NAME"
 

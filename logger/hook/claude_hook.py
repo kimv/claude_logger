@@ -59,7 +59,7 @@ That is what makes it a request rather than a use, and what leaves "log
 permission used, even when pre-approved" open as separate work. It also means
 it is unreachable from `claude -p`: a headless session denies with "Permission
 prompts are not available in this context" before the hook is consulted, so
-this one event has no end to end test — see notes/features/testing/Testing.md.
+this one event has no end to end test — see notes/features/testing/testing.md.
 
 Each entry carries the event's name as its title, which is what the shape of a
 session — opened, opened deeper, finished — is read off later: log_format gives
@@ -74,7 +74,7 @@ Two of those three ids also go on the line in words: session_name, which is
 what a person calls this session, and agent_name, which is what Claude Code
 calls the agent in agent_id. Both come from agent_ids.py as well, out of the
 transcript and the lineage map, since no payload can be relied on for either —
-see notes/features/hook/adrs/Neither name is on the payload.md.
+see notes/features/hook/adrs/namesNotOnPayload.md.
 
 So do the model and effort, which go on every line too and always describe the
 agent named in the agent_id column — the one this hook fired inside, never the
@@ -82,7 +82,7 @@ one a spawn is about. They are columns rather than words in a message because
 what they answer is a question asked of the table: which model wrote this, and
 at what effort. Whatever nothing observed is written as UNKNOWN_MODEL or
 UNKNOWN_EFFORT rather than left blank; every reason either can appear is
-catalogued in notes/Unknown log values.md.
+catalogued in notes/unknownLogValues.md.
 
 Every line also says how full the context of the agent in `agent_id` was when
 it was written. That is the one number the harness records rather than
@@ -532,7 +532,7 @@ def resolve_context_tokens(payload, agent_id):
     None means nothing has measured this agent yet. That covers the first line
     of a session, whose turn is not on disk when the hook fires, and every
     agent Claude Code starts internally, which has no transcript at all — see
-    notes/features/agent-ids/acceptance_criteria/Parent agent id acceptance
+    notes/features/agentIds/acceptanceCriteria/Parent agent id acceptance
     criteria.md for that population. It is stored as NULL rather than a marker
     because the column is an integer and there is no number a reader could tell
     from a measurement.

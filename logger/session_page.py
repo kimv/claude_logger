@@ -20,7 +20,7 @@ every agent has a window of its own and a sum of several is a number nobody
 paid, which is the same rule that row already follows for the token families.
 
 The token column is one figure per agent, not two, for the reason in
-notes/features/telemetry/adrs/An agent is costed by the model it ran.md: an
+notes/features/telemetry/adrs/costedByModelRan.md: an
 agent runs one model, so only one of the two estimates in `file_reads` is its
 bill. The model is spelled out beside it in the form the log recorded —
 `claude-sonnet-5` rather than the panel's one-word family — and the
@@ -263,7 +263,7 @@ def _note(node):
                 "figures of its own")
     if node.unresolved:
         return ("parent unresolved — shown under the session; see "
-                "notes/Unknown log values.md for the causes")
+                "notes/unknownLogValues.md for the causes")
     return None
 
 

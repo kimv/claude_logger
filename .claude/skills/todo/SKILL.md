@@ -41,6 +41,7 @@ The name that worktree needs comes out of Kim's words alone.
    | `/todo logger Log permission denied` | `logger-permission-denied` |
    | `/todo telemetry Spike: can I get context size when a turn is finished` | `telemetry-context-size` |
    | `/todo first item in logger Session logger` | `logger-session` |
+   | `/todo all the items in # note names update` | `notes-names-update` |
 
    **The feature slug is not always the first word.** Kim can write the item
    around it — `first item in logger Session logger` names the feature in the
@@ -49,6 +50,15 @@ The name that worktree needs comes out of Kim's words alone.
    name included, and neither of those survives into the slug. Do not
    `ls notes/features/` to settle it — that is the read this ordering exists to
    stop, and phase 2 catches a wrong guess anyway.
+
+   **A `#` marks a section, and a section is not a feature.** `# note names
+   update` names a heading inside some TODO file, and the feature owning that
+   file can be absent from the invocation entirely — `notes-names-update`
+   turned out to be `architecture`'s `# Note structure updates`. So do not
+   force a feature out of the words: when nothing marks one, build the slug
+   from the section words alone and let phase 2 find the file. Kim's wording of
+   a section is approximate — it is a handle, not a quotation — so match on its
+   content words, not on the whole string.
 
 3. **Too vague to name → ask, and create nothing.** Bare `/todo`, a feature and
    nothing else (`/todo logger`), or fewer than two content words surviving
@@ -94,10 +104,25 @@ The name that worktree needs comes out of Kim's words alone.
    | Matches Kim's phrase | Do |
    | --- | --- |
    | Kim named a line (`architectureTODO.md:29`) | take it as given, step 3 — the blank `- [ ] [feat]` there has no other handle |
+   | Kim named a section (`# note names update`) | find the file first, below, then step 3 with every item under that heading |
    | exactly 1 | pin it down, step 3 |
    | 2 or more | print them and ask which. Never take the first |
    | 0, items printed | re-run without `--open`, then `vault.py find "<phrase>"`. Still nothing → ask, offering the closest two |
    | `0 item(s)` | wrong slug, or the feature has nothing open — the `ls` above is the only thing that tells them apart. Ask |
+
+   **Kim named a section and no feature.** `--feature` needs a slug you do not
+   have, so read the headings across every TODO file instead and match on the
+   section's content words — Kim's wording is approximate, so `# note names
+   update` is what finds `# Note structure updates`:
+
+   ```bash
+   grep -rn '^#' "$WT/notes/features/"*/*TODO.md "$WT/notes/TODO.md" | grep -i '<word>'
+   ```
+
+   One hit is the feature and the file, and the invocation is **every open item
+   under that heading** — phase 4's one-worktree-one-commit rule already covers
+   a section's worth of items. Two or more hits, or none: print what you found
+   and ask, exactly as the table's own rows say.
 
 3. **Pin the item to `<file>:<line>`** and quote the real line back to Kim before working:
 
@@ -127,8 +152,8 @@ named in the invocation beats the table. Say which row decided it, in one line.
 | Signal | Mode | Deliverable |
 | --- | --- | --- |
 | Tagged `[manual-test]`, `[automated-test]` or `[manual-and-automated-test]` — implemented already, awaiting confirmation | **verify** | run it, report pass or fail. No re-implementation; a pass ticks the line in place (`- [x]`, wording and tag untouched), a fail leaves it open |
-| Opens `spike:`/`Spike:`, or asks whether something is possible | **spike** | a note under `notes/features/<feature>/ideas/`, `type: idea` — what you tried, what the answer is, what it cost. Throwaway code stays on the branch and stays unwired |
-| Asks to decide, standardise, research or "come up with a plan" — or nobody can name the first file to edit, because the answer is a choice | **plan** | an ADR under `adrs/` once it is settled, `ideas/` while it is still Kim's call, given-when-then under `acceptance_criteria/` when the answer is behaviour. No production code |
+| Opens `spike:`/`Spike:`, or asks whether something is possible | **spike** | a note under `notes/features/<feature>/todos/`, `type: todo` — what you tried, what the answer is, what it cost. Throwaway code stays on the branch and stays unwired |
+| Asks to decide, standardise, research or "come up with a plan" — or nobody can name the first file to edit, because the answer is a choice | **plan** | an ADR under `adrs/` once it is settled, `todos/` while it is still Kim's call, given-when-then under `acceptanceCriteria/` when the answer is behaviour. No production code |
 | Anything else — you can name the files to change | **implement** | the change, its tests, and the item moved to `## To test` in phase 5 |
 
 - **The section is not a signal, the tag is.** A `[feat]`/`[bug]`/`[chore]` item
@@ -143,17 +168,17 @@ named in the invocation beats the table. Say which row decided it, in one line.
 
 1. **Several items in one invocation → one worktree, one branch, one commit.** The
    invocation is the piece of work Kim named and the branch is already that unit —
-   `notes/features/skills/adrs/One worktree, one commit.md`. Items that do not belong
+   `notes/features/skills/adrs/oneWorktreeOneCommit.md`. Items that do not belong
    in one commit are two invocations: do the first, name the rest, say each needs its
    own `/todo`.
 2. **Read the branch the item points at.** The `answers in:` line beside the section
    often names notes outside the feature you are in. Reading rules are
-   `notes/notes_management/Notes standards.md` → Reading rules.
+   `notes/notesManagement/notesStandards.md` → Reading rules.
 3. **Every vault write goes through the `notes` skill's "Write a note — 3 steps".** A
    new note gets its glossed link in the feature entry note in the same change, or
-   nothing reaches it — `Notes standards.md` → Every note is reachable in three hops,
+   nothing reaches it — `notesStandards.md` → Every note is linked from somewhere,
    and → Writing rules for the gloss.
-4. **Tests**, per `notes/Project overview.md` → Test it. Subshells, so the cwd does
+4. **Tests**, per `notes/projectOverview.md` → Test it. Subshells, so the cwd does
    not follow you into phase 5:
 
    ```bash
@@ -163,7 +188,7 @@ named in the invocation beats the table. Say which row decided it, in one line.
 
    **Not `tests/` here** — eleven real Claude sessions at real token cost, two of
    which check out a branch and commit for real, so it needs a worktree released the
-   moment the run ends (`notes/features/testing/adrs/Tests run in a released worktree.md`)
+   moment the run ends (`notes/features/testing/adrs/testsInReleasedWorktree.md`)
    and phase 5 leaves this one standing. Say in the hand-off that it went unrun.
 
 ## 5. Hand off
@@ -179,11 +204,18 @@ named in the invocation beats the table. Say which row decided it, in one line.
    the file's only one. An item from `# Session logger` still moves there — a
    second section of that name would make `todo --section "to test"` match two
    — and its routing goes on that existing `Answers live in:` line.
-   From `## Bugs` with an `ideas/` note
+   From `## Bugs` with a `todos/` note
    documenting that bug, that note goes in the same change — never an
-   `acceptance_criteria/` note, whose regression scenario outlives the bug.
-   `notes/notes_management/Notes standards.md` → Writing rules, → Every TODO item is
+   `acceptanceCriteria/` note, whose regression scenario outlives the bug.
+   `notes/notesManagement/notesStandards.md` → Writing rules, → Every TODO item is
    tagged, → Scenarios.
+
+   **A source section the move empties goes with it.** Taking every item out of
+   `# Note structure updates` leaves a heading standing over nothing, which
+   `todo` still prints as a section. Delete the heading and its
+   `Answers live in:` line, carrying any link on that line that is still worth
+   keeping onto the `## To test` line first. A section that keeps even one item
+   stays exactly as it was.
 2. **spike and plan — the item stays open and its wording is untouched.** The new
    note's glossed link goes on that section's `Answers live in:` line, the line that
    is free to change — `Notes standards.md` → A TODO section says where its answers
@@ -195,8 +227,8 @@ named in the invocation beats the table. Say which row decided it, in one line.
    ```
 
    The commit waits on `vault_doctor/check_notes_integrity.py` and a second refusal
-   in a row stops the session — `notes/features/guardrail/Guardrail.md`. The three
-   ways this skill trips it are a new note under `ideas/` or `adrs/` with no
+   in a row stops the session — `notes/features/guardrail/guardrail.md`. The three
+   ways this skill trips it are a new note under `todos/` or `adrs/` with no
    frontmatter, a wikilink to something you renamed or deleted, and a TODO item whose
    tag is not on the list — `Notes standards.md` → Check your work. Commit as often
    as suits, imperative subject; Finish squashes the branch anyway.
@@ -210,11 +242,11 @@ named in the invocation beats the table. Say which row decided it, in one line.
 
 ## Gotchas
 
-1. **A feature's TODO file is `<slugCamelCased>TODO.md`** — `agent-ids` →
-   `agentIdsTODO.md`, `hook` → `hookTODO.md`. `root` is `notes/TODO.md` and has no
-   feature folder: a spike or plan note for a root item goes under the feature that
-   owns the answer, which its section's `Answers live in:` line names. Ask Kim if
-   none does.
+1. **A feature's TODO file is `<slug>TODO.md`** — the folder is already camelCase,
+   so `agentIds` → `agentIdsTODO.md`, `hook` → `hookTODO.md`. `root` is
+   `notes/TODO.md` and has no feature folder: a spike or plan note for a root item
+   goes under the feature that owns the answer, which its section's
+   `Answers live in:` line names. Ask Kim if none does.
 2. **Absolute paths, quoted** — vault filenames hold spaces, bash cwd persists
    between calls, and `vault.py` resolves the vault from its own location, so the
    main checkout's copy would lint the wrong tree. `$WT` above is this worktree's

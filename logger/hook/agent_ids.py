@@ -64,7 +64,7 @@ what answers the events that carry no effort of their own — see transcript.py.
 Neither the session's name nor the agent's is on a payload in any form this
 project can rely on, so both are read the same way the model is: from wherever
 Claude Code does write them down. The evidence is
-[[Neither name is on the payload]]; the short of it is three sources.
+[[namesNotOnPayload]]; the short of it is three sources.
 
     session name   the transcript, whose `custom-title` and `ai-title` records
                    Claude Code re-appends as the session runs. `SessionStart`

@@ -10,11 +10,10 @@ per problem and nothing else.
 Four rules:
 
 1. **Every feature folder holds a TODO note**, a file whose name ends in
-   `TODO.md`. A feature is read in three hops — TODO, then the entry note, then
-   the leaf — so a folder without one has no first hop: its open work is
-   invisible to `vault.py todo`, and the note that would have listed it is
-   never written, because the moment to write it is the moment the folder is
-   created.
+   `TODO.md`. A feature is entered through its TODO note, so a folder without
+   one has no way in: its open work is invisible to `vault.py todo`, and the
+   note that would have listed it is never written, because the moment to write
+   it is the moment the folder is created.
 2. **Every note starts with frontmatter, on the file's first line, carrying a
    `type`.** A blank line above the block silently breaks it, and a note whose
    frontmatter does not parse is invisible to every `vault.py` command.
@@ -27,7 +26,7 @@ Four rules:
 Rules 2, 3 and 4 are not new checks. `vault.py check` has always reported them;
 what changed is that they now run before every commit rather than when someone
 remembers. That is why four rules could land together — see
-notes/features/vault-doctor/adrs/Promoting a check into a refusal.md, which
+notes/features/vaultDoctor/adrs/checkIntoRefusal.md, which
 also says what still lands one at a time.
 
 What this deliberately does not refuse over: an entry note with no
@@ -39,7 +38,7 @@ on all four.
 The rules are read off `vault.py`, the notes skill's own tool, rather than
 reimplemented here, so there is one definition of a broken link and one tag
 vocabulary — see
-notes/features/vault-doctor/adrs/The integrity check reuses vault.py.md.
+notes/features/vaultDoctor/adrs/checkReusesVaultPy.md.
 
 Run it by hand the same way the hook runs it:
 
@@ -64,7 +63,7 @@ _TODO_SUFFIX = "TODO.md"
 
 # Each names a file and says what is wrong with it, because that is all Claude
 # gets — the hook hands these back on their own, with no path to this script
-# and no other context. See notes/features/guardrail/Guardrail.md.
+# and no other context. See notes/features/guardrail/guardrail.md.
 _NO_TODO = ("{}: the feature folder has no TODO note. Every feature folder "
             "needs a file whose name ends in {}, holding that feature's open "
             "work.")
@@ -196,7 +195,7 @@ def standards(v):
     for slug in v.feature_folders():
         if not vault.entry_note(v.notes, slug):
             problems.append(_NO_ENTRY_NOTE.format(
-                os.path.join(_FEATURES, slug), slug.capitalize() + ".md"))
+                os.path.join(_FEATURES, slug), vault.entry_name(slug)))
     return problems
 
 
@@ -206,9 +205,9 @@ def _feature_shape(v, n, where):
     if parts[0] != vault.FEATURES:
         return []
     if len(parts) == 3 and parts[2] not in (
-            parts[1].capitalize() + ".md", vault.camel(parts[1]) + "TODO.md"):
-        return [_STRAY_AT_ROOT.format(where, parts[1].capitalize() + ".md",
-                                      vault.camel(parts[1]) + "TODO.md")]
+            vault.entry_name(parts[1]), vault.todo_name(parts[1])):
+        return [_STRAY_AT_ROOT.format(where, vault.entry_name(parts[1]),
+                                      vault.todo_name(parts[1]))]
     if len(parts) == 4 and parts[2] not in vault.SUBFOLDERS:
         return [_UNKNOWN_SUBFOLDER.format(
             where, parts[2], ", ".join(vault.SUBFOLDERS))]

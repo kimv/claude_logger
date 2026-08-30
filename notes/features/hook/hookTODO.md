@@ -12,15 +12,15 @@ Titles only, each tagged `[bug]` `[feat]` `[chore]` `[manual-test]`
 note. See [[TODO]] for vault-wide and cross-feature items.
 
 ## To test
-Answers live in: [[Hook]] · [[Hook commands resolve the repo root themselves]] · [[Move hook config into settings.json]]
-- [ ] [manual-test] Move hook config into settings.json — [[Move hook config into settings.json]]
+Answers live in: [[hook]] · [[hooksResolveRepoRoot]] · [[moveHookConfig]]
+- [ ] [manual-test] Move hook config into settings.json — [[moveHookConfig]]
 
 ## Bugs
-Answers live in: [[Hook]]
+Answers live in: [[hook]]
 
 ## Features
-Answers live in: [[Hook]] · [[What each event's message carries]] · [[Deferred v1 trigger points]]
-- [ ] [feat] Deferred v1 trigger points — [[Deferred v1 trigger points]]
+Answers live in: [[hook]] · [[eventMessageContents]] · [[deferredTriggerPoints]]
+- [ ] [feat] Deferred v1 trigger points — [[deferredTriggerPoints]]
 
 ## Cleanup
-Answers live in: [[Split up the hook script]]
+Answers live in: [[splitHookScript]]

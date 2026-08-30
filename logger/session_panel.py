@@ -339,7 +339,7 @@ def poll(db_path, session_id):
 
     The fourth is what each agent and the session itself are called, off that
     same table and index again — the two columns
-    notes/features/logger/adrs/Session and agent names as columns.md added. A
+    notes/features/logger/adrs/sessionAgentNameColumns.md added. A
     query of its own rather than a widening of the third, because its rows are
     grouped by a different pair and a group by both would multiply an agent
     that was renamed by the models it ran.

@@ -58,7 +58,7 @@ side by side invited exactly the arithmetic that a reader watching a budget
 must not do. So each line carries one figure, and the unit word after it names
 the family whose column it came from: `sonnet` or `opus`. Which model an agent
 ran comes off the `logs` table with the skills — see
-notes/features/telemetry/adrs/An agent is costed by the model it ran.md.
+notes/features/telemetry/adrs/costedByModelRan.md.
 
 The unit word therefore differs from line to line on a mixed frame, which is
 what a repeated unit buys that a header could not. The footer follows the same
@@ -649,7 +649,7 @@ def _numbers(totals, model, context, style):
     and costing them under both models puts a number on the line that no agent
     ever paid. `model` says which of the two estimates is this one's, and the
     unit word beside the figure names it — see
-    notes/features/telemetry/adrs/An agent is costed by the model it ran.md.
+    notes/features/telemetry/adrs/costedByModelRan.md.
 
     A synthesised agent — one named as a parent that read nothing itself — has
     no totals at all, which is not the same as totals that came to zero, and

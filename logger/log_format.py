@@ -259,7 +259,7 @@ def _depth(parent_agent_id):
     Read off parent_agent_id alone, since that already says which case a row
     is in without needing to see the rest of the table. An unresolved marker
     counts as a direct child rather than a grandchild: per
-    notes/Unknown log values.md, its most common cause by far is a subagent
+    notes/unknownLogValues.md, its most common cause by far is a subagent
     Claude Code started internally, which never emitted a PreToolUse spawn for
     any hook to see — "the expected, permanent case" for an ordinary child, not
     a sign of extra depth. Only an actual agent id as the parent — this row's
@@ -287,7 +287,7 @@ def format_ids(entry):
         | <model>/<effort>
 
     These describe the agent named in agent_id — see
-    [[Model and effort as columns]] — so they sit together on their own line,
+    [[modelEffortColumns]] — so they sit together on their own line,
     one level below the time and title. The fields are unlabelled: they are
     always these four in this order, so a prefix on each repeats on every line
     of the log to say what position already says. The `|` separators between
@@ -298,7 +298,7 @@ def format_ids(entry):
     says the thing on the left again, in a form a person reads rather than one
     a query joins on. So an id keeps its name beside it instead of the two
     drifting to opposite ends of the line — see
-    [[Session and agent names as columns]].
+    [[sessionAgentNameColumns]].
 
     Each NULL prints as its own marker — see the constants above. The agent id
     and parent agent id are boxed to exactly four characters — see last4 — the

@@ -15,7 +15,7 @@ suite with work in progress.
 **So run this in an isolated git worktree, and release it when the run ends.**
 That keeps the main checkout and the branch you are actually on out of the blast
 radius. The reasoning is in the vault, at
-`notes/features/testing/adrs/Tests run in a released worktree.md`.
+`notes/features/testing/adrs/testsInReleasedWorktree.md`.
 
 ```bash
 cd tests && python3 -m pytest -v
@@ -48,7 +48,7 @@ point**: a child of the main thread only proves a parent can be resolved at
 all, since `---MAIN AGENT---` is a constant the code could have hard coded. A
 grandchild is the first case where the answer has to be a real agent id, which
 is what makes it the automated proof of scenario 3 in
-`notes/features/agent-ids/acceptance_criteria/`.
+`notes/features/agentIds/acceptanceCriteria/`.
 
 The prompt spells out the exact `Agent` call, nested once, the same way
 `logger/hook/live_lineage_check.py`'s D2 case does — a prompt that merely
@@ -76,7 +76,7 @@ fields.
 the main thread. A driven session cannot reach the other branch: the `Agent`
 tool's `name` parameter is not offered to a headless run, so no spawn here can
 give its child a name — see
-`notes/features/testing/adrs/What the e2e suite cannot reach.md`.
+`notes/features/testing/adrs/e2eBlindSpots.md`.
 
 ## The skill-trigger scenario
 
@@ -111,7 +111,7 @@ naming `greeting`. It is the same skill and the same row as the scenario above,
 reached by the other road: Claude Code expands a typed slash command into the
 prompt and never calls the `Skill` tool, so this one exercises the hook's
 `UserPromptSubmit` path and `logger/hook/skill_command.py` — see
-`notes/features/hook/adrs/A slash command is a skill only if one is on disk.md`.
+`notes/features/hook/adrs/slashCommandIsSkill.md`.
 
 It runs once, against `haiku`, rather than once per agent. The command is
 expanded before the model is asked anything, so nothing it asserts depends on

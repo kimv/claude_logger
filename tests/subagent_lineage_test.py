@@ -10,7 +10,7 @@ naming nobody.
 Depth 2 is the point. A child of the main thread only proves that a parent can
 be resolved at all; a **grandchild** proves the lineage map answers with a real
 agent id rather than with the one label it could have hard coded. That is
-scenario 3 of [[Parent agent id acceptance criteria]] — "another subagent
+scenario 3 of [[parentAgentIdCriteria]] — "another subagent
 spawned it, at any depth" — and, because every row of an agent is checked
 rather than only its first, scenario 5 alongside it.
 
@@ -62,7 +62,7 @@ What is asserted and what is left alone:
                       subagent takes when its `Agent` call gave it no name,
                       and a headless session has no `name` parameter to give
                       — so this is the only branch a driven run can reach.
-                      The other is in [[What the e2e suite cannot reach]].
+                      The other is in [[e2eBlindSpots]].
 """
 
 import pytest

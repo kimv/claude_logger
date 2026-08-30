@@ -17,10 +17,10 @@ Then open the one note the task needs.
 `notes/` is the **product owner** for this project.
 
 **Cold on the project** — what it does, where the code lives, how to run and test
-it: read `notes/Project overview.md` first.
+it: read `notes/projectOverview.md` first.
 
-**Cold on the work** — three hops reach any detail: `vault.py todo` → the feature
-entry note it points at → the one note that entry's gloss says you need.
+**Cold on the work** — follow the links to any detail: `vault.py todo` → the
+feature entry note it points at → the one note that entry's gloss says you need.
 
 ## The five commands
 
@@ -40,7 +40,7 @@ distraction that measurably degrades the answer.
 
 | Flag | Example |
 | --- | --- |
-| `--feature <slug>` | `todo --feature logger`, `--feature agent-ids`, `--feature root` |
+| `--feature <slug>` | `todo --feature logger`, `--feature agentIds`, `--feature root` |
 | `--tag <tag>` | `todo --tag bug` — also `feat`, `chore`, `manual-test`, `automated-test` |
 | `--section <name>` | `todo --section "to test"` — substring, case-insensitive |
 | `--open` / `--done` | by checkbox state |
@@ -78,7 +78,7 @@ The same rule is recorded in the vault so it holds without this skill loaded:
 
 ## Write a note — 3 steps
 
-1. Read `notes/notes_management/Notes standards.md` — authoritative — **and**
+1. Read `notes/notesManagement/notesStandards.md` — authoritative — **and**
    `reference/writing-notes.md` next to this file, which carries the frontmatter
    and `description:` rules, the four most-violated conventions, the guardrail,
    and the gotchas that break an edit before it lands. Every time, before any
@@ -101,7 +101,7 @@ error, not as a matter of course.
 
 ## When Kim asks how the vault works
 
-Point at `notes/notes_management/Vault guide.md` — what each folder means, which
+Point at `notes/notesManagement/vaultGuide.md` — what each folder means, which
 Obsidian features pay off here, how to add a note by hand. Do not re-explain the
 structure in chat.
 

@@ -1,7 +1,7 @@
 # Writing a note
 
 Read this before any vault write, together with
-`notes/notes_management/Notes standards.md`, which is authoritative. This file
+`notes/notesManagement/notesStandards.md`, which is authoritative. This file
 does not restate the standards; it carries the parts that get violated most and
 the mechanics that break an edit before it lands.
 
@@ -38,7 +38,7 @@ into.
 hands you what it reported; a second failure in a row stops the session. It
 enforces one rule today — every feature folder holds a file ending in
 `TODO.md` — so a feature folder you add needs its TODO note in the same change,
-or the commit is refused. See `notes/features/guardrail/Guardrail.md`.
+or the commit is refused. See `notes/features/guardrail/guardrail.md`.
 
 ## Gotchas that bite first
 
@@ -60,23 +60,24 @@ breaks the edit you are making.
    that ended inside `notes/features` lands somewhere else and writes files to
    the wrong directory. Use absolute paths for vault edits.
 3. **A wikilink cannot wrap across a line break.** Brevity and an ~80 column
-   habit make it tempting to break inside `[[Parent lineage without the
-   sidecar]]`, but neither Obsidian nor `check` resolves a link with a newline in
-   it — it is reported as broken. Let the line run long.
+   habit make it tempting to break inside `[[parentLineageNoSidecar]]`, but
+   neither Obsidian nor `check` resolves a link with a newline in it — it is
+   reported as broken. Let the line run long.
 4. **Renaming a note breaks every wikilink to it.** Obsidian's own rename fixes
    links; `git mv` or `mv` does not. Run `links <name>` before renaming to see
    the blast radius, `check` after. `Backlog.md` → `TODO.md` broke an inbound
    link from a frontmatter `note:` field — easy to miss because it is metadata
    rather than body text.
-5. **Multi-word feature slugs force a hyphenated entry-note filename.** `check`
-   expects the slug capitalized, so `features/agent-ids/` must hold
-   `Agent-ids.md`, not the more natural `Agent ids.md`. Put the readable form in
-   the body heading (`# Agent ids`); only the filename carries the hyphen.
-   Single-word slugs (`hook` → `Hook.md`) are unaffected.
+5. **Names are camelCase and short — two to four words.** `truncatedIdLinks.md`,
+   not `aTruncatedIdLinksToThePageThatSpellsItOut.md`. The sentence lives in the
+   note's `# H1` heading, which stays readable prose (`# Agent ids`). A feature
+   folder and its entry note share one name, so `features/agentIds/` holds
+   `agentIds.md` and `agentIdsTODO.md`. `TODO.md` and `<slug>TODO.md` are the
+   only upper-case names. See `notesStandards.md` → Every name is camelCase.
 
 ## Obsidian syntax questions
 
-Look up `notes/notes_management/obsidian-markdown-reference.md` only when a
+Look up `notes/notesManagement/obsidianMarkdown.md` only when a
 specific syntax question comes up — not as a matter of course. It covers just the
 Obsidian behaviours that are easy to get wrong: property quoting, deprecated key
 names, tag and filename rules, rendering divergences. Ordinary Markdown is plain

@@ -12,7 +12,7 @@ Titles only, each tagged `[bug]` `[feat]` `[chore]` `[manual-test]`
 note. See [[TODO]] for vault-wide and cross-feature items.
 
 ## To test
-Answers live in: [[Skills]]
+Answers live in: [[skills]]
 
 # Features
 - [ ] [feat] create a /note-editor skill

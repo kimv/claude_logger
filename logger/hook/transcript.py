@@ -49,7 +49,7 @@ The one name that never arrives this way is the generated title of a session
 that has not earned one yet. Claude Code writes `ai-title` after a turn or two,
 and a headless run usually finishes without ever getting one, so a transcript
 naming no title at all is the ordinary case rather than a failure — see
-[[Neither name is on the payload]].
+[[namesNotOnPayload]].
 
 ## How full the context is
 

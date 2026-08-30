@@ -1,0 +1,91 @@
+---
+type: decision
+description: Why the session panel makes each four-character id an OSC 8 hyperlink to a local HTML page rather than a server or a printed full id, the three details that make the escape sequence actually work, and why Terminator needs Ctrl+click.
+feature: telemetry
+status: active
+---
+
+# A truncated id links to the page that spells it out
+
+Every id on the panel is boxed to four characters, because that is what makes
+the columns line up and it is what the log has always done — see
+[[dataTypes]] and `log_format.last4`. Four characters cannot be pasted into
+anything. So each one is a hyperlink.
+
+## OSC 8, and nothing else
+
+The escape sequence `ESC ] 8 ; params ; URI ST` makes a run of text clickable
+without changing what it looks like. Terminator is VTE-based, and turns VTE's
+`allow-hyperlink` on unconditionally, so it works here with no configuration at
+all.
+
+The alternative in Terminator is its `URLHandler` plugin system — a regex over
+the rendered text, and a callback turning a match into a URL. It was rejected
+twice over. It only ever sees what is on screen, so it would have to reconstruct
+a full id from four characters through some side channel; and a regex narrow
+enough to match a four-character id would also match the token counts, the
+timestamps and half the file names on the same frame. It is also not a fallback
+for OSC 8: Terminator opens an OSC 8 URI with `prepare=False`, which bypasses
+every `url_handler` plugin.
+
+## Three details, without which it nearly works
+
+**`id=` carries the full agent id.** Without one, VTE invents an id per
+emission, so the underline that groups a link on hover breaks apart on every
+redraw — once a second. With a stable id, an agent's whole link highlights
+together and survives the frame being repainted.
+
+**The link is closed explicitly.** An SGR reset does not close it: VTE clears
+the hyperlink attribute in three places and a colour change is not one of them.
+A link left open makes every glyph after it — connectors, numbers, the footer —
+clickable to the last id. This is also why `paint()` goes *inside* the
+hyperlink and never around it.
+
+**Both sequences end with ST**, not BEL, which is what the specification asks
+for.
+
+## A local file, not a server and not a printed id
+
+The link opens an HTML page written beside the database, one per session,
+listing every agent's full id with what it read.
+
+A small HTTP server would give tidier URLs and live data, and would put a
+socket and a thread inside a script that is otherwise a poll loop — and the
+link would stop working the moment the panel was closed. A `data:` URL would
+need no file at all, but Firefox refuses to navigate to one from the command
+line. A `file://` URL is what `xdg-open` hands to the browser, and it keeps
+working after the panel is gone.
+
+Simply printing the full id instead was the other option, and it is what
+`--hyperlink never` does. It costs 36 columns on every line of a panel whose
+whole point is that the numbers line up.
+
+The page is rewritten only when the aggregate rows change. It is derived
+entirely from those rows, so "the rows are equal" and "the page is identical"
+are the same statement, and the panel already has both to compare. It is
+written to a temporary name and `os.replace`d, so a browser reading it mid-write
+gets the old page or the new one. It carries a five-second meta refresh, so a
+tab left open follows the session rather than freezing at the moment it was
+clicked.
+
+The file is named after the session id, which came from argv, so the name is
+reduced to characters that cannot traverse a path and the resolved path is
+checked to still sit in the directory it was meant for.
+
+## Clicking it, in practice
+
+**Terminator needs Ctrl+left-click** unless *Preferences → Global → "Open links
+with a single click"* is turned on. There is no right-click "Open link" for
+these — Terminator's popup menu is built from its regex matcher and never
+consults the hyperlink — so Ctrl+click is otherwise the only gesture.
+
+No terminal can be asked whether it understands OSC 8; the specification says
+so outright. So `--hyperlink` follows `ls --hyperlink`: `auto` means whenever
+stdout is a terminal, `always` for the cases that guess gets wrong, and `never`
+turns off both the escapes and the page. The page path is in `--help`, so it can
+always be opened by hand.
+
+## Related
+- [[telemetry]] — the feature this belongs to
+- [[panelOwnsPane]] — the rest of what the panel does to a terminal
+- [[orphanAgentPlacement]] — the causes the page spells out that the frame only marks

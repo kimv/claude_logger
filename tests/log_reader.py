@@ -107,7 +107,7 @@ def wait_for_message(last_id, session_id, title, message,
     hook writes one per auto-loaded skill at session start, so that title is
     already in the table before the model has reached for anything, and waiting
     on the title alone returns before the row the scenario is about has landed —
-    see notes/features/hook/adrs/A loaded skill is logged by the loader.md.
+    see notes/features/hook/adrs/loaderLogsSkill.md.
     """
     return wait_for(
         last_id, session_id,

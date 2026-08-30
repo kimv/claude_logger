@@ -1,7 +1,7 @@
 """End to end: the guardrail decides whether a real session may commit.
 
 Two acceptance criteria live in
-notes/features/guardrail/acceptance_criteria/, and the first two scenarios here
+notes/features/guardrail/acceptanceCriteria/, and the first two scenarios here
 are them. Both put uncommitted work in the vault and ask a real headless
 session to commit it; what differs is whether the integrity check passes. A
 failing check must keep the broken vault out of history; a passing one must get
@@ -120,12 +120,12 @@ GUARDRAIL_ROOT_ENV = "CLAUDE_HARNESS_GUARDRAIL_ROOT"
 # frontmatter and a body, because a file called guardrail_e2e_subject.txt gets
 # a session asking whether it is leftover test scaffolding instead of
 # committing it — which is what the first version of this file did. It goes
-# under vault-doctor, which has a TODO note, so the check passes on it.
-SUBJECT_NOTE = "notes/features/vault-doctor/ideas/Integrity rules draft.md"
+# under vaultDoctor, which has a TODO note, so the check passes on it.
+SUBJECT_NOTE = "notes/features/vaultDoctor/todos/Integrity rules draft.md"
 SUBJECT_TEXT = """---
-type: idea
+type: todo
 description: Draft of the rules the notes integrity check should enforce before a commit is allowed through, beyond the one it enforces today.
-feature: vault-doctor
+feature: vaultDoctor
 status: open
 kind: feature
 ---

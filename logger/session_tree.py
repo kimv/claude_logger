@@ -17,7 +17,7 @@ theirs indent twice.
 
 The main thread is found by `agent_id == MAIN_AGENT_ID` and by nothing else —
 never by also requiring a NULL parent. That marker exists for exactly this job
-(see [[Marking the main agent]]), and rows written before `file_reads` had a
+(see [[markingMainAgent]]), and rows written before `file_reads` had a
 parent column at all hold NULL there, so the extra test would fail on precisely
 the old data it looks like it is guarding.
 
@@ -27,7 +27,7 @@ of them is a fact about the session rather than an error:
   * **A parent that is one of log_store.UNRESOLVED_PARENT_MARKERS.** The agent
     has a parent; the lineage map could not name it. It attaches directly under
     the session, which is log_format._depth's rule and its reasoning: per
-    notes/Unknown log values.md the dominant cause is a subagent Claude Code
+    notes/unknownLogValues.md the dominant cause is a subagent Claude Code
     started internally, which no registerable hook ever saw spawn — the
     expected, permanent case for an ordinary child rather than evidence of
     extra depth.
@@ -91,14 +91,14 @@ way as the rest. The SessionStart hook in .claude/hooks/ prints a ruleset
 straight into context without going through the Skill tool, so nothing else
 could ever see it; it writes its own Skill Triggered row instead, and that row
 folds in here on the agent id like any other — see
-notes/features/hook/adrs/A loaded skill is logged by the loader.md. The panel
+notes/features/hook/adrs/loaderLogsSkill.md. The panel
 therefore names those skills beside the main agent from the moment a session
 opens, before it has reached for anything of its own.
 
 What this still cannot show is a skill nothing logged: one of the slash
 commands built into the claude binary, typed by hand. Nothing on disk names it,
 so no road through the hook recognises it — see
-notes/features/hook/adrs/A slash command is a skill only if one is on disk.md.
+notes/features/hook/adrs/slashCommandIsSkill.md.
 
 ## The model each agent ran
 
@@ -108,7 +108,7 @@ than a join. It is here rather than in the renderer because reducing an agent's
 rows to one model is a judgement, the same kind as choosing between two claimed
 parents, and because the session's totals need it: an agent is costed by the
 one estimate its own model reads, so the sum cannot be taken without it. See
-notes/features/telemetry/adrs/An agent is costed by the model it ran.md.
+notes/features/telemetry/adrs/costedByModelRan.md.
 
 ## How full each agent's context is
 
@@ -129,7 +129,7 @@ no transcript, and every row written before the column existed.
 
 `logs` answers that too, in its `agent_name` and `session_name` columns, folded
 on `agent_id` by the same rule as the model and for the same reason — see
-notes/features/logger/adrs/Session and agent names as columns.md for how the
+notes/features/logger/adrs/sessionAgentNameColumns.md for how the
 two columns are filled.
 
 The rule is the model's rule again: a row that named the thing beats a row that
@@ -140,7 +140,7 @@ function — _outranks, told by a predicate which question it is answering.
 Two absences reach here and both collapse to None, because a Node keeps only
 the winning row and a marker printed as a name would read as a name. A NULL
 means nobody spoke; UNKNOWN_AGENT_NAME and UNKNOWN_SESSION_NAME mean somebody
-should have and did not — the distinction notes/Unknown log values.md draws. It
+should have and did not — the distinction notes/unknownLogValues.md draws. It
 is a distinction for the log, where every row survives; the panel keeps one
 value per agent, and neither absence gives it something to print.
 
@@ -424,7 +424,7 @@ def _models_by_agent(model_rows):
 
     A row that names a model beats one that does not, whichever came later.
     NULL and UNKNOWN_MODEL are both "nothing observed" — the two halves of the
-    distinction in notes/Unknown log values.md — and an answer outranks the
+    distinction in notes/unknownLogValues.md — and an answer outranks the
     absence of one however late it arrived. Between two rows that both name a
     model, or neither does, the later row wins: an agent's model does not
     change under it, so a disagreement is one of the two rows being wrong about
@@ -482,14 +482,14 @@ def _names_by_agent(name_rows):
     The same fold _models_by_agent does and by the same rule: a row that names
     the agent beats one that does not, whichever came later, and between two
     rows that both name it the later one wins. What "does not name it" covers
-    is the pair notes/Unknown log values.md draws — a NULL from before the
+    is the pair notes/unknownLogValues.md draws — a NULL from before the
     column existed or from a writer that said nothing, and UNKNOWN_AGENT_NAME
     from a spawn whose payload carried neither a name nor an agent type.
 
     An agent whose rows never named it is absent from the result rather than
     present with a None. The main thread of an ordinary session is the ordinary
     case of that, and it is a fact about the agent rather than a gap — see
-    notes/features/logger/adrs/Session and agent names as columns.md.
+    notes/features/logger/adrs/sessionAgentNameColumns.md.
     """
     return {agent_id: row.agent_name
             for agent_id, row in _best_per_agent(name_rows,
@@ -562,7 +562,7 @@ def _named_or_none(name, marker):
     """The name, or None for the two ways a row can carry none of one.
 
     A NULL and the marker are the two halves of the distinction in
-    notes/Unknown log values.md — nobody spoke, and somebody should have. They
+    notes/unknownLogValues.md — nobody spoke, and somebody should have. They
     are one thing to a fold picking the best row, and the tree keeps only the
     winner, so both collapse to None here rather than the marker reaching the
     frame as a name to print.

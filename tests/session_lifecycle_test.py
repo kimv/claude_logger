@@ -13,7 +13,7 @@ reached for on its own was logged — nothing in that prompt names a skill, so a
 testing. It also carries the checks on the skills the loader hook put into
 context before the session was asked anything, because that hook fires on
 every session and its rows are therefore already in this scenario's evidence
-— see notes/features/hook/adrs/A loaded skill is logged by the loader.md.
+— see notes/features/hook/adrs/loaderLogsSkill.md.
 Those two run once per agent in agents.py, so they start six real Claude Code
 sessions and spend real tokens.
 
@@ -113,7 +113,7 @@ TYPED_SKILL_AGENT = agents.AGENTS[0]
 # session's context, spelled as that command's arguments spell them. Nobody
 # invokes these: they are in context because the settings say so, and their
 # rows are the only evidence a reader has that they were — see
-# notes/features/hook/adrs/A loaded skill is logged by the loader.md. Kept in
+# notes/features/hook/adrs/loaderLogsSkill.md. Kept in
 # step with that command by hand; a name dropped from it fails this scenario
 # rather than passing quietly, which is the right way round.
 AUTO_LOADED_SKILLS = ("i-have-adhd",)

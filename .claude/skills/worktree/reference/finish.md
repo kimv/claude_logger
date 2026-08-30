@@ -58,7 +58,7 @@ Then run the project's tests. If nothing in the overlap is testable, say so.
 
 The branch merges as **exactly one commit** — whatever its size, however many
 concerns it touched. The reasoning is in
-`notes/features/skills/adrs/One worktree, one commit.md`.
+`notes/features/skills/adrs/oneWorktreeOneCommit.md`.
 
 **Already exactly one commit** — nothing to squash. Read its message anyway: a
 subject written before step 3's conflict fixes often no longer describes what
@@ -136,13 +136,13 @@ the **To test** section of `notes/TODO.md`. **Move the line byte-for-byte** rath
 than rewording it on the way past — put any new link under the section heading
 instead, where it is free to change. If an item came from **Bugs** and a note file
 documents that bug, that note goes with it. The rules are
-`notes/notes_management/Notes standards.md` → Writing rules; the `notes` skill is
+`notes/notesManagement/notesStandards.md` → Writing rules; the `notes` skill is
 how you apply them.
 
 Step 7's merge is one of the six commands the guardrail guards, so a failing
 `vault_doctor/check_notes_integrity.py` refuses it and hands you what it
 reported. It enforces one rule today: every feature folder holds a file ending
-in `TODO.md`. See `notes/features/guardrail/Guardrail.md`.
+in `TODO.md`. See `notes/features/guardrail/guardrail.md`.
 
 ## 9. Remove the worktree, keep the branch
 

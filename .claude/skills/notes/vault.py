@@ -5,13 +5,13 @@ Usage:
   vault.py map              every note, with what the routing ones are about
   vault.py map --feature X  one feature, with a description on every leaf note
   vault.py map --full       every note with its description
-  vault.py check            lint: broken links, frontmatter, structure, reach
+  vault.py check            lint: broken links, frontmatter, structure
   vault.py todo [filters]   open TODO items and where the answers live
   vault.py find <query>     case-insensitive search across note bodies
   vault.py links <note>     outgoing links and backlinks for one note
 
 `todo` filters — combine freely, unfiltered is the default:
-  --feature <slug>          one feature's file only (`logger`, `agent-ids`, `root`)
+  --feature <slug>          one feature's file only (`logger`, `agentIds`, `root`)
   --tag <tag>               one tag only (`bug`, `feat`, `chore`, `manual-test`,
                             `automated-test`)
   --section <name>          sections whose heading contains <name> ("to test")
@@ -29,7 +29,7 @@ REPO = os.path.abspath(os.path.join(HERE, "..", "..", ".."))
 VAULT = os.environ.get("VAULT_DIR") or os.path.join(REPO, "notes")
 
 FEATURES = "features"
-SUBFOLDERS = ("adrs", "acceptance_criteria", "ideas", "prompts_for_claude")
+SUBFOLDERS = ("adrs", "acceptanceCriteria", "todos", "promptsForClaude")
 
 # Kim's own scratch file at the vault root. Gitignored and deliberately outside
 # the conventions, so linting it produces one error on every run and no signal.
@@ -41,16 +41,22 @@ PRIVATE = ("local.md",)
 ENTRY_MAX_LINES = 120
 
 
-def camel(slug):
-    """Feature slug to camelCase: `agent-ids` -> `agentIds`. Used for the
-    per-feature TODO filename, `<camel(slug)>TODO.md`."""
-    head, *rest = slug.split("-")
-    return head + "".join(p.capitalize() for p in rest)
+# A feature folder is camelCase and its entry note carries the folder's own
+# name, so both filenames fall straight out of the slug — `agentIds/agentIds.md`
+# and `agentIds/agentIdsTODO.md`. See Notes standards.md, "Names are camelCase".
+def entry_name(slug):
+    return slug + ".md"
+
+
+def todo_name(slug):
+    return slug + "TODO.md"
+
+
 # Obsidian rejects these in note filenames.
 ILLEGAL = set('*"\\/<>:|?#^[]')
 
 # Documented in Notes standards.md; keep the two in sync.
-TYPES = ("feature", "idea", "decision", "acceptance", "prompt", "guide",
+TYPES = ("feature", "todo", "decision", "acceptance", "prompt", "guide",
          "reference", "index")
 STATUSES = ("open", "active", "done", "dropped")
 # The tag that opens every TODO item. Also read by
@@ -154,7 +160,7 @@ def load(vault=None):
     The directory is a parameter and not only the module global because
     `vault_doctor/check_notes_integrity.py` reuses this loader over a vault of
     its own — the throwaway ones its tests build under `tmp_path`. See
-    notes/features/vault-doctor/adrs/The integrity check reuses vault.py.md."""
+    notes/features/vaultDoctor/adrs/checkReusesVaultPy.md."""
     vault = vault or VAULT
     notes = []
     for root, dirs, files in os.walk(vault):
@@ -168,7 +174,7 @@ def load(vault=None):
 
 def index(notes):
     """Obsidian-style resolution: by basename, case-insensitive, plus by
-    vault-relative path so [[features/logger/Logger]] also resolves."""
+    vault-relative path so [[features/logger/logger]] also resolves."""
     idx = {}
     for n in notes:
         idx.setdefault(n.name.lower(), []).append(n)
@@ -178,12 +184,12 @@ def index(notes):
 
 def entry_note(notes, feat):
     return next((n for n in notes if n.rel == os.path.join(
-        FEATURES, feat, feat.capitalize() + ".md")), None)
+        FEATURES, feat, entry_name(feat))), None)
 
 
 def todo_note(notes, feat):
     return next((n for n in notes if n.rel == os.path.join(
-        FEATURES, feat, camel(feat) + "TODO.md")), None)
+        FEATURES, feat, todo_name(feat))), None)
 
 
 def wrap(text, width, indent):
@@ -209,9 +215,9 @@ def _print_note(n, label, pad):
 def cmd_map(notes, feature=None, full=False):
     """Default: describe the notes that route — top level and feature entry
     notes — and list the leaves by name. A leaf's description is what decides
-    hop 3, so it is printed once the feature is known (`map --feature logger`)
-    rather than for all 58 notes at once, which costs more than the entry note
-    read it is meant to replace."""
+    whether to open it, so it is printed once the feature is known
+    (`map --feature logger`) rather than for every note at once, which costs
+    more than the entry note read it is meant to replace."""
     feats = sorted({n.feature for n in notes if n.feature})
     if feature:
         if feature not in feats:
@@ -290,10 +296,10 @@ def cmd_check(notes):
         parts = n.rel.split(os.sep)
         if parts[0] == FEATURES:
             if len(parts) == 3 and parts[2] not in (
-                    parts[1].capitalize() + ".md", camel(parts[1]) + "TODO.md"):
+                    entry_name(parts[1]), todo_name(parts[1])):
                 warns.append("%s: note at feature root is neither the entry note nor "
-                             "the feature TODO (expected %s.md or %sTODO.md)"
-                             % (n.rel, parts[1].capitalize(), camel(parts[1])))
+                             "the feature TODO (expected %s or %s)"
+                             % (n.rel, entry_name(parts[1]), todo_name(parts[1])))
             elif len(parts) == 4 and parts[2] not in SUBFOLDERS:
                 errors.append("%s: unknown subfolder %r (allowed: %s)"
                               % (n.rel, parts[2], ", ".join(SUBFOLDERS)))
@@ -321,7 +327,7 @@ def cmd_check(notes):
     for feat in sorted({n.feature for n in notes if n.feature}):
         entry = entry_note(notes, feat)
         if not entry:
-            errors.append("features/%s: missing entry note %s.md" % (feat, feat.capitalize()))
+            errors.append("features/%s: missing entry note %s" % (feat, entry_name(feat)))
             continue
         # Routing: `map` prints the description instead of the reader opening
         # the note, so an entry note without one costs a read it should not.
@@ -334,23 +340,6 @@ def cmd_check(notes):
             warns.append("%s: entry note is %d lines (budget %d) — it has stopped "
                          "routing and started holding detail; split a section out "
                          "into its own note" % (entry.rel, n_lines, ENTRY_MAX_LINES))
-        # Reachability: TODO -> entry note -> leaf is the whole read path, so a
-        # leaf linked from neither end of it cannot be found by following it.
-        todo = todo_note(notes, feat)
-        reachable = set()
-        for hub in (entry, todo):
-            if not hub:
-                continue
-            for _, target, _ in hub.links:
-                for hit in idx.get(target.lower(), []):
-                    reachable.add(hit.rel)
-        for n in notes:
-            if n.feature != feat or len(n.rel.split(os.sep)) != 4:
-                continue
-            if n.rel not in reachable:
-                warns.append("%s: not linked from %s or %s — nothing on the "
-                             "TODO -> feature -> note path reaches it"
-                             % (n.rel, entry.name, todo.name if todo else "its TODO file"))
     for e in errors:
         print("ERROR  %s" % e)
     for w in warns:
@@ -367,7 +356,7 @@ def cmd_todo(notes, feature=None, tag=None, section=None, state=None):
     idx, total = index(notes), 0
     for todo in sorted(todos, key=lambda n: n.rel):
         slug = todo.feature or "root"
-        if feature and feature.lower() not in (slug.lower(), camel(slug).lower()):
+        if feature and feature.lower() != slug.lower():
             continue
         rows, sect, answers = [], "", ""
         for line in todo.body.split("\n"):

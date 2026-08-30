@@ -29,7 +29,7 @@ worth knowing when reading these rows:
     full cost rather than what actually entered the context. It is an upper
     bound, and the right one to budget against.
   * It is characters divided by a constant, not a tokeniser. See
-    [[Tokens estimated per character]].
+    [[tokensPerCharacter]].
 
 Either estimate is NULL when no file could be measured, which covers a Glob
 that read no contents, a Grep over a directory, a Bash command this could not

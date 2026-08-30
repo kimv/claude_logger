@@ -21,8 +21,8 @@ Feature TODO files: [[agentIdsTODO]] · [[architectureTODO]] ·
 ## To test
 
 ## Features
-Answers live in: [[Project overview]]
+Answers live in: [[projectOverview]]
 
 ---
-What this project is: [[Project overview]] · Conventions: [[Notes standards]] ·
-Human map: [[Vault guide]]
+What this project is: [[projectOverview]] · Conventions: [[notesStandards]] ·
+Human map: [[vaultGuide]]
