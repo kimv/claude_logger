@@ -79,7 +79,9 @@ markers, the environment variables — is [[dataTypes]].
 | `logger/file_read_format.py` | `COLUMNS`: the seven fields a `file_reads` row prints as, in the order `cut -d'|' -f5` depends on. |
 | `logger/session_panel.py` | The panel's terminal driver: the pane, the redraw decision, the frame and the command line. One named session, or every session that has logged anything since it opened — [[telemetry]], [[panelInTerminator]]. |
 | `logger/session_poll.py` | The panel's database half: which sessions a tick covers, and `SessionPoll` — the seven named lists one tick of a session holds. |
-| `logger/session_tree.py` | The tree behind that panel: rows in, agents arranged, nothing else. Where an orphan hangs and why. |
+| `logger/session_tree.py` | The tree behind that panel: settled rows in, agents arranged, nothing else. Where an orphan hangs and why. |
+| `logger/agent_claims.py` | Which of an agent's disagreeing rows wins — one precedence rule over both tables, and the folded read totals. |
+| `logger/session_cost.py` | Which of the two token estimates each agent is billed on, summed per family, as data both renderers format. |
 | `logger/session_panel_format.py` | What one frame of the panel looks like — box drawing, colour, the OSC 8 hyperlink, what gets cut when the pane is narrow. |
 | `logger/session_page.py` | Where the `session-<id>.html` a clicked id opens is written, and the `file://` URL that reaches one agent's row in it. `Pages` holds one per session on the frame. |
 | `logger/session_page_format.py` | What that page says: every agent's full id, name and skills, and under it one row per read with the part of the file it asked for. |

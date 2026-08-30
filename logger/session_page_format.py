@@ -52,6 +52,7 @@ import html
 
 import model_family
 import page_anchors
+import session_cost
 import session_tree
 from field_display import MISSING_VALUE
 from log_values import MAIN_AGENT_ID
@@ -359,35 +360,39 @@ def _agent_tokens(totals, model):
     never said what it ran gets the sonnet figure, which is the one the estimate
     measured, under a marked label saying so.
     """
-    family = model_family.of(model)
-    if totals is None:
+    cost = session_cost.of_agent(totals, model)
+    if cost is None:
         return _MISSING
-    return _figure(model_family.tokens(totals, family), _label(family))
+    return _figure(cost.tokens, _label(cost))
 
 
 def _session_tokens(totals):
-    """The session's cost, one labelled figure per family its agents used."""
-    figures = []
-    unrecorded = model_family.UNKNOWN in totals.families
-    if unrecorded or model_family.SONNET in totals.families:
-        figures.append(_figure(totals.sonnet.tokens,
-                               _label(model_family.UNKNOWN if unrecorded
-                                      else model_family.SONNET)))
-    if model_family.OPUS in totals.families:
-        figures.append(_figure(totals.opus.tokens, model_family.OPUS))
+    """The session's cost, one labelled figure per family its agents used.
+
+    The unmeasured count each figure carries is deliberately not printed here.
+    The panel marks its figures with a `+` because a pane has one line and no
+    room to say why; this page has room, and the row these figures sit on
+    already carries `N of M reads were not measured` in words. A `+` as well
+    would be the same fact told twice, at a coarser resolution than the
+    sentence beside it.
+    """
+    figures = [_figure(cost.tokens, _label(cost))
+               for cost in session_cost.of_session(totals)]
     return "<br>".join(figures) if figures else _MISSING
 
 
-def _label(family):
+def _label(cost):
     """The family as it is written beside a figure, marked when it is unknown.
 
     `sonnet (model unrecorded)` rather than the panel's bare `sonnet?`: the
     panel's `?` is explained by a legend the panel has nowhere to put, and this
-    page is where there is room to just say it.
+    page is where there is room to just say it. Which of the two it is, is
+    session_cost's `unrecorded` — the same answer the panel's mark is drawn
+    from, written out rather than painted.
     """
-    if family == model_family.UNKNOWN:
-        return model_family.SONNET + " (model unrecorded)"
-    return family
+    if cost.unrecorded:
+        return cost.family + " (model unrecorded)"
+    return cost.family
 
 
 def _figure(value, label):

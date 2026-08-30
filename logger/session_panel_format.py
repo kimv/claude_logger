@@ -203,8 +203,8 @@ escapes in it that have to be stripped first.
 
 from collections import namedtuple
 
-import log_format
 import model_family
+import session_cost
 import session_tree
 import time_utils
 from ansi import DARK_BROWN, DARK_GREEN, GRAY, GREEN, RED, YELLOW, paint
@@ -660,16 +660,15 @@ def _numbers(totals, model, context, style):
     reads behind this sum were not estimated", and a context is one reading
     rather than a sum — there is no part of it that could be missing.
     """
-    family = model_family.of(model)
-    units = [_unit(_FILES, style), _token_unit(family, style),
+    cost = session_cost.of_agent(totals, model)
+    units = [_unit(_FILES, style), _token_unit(model, cost, style),
              _unit(_CONTEXT, style)]
     measured = Figure(number(context, 0, style), units[2])
-    if totals is None:
+    if cost is None:
         blank = Cell(MISSING_VALUE, style.paint(MISSING_VALUE, GRAY))
         return [Figure(blank, units[0]), Figure(blank, units[1]), measured]
     files = "{:,}".format(totals.files)
-    tokens = number(model_family.tokens(totals, family), totals.unmeasured,
-                    style)
+    tokens = number(cost.tokens, cost.unmeasured, style)
     return [Figure(Cell(files, files), units[0]), Figure(tokens, units[1]),
             measured]
 
@@ -679,20 +678,27 @@ def _unit(word, style):
     return Cell(word, style.paint(word, GRAY))
 
 
-def _token_unit(family, style):
+def _token_unit(model, cost, style):
     """The word after the token figure: which model's estimate this is.
 
     An agent that never said what it ran gets the sonnet word and a red `?`.
     The figure under it is real — it is what the estimate measured, before
     opus's constant — so the honest thing is to print it and say the family is
     a fallback, rather than to blank a number that was measured or to pick one
-    of the two silently.
+    of the two silently. Whether it is a fallback is session_cost's answer; the
+    mark is this module's, because the page writes the same fact as a sentence.
+
+    An agent with no totals has no cost to ask, so the family is read off its
+    model directly — the word still has to be there for the blank under it.
     """
-    if family == model_family.UNKNOWN:
+    unrecorded = model_family.of(model) == model_family.UNKNOWN if cost is None \
+        else cost.unrecorded
+    if unrecorded:
         return Cell(model_family.SONNET + _UNRECORDED_MARK,
                     style.paint(model_family.SONNET, GRAY)
                     + style.paint(_UNRECORDED_MARK, RED))
-    return _unit(family, style)
+    return _unit(model_family.of(model) if cost is None else cost.family,
+                 style)
 
 
 def _widths(rows, width):
@@ -840,7 +846,7 @@ def _footer(trees, marks, width, style):
     spends its width on several sessions has already accepted the trade, and
     _fit cuts the clock off the end rather than wrapping if it comes to that.
     """
-    totals = session_tree.combined_totals(trees)
+    totals = session_cost.combined(tree.totals for tree in trees)
     fields = []
     if len(trees) != 1:
         fields.append("{:,} session{}".format(len(trees), _plural(len(trees))))
@@ -879,17 +885,10 @@ def _token_fields(totals):
     no families, and `0 agents · 0 files` says everything a `null sonnet` would
     have.
     """
-    fields = []
-    unrecorded = model_family.UNKNOWN in totals.families
-    if unrecorded or model_family.SONNET in totals.families:
-        fields.append("{} {}{}".format(
-            number(totals.sonnet.tokens, totals.sonnet.unmeasured).plain,
-            model_family.SONNET, _UNRECORDED_MARK if unrecorded else ""))
-    if model_family.OPUS in totals.families:
-        fields.append("{} {}".format(
-            number(totals.opus.tokens, totals.opus.unmeasured).plain,
-            model_family.OPUS))
-    return fields
+    return ["{} {}{}".format(number(cost.tokens, cost.unmeasured).plain,
+                             cost.family,
+                             _UNRECORDED_MARK if cost.unrecorded else "")
+            for cost in session_cost.of_session(totals)]
 
 
 def _fit_height(lines, rows, footer, height, marks, style):
