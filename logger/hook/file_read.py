@@ -31,6 +31,22 @@ worth knowing when reading these rows:
   * It is characters divided by a constant, not a tokeniser. See
     [[tokensPerCharacter]].
 
+The first of those caveats is now written down per row rather than left to
+whoever reads the table. `read_range` holds a short phrase naming the window
+the call asked for — `lines 40-99`, `first 20 lines`, `matching lines only` —
+and NULL when the call asked for the whole file, which is the ordinary case.
+It comes from the call's own arguments and never from the file: the Read tool's
+offset and limit, the count on a `head` or a `tail`, the range on a line-ranged
+`sed`, and the fact that a grep of any kind prints only what matched. Nothing
+here guesses at the truncation Claude Code's own Read applies to a long file,
+because the payload does not say whether it happened.
+
+The estimate is deliberately left alone when a range is present. Scaling it by
+the fraction of lines asked for would be a second guess layered on the first —
+lines are not equal in length — and the whole-file figure is still the bound
+worth budgeting against. See
+notes/features/telemetry/adrs/partialReadsNamedNotDeducted.md.
+
 Either estimate is NULL when no file could be measured, which covers a Glob
 that read no contents, a Grep over a directory, a Bash command this could not
 pick a file out of, and a file that would not open as text. NULL is "not
@@ -121,6 +137,34 @@ _COMMAND_SEPARATORS = frozenset({
 # arguments and no more.
 _ROUGH_TOKEN_SPLIT = re.compile(r"[\s|;&()<>]+")
 
+# The Read tool's two window arguments, and the phrase each shape prints as.
+# Both are line counts, so the window is stated in lines whichever is given.
+_OFFSET_KEY = "offset"
+_LIMIT_KEY = "limit"
+
+# The Bash words that read part of a file, and how the part is named. head and
+# tail take a count and default to ten when given none; sed takes a range and
+# is only partial when it was given one, since a bare `sed` streams the lot.
+_HEAD_WORDS = frozenset({"head"})
+_TAIL_WORDS = frozenset({"tail"})
+_SED_WORDS = frozenset({"sed"})
+_DEFAULT_HEAD_TAIL_LINES = 10
+
+# A grep of any kind prints the lines that matched and nothing else, so the
+# read is partial by construction and there is no window to name. The Grep tool
+# is the same read by another route and gets the same phrase.
+_GREP_WORDS = frozenset({"grep", "egrep", "fgrep", "rg", "ag"})
+_GREP_TOOL_NAME = "Grep"
+_MATCHING_LINES = "matching lines only"
+
+# `-n 20` and `-20` both mean twenty lines to head and tail.
+_COUNT_FLAG = "-n"
+_SHORT_COUNT = re.compile(r"^-(\d+)$")
+
+# A sed script that selects a range of lines and prints it: `1,50p`, `40p`,
+# and the same with the addresses quoted, which shlex has already unwrapped.
+_SED_RANGE = re.compile(r"^(\d+)(?:,(\d+))?p$")
+
 # Past this, the file is not read to count its characters. A read of this size
 # is not the ordinary case this measures, and opening it inside a hook that
 # shares a ten second budget with the session is a worse outcome than the NULL
@@ -150,7 +194,7 @@ def record(payload, config):
     os.path.isfile, and there is no version of that worth a broken hook.
     """
     try:
-        named_path, path_on_disk = resolve_paths(payload)
+        named_path, path_on_disk, window = resolve_read(payload)
         sonnet_tokens, opus_tokens = estimate_tokens(path_on_disk)
         return file_read_store.append(
             config.db_path,
@@ -162,29 +206,47 @@ def record(payload, config):
             tool_name=payload.get(_TOOL_NAME_FIELD),
             file_path=named_path,
             sonnet_tokens=sonnet_tokens,
-            opus_tokens=opus_tokens)
+            opus_tokens=opus_tokens,
+            read_range=window)
     except Exception:
         return False
+
+
+def resolve_read(payload):
+    """(the path the call named, the file on disk, the window it asked for).
+
+    The first two are separate because they are wanted for separate things. The
+    named path is what the row stores and what a person reads back — a relative
+    path, as the call wrote it. The path on disk is what the estimate measures,
+    and is None whenever the named one is not a readable regular file, which a
+    directory handed to Grep or Glob is not.
+
+    Both are None when the call named nothing this could find. The third is
+    None far more often than that: None there means the call asked for the
+    whole file, which is what most calls do.
+
+    The window comes out of the same pass that finds the path, for Bash, and
+    not out of a second look at the command. One shell line can hold two
+    read-like words, and the count belonging to a `head` that named nothing on
+    disk is not the window of the `sed` further along that did.
+    """
+    tool_input = _tool_input(payload)
+    if payload.get(_TOOL_NAME_FIELD) == _BASH_TOOL_NAME:
+        return _bash_read(tool_input, payload)
+    named = _first_named_path(tool_input)
+    if named is None:
+        return None, None, None
+    return named, _on_disk(named, payload), _tool_range(payload, tool_input)
 
 
 def resolve_paths(payload):
     """(the path the call named, the file on disk it resolves to).
 
-    The two are separate because they are wanted for separate things. The named
-    path is what the row stores and what a person reads back — a relative path,
-    as the call wrote it. The path on disk is what the estimate measures, and
-    is None whenever the named one is not a readable regular file, which a
-    directory handed to Grep or Glob is not.
-
-    Both are None when the call named nothing this could find.
+    The pair resolve_read returns without its window, kept because the paths
+    and the window are asked for separately as often as together.
     """
-    tool_input = _tool_input(payload)
-    if payload.get(_TOOL_NAME_FIELD) == _BASH_TOOL_NAME:
-        return _bash_paths(tool_input, payload)
-    named = _first_named_path(tool_input)
-    if named is None:
-        return None, None
-    return named, _on_disk(named, payload)
+    named_path, path_on_disk, _ = resolve_read(payload)
+    return named_path, path_on_disk
 
 
 def estimate_tokens(path_on_disk):
@@ -221,12 +283,13 @@ def _first_named_path(tool_input):
     return None
 
 
-def _bash_paths(tool_input, payload):
+def _bash_read(tool_input, payload):
     """The first argument of a read-like word in the command that is a file.
 
     Every read-like word is tried, not only the first, so a line whose first
     read-like command names nothing on disk still answers with the file a
-    later one names.
+    later one names. The window is read off the word that won, from the tokens
+    between it and the next separator — the same span _arguments_after walks.
     """
     tokens = _tokens(tool_input.get(_COMMAND_KEY))
     for index, token in enumerate(tokens):
@@ -235,8 +298,117 @@ def _bash_paths(tool_input, payload):
         for argument in _arguments_after(tokens, index):
             path_on_disk = _on_disk(argument, payload)
             if path_on_disk:
-                return argument, path_on_disk
-    return None, None
+                return argument, path_on_disk, _bash_range(tokens, index)
+    return None, None, None
+
+
+def _tool_range(payload, tool_input):
+    """The window a Read, Grep or Glob call asked for, or None for the whole file.
+
+    Read is the only one that names a window: `offset` is the first line it
+    wants and `limit` how many, and either can be given without the other. Grep
+    prints what matched and nothing else, which is partial for a reason no
+    argument states — so it gets the phrase rather than a range. Glob reads no
+    contents at all and names nothing here; a Glob row's estimate is NULL far
+    more often than not, which already says more than a window would.
+    """
+    if payload.get(_TOOL_NAME_FIELD) == _GREP_TOOL_NAME:
+        return _MATCHING_LINES
+    offset = _positive_integer(tool_input.get(_OFFSET_KEY))
+    limit = _positive_integer(tool_input.get(_LIMIT_KEY))
+    if offset and limit:
+        return "lines {}-{}".format(offset, offset + limit - 1)
+    if offset:
+        return "from line {}".format(offset)
+    if limit:
+        return "first {} lines".format(limit)
+    return None
+
+
+def _bash_range(tokens, index):
+    """The window the read-like word at `index` asked for, or None for all of it.
+
+    Only the tokens belonging to that word are looked at, so a `head -5` early
+    in a pipeline never answers for the `cat` that actually named the file.
+    """
+    word = os.path.basename(tokens[index])
+    span = _own_tokens(tokens, index)
+    if word in _GREP_WORDS:
+        return _MATCHING_LINES
+    if word in _HEAD_WORDS:
+        return "first {} lines".format(_line_count(span))
+    if word in _TAIL_WORDS:
+        return "last {} lines".format(_line_count(span))
+    if word in _SED_WORDS:
+        return _sed_range(span)
+    return None
+
+
+def _own_tokens(tokens, index):
+    """The tokens after `index` that belong to that command, flags included.
+
+    _arguments_after drops the flags, which is right when it is looking for a
+    filename and wrong here: `-n 20` is the whole answer.
+    """
+    span = []
+    for token in tokens[index + 1:]:
+        if token in _COMMAND_SEPARATORS:
+            break
+        span.append(token)
+    return span
+
+
+def _line_count(span):
+    """How many lines a head or a tail was asked for, defaulting to ten.
+
+    Ten is what both commands do when given no count, so a bare `head file` is
+    as partial a read as `head -n 10 file` and says so with the same number.
+    """
+    for position, token in enumerate(span):
+        if token == _COUNT_FLAG:
+            count = _positive_integer(_next_token(span, position))
+            if count:
+                return count
+        short = _SHORT_COUNT.match(token)
+        if short:
+            return int(short.group(1))
+    return _DEFAULT_HEAD_TAIL_LINES
+
+
+def _sed_range(span):
+    """The lines a `sed -n '1,50p'` selected, or None when it selected none.
+
+    A sed with no print script is not a partial read — it streams the file
+    through whatever it was given and the whole of it goes past. Only the
+    range-and-print form names a window, so only that form answers here.
+    """
+    for token in span:
+        match = _SED_RANGE.match(token)
+        if not match:
+            continue
+        first, last = match.group(1), match.group(2)
+        if last is None:
+            return "line {}".format(first)
+        return "lines {}-{}".format(first, last)
+    return None
+
+
+def _next_token(span, position):
+    return span[position + 1] if position + 1 < len(span) else None
+
+
+def _positive_integer(value):
+    """`value` as a line number, or None when it is not one.
+
+    A payload is JSON and a command line is text, so the same field arrives as
+    an int from one and a string from the other. Zero and below are dropped:
+    neither names a line, and a `limit` of 0 is not a read of no lines.
+    """
+    try:
+        number = int(value)
+    except (TypeError, ValueError):
+        return None
+    return number if number > 0 else None
 
 
 def _arguments_after(tokens, index):

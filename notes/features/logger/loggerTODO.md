@@ -21,9 +21,10 @@ Answers live in: [[hook]] · [[skills]] · [[eventMessageContents]] · [[dataTyp
 - [ ] [chore] rename vault to brain :)
 
 ## To test
-Answers live in: [[unknownLogValues]] · [[dataTypes]] · [[eventMessageContents]] · [[agentIds]] · [[slashCommandIsSkill]] · [[telemetry]] · [[oneTreePerSession]] · [[loaderLogsSkill]] · [[costedByModelRan]] for the one token figure per line and where its model comes from · [[sessionAgentNameColumns]] · [[namesNotOnPayload]] · [[orphanAgentPlacement]] for the agent that has logged and read nothing
+Answers live in: [[unknownLogValues]] · [[dataTypes]] · [[eventMessageContents]] · [[agentIds]] · [[slashCommandIsSkill]] · [[telemetry]] · [[oneTreePerSession]] · [[loaderLogsSkill]] · [[costedByModelRan]] for the one token figure per line and where its model comes from · [[sessionAgentNameColumns]] · [[namesNotOnPayload]] · [[orphanAgentPlacement]] for the agent that has logged and read nothing · [[partialReadsNamedNotDeducted]] and [[truncatedIdLinks]] for the click-through page: what it lists per read, and why a partial read keeps the whole file's estimate
 - [ ] [manual-test] every row carries a `session_name` and an `agent_name` beside the ids — check the id line still reads at a real terminal width, since the session name is cut to 20 characters and the pair separator is now a `/` three times over — [[sessionAgentNameColumns]]
 - [ ] [manual-test] an interactive session shows its generated title in `session_name` a turn or two in, and `UNKNOWN_SESSION_NAME` before that — the e2e suite only ever sees the marker, because a headless run finishes first
+- [ ] [manual-test] when clicking on session id it must show each file read, mention partial file reads, estimated token usage, current context and name
 
 ## Features
 Answers live in: [[eventMessageContents]] · [[e2eBlindSpots]] for why a driven session never sees a permission prompt · [[dataTypes]] · [[logLevels]]
@@ -37,9 +38,8 @@ Answers live in: [[eventMessageContents]] · [[e2eBlindSpots]] for why a driven 
 - [ ] [feat] no methods over 15 lines -> strong enforcement (9/10 strength)
 
 # Session panel
-- [ ] [feat] when clicking on session id it must show each file read, mention partial file reads, estimated token usage, current context and name
-	- [ ] [feat] breakdown of which files were read by each agent?
-	- [ ] [feat] breakdown of stats
+- [ ] [feat] breakdown of which files were read by each agent?
+- [ ] [feat] breakdown of stats
 - [ ] [feat] max subagents displayed -> scale back to fit window better; subagents with biggest context are shown first; always show number of subagents, total file reads for subagents, and total token usage by subagents for each session
 - [ ] [chore] merge back in the logger-session-panel branch from the worktree; check if there was a notes refactoring done and update the notes accordingly
 - [ ] [feat] token cost breakdown per feature ->agentIds, architecture, guardrail, etc

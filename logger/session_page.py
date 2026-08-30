@@ -7,6 +7,17 @@ hyperlink, and this is what it points at: one HTML file per session, written
 beside the database being watched, listing every agent's *full* id along with
 what it read and which skills it loaded.
 
+Two tables, and the second is the point of the page. The first is one row per
+agent — the summary the panel prints, spelled out. The second is one row per
+read: what it was, which part of it was read, and what that cost. The panel has
+a line per agent and no room for a hundred paths, so the count on that line is
+all it can say; the count on this page is a link down to the reads it counted.
+
+Every name is written out in full beside the id it belongs to. The panel pairs
+the two with a `/` and cuts the name to twenty characters to keep its columns —
+here there is room for both, so the name goes under the id rather than beside
+it, and nothing is cut.
+
 The skills column is the other half of what the page is for. The panel cuts a
 long skill list to keep the numbers where they are; here every name is written
 out, one per line, and the `whole session` row carries the distinct set the
@@ -18,6 +29,15 @@ session panel's own note on why it must not be compared with the token column
 beside it. The `whole session` row leaves it empty rather than summing it:
 every agent has a window of its own and a sum of several is a number nobody
 paid, which is the same rule that row already follows for the token families.
+
+The `read` column on the second table is what part of the file the call asked
+for, and it is the one column that changes how the figure beside it should be
+read. `whole file` is the ordinary case. Anything else — `lines 40-99`,
+`first 20 lines`, `matching lines only` — means the estimate beside it is still
+the whole file's cost while only a slice of that reached the context. The
+estimate is deliberately not scaled down; see
+notes/features/telemetry/adrs/partialReadsNamedNotDeducted.md for why, and the
+sentence above the table says the same thing to whoever is reading the page.
 
 The token column is one figure per agent, not two, for the reason in
 notes/features/telemetry/adrs/costedByModelRan.md: an
@@ -86,6 +106,24 @@ _REFRESH_SECONDS = 5
 
 _MISSING = "—"
 
+# What the `read` column says for a call that asked for the whole file, which
+# is what most calls do. A word rather than the em dash every other missing
+# value gets: a NULL read_range is an answer and not a gap, the same way the
+# main thread's NULL parent is.
+_WHOLE_FILE = "whole file"
+
+# The anchor each agent's block of reads carries, and the one the reads table
+# as a whole does. The summary table's file counts link to these, which is what
+# turns a count into the list it counted.
+_READS_ANCHOR = "reads"
+_AGENT_READS_ANCHOR = "reads-{}"
+
+# A read_at is the ISO time_utils.current_iso wrote. Only the clock part is
+# worth a column here — every read on the page happened in the same session, so
+# the date is the same on every row and says nothing.
+_TIME_SEPARATOR = "T"
+_SECONDS_LENGTH = len("00:00:00")
+
 _STYLE = """
   body { font: 14px/1.5 system-ui, sans-serif; margin: 2rem; }
   h1 { font-size: 1.1rem; font-weight: 600; }
@@ -99,6 +137,14 @@ _STYLE = """
   td.s { white-space: nowrap; color: #8a6d00; }
   code { font-family: ui-monospace, monospace; }
   .note { color: #a33; font-size: .85em; display: block; }
+  .name { color: #555; font-size: .9em; display: block; }
+  h2 { font-size: 1rem; font-weight: 600; margin-top: 2rem; }
+  p.lede { color: #555; max-width: 46rem; margin: .5rem 0 0; }
+  tr.who th { padding-top: 1rem; font-weight: 600; }
+  tr.who th code { font-weight: 400; }
+  td.w { white-space: nowrap; color: #555; }
+  td.w.part { color: #a33; }
+  td.f { max-width: 40rem; word-break: break-all; }
   .depth1 { padding-left: 1.5rem; }
   .depth2 { padding-left: 3rem; }
   .depth3 { padding-left: 4.5rem; }
@@ -108,6 +154,10 @@ _STYLE = """
     th, td { border-bottom-color: #333; }
     td.n small { color: #999; }
     .note { color: #e88; }
+    .name { color: #999; }
+    p.lede { color: #aaa; }
+    td.w { color: #999; }
+    td.w.part { color: #e88; }
     td.s { color: #d7b400; }
     tr:target { background: #4a4020; }
   }
@@ -134,7 +184,7 @@ def url(path, agent_id=None):
     return address + "#" + _anchor(agent_id)
 
 
-def write(path, tree):
+def write(path, tree, reads=()):
     """The page for this tree, written atomically. Returns whether it landed.
 
     Everything is caught. This is the only part of the panel that writes
@@ -147,24 +197,33 @@ def write(path, tree):
             return False
         temporary = path + _TEMPORARY_SUFFIX
         with open(temporary, "w", encoding="utf-8") as page:
-            page.write(render(tree))
+            page.write(render(tree, reads))
         os.replace(temporary, path)
         return True
     except Exception:
         return False
 
 
-def render(tree):
-    """The whole page, as one string."""
+def render(tree, reads=()):
+    """The whole page, as one string.
+
+    `reads` is what file_read_store.reads_by_agent returned for this session,
+    and defaults to empty so a caller that has only a tree still gets a page —
+    the summary table it always had, and a reads table saying nothing was
+    recorded. A function of its two arguments and nothing else: it opens no
+    database, which is what lets the panel decide when the page is worth
+    rewriting by comparing the rows it already holds.
+    """
     parents = session_tree.parent_ids(tree)
-    rows = [_session_row(tree)]
-    rows.extend(_agent_row(depth, node, parents, tree)
+    rows = [_session_row(tree, reads)]
+    rows.extend(_agent_row(depth, node, parents, tree, reads)
                 for depth, node in session_tree.flatten(tree))
     return _DOCUMENT.format(
         session=html.escape(tree.session_id),
         refresh=_REFRESH_SECONDS,
         style=_STYLE,
-        rows="\n".join(rows))
+        rows="\n".join(rows),
+        reads=_reads_table(tree, reads))
 
 
 def _skills(names):
@@ -207,7 +266,7 @@ def _inside_intended_directory(path):
     return os.path.dirname(resolved) == directory
 
 
-def _session_row(tree):
+def _session_row(tree, reads=()):
     """The session's own row: the main thread's reads, and the whole session's.
 
     Two rows rather than one, because they are two numbers a reader has to see
@@ -218,12 +277,14 @@ def _session_row(tree):
     return "\n".join([
         _row(_SESSION_ANCHOR, 0, "session", tree.session_id, _MISSING,
              tree.main, note=None, skills=tree.main_skills,
-             model=tree.main_model, context=tree.main_context),
-        _session_total_row(tree),
+             model=tree.main_model, context=tree.main_context,
+             name=tree.session_name, reads_anchor=_reads_anchor(
+                 MAIN_AGENT_ID, reads)),
+        _session_total_row(tree, reads),
     ])
 
 
-def _session_total_row(tree):
+def _session_total_row(tree, reads=()):
     """The `whole session` row: every agent's reads, costed model by model.
 
     No single model in its `model` cell, because a session is not an agent and
@@ -235,15 +296,17 @@ def _session_total_row(tree):
     return _row("total", 0, "whole session", _MISSING, _MISSING, tree.totals,
                 note=None, skills=session_tree.skill_names(tree),
                 model=None, tokens=_session_tokens(tree.totals),
-                context=None)
+                context=None, name=None,
+                reads_anchor=_READS_ANCHOR if reads else None)
 
 
-def _agent_row(depth, node, parents, tree):
+def _agent_row(depth, node, parents, tree, reads=()):
     parent_id = parents.get(node.agent_id)
     parent = tree.session_id + " (session)" if parent_id is None else parent_id
     return _row(_anchor(node.agent_id), depth + 1, "subagent", node.agent_id,
                 parent, node.totals, note=_note(node), skills=node.skills,
-                model=node.model, context=node.context)
+                model=node.model, context=node.context, name=node.name,
+                reads_anchor=_reads_anchor(node.agent_id, reads))
 
 
 def _note(node):
@@ -268,8 +331,7 @@ def _note(node):
 
 
 def _row(anchor, depth, kind, agent_id, parent, totals, note, skills=(),
-         model=None, tokens=None, context=None):
-    files = _MISSING if totals is None else "{:,}".format(totals.files)
+         model=None, tokens=None, context=None, name=None, reads_anchor=None):
     unmeasured = 0 if totals is None else totals.unmeasured
     gloss = "" if note is None else _NOTE.format(text=html.escape(note))
     if unmeasured:
@@ -280,13 +342,55 @@ def _row(anchor, depth, kind, agent_id, parent, totals, note, skills=(),
         depth=min(depth, 3),
         kind=html.escape(kind),
         agent=html.escape(agent_id),
+        name=_name(name),
         parent=html.escape(parent),
         skills=_skills(skills),
-        files=files,
+        files=_files(totals, reads_anchor),
         model=_model(model),
         tokens=_agent_tokens(totals, model) if tokens is None else tokens,
         context=_context(context),
         note=gloss)
+
+
+def _name(name):
+    """What this agent or session is called, under the id it belongs to.
+
+    Empty rather than the filler when nothing named it: an unnamed main thread
+    is the ordinary case, not a gap, and a column of em dashes under every id
+    would say otherwise. UNKNOWN_AGENT_NAME and UNKNOWN_SESSION_NAME arrive as
+    themselves and print as themselves — those *are* claims, made by a row that
+    looked and found nothing, and they read differently from silence.
+    """
+    if not name:
+        return ""
+    return '<span class="name">{}</span>'.format(html.escape(name))
+
+
+def _files(totals, reads_anchor):
+    """How many files this agent read, as a link to the reads it counted.
+
+    A plain number when there is nothing to link to — an agent that read
+    nothing, or a page rendered from a tree alone. The link is the whole reason
+    the count is worth clicking: the panel can only ever print the number, and
+    this is the page where the number opens.
+    """
+    if totals is None:
+        return _MISSING
+    count = "{:,}".format(totals.files)
+    if reads_anchor is None:
+        return count
+    return '<a href="#{}">{}</a>'.format(html.escape(reads_anchor), count)
+
+
+def _reads_anchor(agent_id, reads):
+    """The anchor of this agent's block in the reads table, if it has one.
+
+    None when the agent read nothing, so the count beside it stays a plain zero
+    rather than a link to a heading that was never written.
+    """
+    if not any(read.agent_id == agent_id for read in reads):
+        return None
+    return _AGENT_READS_ANCHOR.format(_anchor(agent_id))
 
 
 def _context(context):
@@ -364,6 +468,133 @@ def _figure(value, label):
     return "{} <small>{}</small>".format(figure, html.escape(label))
 
 
+def _reads_table(tree, reads):
+    """Every read this session made, grouped by the agent that made it.
+
+    Tree order, not time order, so the two tables on the page agree and a count
+    clicked in the first lands on the block it counted. Inside one agent the
+    reads stay in the order the store returned them, which is the order they
+    happened.
+
+    An agent that read nothing has no block. Nothing links to one, and a
+    heading over an empty list would say the agent is missing something rather
+    than that it read nothing — which the summary table above already says, in
+    the column meant for it.
+
+    A read whose agent is not on the tree still gets a block, at the end, under
+    the id it claims. It should not happen — an agent with a row in
+    `file_reads` is an agent the tree builds a node for — but dropping a read
+    because its agent could not be placed would lose the one thing this table
+    exists to show.
+    """
+    if not reads:
+        return _NO_READS
+    grouped = _grouped_by_agent(reads)
+    blocks = []
+    for agent_id, name, model in _agents_in_order(tree):
+        if agent_id in grouped:
+            blocks.append(_reads_block(agent_id, name, model,
+                                       grouped.pop(agent_id)))
+    for agent_id, agent_reads in grouped.items():
+        blocks.append(_reads_block(agent_id, None, None, agent_reads))
+    return _READS_TABLE.format(rows="\n".join(blocks))
+
+
+def _grouped_by_agent(reads):
+    """{agent id: its reads, oldest first}, insertion ordered by first read."""
+    grouped = {}
+    for read in reads:
+        grouped.setdefault(read.agent_id, []).append(read)
+    return grouped
+
+
+def _agents_in_order(tree):
+    """(agent id, name, model) for the main thread and every node, as drawn above.
+
+    The main thread first and by its own id rather than the session's: it is
+    the agent that read, and MAIN_AGENT_ID is what its rows carry. Its name is
+    the session's, which is the pairing the summary row above uses and the only
+    name an ordinary main thread has.
+
+    The model travels with them because it is what picks the estimate every
+    read under that agent is costed on. It is a fact about the agent and not
+    about the read — a `file_reads` row carries both estimates and no model —
+    so it has to arrive from the tree or the figures below would disagree with
+    the ones above.
+    """
+    yield MAIN_AGENT_ID, tree.session_name, tree.main_model
+    for _, node in session_tree.flatten(tree):
+        yield node.agent_id, node.name, node.model
+
+
+def _reads_block(agent_id, name, model, reads):
+    """One agent's heading and its reads, as table rows."""
+    heading = _READS_HEADING.format(
+        anchor=html.escape(_AGENT_READS_ANCHOR.format(_anchor(agent_id))),
+        agent=html.escape(agent_id),
+        name=_name(name))
+    family = model_family.of(model)
+    return "\n".join([heading]
+                     + [_read_row(read, family) for read in reads])
+
+
+def _read_row(read, family):
+    """One read: when, by what tool, of what, how much of it, and what it cost."""
+    window = read.read_range
+    return _READ_ROW.format(
+        time=html.escape(_clock(read.read_at)),
+        tool=html.escape(read.tool_name or _MISSING),
+        file=_path(read.file_path),
+        part="w part" if window else "w",
+        window=html.escape(window or _WHOLE_FILE),
+        tokens=_read_tokens(read, family))
+
+
+def _read_tokens(read, family):
+    """This read's estimate, on the side the agent that made it is costed on.
+
+    A `file_reads` row carries both estimates and no model, so which of them is
+    this read's bill is not something the row can answer alone — the agent's
+    model answers it, exactly as it does for the totals in the table above, and
+    model_family reads the same two columns off an AgentRead that it reads off
+    an AgentTotals. Costing a read on one side here while its agent's total is
+    costed on the other is the one way these two tables could contradict each
+    other, and it is why the family is threaded down rather than guessed at.
+
+    `null` when nothing measured it, and never a zero: the read happened, and
+    an estimate that could not be taken is not a cost of nothing.
+    """
+    value = model_family.tokens(read, family)
+    return "null" if value is None else "{:,}".format(value)
+
+
+def _path(file_path):
+    """The file as the call named it, or the filler when it named none.
+
+    A Glob over a directory and a Grep across a tree really did not read one
+    file, and the store keeps a NULL there rather than naming the directory as
+    though it had — so the page says nothing rather than inventing a path.
+    """
+    if not file_path:
+        return _MISSING
+    return "<code>{}</code>".format(html.escape(file_path))
+
+
+def _clock(read_at):
+    """The time of day a read happened, seconds precision.
+
+    Every read on this page belongs to one session, so the date is the same on
+    every row and carries nothing; the microseconds the column stores are
+    below what anyone reads a page for. A value this cannot cut is printed
+    whole rather than dropped — an unparseable timestamp is still when it says
+    it was.
+    """
+    if not read_at:
+        return _MISSING
+    _, _, clock = read_at.partition(_TIME_SEPARATOR)
+    return clock[:_SECONDS_LENGTH] if clock else read_at
+
+
 def _quote(path):
     """A filesystem path as a URL needs it: the few characters that matter.
 
@@ -379,8 +610,45 @@ def _quote(path):
 
 _NOTE = '<span class="note">{text}</span>'
 
+# What the reads table says when the page was rendered from a tree alone, which
+# is every caller that has no store to ask. Not an empty table: a table with no
+# rows reads as a session that read nothing, and that is a different fact.
+_NO_READS = """<h2 id="{anchor}">Every read</h2>
+<p class="lede">No individual reads were passed to this page.</p>""".format(
+    anchor=_READS_ANCHOR)
+
+# The reads table, and the sentence that has to sit above it. Every token
+# figure on it is the whole file's estimate, including on the rows whose `read`
+# column says only part of the file was asked for — so the reader is told that
+# once, here, rather than on every partial row.
+_READS_TABLE = """<h2 id="{anchor}">Every read</h2>
+<p class="lede">One row per read, grouped by the agent that made it and in the
+order it happened. Every token figure is the estimate for the <em>whole</em>
+file: where the <code>read</code> column names a window, less than that reached
+the context and the figure is an upper bound rather than what was spent.</p>
+<table>
+  <thead>
+    <tr><th>time</th><th>tool</th><th>file</th><th>read</th><th>tokens</th></tr>
+  </thead>
+  <tbody>
+{{rows}}
+  </tbody>
+</table>""".format(anchor=_READS_ANCHOR)
+
+_READS_HEADING = """    <tr class="who" id="{anchor}">
+      <th colspan="5"><code>{agent}</code>{name}</th>
+    </tr>"""
+
+_READ_ROW = """    <tr>
+      <td class="w">{time}</td>
+      <td>{tool}</td>
+      <td class="f">{file}</td>
+      <td class="{part}">{window}</td>
+      <td class="n">{tokens}</td>
+    </tr>"""
+
 _ROW = """    <tr id="{anchor}">
-      <td class="depth{depth}"><code>{agent}</code>{note}</td>
+      <td class="depth{depth}"><code>{agent}</code>{name}{note}</td>
       <td>{kind}</td>
       <td><code>{parent}</code></td>
       <td class="s">{skills}</td>
@@ -409,6 +677,7 @@ _DOCUMENT = """<!DOCTYPE html>
 {rows}
   </tbody>
 </table>
+{reads}
 </body>
 </html>
 """

@@ -90,14 +90,13 @@ The third column, `ctx`, is the one figure here that is recorded rather than
 estimated, the only one that falls on a compaction, and not the token column in
 other units — it adds to nothing: [[contextMeasuredReadsEstimated]].
 
-Each four-character id is an OSC 8 hyperlink to `session-<id>.html`, written
-beside the database, which spells the full ids out — **in Terminator that needs
-Ctrl+click** ([[truncatedIdLinks]]). The
-panel takes the alternate screen and gives it back on exit
-([[panelOwnsPane]]), and prints plain frames when piped.
+Each four-character id is an OSC 8 hyperlink to `session-<id>.html` beside the
+database, spelling the full ids out and listing every read behind each count —
+**Ctrl+click in Terminator** ([[truncatedIdLinks]]). The panel owns the pane
+([[panelOwnsPane]]) and prints plain frames when piped.
 
-The token estimate is the *whole file* and is characters over a constant, so it
-is an upper bound rather than a count: [[tokensPerCharacter]].
+The token estimate is the *whole file*, characters over a constant, so it is a
+bound and not a count ([[tokensPerCharacter]]) — and a partial read names its window while keeping that figure ([[partialReadsNamedNotDeducted]]).
 
 ## What is still open
 
@@ -122,6 +121,7 @@ sits beside.
 - [[oneTreePerSession]] — what the panel draws with no session id: the one minute window, why the sessions are stacked rather than merged, and why the window picks sessions and not agents
 - [[costedByModelRan]] — why each line shows one token figure rather than both estimates, where the model comes from, and what an agent that never said what it ran prints
 - [[contextMeasuredReadsEstimated]] — where the `ctx` figure comes from, why the hook reads it rather than the panel, why it is a `logs` column, why it must not be compared with the token estimate beside it, and why the footer carries no total of it
+- [[partialReadsNamedNotDeducted]] — why a partial read is named in a `read_range` column rather than having its estimate scaled down, which calls count as partial, and why Claude Code's own truncation is not among them
 
 ## Open work
 See [[telemetryTODO]].

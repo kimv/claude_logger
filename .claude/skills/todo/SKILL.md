@@ -232,6 +232,24 @@ named in the invocation beats the table. Say which row decided it, in one line.
    tag is not on the list — `notesStandards.md` → Check your work. Commit as often
    as suits, imperative subject; Finish squashes the branch anyway.
    `git status --short` must end empty.
+
+   **`vault.py check` passing does not mean the commit will be allowed.** The
+   guardrail hook resolves the project through `CLAUDE_PROJECT_DIR`, so it runs
+   the integrity check over the **main checkout's** `notes/`, while `vault.py`
+   above lints this worktree's. A stray file in Kim's main checkout — a 0-byte
+   note, a name that collides with a real one — refuses every worktree's commit
+   and says nothing about your work. So run the guardrail's own check too, from
+   the worktree, before the first commit:
+
+   ```bash
+   python3 "$WT/vault_doctor/check_notes_integrity.py"     # this tree
+   python3 /home/kim/dev/claude_harness/vault_doctor/check_notes_integrity.py
+   ```
+
+   A failure naming a path this worktree does not have is the main checkout's.
+   **Do not fix it silently and do not retry the commit** — the retry is the
+   second refusal that stops the session. Name the file, say it is not yours,
+   and ask Kim before removing anything from their live editing surface.
 4. **Stop there.** Do not rebase, do not merge, do not `ExitWorktree`, do not touch
    the parent branch. Finish is Kim-invoked, in the `worktree` skill.
 5. **Report, next action first, five lines**: how it lands (the `worktree` skill's

@@ -105,16 +105,49 @@ of its own is [[readInOwnTable]]. Rows are never deleted.
 | `file_path` | TEXT | The file as the call named it, or NULL when none could be picked out |
 | `sonnet_tokens` | INTEGER | Estimated Sonnet cost of the whole file, or NULL when unmeasured |
 | `opus_tokens` | INTEGER | Estimated Opus cost of the whole file, or NULL when unmeasured |
+| `read_range` | TEXT | Which part of the file the call asked for — `lines 40-99`, `first 20 lines`, `matching lines only` — or NULL for the whole of it |
 
 The two estimates are NULL together and never apart: NULL is "not measured",
 never "measured as nothing". Both come from `vault_doctor/token_estimate.py`
 — [[tokensPerCharacter]].
 
-`parent_agent_id` is added by `_LATER_COLUMNS` to a database that predates it,
-the same way `logs` gains `model` and `effort`. A row written before it existed
-holds NULL, which the column alone cannot tell from the main thread's genuine
-NULL — so the main thread is identified by `agent_id` and never by this column.
-See [[orphanAgentPlacement]].
+`read_range` never changes those two figures: they stay the whole file's cost
+even for a read that took twenty lines of it, and this column is what says the
+bound is loose. NULL here is an answer and not a gap — the call asked for the
+whole file — which is why the session page prints `whole file` rather than the
+em dash every other absent value gets. Which calls count, and why the estimate
+is not scaled down, is [[partialReadsNamedNotDeducted]].
+
+`parent_agent_id` and `read_range` are added by `_LATER_COLUMNS` to a database
+that predates them, the same way `logs` gains `model` and `effort`. A row
+written before `parent_agent_id` existed holds NULL, which the column alone
+cannot tell from the main thread's genuine NULL — so the main thread is
+identified by `agent_id` and never by this column. See
+[[orphanAgentPlacement]].
+
+### `file_reads` read shapes
+
+`file_reads` reads back as three namedtuples, all declared in
+`logger/file_read_store.py`. `Entry` is one row, listed column by column above,
+and is what `file_read_tail.py` walks. `AgentTotals` is one agent's reads
+folded to a single row — what `session_panel.py` polls and prints on each
+agent's line. `AgentRead` is the third shape and the newest:
+
+| Field | Holds |
+| --- | --- |
+| `id` | The row's own id, which is also what orders these |
+| `read_at` | When the read happened, as the ISO the table stores |
+| `agent_id` | The agent that read |
+| `tool_name` | `Read`, `Grep`, `Glob` or `Bash` |
+| `file_path` | The file as the call named it, or NULL |
+| `read_range` | The window asked for, or NULL for the whole file |
+| `sonnet_tokens`, `opus_tokens` | The whole file's estimate, either side |
+
+One row per read rather than one per agent, unfolded on purpose: it answers
+"what, exactly, went in" where `AgentTotals` answers "what is the total". It is
+the seventh thing `session_panel.poll` returns and the only one the frame never
+draws — the click-through page lists it, since a panel line has room for a
+count and not for a hundred paths. See [[foldInPython]].
 
 ### `logs` read shapes
 

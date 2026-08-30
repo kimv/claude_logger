@@ -1,6 +1,6 @@
 ---
 type: decision
-description: Why the session panel reads the skills each agent loaded — and everything else it wants off `logs`, five queries now — with separate statements instead of joining that table to `file_reads`, what the join key is, and which kind of loaded skill it can and cannot see.
+description: Why the session panel reads the skills each agent loaded — and everything else it wants off `logs`, five queries now — with separate statements instead of joining that table to `file_reads`, what the join key is, which kind of loaded skill it can and cannot see, and why the seventh query is unfolded.
 feature: telemetry
 status: active
 ---
@@ -76,9 +76,16 @@ agents exist at all with the parent each claimed
 skills and each of these would have needed the same one, so the decision paid
 five times over rather than once.
 
-The six queries are returned as one tuple so the panel has one value to compare
-against the last tick. A frame is redrawn when any of them moved, and six
-values compared separately could get out of step.
+The seventh query is over `file_reads` again and is the odd one out: it folds
+nothing, returning one row per read rather than one per agent. The frame never
+draws it — a panel line has room for a count, not for a hundred paths — and the
+click-through page is what lists it. It still rides on the same poll rather
+than being queried when the page is written, so the list and the counts beside
+it come from one instant; see [[truncatedIdLinks]].
+
+The seven queries are returned as one tuple so the panel has one value to
+compare against the last tick. A frame is redrawn when any of them moved, and
+seven values compared separately could get out of step.
 
 ## The skill this could not see, and now can
 

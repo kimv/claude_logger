@@ -47,7 +47,10 @@ for.
 ## A local file, not a server and not a printed id
 
 The link opens an HTML page written beside the database, one per session,
-listing every agent's full id with what it read.
+listing every agent's full id with what it read — the summary the panel prints,
+and under it one row per read naming the file, the part of it that was asked
+for and what that cost. Each file count in the first table links to the reads
+it counted, so a number on the panel opens into the list behind it.
 
 A small HTTP server would give tidier URLs and live data, and would put a
 socket and a thread inside a script that is otherwise a poll loop — and the
@@ -62,7 +65,10 @@ whole point is that the numbers line up.
 
 The page is rewritten only when the aggregate rows change. It is derived
 entirely from those rows, so "the rows are equal" and "the page is identical"
-are the same statement, and the panel already has both to compare. It is
+are the same statement, and the panel already has both to compare. The
+individual reads ride on the same poll for exactly that reason: a page that
+queried for its own list could show a read the count above it had not caught up
+to, and `render` would no longer be a function of its arguments. It is
 written to a temporary name and `os.replace`d, so a browser reading it mid-write
 gets the old page or the new one. It carries a five-second meta refresh, so a
 tab left open follows the session rather than freezing at the moment it was

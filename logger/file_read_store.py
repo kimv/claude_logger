@@ -30,6 +30,16 @@ indistinguishable from the main thread's genuine NULL by the column alone —
 so nothing reads the main thread off this column. It is read off agent_id,
 which holds MAIN_AGENT_ID and always did. See session_tree.py.
 
+read_range says which part of the file the call asked for, and is NULL when it
+asked for the whole thing. It exists because the two token columns beside it
+always estimate the *whole* file: a Read given an offset, a `head`, a `tail` or
+a line-ranged `sed` all put a fraction of that into the context, and without
+this column a row saying "18,000 tokens" for a twenty-line window is
+indistinguishable from one that really did read the file. The estimate is left
+as the whole file's cost — it is the upper bound worth budgeting against — and
+this column is what lets a reader see that the bound is loose. See
+notes/features/telemetry/adrs/partialReadsNamedNotDeducted.md.
+
 sonnet_tokens and opus_tokens are an estimate of what the file costs to read,
 from vault_doctor/token_estimate.py, and they are INTEGER because that is what
 an estimate rounds to. Both are NULL together when no file could be measured —
@@ -56,7 +66,7 @@ import sqlite_store
 Entry = namedtuple(
     "Entry",
     "id read_at session_id agent_id parent_agent_id tool_name file_path "
-    "sonnet_tokens opus_tokens")
+    "sonnet_tokens opus_tokens read_range")
 
 # What each agent in one session read, and what it cost — one row per agent
 # rather than one per read. This is what session_panel.py polls; the Entry
@@ -72,8 +82,22 @@ AgentTotals = namedtuple(
     "agent_id parent_agent_id files sonnet_tokens opus_tokens unmeasured "
     "first_id last_read_at")
 
+# One read, as the session page lists it: which agent made it, what it named,
+# and what that cost. A third shape beside the two above because it is a third
+# question — not "what happened next" and not "what is the total", but "what,
+# exactly, went in". The panel prints the total and the page prints these.
+#
+# `read_range` is what part of the file the call asked for, or None for the
+# whole of it. It is carried here rather than folded into the estimate for the
+# reason in notes/features/telemetry/adrs/partialReadsNamedNotDeducted.md: the
+# estimate stays the whole file's cost and this says the read was smaller.
+AgentRead = namedtuple(
+    "AgentRead",
+    "id read_at agent_id tool_name file_path read_range sonnet_tokens "
+    "opus_tokens")
+
 _COLUMNS = ("id, read_at, session_id, agent_id, parent_agent_id, tool_name, "
-            "file_path, sonnet_tokens, opus_tokens")
+            "file_path, sonnet_tokens, opus_tokens, read_range")
 
 _CREATE_TABLE = """
 CREATE TABLE IF NOT EXISTS file_reads (
@@ -85,7 +109,8 @@ CREATE TABLE IF NOT EXISTS file_reads (
     tool_name     TEXT,
     file_path     TEXT,
     sonnet_tokens INTEGER,
-    opus_tokens   INTEGER
+    opus_tokens   INTEGER,
+    read_range    TEXT
 )
 """
 
@@ -102,14 +127,15 @@ _CREATE_INDEX = ("CREATE INDEX IF NOT EXISTS file_reads_by_session "
 # treatment log_store.py gives `model` and `effort`, for the same reason.
 # Names are module constants and never come from a caller, so interpolating
 # them into the statement is safe where a value never would be.
-_LATER_COLUMNS = ("parent_agent_id",)
+_LATER_COLUMNS = ("parent_agent_id", "read_range")
 _TABLE_INFO = "PRAGMA table_info(file_reads)"
 _ADD_COLUMN = "ALTER TABLE file_reads ADD COLUMN {} TEXT"
 
 _INSERT = """
 INSERT INTO file_reads (read_at, session_id, agent_id, parent_agent_id,
-                        tool_name, file_path, sonnet_tokens, opus_tokens)
-VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+                        tool_name, file_path, sonnet_tokens, opus_tokens,
+                        read_range)
+VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
 """
 
 _SELECT_SINCE = ("SELECT {} FROM file_reads WHERE id > ? ORDER BY id".format(
@@ -149,6 +175,26 @@ GROUP BY agent_id, parent_agent_id
 ORDER BY MIN(id)
 """
 
+# One session's reads, one row per read, oldest first. What the session page
+# lists under each agent, where totals_by_agent above is what the panel prints
+# on each agent's line.
+#
+# Two queries over the same rows rather than one, because they fold to
+# different shapes and only one of them is wanted every second: the panel needs
+# the totals on every poll and the page needs these only when it is rewritten.
+# Ordered by id and not by read_at, so two reads in the same millisecond keep
+# the order they were written in — the same ordering totals_by_agent groups by.
+#
+# The same agent_id filter as the totals: a row that cannot say who read is a
+# row the page has nowhere to put, exactly as it is a row the tree cannot place.
+_SELECT_READS_BY_AGENT = """
+SELECT id, read_at, agent_id, tool_name, file_path, read_range,
+       sonnet_tokens, opus_tokens
+FROM file_reads
+WHERE session_id = ? AND agent_id IS NOT NULL AND agent_id <> ''
+ORDER BY id
+"""
+
 # Which sessions have been active lately, oldest session first. What the panel
 # resolves when it is run with no session named — see session_panel.py.
 #
@@ -179,7 +225,7 @@ ORDER BY MIN(id)
 
 def append(db_path, read_at, session_id=None, agent_id=None,
            parent_agent_id=None, tool_name=None, file_path=None,
-           sonnet_tokens=None, opus_tokens=None):
+           sonnet_tokens=None, opus_tokens=None, read_range=None):
     """One read, as a row. Returns whether it was written.
 
     read_at is the only field a row cannot do without. Everything else is
@@ -191,9 +237,14 @@ def append(db_path, read_at, session_id=None, agent_id=None,
     no parent, so NULL there is the answer rather than a gap. An agent whose
     parent should exist and could not be resolved passes a marker instead —
     see log_store.UNRESOLVED_PARENT_MARKERS — so the two never read alike.
+
+    read_range is NULL for a call that asked for the whole file, which is the
+    ordinary case, and a short phrase naming the window otherwise. It never
+    changes the two estimates beside it: those stay the whole file's cost, and
+    this is what says the read was smaller than they claim.
     """
     values = (read_at, session_id, agent_id, parent_agent_id, tool_name,
-              file_path, sonnet_tokens, opus_tokens)
+              file_path, sonnet_tokens, opus_tokens, read_range)
     return sqlite_store.insert(db_path, _INSERT, values, _create_schema)
 
 
@@ -242,6 +293,23 @@ def totals_by_agent(db_path, session_id):
                              _rows_to_totals, [])
 
 
+def reads_by_agent(db_path, session_id):
+    """Every read in one session, oldest first, as a list of AgentRead.
+
+    One row per read rather than one per agent, which is the difference between
+    this and totals_by_agent: the panel has a line per agent and prints the
+    total, the session page has the whole page and lists what was actually
+    read. Grouping is left to the caller, since the page draws them under the
+    agents of a tree it has already built.
+
+    A database that cannot be read is no reads, the same as every other read
+    here: the page lists nothing under an agent whose count says otherwise for
+    the one second until the panel polls again.
+    """
+    return sqlite_store.read(db_path, _SELECT_READS_BY_AGENT, (session_id,),
+                             _rows_to_reads, [])
+
+
 def sessions_active_since(db_path, since):
     """The sessions with a read at or after `since`, oldest session first.
 
@@ -276,6 +344,10 @@ def _first_value_or_zero(rows):
 
 def _rows_to_totals(rows):
     return [AgentTotals(*row) for row in rows]
+
+
+def _rows_to_reads(rows):
+    return [AgentRead(*row) for row in rows]
 
 
 def _create_schema(connection):

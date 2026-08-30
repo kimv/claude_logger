@@ -323,7 +323,7 @@ def window_start(window_minutes, now=None):
 def poll(db_path, session_id):
     """This session's reads, skills, models, names and contexts. One tick.
 
-    Five queries against the same database rather than one join. The two tables
+    Six folded queries against the same database rather than one join. The two tables
     answer different questions and an agent can be in either without being in
     the other, so a join would have to be an outer one in both directions —
     which SQLite cannot write directly — and would multiply a five-read agent's
@@ -358,9 +358,18 @@ def poll(db_path, session_id):
     `file_reads` has no row for an agent that has read nothing, and until this
     query existed such an agent was not on the tree.
 
+    The seventh is the odd one out: every read, one row each, unfolded. The
+    frame never draws it — a panel line has room for a count and not for a
+    hundred paths — and the click-through page is what lists it. It rides on
+    the same poll rather than being queried when the page is written, so the
+    list and the counts beside it come from the same instant: a page that
+    queried for itself could list a read the count above it had not caught up
+    to. It is also what keeps session_page.render a function of its arguments
+    and nothing else.
+
     Returned as one tuple so the caller has one value to compare against the
-    last tick: a frame is redrawn when any of the six moved, and a poll that
-    returned them separately would have made that six comparisons that could
+    last tick: a frame is redrawn when any of the seven moved, and a poll that
+    returned them separately would have made that seven comparisons that could
     get out of step.
     """
     return (file_read_store.totals_by_agent(db_path, session_id),
@@ -368,7 +377,8 @@ def poll(db_path, session_id):
             log_store.models_by_agent(db_path, session_id),
             log_store.names_by_agent(db_path, session_id),
             log_store.context_by_agent(db_path, session_id),
-            log_store.agents_by_session(db_path, session_id))
+            log_store.agents_by_session(db_path, session_id),
+            file_read_store.reads_by_agent(db_path, session_id))
 
 
 def poll_all(db_path, session_ids):
@@ -420,10 +430,20 @@ def _minutes(window_minutes):
 
 
 def _tree(rows, session_id):
-    """One poll's six lists, as the tree everything downstream draws from."""
-    reads, skills, models, names, contexts, agents = rows
+    """One poll's folded lists, as the tree everything downstream draws from.
+
+    The seventh list is not among them. The tree arranges agents, and a list of
+    individual reads is not an arrangement — it is detail hung off the agents
+    once they are placed, which is the page's business and not the tree's.
+    """
+    reads, skills, models, names, contexts, agents = rows[:6]
     return session_tree.build(session_id, reads, skills, models, names,
                               contexts, agents)
+
+
+def _reads(rows):
+    """One poll's individual reads, or none from a poll taken before they were."""
+    return rows[6] if len(rows) > 6 else ()
 
 
 def paint_frame(lines):
@@ -516,7 +536,7 @@ class _PageWriter:
         self.path = path
 
     def refresh(self, rows, session_id):
-        session_page.write(self.path, _tree(rows, session_id))
+        session_page.write(self.path, _tree(rows, session_id), _reads(rows))
 
     def url(self, agent_id):
         return session_page.url(self.path, agent_id)

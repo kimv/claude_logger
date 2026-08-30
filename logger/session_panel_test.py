@@ -404,8 +404,7 @@ def G_an_agent_logged_a_model_W_a_tick_is_polled_T_the_poll_carries_it():
     ran(db_path, "aaaa1111", 1, model="claude-opus-5")
 
     # when
-    reads, skills, models, _, _, _ = session_panel.poll(db_path,
-                                                        "aaaa1111")
+    reads, skills, models, *_ = session_panel.poll(db_path, "aaaa1111")
 
     # then
     assert len(reads) == 1
@@ -473,7 +472,7 @@ def G_an_agent_was_measured_W_a_tick_is_polled_T_the_poll_carries_its_context():
                      context_tokens=383412)
 
     # when
-    _, _, _, _, contexts, _ = session_panel.poll(db_path, "aaaa1111")
+    _, _, _, _, contexts, *_ = session_panel.poll(db_path, "aaaa1111")
 
     # then the fifth query is on the tuple the redraw check compares
     assert [(row.agent_id, row.context_tokens) for row in contexts] == [
