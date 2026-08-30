@@ -136,6 +136,36 @@ def build(session_id, rows, skill_rows=()):
                 main_skills=skills.get(MAIN_AGENT_ID, ()))
 
 
+def combined_totals(trees):
+    """Several sessions' totals folded into one, for a footer covering them all.
+
+    Kept here rather than in the renderer because it is the same fold
+    _session_totals already does one level down, and it has to obey the same
+    two rules: _add, where a None means "not measured" rather than "measured as
+    nothing" and never swallows the measured half, and _latest for the clock,
+    which is the most recent read anywhere on the frame. A second copy of those
+    rules in the formatter is how the two come to disagree.
+
+    `agents` sums each session's own count. Two sessions never share an agent —
+    an agent id belongs to the session that spawned it — so the sum is a count
+    of distinct agents rather than an overestimate.
+    """
+    agents = files = unmeasured = 0
+    sonnet = opus = None
+    last_read_at = None
+    for tree in trees:
+        totals = tree.totals
+        agents += totals.agents
+        files += totals.files
+        unmeasured += totals.unmeasured
+        sonnet = _add(sonnet, totals.sonnet_tokens)
+        opus = _add(opus, totals.opus_tokens)
+        last_read_at = _latest(last_read_at, totals.last_read_at)
+    return SessionTotals(agents=agents, files=files, sonnet_tokens=sonnet,
+                         opus_tokens=opus, unmeasured=unmeasured,
+                         last_read_at=last_read_at)
+
+
 def flatten(tree):
     """The tree as [(depth, Node)], depth first, the way it is drawn.
 

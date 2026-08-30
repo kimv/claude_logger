@@ -16,6 +16,7 @@ import os
 import sqlite3
 import subprocess
 import sys
+from datetime import datetime, timedelta
 
 import log_store
 from log_store import UNKNOWN_PARENT_AGENT_ID
@@ -309,6 +310,118 @@ def G_two_processes_append_at_once_W_the_table_is_read_T_every_entry_landed():
     for name in ("one", "two"):
         assert sum(1 for message in messages if message.startswith(name)) == \
             entries_per_process
+
+
+SKILL_TITLE = "Skill Triggered"
+
+# A fixed "now" for the window tests below, so none of them straddles a real
+# second boundary. Every timestamp is written as an offset back from it, the
+# way the session panel computes its own cutoff.
+NOW = datetime(2026, 8, 30, 14, 7, 3, 482516)
+
+
+def minutes_ago(count):
+    """An ISO timestamp `count` minutes before NOW, as logged_at stores it."""
+    return (NOW - timedelta(minutes=count)).isoformat()
+
+
+def G_two_sessions_logged_the_title_inside_the_window_W_they_are_asked_for_T_both_come_back():
+    # given
+    db_path = create_test_db("sessions_with_title_two")
+    append(db_path, "notes", session_id="first", agent_id="aaaa",
+           title=SKILL_TITLE, logged_at=minutes_ago(10))
+    append(db_path, "todo", session_id="second", agent_id="bbbb",
+           title=SKILL_TITLE, logged_at=minutes_ago(2))
+
+    # when
+    sessions = log_store.sessions_with_title_since(db_path, SKILL_TITLE,
+                                                   minutes_ago(15))
+
+    # then
+    assert sessions == ["first", "second"]
+
+
+def G_a_session_that_logged_only_another_title_W_the_skill_title_is_asked_for_T_it_is_left_out():
+    # given - the panel draws skills and nothing else off this table, so a
+    # session with rows it cannot draw is not a session worth drawing.
+    db_path = create_test_db("sessions_with_title_other_title")
+    append(db_path, "read a file", session_id="reader", agent_id="aaaa",
+           title="File Read", logged_at=minutes_ago(1))
+    append(db_path, "notes", session_id="skiller", agent_id="bbbb",
+           title=SKILL_TITLE, logged_at=minutes_ago(1))
+
+    # when
+    sessions = log_store.sessions_with_title_since(db_path, SKILL_TITLE,
+                                                   minutes_ago(15))
+
+    # then
+    assert sessions == ["skiller"]
+
+
+def G_a_session_that_last_logged_before_the_window_W_the_title_is_asked_for_T_it_is_left_out():
+    # given
+    db_path = create_test_db("sessions_with_title_stale")
+    append(db_path, "notes", session_id="stale", agent_id="aaaa",
+           title=SKILL_TITLE, logged_at=minutes_ago(40))
+    append(db_path, "todo", session_id="fresh", agent_id="bbbb",
+           title=SKILL_TITLE, logged_at=minutes_ago(1))
+
+    # when
+    sessions = log_store.sessions_with_title_since(db_path, SKILL_TITLE,
+                                                   minutes_ago(15))
+
+    # then
+    assert sessions == ["fresh"]
+
+
+def G_an_old_session_still_logging_and_a_new_one_W_the_title_is_asked_for_T_the_older_session_is_first():
+    # given - ordered by each session's first row under the title, so the
+    # order holds as the window slides and a new session appears below.
+    db_path = create_test_db("sessions_with_title_order")
+    append(db_path, "notes", session_id="started_first", agent_id="aaaa",
+           title=SKILL_TITLE, logged_at=minutes_ago(90))
+    append(db_path, "todo", session_id="started_second", agent_id="bbbb",
+           title=SKILL_TITLE, logged_at=minutes_ago(5))
+    append(db_path, "worktree", session_id="started_first", agent_id="aaaa",
+           title=SKILL_TITLE, logged_at=minutes_ago(1))
+
+    # when
+    sessions = log_store.sessions_with_title_since(db_path, SKILL_TITLE,
+                                                   minutes_ago(15))
+
+    # then
+    assert sessions == ["started_first", "started_second"]
+
+
+def G_a_row_with_no_session_id_W_the_title_is_asked_for_T_it_is_dropped():
+    # given
+    db_path = create_test_db("sessions_with_title_null_session")
+    append(db_path, "notes", agent_id="aaaa", title=SKILL_TITLE,
+           logged_at=minutes_ago(1))
+    append(db_path, "notes", session_id="", agent_id="bbbb",
+           title=SKILL_TITLE, logged_at=minutes_ago(1))
+    append(db_path, "todo", session_id="real", agent_id="cccc",
+           title=SKILL_TITLE, logged_at=minutes_ago(1))
+
+    # when
+    sessions = log_store.sessions_with_title_since(db_path, SKILL_TITLE,
+                                                   minutes_ago(15))
+
+    # then
+    assert sessions == ["real"]
+
+
+def G_a_database_that_does_not_exist_W_the_title_is_asked_for_T_it_is_no_sessions_and_nothing_raises():
+    # given
+    db_path = create_test_db("sessions_with_title_missing_database")
+
+    # when
+    sessions = log_store.sessions_with_title_since(db_path, SKILL_TITLE,
+                                                   minutes_ago(15))
+
+    # then
+    assert sessions == []
+    assert not os.path.exists(db_path)
 
 
 def _append_in_subprocess(db_path, name, count):

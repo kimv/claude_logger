@@ -89,9 +89,10 @@ CREATE TABLE IF NOT EXISTS file_reads (
 )
 """
 
-# Every question asked of this table is about one session — file_read_tail
-# takes a session id as its one required argument — so that is the one index
-# worth its write cost. Ordering is the primary key's job.
+# Almost every question asked of this table is about one session, so that is
+# the one index worth its write cost. Ordering is the primary key's job. The
+# exception is sessions_active_since below, which groups the whole table and
+# uses no index at all — see the note there for why that is affordable.
 _CREATE_INDEX = ("CREATE INDEX IF NOT EXISTS file_reads_by_session "
                  "ON file_reads(session_id)")
 
@@ -145,6 +146,34 @@ SELECT agent_id,
 FROM file_reads
 WHERE session_id = ? AND agent_id IS NOT NULL AND agent_id <> ''
 GROUP BY agent_id, parent_agent_id
+ORDER BY MIN(id)
+"""
+
+# Which sessions have been active lately, oldest session first. What the panel
+# resolves when it is run with no session named — see session_panel.py.
+#
+# The window is tested with HAVING over the group rather than with a WHERE over
+# the rows, so that ORDER BY MIN(id) is the id of the session's first read ever
+# rather than of its first read inside the window. Under a WHERE that id would
+# climb as the window slid forward, and the sessions on a panel redrawn once a
+# second would reorder underneath whoever was reading it — the same reason the
+# agents inside one tree are ordered by first read and never by most recent.
+#
+# MAX(read_at) is a text comparison, which is what every read_at comparison
+# here already is: the column holds what time_utils.current_iso wrote, and that
+# format sorts as text.
+#
+# No index covers this, so it is a scan and a group over the whole table rather
+# than over one session's rows. That is the same bet the panel already makes
+# every second — see notes/features/telemetry/adrs/The panel counts the whole
+# table every second.md — and this runs once per poll rather than once per
+# session drawn.
+_SELECT_SESSIONS_ACTIVE_SINCE = """
+SELECT session_id
+FROM file_reads
+WHERE session_id IS NOT NULL AND session_id <> ''
+GROUP BY session_id
+HAVING MAX(read_at) >= ?
 ORDER BY MIN(id)
 """
 
@@ -214,8 +243,29 @@ def totals_by_agent(db_path, session_id):
                              _rows_to_totals, [])
 
 
+def sessions_active_since(db_path, since):
+    """The sessions with a read at or after `since`, oldest session first.
+
+    `since` is an ISO timestamp of the kind the table stores. Ordered by the id
+    of each session's first read ever, not its first read inside the window, so
+    a session keeps its place on the panel as the window slides forward and a
+    session that starts while the panel is running appears below the ones
+    already drawn.
+
+    A database that cannot be read is no sessions, the same as every other read
+    here: the panel draws an empty frame for the one second until it polls
+    again.
+    """
+    return sqlite_store.read(db_path, _SELECT_SESSIONS_ACTIVE_SINCE, (since,),
+                             _rows_to_session_ids, [])
+
+
 def _rows_to_entries(rows):
     return [Entry(*row) for row in rows]
+
+
+def _rows_to_session_ids(rows):
+    return [row[0] for row in rows]
 
 
 def _first_value_or_zero(rows):

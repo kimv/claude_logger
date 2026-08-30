@@ -20,6 +20,24 @@ The root line is the session, and its numbers are the main thread's own — see
 session_tree.py for why those are the same line. The footer is the whole
 session, which is a different number and is why both are on the frame at once.
 
+A frame can hold more than one session. When the panel is run with no session
+named it draws every recently active one, and they are stacked — a tree each,
+a blank line between neighbours, and one footer covering the lot:
+
+    session 0ccf  notes         142 files    1,204,318 sonnet    1,605,758 opus
+    └─ 3f2a  greeting            31 files      412,004 sonnet      549,338 opus
+
+    session 91b4                  8 files       74,220 sonnet       98,960 opus
+
+    2 sessions · 3 agents · 181 files · 1,690,542 sonnet · 2,254,056 opus · …
+
+Stacked rather than merged into one tree: the sessions have no common root, so
+a single tree over all of them would have to invent one. The number columns are
+still measured across the whole frame, because a column that changed width
+halfway down is not a column, and the session count only joins the footer when
+there is more than one session on it — a panel watching one session keeps
+exactly the footer it always had.
+
 Ids are boxed to four characters by log_format.last4, the same rule the log
 uses, and each one is an OSC 8 hyperlink to the row for that agent in the page
 session_page.py writes. Four characters cannot be pasted anywhere; the link is
@@ -145,6 +163,12 @@ _ID_LIMIT = 250
 
 _MORE = "{} more agent{}"
 
+# The blank line between two stacked sessions. A sentinel rather than a row of
+# empty cells, because a row goes through _line, and _line prints the unit
+# words after every figure — so an "empty" row would draw a bare `files sonnet
+# opus` where the gap should be.
+_SEPARATOR = None
+
 
 def hyperlink(text, url, link_id):
     """Wrap text in an OSC 8 hyperlink, so a click on it opens the URL.
@@ -207,7 +231,8 @@ def number(value, unmeasured, style=_PAINTED):
 
 def frame(tree, width, height, url_for=None, unicode_safe=True,
           decorated=True):
-    """One frame, as the lines to write. Never wider or taller than asked.
+    """One session's frame, as the lines to write. Never wider or taller than
+    asked.
 
     url_for is a callable turning an agent id into a URL, or None for a frame
     with no links in it — which is what a pipe gets, and what --hyperlink never
@@ -216,14 +241,53 @@ def frame(tree, width, height, url_for=None, unicode_safe=True,
 
     unicode_safe is False when stdout cannot encode the box drawing characters.
     decorated is False for output that is not a screen.
+
+    One session is the ordinary case and keeps its own entry point, but it is
+    drawn by frames() below rather than by a second copy of the same steps.
+    """
+    return frames([(tree, url_for)], width, height,
+                  unicode_safe=unicode_safe, decorated=decorated)
+
+
+def frames(trees, width, height, unicode_safe=True, decorated=True):
+    """Several sessions in one frame: a tree each, stacked, under one footer.
+
+    `trees` is [(Tree, url_for)] in drawing order — a url_for per session
+    rather than one for the frame, because each session has a page of its own
+    and an agent id is only unique inside the session that spawned it.
+
+    The widths are measured across every row on the frame, so the figures line
+    up from the first session to the last. The footer is every tree summed,
+    which is the number a person watching several sessions is watching for.
+
+    No trees at all is a footer and nothing else. The caller decides whether
+    that is worth drawing — session_panel.py prints a line saying why the frame
+    is empty instead.
     """
     marks = _Marks(unicode_safe)
     style = _PAINTED if decorated else _PLAIN
-    rows = _rows(tree, marks, url_for, style)
-    label_width, columns = _widths(rows, width)
-    lines = [_line(row, label_width, columns, marks, style) for row in rows]
-    footer = _footer(tree, marks, width, style)
+    rows = _stacked(trees, marks, style)
+    label_width, columns = _widths(
+        [row for row in rows if row is not _SEPARATOR], width)
+    lines = ["" if row is _SEPARATOR
+             else _line(row, label_width, columns, marks, style)
+             for row in rows]
+    footer = _footer([tree for tree, _ in trees], marks, width, style)
     return _fit_height(lines, footer, height, marks, style)
+
+
+def _stacked(trees, marks, style):
+    """Every tree's rows in order, with a blank line between neighbours.
+
+    Between and not after, so a single session's frame is byte for byte the one
+    it was before this could draw two.
+    """
+    stacked = []
+    for tree, url_for in trees:
+        if stacked:
+            stacked.append(_SEPARATOR)
+        stacked.extend(_rows(tree, marks, url_for, style))
+    return stacked
 
 
 class _Marks:
@@ -364,8 +428,17 @@ def _widths(rows, width):
     file count is the last thing worth keeping. Dropping a column is honest in
     a way squeezing one is not — a missing column is visibly missing, where a
     number cut to four digits looks like a number.
+
+    Measured over every row of the frame, which on a multi-session frame is
+    every session's rows. A width recomputed per session would step in and out
+    down the frame, and two figures that cannot be compared by eye are worth
+    less than the few columns the widest one costs.
+
+    No rows at all — a frame with no sessions on it — is zero-wide columns
+    rather than an error, so an empty frame is still a footer and not a
+    traceback.
     """
-    columns = [max(len(row[1][index].plain) for row in rows)
+    columns = [max((len(row[1][index].plain) for row in rows), default=0)
                for index in range(len(_UNITS))]
     while columns and _fixed_width(columns) + _MIN_LABEL_WIDTH > width:
         columns.pop()
@@ -443,8 +516,8 @@ def _fit(cell, width, marks):
     return Cell(cut, cut)
 
 
-def _footer(tree, marks, width, style):
-    """The whole session on one line: how many agents, and what they cost.
+def _footer(trees, marks, width, style):
+    """Everything on the frame, on one line: how many agents, and what they cost.
 
     No skill count here, though it would fit the shape of the line. The footer
     is already 74 characters with realistic numbers, and another field pushes
@@ -452,15 +525,26 @@ def _footer(tree, marks, width, style):
     thing on the footer that answers a question nothing else does, whether the
     session has gone quiet. The session's distinct skills are on the click
     through page instead, on its `whole session` row.
+
+    A session count leads the line only when the frame holds other than one
+    session. It is the field that says a number covers several sessions rather
+    than one, and it costs the same characters the paragraph above declined to
+    spend — so the single-session panel, which is the ordinary case and the one
+    that has to fit 80 columns, does not pay for it. A frame that already
+    spends its width on several sessions has already accepted the trade, and
+    _fit cuts the clock off the end rather than wrapping if it comes to that.
     """
-    totals = tree.totals
-    fields = [
+    totals = session_tree.combined_totals(trees)
+    fields = []
+    if len(trees) != 1:
+        fields.append("{:,} session{}".format(len(trees), _plural(len(trees))))
+    fields.extend([
         "{:,} agent{}".format(totals.agents, _plural(totals.agents)),
         "{:,} files".format(totals.files),
         "{} sonnet".format(number(totals.sonnet_tokens,
                                   totals.unmeasured).plain),
         "{} opus".format(number(totals.opus_tokens, totals.unmeasured).plain),
-    ]
+    ])
     if totals.last_read_at is not None:
         fields.append(log_format.format_time(totals.last_read_at))
     text = marks.separator.join(fields)
@@ -470,10 +554,16 @@ def _footer(tree, marks, width, style):
 def _fit_height(lines, footer, height, marks, style):
     """The frame cut to `height`, keeping the footer and saying what was lost.
 
-    The footer is kept whatever else goes: it is the session's own total, which
-    is the number the panel is watched for, and it is one line. The agents that
-    did not fit are counted rather than silently dropped — a panel that quietly
-    shows five of fifty agents reads exactly like a session that spawned five.
+    The footer is kept whatever else goes: it is the total the panel is watched
+    for, and it is one line. The agents that did not fit are counted rather
+    than silently dropped — a panel that quietly shows five of fifty agents
+    reads exactly like a session that spawned five.
+
+    The blank lines between stacked sessions are not counted among them. They
+    are spacing rather than content, and a frame reporting "3 more agents" when
+    one of the three was a gap would be wrong about the only number on that
+    line. A cut landing just after one of those blanks drops it as well, so the
+    count never trails a gap that separates it from nothing.
     """
     blank_and_footer = 2
     room = height - blank_and_footer
@@ -481,10 +571,15 @@ def _fit_height(lines, footer, height, marks, style):
         return [footer][:max(height, 0)]
     if len(lines) <= room:
         return lines + ["", footer]
-    dropped = len(lines) - (room - 1)
+    dropped = sum(1 for line in lines[room - 1:] if line)
     more = _MORE.format(dropped, _plural(dropped))
-    return (lines[:room - 1]
+    return (_without_trailing_blank(lines[:room - 1])
             + [style.paint(marks.ellipsis + " " + more, GRAY), "", footer])
+
+
+def _without_trailing_blank(lines):
+    """The kept lines, with a separator left dangling by the cut removed."""
+    return lines[:-1] if lines and not lines[-1] else lines
 
 
 def _plural(count):

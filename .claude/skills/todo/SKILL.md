@@ -40,6 +40,15 @@ The name that worktree needs comes out of Kim's words alone.
    | `/todo hook Split up the hook script` | `hook-split-script` |
    | `/todo logger Log permission denied` | `logger-permission-denied` |
    | `/todo telemetry Spike: can I get context size when a turn is finished` | `telemetry-context-size` |
+   | `/todo first item in logger Session logger` | `logger-session` |
+
+   **The feature slug is not always the first word.** Kim can write the item
+   around it — `first item in logger Session logger` names the feature in the
+   middle. Whichever word the phrasing marks as the feature is the feature; the
+   rest is item text, a position (`first item`, `the last one`) and a section
+   name included, and neither of those survives into the slug. Do not
+   `ls notes/features/` to settle it — that is the read this ordering exists to
+   stop, and phase 2 catches a wrong guess anyway.
 
 3. **Too vague to name → ask, and create nothing.** Bare `/todo`, a feature and
    nothing else (`/todo logger`), or fewer than two content words surviving
@@ -165,7 +174,12 @@ named in the invocation beats the table. Say which row decided it, in one line.
    `[manual-test]`, `[automated-test]` or `[manual-and-automated-test]` by how it
    will be verified. `hookTODO.md`, `telemetryTODO.md` and `skillsTODO.md` have no
    `## To test` — create it above the section the item came from, with an
-   `Answers live in:` line under the heading. From `## Bugs` with an `ideas/` note
+   `Answers live in:` line under the heading. `loggerTODO.md` is the other
+   shape: two top-level `#` sections, and the `## To test` under the first is
+   the file's only one. An item from `# Session logger` still moves there — a
+   second section of that name would make `todo --section "to test"` match two
+   — and its routing goes on that existing `Answers live in:` line.
+   From `## Bugs` with an `ideas/` note
    documenting that bug, that note goes in the same change — never an
    `acceptance_criteria/` note, whose regression scenario outlives the bug.
    `notes/notes_management/Notes standards.md` → Writing rules, → Every TODO item is

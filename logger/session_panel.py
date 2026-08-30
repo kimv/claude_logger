@@ -1,6 +1,8 @@
-"""A live panel of what one session has read, redrawn in place.
+"""A live panel of what a session has read, redrawn in place.
 
-    python3 logger/session_panel.py <session id>
+    python3 logger/session_panel.py                    # every recent session
+    python3 logger/session_panel.py <session id>       # just that one
+    python3 logger/session_panel.py --window 60
     python3 logger/session_panel.py <session id> --hyperlink never
     python3 logger/session_panel.py <session id> --env test
 
@@ -18,9 +20,22 @@ Each poll reads two tables, not one: `file_reads` for what each agent read, and
 They are folded together on agent_id in session_tree.py rather than joined in
 SQL — see poll below, and the decision note it names.
 
-The session id is required, unlike in `file_read_tail.py` where it is optional.
-A tail with no session named interleaves every session in the table, which
-reads fine; a tree of every session at once would not be a tree.
+The session id is optional, as it is in `file_read_tail.py`. Naming one draws
+that session and nothing else, for as long as the panel runs, whether or not it
+stays busy. Naming none draws every session that read a file or reached for a
+skill in the last fifteen minutes — one tree each, stacked, under a single
+footer, rather than one tree of all of them, which would not be a tree: they
+have no common root and inventing one would claim a relationship that does not
+exist.
+
+The window selects *sessions*, and each selected session is then drawn whole.
+Drawing only the agents that were themselves busy in the window would cut
+branches out of the middle of a tree — a quiet parent whose subagent is still
+reading — and leave a shape that no longer says who spawned whom.
+
+That set is resolved again on every poll rather than once at startup, so a
+session that starts while the panel is running appears on the next frame, and
+one that goes quiet for fifteen minutes drops off it.
 
 The old tailer is untouched and still works exactly as it did.
 
@@ -109,6 +124,7 @@ import shutil
 import signal
 import sys
 import time
+from datetime import datetime, timedelta
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
@@ -117,6 +133,7 @@ import log_store  # noqa: E402
 import session_page  # noqa: E402
 import session_panel_format  # noqa: E402
 import session_tree  # noqa: E402
+import time_utils  # noqa: E402
 from claude_events import ClaudeEvent  # noqa: E402
 from logger import LogsConfig  # noqa: E402
 
@@ -126,6 +143,13 @@ from logger import LogsConfig  # noqa: E402
 _SKILL_TITLE = ClaudeEvent.SKILL_TRIGGERED.value
 
 _DEFAULT_INTERVAL_SECONDS = 1.0
+
+# How recently a session must have done something to be drawn when no session
+# is named. Fifteen minutes because the panel answers "what is running now" —
+# long enough that a session thinking between tool calls does not blink out,
+# short enough that this morning's finished work is not still on the frame.
+_DEFAULT_WINDOW_MINUTES = 15.0
+
 _DEFAULT_ENV = "dev"
 _ENV_CHOICES = (_DEFAULT_ENV, "test")
 
@@ -166,12 +190,71 @@ _NOTHING_YET = (
     "yet, or the database predates the parent agent id column and no session "
     "has written to it since — one read from any live session migrates it.")
 
+# What the no-session panel says instead of a frame, both while it is running
+# and on the way out. It states the window because the window is the whole
+# reason the frame is empty, and a panel that just showed nothing would read
+# like one that had lost the database.
+_NOTHING_ACTIVE = (
+    "No session has read a file or reached for a skill in the last {} "
+    "minutes.")
+_WATCHING = "Watching for one that does."
+
 
 def resolve_db_path(env):
     """The database --env selects, absent an explicit --db override."""
     if env == "test":
         return LogsConfig(root_path_override=_TEST_LOGS_ROOT).db_path
     return LogsConfig().db_path
+
+
+def sessions_to_draw(db_path, session_id, window_minutes, now=None):
+    """Which sessions this poll covers, in drawing order.
+
+    A named session is always drawn, busy or not: a panel pointed at one
+    session must keep showing its totals when it goes quiet, which is exactly
+    the question the footer's clock exists to answer. The window applies only
+    when nothing was named.
+    """
+    if session_id is not None:
+        return [session_id]
+    return recently_active(db_path, window_minutes, now)
+
+
+def recently_active(db_path, window_minutes, now=None):
+    """The sessions that read a file or reached for a skill inside the window.
+
+    Both tables, because the panel draws from both. An agent that triggered a
+    skill and read nothing is still a node on the tree, so a session whose only
+    recent row is a skill is still worth drawing — the same asymmetry
+    session_tree.py already handles one level down, per agent.
+
+    The two lists are concatenated, reads first, rather than interleaved. Their
+    orders come from MIN(id) over two different tables, and an id from one says
+    nothing about where it falls in the other — the same reason
+    session_tree._order sorts a branch with no reads last instead of guessing
+    a place for it among the others.
+    """
+    since = window_start(window_minutes, now)
+    sessions = file_read_store.sessions_active_since(db_path, since)
+    seen = set(sessions)
+    for session_id in log_store.sessions_with_title_since(
+            db_path, _SKILL_TITLE, since):
+        if session_id not in seen:
+            seen.add(session_id)
+            sessions.append(session_id)
+    return sessions
+
+
+def window_start(window_minutes, now=None):
+    """The ISO timestamp the window opens at, in the form the tables store.
+
+    Built with time_utils.current_iso rather than isoformat directly, so the
+    cutoff is written by the same rule that wrote every row it is compared
+    against. The comparison is a text one in SQL, which only holds because both
+    sides come from there.
+    """
+    moment = datetime.now() if now is None else now
+    return time_utils.current_iso(moment - timedelta(minutes=window_minutes))
 
 
 def poll(db_path, session_id):
@@ -195,13 +278,45 @@ def poll(db_path, session_id):
             log_store.messages_by_agent(db_path, session_id, _SKILL_TITLE))
 
 
-def render(rows, session_id, size, url_for=None, unicode_safe=True,
-           decorated=True):
-    """One frame's lines, from one poll's rows."""
-    tree = _tree(rows, session_id)
-    return session_panel_format.frame(
-        tree, size[0], size[1], url_for=url_for, unicode_safe=unicode_safe,
+def poll_all(db_path, session_ids):
+    """One tick's data for every session on the frame, in drawing order.
+
+    A tuple of (session id, poll) pairs, so the caller has one value to compare
+    against the last tick — the same reason poll returns its two lists as one
+    tuple rather than separately. The ids are part of that value on purpose: a
+    session entering or leaving the window changes the frame even when every
+    remaining session's rows are identical.
+    """
+    return tuple((session_id, poll(db_path, session_id))
+                 for session_id in session_ids)
+
+
+def render(polls, size, window_minutes=_DEFAULT_WINDOW_MINUTES, pages=None,
+           unicode_safe=True, decorated=True):
+    """One frame's lines, from one tick's polls.
+
+    No sessions at all is only reachable with none named, and prints why the
+    frame is empty rather than an empty frame. The window is named in that
+    line, so `pages` and the tree building below are skipped entirely.
+    """
+    if not polls:
+        return _idle_lines(window_minutes, size)
+    trees = [(_tree(rows, session_id), _url_of(pages, session_id))
+             for session_id, rows in polls]
+    return session_panel_format.frames(
+        trees, size[0], size[1], unicode_safe=unicode_safe,
         decorated=decorated)
+
+
+def _idle_lines(window_minutes, size):
+    """The two lines a no-session panel shows while every session is quiet."""
+    return [line[:size[0]] for line in
+            (_NOTHING_ACTIVE.format(_minutes(window_minutes)), _WATCHING)]
+
+
+def _minutes(window_minutes):
+    """The window as it prints: 15 rather than 15.0, and 2.5 left alone."""
+    return "{:g}".format(window_minutes)
 
 
 def _tree(rows, session_id):
@@ -224,36 +339,42 @@ def paint_frame(lines):
     return (_BEGIN_SYNC + _HOME + body + last + _ERASE_BELOW + _END_SYNC)
 
 
-def follow(db_path, session_id, links, interval=_DEFAULT_INTERVAL_SECONDS,
-           out=None):
+def follow(db_path, session_id, links,
+           window_minutes=_DEFAULT_WINDOW_MINUTES,
+           interval=_DEFAULT_INTERVAL_SECONDS, out=None):
     """Poll until interrupted, repainting whenever anything changed.
 
     A frame is only written when the rows or the pane's size differ from the
     last tick. The rows are namedtuples in a list, so comparing them is exact
-    and free, and the page beside the database is rewritten on the same
-    condition for the same reason: it is derived entirely from these rows, so
-    equal rows mean an identical page.
+    and free, and the pages beside the database are rewritten on the same
+    condition for the same reason: each is derived entirely from these rows, so
+    equal rows mean identical pages.
+
+    Which sessions to poll is asked again every tick, not once here, so a
+    session that starts after the panel did is drawn on the frame after it
+    starts. With a session named that call is a constant and costs nothing.
     """
     out = sys.stdout if out is None else out
-    url_for = _page_writer(db_path, session_id) if links else None
+    pages = _Pages(db_path) if links else None
     unicode_safe = _can_encode_box_drawing(out)
-    last_rows = last_size = None
-    lines = []
+    last_polls = last_size = None
     while True:
-        rows, size = poll(db_path, session_id), _terminal_size()
-        if (rows, size) != (last_rows, last_size):
-            if url_for is not None and rows != last_rows:
-                url_for.refresh(rows, session_id)
-            lines = render(rows, session_id, size, _url_of(url_for),
-                           unicode_safe)
+        polls = poll_all(db_path, sessions_to_draw(db_path, session_id,
+                                                   window_minutes))
+        size = _terminal_size()
+        if (polls, size) != (last_polls, last_size):
+            if pages is not None and polls != last_polls:
+                pages.refresh(polls)
+            lines = render(polls, size, window_minutes, pages, unicode_safe)
             out.write(paint_frame(lines))
             out.flush()
-            last_rows, last_size = rows, size
+            last_polls, last_size = polls, size
         time.sleep(interval)
 
 
-def follow_plainly(db_path, session_id, interval=_DEFAULT_INTERVAL_SECONDS,
-                   out=None):
+def follow_plainly(db_path, session_id,
+                   window_minutes=_DEFAULT_WINDOW_MINUTES,
+                   interval=_DEFAULT_INTERVAL_SECONDS, out=None):
     """The same poll, printed as plain frames, for output that is not a screen.
 
     No escape sequences at all, a blank line between frames, and no page
@@ -262,16 +383,17 @@ def follow_plainly(db_path, session_id, interval=_DEFAULT_INTERVAL_SECONDS,
     """
     out = sys.stdout if out is None else out
     unicode_safe = _can_encode_box_drawing(out)
-    last_rows = None
+    last_polls = None
     while True:
-        rows = poll(db_path, session_id)
-        if rows != last_rows:
-            for line in render(rows, session_id, _terminal_size(),
+        polls = poll_all(db_path, sessions_to_draw(db_path, session_id,
+                                                   window_minutes))
+        if polls != last_polls:
+            for line in render(polls, _terminal_size(), window_minutes,
                                unicode_safe=unicode_safe, decorated=False):
                 print(line, file=out)
             print(file=out)
             out.flush()
-            last_rows = rows
+            last_polls = polls
         time.sleep(interval)
 
 
@@ -293,12 +415,47 @@ class _PageWriter:
         return session_page.url(self.path, agent_id)
 
 
-def _page_writer(db_path, session_id):
-    return _PageWriter(session_page.page_path(db_path, session_id))
+class _Pages:
+    """The click-through page for each session on the frame.
+
+    One page per session, each written beside the database and named after its
+    own session, so a frame holding three sessions writes the same three files
+    three single-session panels would have — and session_page.py keeps knowing
+    nothing about a frame that holds more than one tree. It could not usefully
+    share one: an agent id is only unique inside the session that spawned it,
+    so a page covering several would need a two-part anchor.
+
+    Writers are made on demand and then kept. A session that falls out of the
+    window can come back into it, and holding the path is cheaper than deciding
+    when it is safe to forget one.
+    """
+
+    def __init__(self, db_path):
+        self.db_path = db_path
+        self._writers = {}
+
+    def refresh(self, polls):
+        """Rewrite the page of every session on this tick's frame."""
+        for session_id, rows in polls:
+            self._writer(session_id).refresh(rows, session_id)
+
+    def url_for(self, session_id):
+        """The callable that turns this session's agent ids into URLs."""
+        return self._writer(session_id).url
+
+    def paths(self):
+        """Every page written so far, for a caller that wants to name them."""
+        return [writer.path for writer in self._writers.values()]
+
+    def _writer(self, session_id):
+        if session_id not in self._writers:
+            self._writers[session_id] = _PageWriter(
+                session_page.page_path(self.db_path, session_id))
+        return self._writers[session_id]
 
 
-def _url_of(writer):
-    return None if writer is None else writer.url
+def _url_of(pages, session_id):
+    return None if pages is None else pages.url_for(session_id)
 
 
 def _terminal_size():
@@ -362,7 +519,7 @@ def _on_terminate(signum, frame):
     raise SystemExit(0)
 
 
-def run(db_path, session_id, links, interval, out=None):
+def run(db_path, session_id, links, window_minutes, interval, out=None):
     """Take the pane, poll until interrupted, and give the pane back.
 
     The teardown is in a finally rather than after the loop, because every way
@@ -376,23 +533,24 @@ def run(db_path, session_id, links, interval, out=None):
     out.write(_ENTER_ALT_SCREEN + _HIDE_CURSOR)
     out.flush()
     try:
-        follow(db_path, session_id, links, interval, out)
+        follow(db_path, session_id, links, window_minutes, interval, out)
     except KeyboardInterrupt:
         pass
     finally:
         out.write(_SHOW_CURSOR + _LEAVE_ALT_SCREEN)
         out.flush()
-        _print_last_frame(db_path, session_id, out)
+        _print_last_frame(db_path, session_id, window_minutes, out)
 
 
-def _print_last_frame(db_path, session_id, out):
+def _print_last_frame(db_path, session_id, window_minutes, out):
     """One plain frame on the way out, so the pane keeps the final numbers."""
     try:
-        rows = poll(db_path, session_id)
-        if not any(rows):
-            print(_NOTHING_YET.format(session_id), file=out)
+        polls = poll_all(db_path, sessions_to_draw(db_path, session_id,
+                                                   window_minutes))
+        if not any(any(rows) for _, rows in polls):
+            print(_nothing_drawn(session_id, window_minutes), file=out)
             return
-        for line in render(rows, session_id, _terminal_size(),
+        for line in render(polls, _terminal_size(), window_minutes,
                            unicode_safe=_can_encode_box_drawing(out),
                            decorated=out.isatty()):
             print(line, file=out)
@@ -400,13 +558,29 @@ def _print_last_frame(db_path, session_id, out):
         return
 
 
+def _nothing_drawn(session_id, window_minutes):
+    """Why there is no frame: the named session is empty, or none was active.
+
+    Two different facts and two different sentences. A session named on the
+    command line that has no rows is very likely a mistyped id or a database
+    from before the parent column, which is what the longer message explains;
+    no session being active is just a quiet fifteen minutes.
+    """
+    if session_id is None:
+        return _NOTHING_ACTIVE.format(_minutes(window_minutes))
+    return _NOTHING_YET.format(session_id)
+
+
 def parse_arguments(argv=None):
     parser = argparse.ArgumentParser(
-        description="Watch what one session has read, as a live panel.")
+        description="Watch what a session has read, as a live panel. With no "
+                    "session named, every one active in the last --window "
+                    "minutes is drawn, a tree each.")
     parser.add_argument(
-        "session_id",
-        help="the Claude Code session to draw; required, because a tree of "
-             "every session at once would not be a tree")
+        "session_id", nargs="?", default=None,
+        help="the Claude Code session to draw; with none named, every session "
+             "active in the last --window minutes is drawn, one tree each, "
+             "because a single tree of all of them would not be a tree")
     parser.add_argument(
         "--hyperlink", choices=_HYPERLINK_CHOICES, default=_DEFAULT_HYPERLINK,
         help="make each truncated id a clickable link to a page listing the "
@@ -423,7 +597,17 @@ def parse_arguments(argv=None):
     parser.add_argument(
         "--interval", type=float, default=_DEFAULT_INTERVAL_SECONDS,
         help="seconds between polls (default: %(default)s)")
-    return parser.parse_args(argv)
+    parser.add_argument(
+        "--window", type=float, default=_DEFAULT_WINDOW_MINUTES,
+        metavar="MINUTES",
+        help="how recently a session must have read a file or reached for a "
+             "skill to be drawn when no session is named; ignored when one is "
+             "(default: %(default)s)")
+    arguments = parser.parse_args(argv)
+    if arguments.window <= 0:
+        parser.error("--window must be greater than zero; a window of nothing "
+                     "would draw nothing, whatever is running")
+    return arguments
 
 
 def main(argv=None):
@@ -434,13 +618,15 @@ def main(argv=None):
         _run_plainly(db_path, arguments)
         return
     run(db_path, arguments.session_id,
-        _links_wanted(arguments.hyperlink, sys.stdout), arguments.interval)
+        _links_wanted(arguments.hyperlink, sys.stdout), arguments.window,
+        arguments.interval)
 
 
 def _run_plainly(db_path, arguments):
     """The not-a-terminal path: no pane to take, so nothing to give back."""
     try:
-        follow_plainly(db_path, arguments.session_id, arguments.interval)
+        follow_plainly(db_path, arguments.session_id, arguments.window,
+                       arguments.interval)
     except KeyboardInterrupt:
         pass
     except BrokenPipeError:

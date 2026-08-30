@@ -105,8 +105,10 @@ CREATE TABLE IF NOT EXISTS logs (
 )
 """
 
-# Every question asked of the log so far is about one session, so that is the
-# one index worth its write cost. Ordering is the primary key's job.
+# Almost every question asked of the log is about one session, so that is the
+# one index worth its write cost. Ordering is the primary key's job. The
+# exception is sessions_with_title_since below, which groups the whole table
+# under one title and uses no index at all.
 _CREATE_INDEX = "CREATE INDEX IF NOT EXISTS logs_by_session ON logs(session_id)"
 
 # Columns added after the table already existed in the wild. A database made
@@ -156,6 +158,24 @@ FROM logs
 WHERE session_id = ? AND title = ?
   AND agent_id IS NOT NULL AND agent_id <> ''
 GROUP BY agent_id, message
+ORDER BY MIN(id)
+"""
+
+# Which sessions logged something under one title lately, oldest session first.
+# The panel's second source for "has this session been active": an agent that
+# reached for a skill and read no file is still a node on the tree, so a
+# session whose only recent row is a skill is still a tree worth drawing.
+#
+# Grouped and filtered exactly the way file_read_store.sessions_active_since
+# is, and for the reasons given there — HAVING over the group rather than a
+# WHERE over the rows is what keeps ORDER BY MIN(id) from shifting as the
+# window slides.
+_SELECT_SESSIONS_WITH_TITLE_SINCE = """
+SELECT session_id
+FROM logs
+WHERE title = ? AND session_id IS NOT NULL AND session_id <> ''
+GROUP BY session_id
+HAVING MAX(logged_at) >= ?
 ORDER BY MIN(id)
 """
 
@@ -214,8 +234,27 @@ def messages_by_agent(db_path, session_id, title):
                              (session_id, title), _rows_to_messages, [])
 
 
+def sessions_with_title_since(db_path, title, since):
+    """The sessions that logged under `title` at or after `since`, oldest first.
+
+    `since` is an ISO timestamp of the kind logged_at holds. The title is named
+    by the caller rather than assumed here, the same way messages_by_agent
+    takes one: this table knows nothing about what any one title means.
+
+    Ordered by the id of each session's first row under that title ever, so the
+    order is stable as the window slides — see
+    file_read_store.sessions_active_since, which this mirrors.
+    """
+    return sqlite_store.read(db_path, _SELECT_SESSIONS_WITH_TITLE_SINCE,
+                             (title, since), _rows_to_session_ids, [])
+
+
 def _rows_to_entries(rows):
     return [Entry(*row) for row in rows]
+
+
+def _rows_to_session_ids(rows):
+    return [row[0] for row in rows]
 
 
 def _rows_to_messages(rows):
