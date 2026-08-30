@@ -59,6 +59,7 @@ sys.path.insert(0, _LOGGER_DIR)
 
 import log_store  # noqa: E402
 import log_values  # noqa: E402
+import logs_config  # noqa: E402
 
 _HOOK_PATH = os.path.abspath(__file__).replace(
     "live_lineage_check.py", "claude_hook.py")
@@ -132,9 +133,9 @@ def write_settings(project_dir):
 def run_claude(project_dir, prompt, model):
     """One headless session. Returns its session id and the raw result."""
     environment = dict(os.environ)
-    environment["CLAUDE_HARNESS_LOGS_ROOT"] = os.path.join(
+    environment[logs_config.LOGS_ROOT_ENV] = os.path.join(
         project_dir, "logs")
-    environment["CLAUDE_HARNESS_LINEAGE_ROOT"] = os.path.join(
+    environment[logs_config.LINEAGE_ROOT_ENV] = os.path.join(
         project_dir, "lineage")
 
     completed = subprocess.run(

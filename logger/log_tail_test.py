@@ -15,7 +15,7 @@ import os
 import log_format
 import log_store
 import log_tail
-from logger import LogsConfig
+from logs_config import LogsConfig
 
 TEST_LOGS_ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)),
                               "test_logs")

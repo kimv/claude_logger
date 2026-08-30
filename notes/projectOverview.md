@@ -64,7 +64,9 @@ markers, the environment variables — is [[dataTypes]].
 
 | Path | Holds |
 | --- | --- |
-| `logger/logger.py` | `Logger` and `LogsConfig` — a call in, a row out. No formatting. |
+| `logger/logger.py` | `Logger` — a call in, a row out. No formatting. |
+| `logger/logs_config.py` | `LogsConfig`: `logs.config` read back as absolute paths, and the two environment variables that override the roots. |
+| `logger/log_values.py` | The stored vocabulary every column shares — the `UNKNOWN_*` markers, the unresolved-parent set, `MAIN_AGENT_ID`. |
 | `logger/log_store.py` | The `logs` table: schema, append, read since an id, and what each agent logged under one title. |
 | `logger/sqlite_store.py` | The connection handling both tables share: WAL, the busy timeout, read-only readers, schema on demand. |
 | `logger/file_read_store.py` | The `file_reads` table: one row per read, with a per-model token estimate and the part of the file the call asked for — [[telemetry]]. |

@@ -8,6 +8,9 @@ separators and no banner, because none of those are things that happened.
 Turning a row back into the line a person reads is log_format.py's job, and
 printing it is log_tail.py's.
 
+Where it writes is logs_config.py's — the settings outlived being an attribute
+of the thing that uses them, and most callers that read them never write a row.
+
 That is also why nothing here echoes. A caller used to be able to ask for the
 line on stdout, which was convenient when the logger both formatted and wrote;
 now the formatted line exists only where it is read. Run log_tail.py to watch
@@ -16,70 +19,9 @@ stdout into the model's context, so a logger that cannot print is one less way
 to spend tokens by accident.
 """
 
-import configparser
-import os
-
 import log_store
 import time_utils
-
-_CONFIG_SECTION = "logs"
-_DEFAULT_CONFIG_FILE = "logs.config"
-_LINEAGE_ROOT_KEY = "lineage_root_path"
-_DEFAULT_LINEAGE_ROOT = "./lineage"
-
-# Set by a test that drives the hook as a real subprocess: it cannot pass
-# arguments in, and it must not write into the roots a live session uses.
-_LOGS_ROOT_ENV = "CLAUDE_HARNESS_LOGS_ROOT"
-_LINEAGE_ROOT_ENV = "CLAUDE_HARNESS_LINEAGE_ROOT"
-
-
-class LogsConfig:
-    """Reads logs.config and resolves the full path of the database file.
-
-    Relative paths in the config are resolved against the directory holding
-    logs.config, so behaviour does not depend on the caller's cwd.
-
-    db_name_override names a different database inside the same root and is
-    used by the tests, which need one of their own so that rows from one test
-    never turn up in another's read.
-
-    There are two roots. logs_root_path holds the database; lineage_root_path
-    holds the per session record of which agent spawned which, which the hook
-    keeps so a line can name a parent agent. Each can be overridden by argument
-    or, for a hook running as a subprocess that cannot be passed one, by an
-    environment variable.
-    """
-
-    def __init__(self, config_path=None, db_name_override=None,
-                 root_path_override=None, lineage_root_override=None):
-        self.base_dir = os.path.dirname(os.path.abspath(__file__))
-        self.config_path = config_path or os.path.join(
-            self.base_dir, _DEFAULT_CONFIG_FILE)
-
-        parser = configparser.ConfigParser()
-        if not parser.read(self.config_path):
-            raise FileNotFoundError(
-                "Could not read config file: {}".format(self.config_path))
-        section = parser[_CONFIG_SECTION]
-
-        self.default_db_file_name = section["default_db_file_name"]
-        self.default_log_tag = section["default_log_tag"]
-        self.logs_root_path = self._resolve(
-            root_path_override
-            or os.environ.get(_LOGS_ROOT_ENV)
-            or section["logs_root_path"])
-        self.lineage_root_path = self._resolve(
-            lineage_root_override
-            or os.environ.get(_LINEAGE_ROOT_ENV)
-            or section.get(_LINEAGE_ROOT_KEY, _DEFAULT_LINEAGE_ROOT))
-
-        self.db_path = os.path.join(
-            self.logs_root_path, db_name_override or self.default_db_file_name)
-
-    def _resolve(self, path):
-        if os.path.isabs(path):
-            return path
-        return os.path.normpath(os.path.join(self.base_dir, path))
+from logs_config import LogsConfig
 
 
 class Logger:

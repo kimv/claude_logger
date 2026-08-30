@@ -25,7 +25,7 @@ import time
 import project_paths  # noqa: F401  (puts logger/ and logger/hook/ on the path)
 
 import log_store
-from logger import LogsConfig
+from logs_config import LogsConfig
 
 # Long enough for a hook process to be scheduled, write its row and exit, short
 # enough that a row which is never coming fails the test rather than hanging it.

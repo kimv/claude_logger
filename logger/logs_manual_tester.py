@@ -10,7 +10,8 @@ what this writes, run log_tail.py in a second terminal.
 import time
 from datetime import datetime
 
-from logger import Logger, LogsConfig
+from logger import Logger
+from logs_config import LogsConfig
 
 _INTERVAL_SECONDS = 2
 

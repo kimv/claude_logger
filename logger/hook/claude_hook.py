@@ -126,7 +126,8 @@ from log_levels import LogLevel  # noqa: E402
 from log_values import MAIN_AGENT_ID  # noqa: E402
 from log_values import UNKNOWN_AGENT_NAME, UNKNOWN_SESSION_NAME  # noqa: E402
 from log_values import UNKNOWN_EFFORT, UNKNOWN_MODEL  # noqa: E402
-from logger import Logger, LogsConfig  # noqa: E402
+from logger import Logger  # noqa: E402
+from logs_config import LogsConfig  # noqa: E402
 
 _EVENT_NAME_FIELD = "hook_event_name"
 _SESSION_ID_FIELD = "session_id"

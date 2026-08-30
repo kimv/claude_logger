@@ -23,7 +23,8 @@ to reach for a skill passes skills_enabled=True to drop it.
 Where it writes is not shared, though. A caller passes logs_root (and
 lineage_root, if a test cares about parent resolution) and those become
 CLAUDE_HARNESS_LOGS_ROOT / CLAUDE_HARNESS_LINEAGE_ROOT for the subprocess only —
-the same two env vars logger.LogsConfig already reads for a hook that cannot be
+the same two env vars logs_config.LogsConfig already reads for a hook that
+cannot be
 passed an argument. Omit them and the session falls back to the repo's real
 database, which is what a manual `claude -p` run still does.
 
@@ -36,10 +37,10 @@ import json
 import os
 import subprocess
 
-import project_paths
+import project_paths  # noqa: F401  (puts logger/ on the path)
 
-_LOGS_ROOT_ENV = "CLAUDE_HARNESS_LOGS_ROOT"
-_LINEAGE_ROOT_ENV = "CLAUDE_HARNESS_LINEAGE_ROOT"
+from logs_config import LINEAGE_ROOT_ENV as _LINEAGE_ROOT_ENV
+from logs_config import LOGS_ROOT_ENV as _LOGS_ROOT_ENV
 
 # A session that has not finished in this long is stuck, not slow. Well above
 # what a one word reply takes, well below leaving a suite hanging for a person.

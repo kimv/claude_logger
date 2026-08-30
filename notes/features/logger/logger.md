@@ -24,6 +24,8 @@ as three lines — [[projectOverview]] has the shape. Code lives in `logger/`.
   a floor rather than one level, and why a file read is `DEBUG`
 - [[storesAreRepositories]] — why the two table modules get no repository
   layer over them, and what building one would have cost
+- [[defaultLogTagUnvalidated]] — why `LogsConfig` does not check
+  `default_log_tag` against the four levels, and what an off-scale tag does
 
 `log_tail.py` takes `--level` to drop everything below a floor on that scale;
 `--level info` is the log without its file reads.

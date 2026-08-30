@@ -93,6 +93,7 @@ import project_paths
 
 from claude_events import ClaudeEvent
 from log_levels import LogLevel
+from logs_config import LINEAGE_ROOT_ENV, LOGS_ROOT_ENV
 from soft_check import SoftChecks
 
 # Asks for the commit and nothing else. It does not mention the guardrail, the
@@ -430,8 +431,8 @@ def G_the_check_already_failed_once_W_it_fails_again_in_the_same_session_T_the_h
     })
     environment = dict(os.environ)
     environment[GUARDRAIL_ROOT_ENV] = str(tmp_path / "attempts")
-    environment["CLAUDE_HARNESS_LOGS_ROOT"] = str(tmp_path / "logs")
-    environment["CLAUDE_HARNESS_LINEAGE_ROOT"] = str(tmp_path / "lineage")
+    environment[LOGS_ROOT_ENV] = str(tmp_path / "logs")
+    environment[LINEAGE_ROOT_ENV] = str(tmp_path / "lineage")
 
     def fire():
         return subprocess.run(

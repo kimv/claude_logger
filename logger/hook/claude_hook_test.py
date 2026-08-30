@@ -39,7 +39,7 @@ import sys
 
 import log_format
 import log_store
-from logger import LogsConfig
+from logs_config import LogsConfig
 
 import claude_hook
 from claude_events import ClaudeEvent

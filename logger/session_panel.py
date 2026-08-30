@@ -143,7 +143,7 @@ import session_panel_format  # noqa: E402
 import session_tree  # noqa: E402
 import time_utils  # noqa: E402
 from claude_events import ClaudeEvent  # noqa: E402
-from logger import LogsConfig  # noqa: E402
+from logs_config import LogsConfig  # noqa: E402
 
 # The title the skill rows carry in the `logs` table. Named here rather than in
 # log_store, which owns that table and deliberately knows nothing about what

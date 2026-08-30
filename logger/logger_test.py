@@ -18,7 +18,8 @@ import os
 import log_store
 from log_values import (UNKNOWN_EFFORT, UNKNOWN_MODEL,
                         UNKNOWN_PARENT_AGENT_ID)
-from logger import Logger, LogsConfig
+from logger import Logger
+from logs_config import LogsConfig
 
 TEST_LOGS_ROOT = "./test_logs"
 SESSION_ID = "session-7"

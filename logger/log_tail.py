@@ -39,7 +39,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import log_format  # noqa: E402
 import log_levels  # noqa: E402
 import log_store  # noqa: E402
-from logger import LogsConfig  # noqa: E402
+from logs_config import LogsConfig  # noqa: E402
 
 _DEFAULT_INTERVAL_SECONDS = 1.0
 
