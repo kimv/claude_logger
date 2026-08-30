@@ -17,7 +17,7 @@ Answers live in: [[hook]] · [[skills]] · [[eventMessageContents]] · [[dataTyp
 - [ ] [bug] name sometimes doesn't appear in session logger
 	- [ ] [feat] If session has no name yet use the prompt that was given to it as a placeholder. Trim the tail
 - [ ] [feat] refine the output when clicking session details -> prototype with me
-- [ ] [spike] how does the initial context cache work when starting a session? am I being inefficient by loading skills via the hook instead of CLAUDE.md? Does adding stuff to CLAUDE.md automatically get added to the cache?
+- [ ] [chore] spike: how does the initial context cache work when starting a session? am I being inefficient by loading skills via the hook instead of CLAUDE.md? Does adding stuff to CLAUDE.md automatically get added to the cache?
 - [ ] [chore] rename vault to brain :)
 
 ## To test
