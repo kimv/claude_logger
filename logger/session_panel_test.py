@@ -404,12 +404,28 @@ def G_an_agent_logged_a_model_W_a_tick_is_polled_T_the_poll_carries_it():
     ran(db_path, "aaaa1111", 1, model="claude-opus-5")
 
     # when
-    reads, skills, models, *_ = session_panel.poll(db_path, "aaaa1111")
+    poll = session_panel.poll(db_path, "aaaa1111")
 
     # then
-    assert len(reads) == 1
-    assert skills == []
-    assert [row.model for row in models] == ["claude-opus-5"]
+    assert len(poll.read_totals) == 1
+    assert poll.skills == []
+    assert [row.model for row in poll.models] == ["claude-opus-5"]
+
+
+def G_one_agent_read_three_files_W_a_tick_is_polled_T_the_two_read_lists_differ():
+    # given - a poll carries reads twice, folded and unfolded, and both start
+    # with an agent_id. Swapping them built a plausible tree and raised
+    # nothing, which is what SessionPoll's names are for.
+    db_path = create_test_db("panel_poll_two_read_lists")
+    for minute in (1, 2, 3):
+        read(db_path, "aaaa1111", minute)
+
+    # when
+    poll = session_panel.poll(db_path, "aaaa1111")
+
+    # then
+    assert len(poll.read_totals) == 1
+    assert len(poll.reads) == 3
 
 
 def G_a_main_thread_on_opus_and_a_subagent_on_sonnet_W_a_frame_is_rendered_T_each_line_carries_its_own():
@@ -472,8 +488,8 @@ def G_an_agent_was_measured_W_a_tick_is_polled_T_the_poll_carries_its_context():
                      context_tokens=383412)
 
     # when
-    _, _, _, _, contexts, *_ = session_panel.poll(db_path, "aaaa1111")
+    poll = session_panel.poll(db_path, "aaaa1111")
 
-    # then the fifth query is on the tuple the redraw check compares
-    assert [(row.agent_id, row.context_tokens) for row in contexts] == [
+    # then the context query is on the record the redraw check compares
+    assert [(row.agent_id, row.context_tokens) for row in poll.contexts] == [
         (MAIN_AGENT_ID, 383412)]

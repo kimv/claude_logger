@@ -15,6 +15,7 @@ because the whole point of the stacking is that it left that frame alone.
 import file_read_store
 import log_store
 import session_panel_format
+import session_poll
 import session_tree
 from log_values import MAIN_AGENT_ID
 
@@ -34,8 +35,15 @@ def totals(agent_id, first_id, files=1, sonnet=100, opus=130, parent=None,
 
 
 def tree(session_id, rows, skills=(), models=(), names=(), contexts=()):
-    return session_tree.build(session_id, rows, skills, models, names,
-                              contexts)
+    """One tree, from the lists a poll would have carried.
+
+    Named rather than positional because build takes one record now, and every
+    list in it starts with an agent_id — two in the wrong order used to build a
+    plausible tree rather than raise.
+    """
+    return session_tree.build(session_id, session_poll.SessionPoll(
+        read_totals=rows, skills=skills, models=models, names=names,
+        contexts=contexts))
 
 
 def measured(agent_id, tokens, last_id=1):

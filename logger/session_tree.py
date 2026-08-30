@@ -249,50 +249,37 @@ SessionTotals = namedtuple(
     "agents files unmeasured last_read_at families sonnet opus")
 
 
-def build(session_id, rows, skill_rows=(), model_rows=(), name_rows=(),
-          context_rows=(), agent_rows=()):
+def build(session_id, poll):
     """One session's per-agent rows, as a Tree.
 
-    `rows` is what file_read_store.totals_by_agent returned: possibly several
-    per agent, since it groups by the parent as well. Folding those is the
-    first thing done here, because which parent an agent really has is a
-    judgement and the store deliberately does not make it.
+    `poll` is a session_poll.SessionPoll — one tick, with each of its lists
+    named. Six of its seven are read here. `reads` is not: the tree arranges
+    agents, and a list of individual reads is not an arrangement but detail
+    hung off the agents once they are placed, which is the page's business.
 
-    `skill_rows` is what log_store.messages_by_agent returned for the
-    Skill Triggered title, already one row per agent and skill. It defaults to
-    empty so a caller that only has reads — an older test, a reader that does
-    not care — still gets a tree, with no skills on it.
+    `read_totals` is possibly several rows per agent, since the store groups by
+    the parent as well. Folding those is the first thing done here, because
+    which parent an agent really has is a judgement and the store deliberately
+    does not make it. `models` and `agents` are folded for the same reason: an
+    agent whose rows named two models has to be reduced to one, and an agent
+    that claimed two parents to one parent, and neither is the store's call.
 
-    `model_rows` is what log_store.models_by_agent returned, and is folded
-    here for the same reason the parents are: an agent whose rows named two
-    models has to be reduced to one, and which one wins is a judgement the
-    store does not make. It defaults to empty too, which reads as every agent
-    having said nothing — the tree still draws, with the estimate marked.
+    `names` is folded twice over the one list: once per agent for what each is
+    called, and once across the whole list for what the session is called.
+    `contexts` arrives already one row per agent, because a context size is a
+    measurement rather than a claim, so it is turned into a lookup instead.
 
-    `name_rows` is what log_store.names_by_agent returned, and is folded twice
-    over the one list: once per agent for what each is called, and once across
-    the whole list for what the session is called. Empty reads as nothing
-    having been named, which draws as a tree of bare ids — the shape every
-    frame had before the two columns existed.
-
-    `context_rows` is what log_store.context_by_agent returned, already one row
-    per agent, so it is turned into a lookup rather than folded. Empty reads as
-    nothing having been measured, which draws a `null` on every line — the
-    shape of a frame over a database written before the column existed.
-
-    `agent_rows` is what log_store.agents_by_session returned: every agent that
-    logged anything, and the parent each claimed. It is what puts an agent on
-    the tree before it has read a file — the other four say what an agent is
-    and this one says where it hangs. Folded here like the parents in `rows`
-    and for the same reason. Empty reads as no agent being known from `logs`
-    alone, which is the tree every caller got before this argument existed.
+    Every list but `read_totals` defaults to empty on the poll, and each empty
+    one draws the shape a frame had before that list existed: no skills beside
+    an agent, the estimate marked rather than a model named, a tree of bare
+    ids, a `null` context on every line, and no agent placed from `logs` alone.
     """
-    folded = _fold_by_agent(rows)
-    skills = _skills_by_agent(skill_rows)
-    models = _models_by_agent(model_rows)
-    names = _names_by_agent(name_rows)
-    contexts = _contexts_by_agent(context_rows)
-    logged = _parents_by_agent(agent_rows)
+    folded = _fold_by_agent(poll.read_totals)
+    skills = _skills_by_agent(poll.skills)
+    models = _models_by_agent(poll.models)
+    names = _names_by_agent(poll.names)
+    contexts = _contexts_by_agent(poll.contexts)
+    logged = _parents_by_agent(poll.agents)
     main = folded.pop(MAIN_AGENT_ID, None)
     children = _attach(folded, skills, models, names, contexts, logged)
     return Tree(session_id=session_id, main=main, children=children,
@@ -300,7 +287,7 @@ def build(session_id, rows, skill_rows=(), model_rows=(), name_rows=(),
                                        _agents_drawn(children, main, logged)),
                 main_skills=skills.get(MAIN_AGENT_ID, ()),
                 main_model=models.get(MAIN_AGENT_ID),
-                session_name=_session_name(name_rows),
+                session_name=_session_name(poll.names),
                 main_context=contexts.get(MAIN_AGENT_ID))
 
 

@@ -141,6 +141,7 @@ import file_read_store  # noqa: E402
 import log_store  # noqa: E402
 import session_page  # noqa: E402
 import session_panel_format  # noqa: E402
+import session_poll  # noqa: E402
 import session_tree  # noqa: E402
 import time_utils  # noqa: E402
 from claude_events import ClaudeEvent  # noqa: E402
@@ -317,19 +318,19 @@ def poll(db_path, session_id):
     notes/features/telemetry/adrs/Two tables, folded in Python rather than
     joined in SQL.md.
 
-    The third is the model each agent ran, off the same `logs` table under the
+    `models` is the model each agent ran, off the same `logs` table under the
     same index, and it is what makes each line's token figure that agent's own
     rather than the same reads costed twice —
     notes/features/telemetry/adrs/costedByModelRan.md.
 
-    The fourth is what each agent and the session itself are called, off that
+    `names` is what each agent and the session itself are called, off that
     same table and index again — the two columns
     notes/features/logger/adrs/sessionAgentNameColumns.md added. A
-    query of its own rather than a widening of the third, because its rows are
+    query of its own rather than a widening of `models`, because its rows are
     grouped by a different pair and a group by both would multiply an agent
     that was renamed by the models it ran.
 
-    The fifth is how full each agent's context was when it was last measured —
+    `contexts` is how full each agent's context was when it was last measured —
     the one figure on the frame that is recorded rather than estimated, off the
     `context_tokens` column the hook writes from the transcript it is handed.
     A query of its own again, and the only one that arrives already folded to
@@ -337,13 +338,13 @@ def poll(db_path, session_id):
     — notes/features/telemetry/adrs/Context is measured, the reads are
     estimated.md.
 
-    The sixth is which agents exist at all and what each claimed as its parent.
+    `agents` is which agents exist at all and what each claimed as its parent.
     The other five say what an agent is; this one says where it hangs, and it
     is the only source that can say so before the agent has read anything —
     `file_reads` has no row for an agent that has read nothing, and until this
     query existed such an agent was not on the tree.
 
-    The seventh is the odd one out: every read, one row each, unfolded. The
+    `reads` is the odd one out: every read, one row each, unfolded. The
     frame never draws it — a panel line has room for a count and not for a
     hundred paths — and the click-through page is what lists it. It rides on
     the same poll rather than being queried when the page is written, so the
@@ -352,26 +353,27 @@ def poll(db_path, session_id):
     to. It is also what keeps session_page.render a function of its arguments
     and nothing else.
 
-    Returned as one tuple so the caller has one value to compare against the
-    last tick: a frame is redrawn when any of the seven moved, and a poll that
-    returned them separately would have made that seven comparisons that could
-    get out of step.
+    Returned as one SessionPoll so the caller has one value to compare against
+    the last tick: a frame is redrawn when any of the seven moved, and a poll
+    that returned them separately would have made that seven comparisons that
+    could get out of step.
     """
-    return (file_read_store.totals_by_agent(db_path, session_id),
-            log_store.messages_by_agent(db_path, session_id, _SKILL_TITLE),
-            log_store.models_by_agent(db_path, session_id),
-            log_store.names_by_agent(db_path, session_id),
-            log_store.context_by_agent(db_path, session_id),
-            log_store.agents_by_session(db_path, session_id),
-            file_read_store.reads_by_agent(db_path, session_id))
+    return session_poll.SessionPoll(
+        read_totals=file_read_store.totals_by_agent(db_path, session_id),
+        skills=log_store.messages_by_agent(db_path, session_id, _SKILL_TITLE),
+        models=log_store.models_by_agent(db_path, session_id),
+        names=log_store.names_by_agent(db_path, session_id),
+        contexts=log_store.context_by_agent(db_path, session_id),
+        agents=log_store.agents_by_session(db_path, session_id),
+        reads=file_read_store.reads_by_agent(db_path, session_id))
 
 
 def poll_all(db_path, session_ids):
     """One tick's data for every session on the frame, in drawing order.
 
-    A tuple of (session id, poll) pairs, so the caller has one value to compare
-    against the last tick — the same reason poll returns its two lists as one
-    tuple rather than separately. The ids are part of that value on purpose: a
+    A tuple of (session id, SessionPoll) pairs, so the caller has one value to
+    compare against the last tick — the same reason a poll is one record rather
+    than seven returns. The ids are part of that value on purpose: a
     session entering or leaving the window changes the frame even when every
     remaining session's rows are identical.
     """
@@ -389,8 +391,8 @@ def render(polls, size, window_minutes=_DEFAULT_WINDOW_MINUTES, pages=None,
     """
     if not polls:
         return _idle_lines(window_minutes, size)
-    trees = [(_tree(rows, session_id), _url_of(pages, session_id))
-             for session_id, rows in polls]
+    trees = [(session_tree.build(session_id, poll), _url_of(pages, session_id))
+             for session_id, poll in polls]
     return session_panel_format.frames(
         trees, size[0], size[1], unicode_safe=unicode_safe,
         decorated=decorated)
@@ -412,23 +414,6 @@ def _minutes(window_minutes):
     if window_minutes == 1:
         return "minute"
     return "{:g} minutes".format(window_minutes)
-
-
-def _tree(rows, session_id):
-    """One poll's folded lists, as the tree everything downstream draws from.
-
-    The seventh list is not among them. The tree arranges agents, and a list of
-    individual reads is not an arrangement — it is detail hung off the agents
-    once they are placed, which is the page's business and not the tree's.
-    """
-    reads, skills, models, names, contexts, agents = rows[:6]
-    return session_tree.build(session_id, reads, skills, models, names,
-                              contexts, agents)
-
-
-def _reads(rows):
-    """One poll's individual reads, or none from a poll taken before they were."""
-    return rows[6] if len(rows) > 6 else ()
 
 
 def paint_frame(lines):
@@ -520,8 +505,9 @@ class _PageWriter:
     def __init__(self, path):
         self.path = path
 
-    def refresh(self, rows, session_id):
-        session_page.write(self.path, _tree(rows, session_id), _reads(rows))
+    def refresh(self, poll, session_id):
+        session_page.write(self.path, session_tree.build(session_id, poll),
+                           poll.reads)
 
     def url(self, agent_id):
         return session_page.url(self.path, agent_id)
@@ -548,8 +534,8 @@ class _Pages:
 
     def refresh(self, polls):
         """Rewrite the page of every session on this tick's frame."""
-        for session_id, rows in polls:
-            self._writer(session_id).refresh(rows, session_id)
+        for session_id, poll in polls:
+            self._writer(session_id).refresh(poll, session_id)
 
     def url_for(self, session_id):
         """The callable that turns this session's agent ids into URLs."""
@@ -668,7 +654,7 @@ def _print_last_frame(db_path, session_id, window_minutes, out, shown=None):
         polls = poll_all(db_path, sessions_to_draw(db_path, session_id,
                                                    window_minutes,
                                                    shown=shown))
-        if not any(any(rows) for _, rows in polls):
+        if not any(any(poll) for _, poll in polls):
             print(_nothing_drawn(session_id, window_minutes), file=out)
             return
         for line in render(polls, _terminal_size(), window_minutes,
