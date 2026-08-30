@@ -33,6 +33,6 @@ Answers live in: [[Split up the logger]]
 - [ ] [chore] Split up the logger — [[Split up the logger]]
 
 # Session logger
-- [ ]  [feat] don't display the estimate for both models; check which one that agent runs and show only that
-- [ ] [feat] show the names of the agents next to their ids
-- [ ] [feat] show loaded skills one line below agent id/name
+- [ ] [feat] what's the parameter for how long into the past the logger looks to display initial data? is it set to 15 min?-> I need it reduced to 1 min 
+- [ ] [feat] don't display the estimate for both models; check which one that agent runs and show only that
+- [ ] [feat] show the names of the agents next to their ids + move loaded skills one line below agent id/name
