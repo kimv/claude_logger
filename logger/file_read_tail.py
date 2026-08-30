@@ -57,31 +57,17 @@ import time
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
+import db_option  # noqa: E402
 import file_read_store  # noqa: E402
 from log_values import MAIN_AGENT_ID  # noqa: E402
-from logs_config import LogsConfig  # noqa: E402
 
 _DEFAULT_INTERVAL_SECONDS = 1.0
-_DEFAULT_ENV = "dev"
-_ENV_CHOICES = (_DEFAULT_ENV, "test")
-
-# Where the unit test suites under logger/ point their own databases; --env
-# test lets a person watch those same rows live instead of setting
-# CLAUDE_HARNESS_LOGS_ROOT by hand.
-_TEST_LOGS_ROOT = "./test_logs"
 
 # What separates one value from the next, and what stands in for a value the
 # table holds as NULL. The filler is the same word log_format prints for a
 # missing model or parent, so a gap reads the same wherever it is met.
 _FIELD_SEPARATOR = " | "
 _MISSING_VALUE = "null"
-
-
-def resolve_db_path(env):
-    """The database --env selects, absent an explicit --db override."""
-    if env == "test":
-        return LogsConfig(root_path_override=_TEST_LOGS_ROOT).db_path
-    return LogsConfig().db_path
 
 
 def format_entry(entry):
@@ -150,14 +136,7 @@ def parse_arguments(argv=None):
         "--main-only", action="store_true",
         help="show only what the main agent read, dropping every subagent's "
              "reads")
-    parser.add_argument(
-        "--db", default=None,
-        help="database to watch (default: resolved from --env)")
-    parser.add_argument(
-        "--env", choices=_ENV_CHOICES, default=_DEFAULT_ENV,
-        help="which database --db defaults to: dev is the one in "
-             "logs.config, test is the one the unit tests under logger/ "
-             "write to (default: %(default)s)")
+    db_option.add_arguments(parser)
     parser.add_argument(
         "--from-start", action="store_true",
         help="print the whole history first, not just what arrives from now "
@@ -170,7 +149,8 @@ def parse_arguments(argv=None):
 
 def main(argv=None):
     arguments = parse_arguments(argv)
-    db_path = arguments.db or resolve_db_path(arguments.env)
+    db_path = arguments.db or db_option.resolve_db_path(
+        arguments.env)
     try:
         follow(db_path, arguments.session_id, arguments.from_start,
                arguments.main_only, arguments.interval)

@@ -136,6 +136,7 @@ from datetime import datetime, timedelta
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
+import db_option  # noqa: E402
 import file_read_store  # noqa: E402
 import log_store  # noqa: E402
 import session_page  # noqa: E402
@@ -143,7 +144,6 @@ import session_panel_format  # noqa: E402
 import session_tree  # noqa: E402
 import time_utils  # noqa: E402
 from claude_events import ClaudeEvent  # noqa: E402
-from logs_config import LogsConfig  # noqa: E402
 
 # The title the skill rows carry in the `logs` table. Named here rather than in
 # log_store, which owns that table and deliberately knows nothing about what
@@ -162,14 +162,6 @@ _DEFAULT_INTERVAL_SECONDS = 1.0
 # widens what a fresh panel starts with, which is the one thing a person still
 # wants a knob for.
 _DEFAULT_WINDOW_MINUTES = 1.0
-
-_DEFAULT_ENV = "dev"
-_ENV_CHOICES = (_DEFAULT_ENV, "test")
-
-# Where the unit test suites under logger/ point their own databases; --env
-# test lets a person watch those same rows live instead of setting
-# CLAUDE_HARNESS_LOGS_ROOT by hand. The same option file_read_tail.py carries.
-_TEST_LOGS_ROOT = "./test_logs"
 
 _HYPERLINK_CHOICES = ("auto", "always", "never")
 _DEFAULT_HYPERLINK = "auto"
@@ -209,13 +201,6 @@ _NOTHING_YET = (
 # like one that had lost the database.
 _NOTHING_ACTIVE = "No session has logged anything in the last {}."
 _WATCHING = "Watching for one that does."
-
-
-def resolve_db_path(env):
-    """The database --env selects, absent an explicit --db override."""
-    if env == "test":
-        return LogsConfig(root_path_override=_TEST_LOGS_ROOT).db_path
-    return LogsConfig().db_path
 
 
 class ShownSessions:
@@ -723,14 +708,7 @@ def parse_arguments(argv=None):
         help="make each truncated id a clickable link to a page listing the "
              "full ids, written beside the database as session-<id>.html; "
              "auto means whenever stdout is a terminal (default: %(default)s)")
-    parser.add_argument(
-        "--db", default=None,
-        help="database to watch (default: resolved from --env)")
-    parser.add_argument(
-        "--env", choices=_ENV_CHOICES, default=_DEFAULT_ENV,
-        help="which database --db defaults to: dev is the one in "
-             "logs.config, test is the one the unit tests under logger/ "
-             "write to (default: %(default)s)")
+    db_option.add_arguments(parser)
     parser.add_argument(
         "--interval", type=float, default=_DEFAULT_INTERVAL_SECONDS,
         help="seconds between polls (default: %(default)s)")
@@ -750,7 +728,8 @@ def parse_arguments(argv=None):
 
 def main(argv=None):
     arguments = parse_arguments(argv)
-    db_path = arguments.db or resolve_db_path(arguments.env)
+    db_path = arguments.db or db_option.resolve_db_path(
+        arguments.env)
     signal.signal(signal.SIGTERM, _on_terminate)
     if not sys.stdout.isatty():
         _run_plainly(db_path, arguments)
