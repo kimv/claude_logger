@@ -13,7 +13,6 @@ note. See [[TODO]] for vault-wide and cross-feature items.
 
 ## Bugs
 Answers live in: [[hook]] · [[skills]] · [[eventMessageContents]] · [[dataTypes]] · [[sessionPicksOwnSkill]] — none of it is in [[logger]]
-- [ ] [bug] a lot of unmeasured reads reported when clicking on the id in the session panel logger
 - [ ] [bug] name sometimes doesn't appear in session logger
 	- [ ] [feat] If session has no name yet use the prompt that was given to it as a placeholder. Trim the tail
 - [ ] [feat] refine the output when clicking session details -> prototype with me
@@ -60,7 +59,7 @@ Answers live in: [[eventMessageContents]] · [[e2eBlindSpots]] for why a driven 
 - [ ] [feat] token cost breakdown per feature ->agentIds, architecture, guardrail, etc
 - [ ] [feat] token cost breakdown per note type -> todos, main note, ...
 - [ ] [bug] each subagents should display its own total context -> right now the context is always null
-- [ ] [bug] when clicking on the id from the session panel -> unmeasured read bugs -> why are reads unmeasured?
+- [ ] [bug] the session page reports a lot of unmeasured reads — [[unmeasuredReadsArePipes]]: 99.8% of them are Bash pipelines that read no file, so the row should not exist and the wording asserts a failure that did not happen
 - [ ] [feat] display effort in session logger
 - [ ] [bug] all subagents show up as sonnet? double check
 - [ ] [bug] if session is compacted the panel still shows old data
