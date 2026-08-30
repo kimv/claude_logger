@@ -13,3 +13,4 @@ note. See [[TODO]] for vault-wide and cross-feature items.
 
 # Features
 - [ ] [chore] remove the math skill completely, check it's no longer loaded at startup eitherl remove mentions of it from code
+- [ ] [feat] create a /note-editor skill
