@@ -59,7 +59,7 @@ Answers live in: [[eventMessageContents]] · [[e2eBlindSpots]] for why a driven 
 - [ ] [feat] token cost breakdown per feature ->agentIds, architecture, guardrail, etc
 - [ ] [feat] token cost breakdown per note type -> todos, main note, ...
 - [ ] [bug] each subagents should display its own total context -> right now the context is always null
-- [ ] [bug] session panel -> unmeasured read bugs
+- [ ] [bug] when clicking on the id from the session panel -> unmeasured read bugs -> why are reads unmeasured?
 - [ ] [feat] display effort in session logger
 - [ ] [bug] haiku model shows up as sonnet
 - [ ] [bug] all subagents show up as sonnet? double check
