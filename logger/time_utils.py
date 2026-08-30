@@ -43,3 +43,16 @@ def current_iso(moment=None):
     """
     return (moment or datetime.now()).isoformat()
 
+
+def format_time(logged_at):
+    """A stored ISO timestamp as ddMMMYY-hh:mm:ss:ms.
+
+    The table stores ISO because that sorts and parses; the log has always read
+    in the project's own format, so it still does. A timestamp that will not
+    parse is printed as it was stored rather than dropped — an odd looking time
+    is more use than a line that never appears.
+    """
+    try:
+        return current_time_pretty(datetime.fromisoformat(logged_at))
+    except Exception:
+        return logged_at

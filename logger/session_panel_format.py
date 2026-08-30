@@ -86,7 +86,7 @@ halfway down is not a column, and the session count only joins the footer when
 there is more than one session on it — a panel watching one session keeps
 exactly the footer it always had.
 
-Ids are boxed to four characters by log_format.last4, the same rule the log
+Ids are boxed to four characters by field_display.last4, the same rule the log
 uses, and each one is an OSC 8 hyperlink to the row for that agent in the page
 session_page.py writes. Four characters cannot be pasted anywhere; the link is
 what makes them worth printing.
@@ -94,7 +94,7 @@ what makes them worth printing.
 ## The name beside each id
 
 `0ccf/logger session` and `3f2a/Explore`: the id, a bare `/`, and what the
-thing is called. That is log_format's own rule for the same pair, arrived at
+thing is called. field_display.PAIR_SEPARATOR is that rule, shared with the log
 for the same reason — the `/` means "the thing on the right says the thing on
 the left again, in a form a person reads" — so one shape means one thing across
 the panel and the log. See
@@ -102,7 +102,7 @@ notes/features/logger/adrs/sessionAgentNameColumns.md. The separator is brown
 like every other separator here, and the name takes its id's colour, because
 the two halves are one field.
 
-Names are cut to _NAME_LIMIT characters, log_format's limit for the same values
+Names are cut to field_display.NAME_LIMIT, the same limit the log line uses
 and cut from the same end: the front of a session title or an agent name is
 what tells it apart from the next one. The limit is a ceiling and not a column
 — a name shorter than it costs the line nothing, since what follows is measured
@@ -173,8 +173,9 @@ project's existing vocabulary rather than new signs:
            causes it was is on the click-through page: the panel is the glance.
     +      at least this much — some of this agent's reads carried no estimate.
            A NULL is never summed as though it were a zero.
-    null   nothing under this agent was measured at all. The same word
-           file_read_tail and log_format print for the same absence.
+    null   nothing under this agent was measured at all.
+           field_display.MISSING_VALUE, so the absence reads the same here, in
+           the log line and in file_read_tail.
     sonnet?  the same red `?`, on the unit word rather than beside the id: this
            agent never said which model it ran, so the figure is the estimate
            as it was measured and the family beside it is a fallback. Its
@@ -205,8 +206,9 @@ from collections import namedtuple
 import log_format
 import model_family
 import session_tree
-from log_format import (DARK_BROWN, DARK_GREEN, GRAY, GREEN, RED, YELLOW,
-                        last4, paint)
+import time_utils
+from ansi import DARK_BROWN, DARK_GREEN, GRAY, GREEN, RED, YELLOW, paint
+from field_display import MISSING_VALUE, NAME_LIMIT, PAIR_SEPARATOR, last4
 
 # One piece of a line: what it measures as, and what is actually written. The
 # two differ by however much colour and hyperlinking was wrapped around it, and
@@ -253,7 +255,6 @@ _ASCII_MIDDOT = " | "
 
 _SESSION_LABEL = "session "
 _UNRESOLVED_MARK = " ?"
-_MISSING_VALUE = "null"
 _AT_LEAST = "+"
 
 # What separates the skills from each other.
@@ -263,14 +264,6 @@ _SKILL_SEPARATOR = ", "
 # characters, which is enough to clear the column a child's connector starts in
 # — the line a skills list would otherwise be mistaken for.
 _SKILL_INDENT = "  "
-
-# What joins an id to the name that says it again, and how much of that name
-# prints. Both are log_format's, for the same pair of values: a bare `/` with no
-# spaces around it, and a front-anchored cut at twenty characters, since a name
-# is written by a person or a model and its length is not something a frame can
-# rely on.
-_NAME_SEPARATOR = "/"
-_NAME_LIMIT = 20
 
 # The fewest characters of a trailing label worth printing before the ellipsis.
 # Below it the tail says nothing a reader can act on — `n…` could be `notes` or
@@ -373,7 +366,7 @@ def number(value, unmeasured, style=_PAINTED):
     this log.
     """
     if value is None:
-        return Cell(_MISSING_VALUE, style.paint(_MISSING_VALUE, GRAY))
+        return Cell(MISSING_VALUE, style.paint(MISSING_VALUE, GRAY))
     figure = "{:,}".format(value)
     if not unmeasured:
         return Cell(figure, figure)
@@ -602,16 +595,16 @@ def _name(name, color, marks, style):
     time a frame sees them; see the module docstring for why the panel does not
     keep them apart the way the log does.
 
-    Cut to _NAME_LIMIT here rather than by the width fitting below, because the
+    Cut to NAME_LIMIT here rather than by the width fitting below, because the
     limit is about what a name is worth reading and the fitting is about what
     the pane can hold — a wide pane still has no use for the tail of a
     forty-character agent name.
     """
     if not name:
         return Cell("", "")
-    cut = _fit(Cell(name, name), _NAME_LIMIT, marks).plain
-    text = _NAME_SEPARATOR + cut
-    return Cell(text, style.paint(_NAME_SEPARATOR, DARK_BROWN)
+    cut = _fit(Cell(name, name), NAME_LIMIT, marks).plain
+    text = PAIR_SEPARATOR + cut
+    return Cell(text, style.paint(PAIR_SEPARATOR, DARK_BROWN)
                 + style.paint(cut, color))
 
 
@@ -672,7 +665,7 @@ def _numbers(totals, model, context, style):
              _unit(_CONTEXT, style)]
     measured = Figure(number(context, 0, style), units[2])
     if totals is None:
-        blank = Cell(_MISSING_VALUE, style.paint(_MISSING_VALUE, GRAY))
+        blank = Cell(MISSING_VALUE, style.paint(MISSING_VALUE, GRAY))
         return [Figure(blank, units[0]), Figure(blank, units[1]), measured]
     files = "{:,}".format(totals.files)
     tokens = number(model_family.tokens(totals, family), totals.unmeasured,
@@ -857,7 +850,7 @@ def _footer(trees, marks, width, style):
     ])
     fields.extend(_token_fields(totals))
     if totals.last_read_at is not None:
-        fields.append(log_format.format_time(totals.last_read_at))
+        fields.append(time_utils.format_time(totals.last_read_at))
     text = marks.separator.join(fields)
     return style.paint(_fit(Cell(text, text), width, marks).plain, GRAY)
 

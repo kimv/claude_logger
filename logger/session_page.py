@@ -79,6 +79,7 @@ import re
 
 import model_family
 import session_tree
+from field_display import MISSING_VALUE
 from log_values import MAIN_AGENT_ID
 
 _FILE_PREFIX = "session-"
@@ -464,7 +465,7 @@ def _figure(value, label):
     `null` rather than a zero, and the same word the panel and the log print,
     because a total nothing was measured for is not a total of nothing.
     """
-    figure = "null" if value is None else "{:,}".format(value)
+    figure = MISSING_VALUE if value is None else "{:,}".format(value)
     return "{} <small>{}</small>".format(figure, html.escape(label))
 
 

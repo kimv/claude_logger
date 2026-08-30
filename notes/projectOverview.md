@@ -70,7 +70,10 @@ markers, the environment variables — is [[dataTypes]].
 | `logger/log_store.py` | The `logs` table: schema, append, read since an id, and what each agent logged under one title. |
 | `logger/sqlite_store.py` | The connection handling both tables share: WAL, the busy timeout, read-only readers, schema on demand. |
 | `logger/file_read_store.py` | The `file_reads` table: one row per read, with a per-model token estimate and the part of the file the call asked for — [[telemetry]]. |
-| `logger/log_format.py` | The palette and every rendering decision — what a row prints as, including which colour a title takes. |
+| `logger/log_format.py` | Every rendering decision for a log line — what a row prints as, including which colour a title takes. |
+| `logger/ansi.py` | The nine terminal colours and `paint()`, shared by the log line and the panel. |
+| `logger/field_display.py` | How a value is shown beside another: `last4`, the name cut, the field and pair separators, the `null` filler. |
+| `logger/db_option.py` | The `--db`/`--env` pair the three tailing scripts share, and the database `--env` resolves to. |
 | `logger/log_tail.py` | Polls the `logs` table once a second and prints new rows. The only thing that prints a log line. |
 | `logger/file_read_tail.py` | The same, over `file_reads`: bare values, pipe separated, no colour. One session, or every session. |
 | `logger/session_panel.py` | A session's reads and loaded skills as a live, non-scrolling panel: the agent tree, redrawn in place, with clickable ids. One named session, or every session that has logged anything since the panel opened — [[telemetry]]. |
@@ -78,7 +81,7 @@ markers, the environment variables — is [[dataTypes]].
 | `logger/session_panel_format.py` | What one frame of the panel looks like — box drawing, colour, the OSC 8 hyperlink, what gets cut when the pane is narrow. |
 | `logger/session_page.py` | The `session-<id>.html` a clicked id opens: every agent's full id, name and skills, and under it one row per read with the part of the file it asked for. |
 | `logger/log_levels.py` | The four levels the `tag` column holds and how they rank, which `--level` filters on. |
-| `logger/time_utils.py` | Date and time formats (`ddMMMYY-hh:mm:ss:ms`, and the ISO the table stores). |
+| `logger/time_utils.py` | Date and time formats (`ddMMMYY-hh:mm:ss:ms`, and the ISO the table stores), and a stored stamp read back as the first. |
 | `logger/logs.config` | Database file name, log and lineage roots, default tag. |
 | `logger/logs_manual_tester.py` | Logs every 2 seconds; run it beside `log_tail.py` to see output by hand. |
 | `logger/claude_events.py` | `ClaudeEvent` — the events that get logged and their log titles. |

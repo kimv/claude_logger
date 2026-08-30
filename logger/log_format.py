@@ -35,7 +35,7 @@ untouched. The session id prints in full instead: a session is looked up by
 its whole id (see `file_read_tail.py`), so a truncated form would not be
 something you could paste back anywhere.
 
-The two names are cut to _NAME_LIMIT rather than boxed. A name is written by a
+The two names are cut to field_display.NAME_LIMIT rather than boxed. A name is written by a
 person or by a model, so its length is not something the log can rely on the
 way it relies on an id's, and the id line is the width the whole entry sits in
 — the message under it is cut to fit inside that same width. What survives is
@@ -77,10 +77,12 @@ and `less -R` show it. Nothing coloured is ever stored — that was the point of
 moving to a table.
 """
 
-from datetime import datetime
-
 import time_utils
+from ansi import (BLACK, DARK_BROWN, DARK_GREEN, GRAY, GREEN, LIGHT_BLUE,
+                  ORANGE, RED, YELLOW, paint)
 from claude_events import ClaudeEvent
+from field_display import (FIELD_SEPARATOR, MISSING_VALUE, PAIR_SEPARATOR,
+                           cut_name, last4)
 from log_levels import LogLevel
 from log_values import (MAIN_AGENT_ID, PARENT_CLAIM_CONTRADICTED,
                         PARENT_CLAIM_NOT_FOUND, UNKNOWN_AGENT_NAME,
@@ -90,11 +92,6 @@ from log_values import (MAIN_AGENT_ID, PARENT_CLAIM_CONTRADICTED,
 
 _SUBTITLE_PREFIX = "+++ "
 _SUBTITLE_SUFFIX = " +++"
-_FIELD_SEPARATOR = " | "
-# Inside a field, between two renderings of one thing: an id and its name, or
-# a model and the effort it ran at. No spaces around it, so the pair reads as
-# one field against the spaced `|` between fields.
-_PAIR_SEPARATOR = "/"
 _MESSAGE_SEPARATOR = " -> "
 
 # The longest a message prints as, ellipsis included, so that the tag/message
@@ -117,7 +114,6 @@ _INDENT_UNIT = "    "
 # error id is exactly as wide as the one it replaces.
 MISSING_SESSION_ID = "noSession"
 MISSING_AGENT_ID = "noAgent"
-MISSING_PARENT_AGENT_ID = "null"
 
 # The main agent's parent slot names it with a marker rather than a real id
 # (see log_values.MAIN_AGENT_ID), so there is no generated tail to box down to
@@ -129,24 +125,12 @@ MAIN_AGENT_ID_SHORT = "agt0"
 # said nothing about them at all — a hand written entry, or a row from before
 # the columns existed — rather than a session event whose model went
 # unobserved, which is one of the markers below.
-MISSING_MODEL = "null"
-MISSING_EFFORT = "null"
 
 # A name reads as a quiet null the same way. For session_name that is a row no
 # session event wrote — a hand written entry, or one from before the column
 # existed. For agent_name it is that too, and also the ordinary main thread,
 # which has no name to print: nothing in Claude Code gives one to a session not
 # started with `--agent`.
-MISSING_SESSION_NAME = "null"
-MISSING_AGENT_NAME = "null"
-
-# How much of a name prints. Both are written by people or by a model — a
-# session title is a sentence and an agent name is up to 64 characters — and
-# the id line is the width the whole entry sits in, so a name is cut the way a
-# message is rather than allowed to set that width. The front survives, because
-# that is the part that tells two sessions apart.
-_NAME_LIMIT = 20
-_NAME_ELLIPSIS = "…"
 
 # The unresolved parent markers, UNKNOWN_MODEL and UNKNOWN_EFFORT are stored
 # values rather than renderings, so they are log_values' to define; all are printed in
@@ -176,23 +160,6 @@ _SHORT_NAMES = {
 # is built from it rather than spelled out again here, and a tag from outside
 # that scale prints exactly as stored.
 _SHORT_TAGS = {level.value: level.value[0] for level in LogLevel}
-
-# 256 colour codes: 9 is the terminal theme's bright red, 244 a mid grey that
-# stays readable on light and dark backgrounds, 94 a dark brown, 10 the theme's
-# bright green, 28 a green dark enough to read as a step down from it, 16 a
-# true black, 11 the theme's bright yellow, 208 an orange that sits between
-# that yellow and the red without being mistaken for either, and 117 a light
-# blue — pale enough to recede, which is what the debug lines want.
-_ANSI_RESET = "\033[0m"
-RED = "\033[38;5;9m"
-GRAY = "\033[38;5;244m"
-DARK_BROWN = "\033[38;5;94m"
-GREEN = "\033[38;5;10m"
-DARK_GREEN = "\033[38;5;28m"
-BLACK = "\033[38;5;16m"
-YELLOW = "\033[38;5;11m"
-ORANGE = "\033[38;5;208m"
-LIGHT_BLUE = "\033[38;5;117m"
 
 # The colour each title banner is painted in, keyed by the title as it is
 # written to the table. A session opening is green and a subagent opening under
@@ -225,11 +192,6 @@ TITLE_COLORS = {
 LEVEL_COLORS = {
     LogLevel.DEBUG.value: LIGHT_BLUE,
 }
-
-
-def paint(text, color):
-    """Wrap text in an ANSI colour, closing it again with a reset."""
-    return "{}{}{}".format(color, text, _ANSI_RESET)
 
 
 def title_color(title, tag=None):
@@ -303,7 +265,7 @@ def format_ids(entry):
 
     Each NULL prints as its own marker — see the constants above. The agent id
     and parent agent id are boxed to exactly four characters — see last4 — the
-    session id prints in full, the two names are cut to _NAME_LIMIT, and model
+    session id prints in full, the two names are cut to NAME_LIMIT, and model
     and effort are not boxed at all, since they read as words rather than ids.
     """
     agent = _pair(_agent_id(entry.agent_id), _agent_name(entry.agent_name))
@@ -336,7 +298,7 @@ def format_time_and_title(logged_at, title, tag=None):
     other and the log stays as dense as the ids line under them. A colour,
     from the title or failing that from the row's level, paints that line.
     """
-    time = format_time(logged_at)
+    time = time_utils.format_time(logged_at)
     if title is None:
         return [time]
     text = "{} {}".format(time, title)
@@ -348,35 +310,6 @@ def format_time_and_title(logged_at, title, tag=None):
 
 def format_subtitle(subtitle):
     return "{}{}{}".format(_SUBTITLE_PREFIX, subtitle, _SUBTITLE_SUFFIX)
-
-
-def format_time(logged_at):
-    """The stored ISO timestamp as ddMMMYY-hh:mm:ss:ms.
-
-    The table stores ISO because that sorts and parses; the log has always read
-    in the project's own format, so it still does. A timestamp that will not
-    parse is printed as it was stored rather than dropped — an odd looking time
-    is more use than a line that never appears.
-    """
-    try:
-        return time_utils.current_time_pretty(datetime.fromisoformat(logged_at))
-    except Exception:
-        return logged_at
-
-
-def last4(id_str):
-    """The last four characters of an id, so every id box is the same width.
-
-    The last four rather than the first: a generator's ids typically share a
-    prefix, so the tail is the part that still tells two of them apart at a
-    glance.
-
-    Public, unlike the rest of the helpers here, because
-    session_panel_format.py boxes its ids the same way and this is the rule
-    saying how. How an id is shown is one of the decisions this module owns; a
-    second copy of the rule in a second module is how the two come to disagree.
-    """
-    return id_str[-4:]
 
 
 def _session_id(session_id):
@@ -395,7 +328,7 @@ def _agent_id(agent_id):
 
 def _parent_agent_id(parent_agent_id):
     if parent_agent_id is None:
-        return paint(MISSING_PARENT_AGENT_ID, GRAY)
+        return paint(MISSING_VALUE, GRAY)
     if parent_agent_id == MAIN_AGENT_ID:
         return MAIN_AGENT_ID_SHORT
     if is_unresolved_parent(parent_agent_id):
@@ -405,37 +338,23 @@ def _parent_agent_id(parent_agent_id):
 
 def _session_name(session_name):
     if session_name is None:
-        return paint(MISSING_SESSION_NAME, GRAY)
+        return paint(MISSING_VALUE, GRAY)
     if session_name == UNKNOWN_SESSION_NAME:
         return paint(_short(UNKNOWN_SESSION_NAME), RED)
-    return _cut_name(session_name)
+    return cut_name(session_name)
 
 
 def _agent_name(agent_name):
     if agent_name is None:
-        return paint(MISSING_AGENT_NAME, GRAY)
+        return paint(MISSING_VALUE, GRAY)
     if agent_name == UNKNOWN_AGENT_NAME:
         return paint(_short(UNKNOWN_AGENT_NAME), RED)
-    return _cut_name(agent_name)
-
-
-def _cut_name(name):
-    """A name at most _NAME_LIMIT characters, ellipsis included.
-
-    Cut from the end for the same reason a message is: the front of a session
-    title or an agent name is the part that tells it apart from the next one.
-    A single character ellipsis, rather than the message's three dots, because
-    the budget here is a fifth of the size and three of it would be spent
-    saying that something was cut.
-    """
-    if len(name) <= _NAME_LIMIT:
-        return name
-    return name[:_NAME_LIMIT - len(_NAME_ELLIPSIS)] + _NAME_ELLIPSIS
+    return cut_name(agent_name)
 
 
 def _model(model):
     if model is None:
-        return paint(MISSING_MODEL, GRAY)
+        return paint(MISSING_VALUE, GRAY)
     if model == UNKNOWN_MODEL:
         return paint(_short(UNKNOWN_MODEL), RED)
     return model
@@ -443,7 +362,7 @@ def _model(model):
 
 def _effort(effort):
     if effort is None:
-        return paint(MISSING_EFFORT, GRAY)
+        return paint(MISSING_VALUE, GRAY)
     if effort == UNKNOWN_EFFORT:
         return paint(_short(UNKNOWN_EFFORT), RED)
     return effort
@@ -477,11 +396,11 @@ def _pair(value, said_again):
 
 
 def _separator():
-    return paint(_FIELD_SEPARATOR, DARK_BROWN)
+    return paint(FIELD_SEPARATOR, DARK_BROWN)
 
 
 def _pair_separator():
-    return paint(_PAIR_SEPARATOR, DARK_BROWN)
+    return paint(PAIR_SEPARATOR, DARK_BROWN)
 
 
 def _arrow():

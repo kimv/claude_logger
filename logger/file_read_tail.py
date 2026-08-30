@@ -59,15 +59,10 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 import db_option  # noqa: E402
 import file_read_store  # noqa: E402
+from field_display import FIELD_SEPARATOR, MISSING_VALUE  # noqa: E402
 from log_values import MAIN_AGENT_ID  # noqa: E402
 
 _DEFAULT_INTERVAL_SECONDS = 1.0
-
-# What separates one value from the next, and what stands in for a value the
-# table holds as NULL. The filler is the same word log_format prints for a
-# missing model or parent, so a gap reads the same wherever it is met.
-_FIELD_SEPARATOR = " | "
-_MISSING_VALUE = "null"
 
 
 def format_entry(entry):
@@ -77,13 +72,13 @@ def format_entry(entry):
     counts: a read that could not be measured prints `null` rather than a zero
     that would sum into a total as though it had cost nothing.
     """
-    return _FIELD_SEPARATOR.join(_value(field) for field in (
+    return FIELD_SEPARATOR.join(_value(field) for field in (
         entry.read_at, entry.session_id, entry.agent_id, entry.tool_name,
         entry.file_path, entry.sonnet_tokens, entry.opus_tokens))
 
 
 def _value(field):
-    return _MISSING_VALUE if field is None else str(field)
+    return MISSING_VALUE if field is None else str(field)
 
 
 def wanted(entry, session_id, main_only):
