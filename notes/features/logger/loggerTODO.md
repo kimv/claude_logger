@@ -56,13 +56,13 @@ Answers live in: [[eventMessageContents]] · [[e2eBlindSpots]] for why a driven 
 - [ ] [feat] breakdown of which files were read by each agent?
 - [ ] [feat] breakdown of stats
 - [ ] [feat] max subagents displayed -> scale back to fit window better; subagents with biggest context are shown first; always show number of subagents, total file reads for subagents, and total token usage by subagents for each session
-- [ ] [chore] merge back in the logger-session-panel branch from the worktree; check if there was a notes refactoring done and update the notes accordingly
 - [ ] [feat] token cost breakdown per feature ->agentIds, architecture, guardrail, etc
-- [ ] [feat] show agent effort
 - [ ] [feat] token cost breakdown per note type -> todos, main note, ...
-- [ ] [bug] each subagents should display its own total context -> right now the context is always null; check if this stays true after the refactor
+- [ ] [bug] each subagents should display its own total context -> right now the context is always null
 - [ ] [bug] session panel -> unmeasured read bugs
 - [ ] [feat] display effort in session logger
+- [ ] [bug] haiku model shows up as sonnet
+- [ ] [bug] all subagents show up as sonnet? double check
 - [ ] [bug] if session is compacted the panel still shows old data
 
 # Cleanup

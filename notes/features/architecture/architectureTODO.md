@@ -45,5 +45,6 @@ Answers live in: [[architecture]] · [[adrTrimReport]] · [[notesStandards]]
 - [ ] [chore] add parameters and parameter hints to /todo and /crud-todo
 - [ ] [chore] clean up [[projectOverview]] -> it's way too bloated
 - [ ] [chore] clean up [[notesStandards]] -> it's way too bloated
+- [ ] [bug] waaaaay too many docstrings: clean up docstrings + enforce smaller docstrings
 
 
