@@ -64,6 +64,10 @@ STATUSES = ("open", "active", "done", "dropped")
 # one — one vocabulary, two readers.
 TAGS = ("bug", "feat", "chore", "manual-test", "automated-test",
         "manual-and-automated-test")
+# One tab nests a TODO item under the one above it. Deeper than that and the
+# item has outgrown a TODO line — see notesStandards.md, "A TODO item nests
+# one level deep".
+MAX_TODO_DEPTH = 1
 
 FENCE = re.compile(r"^\s*(```|~~~)")
 HEADING = re.compile(r"^#{1,6}\s+(.*?)\s*$")
@@ -77,6 +81,8 @@ WIKILINK = re.compile(r"(!?)\[\[([^\]\|#\^]+)([^\]]*)\]\]")
 # A TODO item and the mandatory tag that opens it.
 ITEM = re.compile(r"\s*- \[( |x)\]\s*(.+)")
 TAG = re.compile(r"^\[([a-z][a-z-]*)\]\s*")
+# Leading tabs before a TODO item's checkbox — how deep it nests.
+INDENT = re.compile(r"^\t*")
 # The routing line under a TODO section heading — see cmd_todo.
 ANSWERS = re.compile(r"^\s*Answers live in:\s*(.+)$", re.I)
 
@@ -324,6 +330,11 @@ def cmd_check(notes):
             elif tm.group(1) not in TAGS:
                 warns.append("%s: unknown tag %r (documented: %s)"
                              % (n.rel, tm.group(1), ", ".join(TAGS)))
+            depth = len(INDENT.match(line).group())
+            if depth > MAX_TODO_DEPTH:
+                warns.append("%s: TODO item indented %d levels (max %d) — split "
+                             "it into its own note under todos/ instead: %s"
+                             % (n.rel, depth, MAX_TODO_DEPTH, hit.group(2)[:60]))
     for feat in sorted({n.feature for n in notes if n.feature}):
         entry = entry_note(notes, feat)
         if not entry:
@@ -370,6 +381,7 @@ def cmd_todo(notes, feature=None, tag=None, section=None, state=None):
             hit = ITEM.match(line)
             if not hit:
                 continue
+            depth = len(INDENT.match(line).group())
             done, text = hit.group(1) == "x", hit.group(2)
             tm = TAG.match(text)
             itag, title = (tm.group(1), text[tm.end():]) if tm else ("", text)
@@ -383,17 +395,17 @@ def cmd_todo(notes, feature=None, tag=None, section=None, state=None):
             where = [idx[t.lower()][0].rel if t.lower() in idx else "?? UNRESOLVED"
                      for t in targets]
             title = re.sub(r"\s*[—-]\s*\[\[.*", "", title).strip()
-            rows.append((sect, answers, done, itag, title, where))
+            rows.append((sect, answers, done, itag, title, where, depth))
         if not rows:
             continue
         print("── %s ──" % todo.rel)
         last = None
-        for sect, answers, done, itag, title, where in rows:
+        for sect, answers, done, itag, title, where, depth in rows:
             if sect != last:
                 print("  %s%s" % (sect, "   answers in: " + answers if answers else ""))
                 last = sect
-            print("    [%s] %-15s %s%s" % ("x" if done else " ", itag, title,
-                                           "  -> " + ", ".join(where) if where else ""))
+            print("    %s[%s] %-15s %s%s" % ("  " * depth, "x" if done else " ", itag,
+                                             title, "  -> " + ", ".join(where) if where else ""))
             total += 1
         print()
     print("%d item(s)" % total)

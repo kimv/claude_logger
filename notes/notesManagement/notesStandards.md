@@ -227,6 +227,12 @@ The list lives in `vault.py`'s `TAGS`, which
 `vault_doctor/check_notes_integrity.py` also reads — so an undocumented tag has
 its commit refused, and documenting a new one is one edit.
 
+### A TODO item nests one level deep
+A line indented one tab under an item is its sub-item, tagged the same way and
+rendered nested by `todo`. A second level of indentation means the item has
+outgrown a TODO line — split it into its own note under `todos/` instead of
+nesting deeper. `vault.py check` warns when it finds one.
+
 ## Scenarios
 
 Features and bugs are specified by numbered given-when-then scenarios in
