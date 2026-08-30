@@ -30,6 +30,9 @@ Answers live in: [[codeStandards]] · [[suggestionNotLint]] · [[loggerRefactorP
 	- [ ] [manual-and-automated-test] 4 `db_option.py` — the `--db`/`--env` block, written three times today
 	- [ ] [manual-and-automated-test] 5 `ansi.py` and `field_display.py`; `format_time` joins `time_utils.py`
 	- [ ] [automated-test] 6 `file_read_format.py` — and the first test for the seven-column contract
+- [ ] [manual-and-automated-test] Wave B — the data class the rest need
+	- [ ] [automated-test] 7 `SessionPoll` names the seven-element tuple
+	- [ ] [manual-and-automated-test] 8 split `session_panel.py` into the tick and the terminal driver
 
 
 ## Features
@@ -39,9 +42,6 @@ Answers live in: [[eventMessageContents]] · [[e2eBlindSpots]] for why a driven 
 
 ## Architecture refactor
 Answers live in: [[loggerRefactorPlan]] — every step below in detail · [[codeStandards]] · [[suggestionNotLint]] · [[storesAreRepositories]]
-- [ ] [chore] Wave B — the data class the rest need
-	- [ ] [chore] 7 `SessionPoll` names the seven-element tuple
-	- [ ] [chore] 8 split `session_panel.py` into the tick and the terminal driver
 - [ ] [chore] Wave C — build the net, then cut
 	- [ ] [chore] 9 characterization tests for `session_page.py`, `hook/file_read.py`, `sqlite_store.py`
 	- [ ] [chore] 10 split `session_page.py` into file, render and anchors; build `SummaryRow`

@@ -1,17 +1,16 @@
-"""Tests for session_panel: which sessions it draws, and what one tick holds.
+"""Tests for session_panel: what one tick of rows is drawn as.
 
 Naming: G_<premise>_W_<action>_T_<assert>.
 
 The panel's own loop is not tested here — it polls forever and its teardown
-belongs to a terminal. What is tested is everything the loop calls: which
-sessions a tick covers, what a tick's data looks like, how it renders, and how
-the command line resolves into those. Each test writes a real database under
-./test_logs, of its own, so the suite has no order.
+belongs to a terminal. What is tested is what the loop draws: how a tick
+renders into a frame, and how the command line resolves into one. Which
+sessions a tick covers, and what each one holds, is session_poll_test.py's.
+Each test writes a real database under ./test_logs, of its own, so the suite
+has no order.
 
-The two questions these are really about are the ones the no-argument panel
-introduced. Is a session drawn — the window, and both tables. And does the
-frame hold still — a session must not change place between two frames a second
-apart, because a person is reading it while it redraws.
+A frame must hold still: a session must not change place between two frames a
+second apart, because a person is reading it while it redraws.
 """
 
 import os
@@ -20,12 +19,12 @@ from datetime import datetime, timedelta
 import file_read_store
 import log_store
 import session_panel
+import session_poll
 from log_values import MAIN_AGENT_ID
 
 TEST_LOGS_ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)),
                               "test_logs")
 
-SKILL_TITLE = "Skill Triggered"
 
 # A fixed "now", so no test straddles a real second boundary. Every timestamp
 # is an offset back from it, and `now` is handed to the panel explicitly.
@@ -61,12 +60,6 @@ def read(db_path, session_id, when, agent_id=MAIN_AGENT_ID, parent=None,
                            opus_tokens=opus)
 
 
-def skill(db_path, session_id, when, name="notes", agent_id=MAIN_AGENT_ID):
-    log_store.append(db_path, logged_at=minutes_ago(when), tag="INFO",
-                     message=name, session_id=session_id, agent_id=agent_id,
-                     title=SKILL_TITLE)
-
-
 def ran(db_path, session_id, when, model="sonnet", agent_id=MAIN_AGENT_ID):
     """A `logs` row saying what an agent ran — where the panel reads the model.
 
@@ -81,164 +74,9 @@ def ran(db_path, session_id, when, model="sonnet", agent_id=MAIN_AGENT_ID):
 
 def plain_frame(db_path, session_id, window=15.0, size=ROOMY):
     """One frame of the panel, undecorated, the way a pipe would receive it."""
-    sessions = session_panel.sessions_to_draw(db_path, session_id, window, NOW)
-    return session_panel.render(session_panel.poll_all(db_path, sessions),
+    sessions = session_poll.sessions_to_draw(db_path, session_id, window, NOW)
+    return session_panel.render(session_poll.poll_all(db_path, sessions),
                                 size, window, decorated=False)
-
-
-def G_a_session_is_named_W_the_sessions_to_draw_are_asked_T_it_is_the_only_one():
-    # given
-    db_path = create_test_db("panel_named_session_only")
-    read(db_path, "named", 1)
-    read(db_path, "other", 1)
-
-    # when
-    sessions = session_panel.sessions_to_draw(db_path, "named", 15.0, NOW)
-
-    # then
-    assert sessions == ["named"]
-
-
-def G_a_named_session_has_been_quiet_for_hours_W_the_sessions_to_draw_are_asked_T_it_is_still_drawn():
-    # given - the window narrows the no-argument panel, never a panel that was
-    # pointed at one session. Its totals are the reason it is open.
-    db_path = create_test_db("panel_named_session_survives_window")
-    read(db_path, "quiet", 300)
-
-    # when
-    sessions = session_panel.sessions_to_draw(db_path, "quiet", 15.0, NOW)
-
-    # then
-    assert sessions == ["quiet"]
-
-
-def G_a_session_that_only_read_and_one_that_only_used_a_skill_W_the_active_ones_are_asked_T_both_are_drawn():
-    # given - the panel folds two tables, and an agent that reached for a skill
-    # without reading is still a node on the tree.
-    db_path = create_test_db("panel_active_from_both_tables")
-    read(db_path, "reader", 3)
-    skill(db_path, "skiller", 3)
-
-    # when
-    sessions = session_panel.recently_active(db_path, 15.0, NOW)
-
-    # then
-    assert sessions == ["reader", "skiller"]
-
-
-def G_a_session_in_both_tables_W_the_active_ones_are_asked_T_it_appears_once():
-    # given
-    db_path = create_test_db("panel_active_no_duplicates")
-    read(db_path, "busy", 2)
-    skill(db_path, "busy", 2)
-
-    # when
-    sessions = session_panel.recently_active(db_path, 15.0, NOW)
-
-    # then
-    assert sessions == ["busy"]
-
-
-def G_sessions_from_both_tables_W_the_active_ones_are_asked_T_the_readers_come_first():
-    # given - the two orders are MIN(id) over two different tables, and an id
-    # from one says nothing about where it falls in the other. Reads first and
-    # skill-only last is the same rule session_tree._order applies to a branch
-    # it cannot place in time.
-    db_path = create_test_db("panel_active_readers_first")
-    skill(db_path, "skill_only", 10)
-    read(db_path, "reader", 1)
-
-    # when
-    sessions = session_panel.recently_active(db_path, 15.0, NOW)
-
-    # then
-    assert sessions == ["reader", "skill_only"]
-
-
-def G_a_session_that_went_quiet_before_the_window_W_the_active_ones_are_asked_T_it_is_not_drawn():
-    # given
-    db_path = create_test_db("panel_active_excludes_stale")
-    read(db_path, "stale", 40)
-    skill(db_path, "stale", 40)
-    read(db_path, "fresh", 1)
-
-    # when
-    sessions = session_panel.recently_active(db_path, 15.0, NOW)
-
-    # then
-    assert sessions == ["fresh"]
-
-
-def G_a_wider_window_W_the_active_ones_are_asked_T_the_older_session_comes_back_too():
-    # given
-    db_path = create_test_db("panel_active_wider_window")
-    read(db_path, "older", 40)
-    read(db_path, "newer", 1)
-
-    # when
-    sessions = session_panel.recently_active(db_path, 60.0, NOW)
-
-    # then
-    assert sessions == ["older", "newer"]
-
-
-def G_a_session_that_starts_after_the_panel_did_W_the_active_ones_are_asked_again_T_it_has_appeared():
-    # given - the set is resolved on every poll, not once at startup, which is
-    # what lets a session that starts while the panel is running show up.
-    db_path = create_test_db("panel_active_new_session_appears")
-    read(db_path, "first", 5)
-    before = session_panel.recently_active(db_path, 15.0, NOW)
-
-    # when
-    read(db_path, "second", 1)
-    after = session_panel.recently_active(db_path, 15.0, NOW)
-
-    # then
-    assert before == ["first"]
-    assert after == ["first", "second"]
-
-
-def G_no_session_has_been_active_W_a_tick_is_polled_T_it_is_empty():
-    # given
-    db_path = create_test_db("panel_active_none")
-    read(db_path, "long_gone", 200)
-
-    # when
-    polls = session_panel.poll_all(
-        db_path, session_panel.sessions_to_draw(db_path, None, 15.0, NOW))
-
-    # then
-    assert polls == ()
-
-
-def G_two_active_sessions_W_a_tick_is_polled_T_each_session_id_is_part_of_the_value():
-    # given - a session entering or leaving the window has to redraw the frame
-    # even when every remaining session's rows are unchanged, so the ids are
-    # inside the value the loop compares.
-    db_path = create_test_db("panel_poll_all_carries_ids")
-    read(db_path, "first", 5)
-    read(db_path, "second", 1)
-
-    # when
-    polls = session_panel.poll_all(db_path, ["first", "second"])
-
-    # then
-    assert [session_id for session_id, _ in polls] == ["first", "second"]
-    assert polls != session_panel.poll_all(db_path, ["first"])
-
-
-def G_the_same_rows_twice_W_two_ticks_are_polled_T_they_compare_equal():
-    # given - equal ticks are what let the panel skip a redraw, so the value
-    # has to be comparable rather than merely printable.
-    db_path = create_test_db("panel_poll_all_is_comparable")
-    read(db_path, "steady", 1)
-
-    # when
-    first = session_panel.poll_all(db_path, ["steady"])
-    second = session_panel.poll_all(db_path, ["steady"])
-
-    # then
-    assert first == second
 
 
 def G_two_active_sessions_W_a_frame_is_rendered_T_each_gets_its_own_root_line():
@@ -389,45 +227,6 @@ def G_a_window_of_zero_W_the_arguments_are_parsed_T_it_is_refused():
     assert refused
 
 
-def G_a_window_of_fifteen_minutes_W_the_window_start_is_asked_T_it_is_fifteen_minutes_back():
-    # when
-    since = session_panel.window_start(15.0, NOW)
-
-    # then
-    assert since == (NOW - timedelta(minutes=15)).isoformat()
-
-
-def G_an_agent_logged_a_model_W_a_tick_is_polled_T_the_poll_carries_it():
-    # given - the third query, alongside the reads and the skills
-    db_path = create_test_db("panel_poll_models")
-    read(db_path, "aaaa1111", 1)
-    ran(db_path, "aaaa1111", 1, model="claude-opus-5")
-
-    # when
-    poll = session_panel.poll(db_path, "aaaa1111")
-
-    # then
-    assert len(poll.read_totals) == 1
-    assert poll.skills == []
-    assert [row.model for row in poll.models] == ["claude-opus-5"]
-
-
-def G_one_agent_read_three_files_W_a_tick_is_polled_T_the_two_read_lists_differ():
-    # given - a poll carries reads twice, folded and unfolded, and both start
-    # with an agent_id. Swapping them built a plausible tree and raised
-    # nothing, which is what SessionPoll's names are for.
-    db_path = create_test_db("panel_poll_two_read_lists")
-    for minute in (1, 2, 3):
-        read(db_path, "aaaa1111", minute)
-
-    # when
-    poll = session_panel.poll(db_path, "aaaa1111")
-
-    # then
-    assert len(poll.read_totals) == 1
-    assert len(poll.reads) == 3
-
-
 def G_a_main_thread_on_opus_and_a_subagent_on_sonnet_W_a_frame_is_rendered_T_each_line_carries_its_own():
     # given - the shape of this repo's own sessions, and the one the two
     # columns used to cost twice over
@@ -475,21 +274,3 @@ def G_an_agent_that_logged_before_the_column_existed_and_after_W_a_frame_is_rend
 
     # then
     assert "1,300 opus" in line
-
-
-def G_an_agent_was_measured_W_a_tick_is_polled_T_the_poll_carries_its_context():
-    # given
-    db_path = create_test_db("panel_poll_context")
-    read(db_path, "aaaa1111", 1)
-    ran(db_path, "aaaa1111", 1, model="claude-opus-5")
-    log_store.append(db_path, logged_at=minutes_ago(1), tag="INFO",
-                     message="finished", session_id="aaaa1111",
-                     agent_id=MAIN_AGENT_ID, title="Main Agent Work Done",
-                     context_tokens=383412)
-
-    # when
-    poll = session_panel.poll(db_path, "aaaa1111")
-
-    # then the context query is on the record the redraw check compares
-    assert [(row.agent_id, row.context_tokens) for row in poll.contexts] == [
-        (MAIN_AGENT_ID, 383412)]

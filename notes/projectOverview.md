@@ -77,10 +77,11 @@ markers, the environment variables — is [[dataTypes]].
 | `logger/log_tail.py` | Polls the `logs` table once a second and prints new rows. The only thing that prints a log line. |
 | `logger/file_read_tail.py` | The same, over `file_reads`: bare values, pipe separated, no colour. One session, or every session. |
 | `logger/file_read_format.py` | `COLUMNS`: the seven fields a `file_reads` row prints as, in the order `cut -d'|' -f5` depends on. |
-| `logger/session_panel.py` | A session's reads and loaded skills as a live, non-scrolling panel: the agent tree, redrawn in place, with clickable ids. One named session, or every session that has logged anything since the panel opened — [[telemetry]]. |
+| `logger/session_panel.py` | The panel's terminal driver: the pane, the redraw decision, the frame and the command line. One named session, or every session that has logged anything since it opened — [[telemetry]], [[panelInTerminator]]. |
+| `logger/session_poll.py` | The panel's database half: which sessions a tick covers, and `SessionPoll` — the seven named lists one tick of a session holds. |
 | `logger/session_tree.py` | The tree behind that panel: rows in, agents arranged, nothing else. Where an orphan hangs and why. |
 | `logger/session_panel_format.py` | What one frame of the panel looks like — box drawing, colour, the OSC 8 hyperlink, what gets cut when the pane is narrow. |
-| `logger/session_page.py` | The `session-<id>.html` a clicked id opens: every agent's full id, name and skills, and under it one row per read with the part of the file it asked for. |
+| `logger/session_page.py` | The `session-<id>.html` a clicked id opens: every agent's full id, name and skills, and under it one row per read with the part of the file it asked for. `Pages` holds one per session on the frame. |
 | `logger/log_levels.py` | The four levels the `tag` column holds and how they rank, which `--level` filters on. |
 | `logger/time_utils.py` | Date and time formats (`ddMMMYY-hh:mm:ss:ms`, and the ISO the table stores), and a stored stamp read back as the first. |
 | `logger/logs.config` | Database file name, log and lineage roots, default tag. |

@@ -55,6 +55,10 @@ xdg-open hands to the browser, and the browser opens it; a `data:` URL would
 have been smaller still, but Firefox refuses to navigate to one from the
 command line, so it is not an option.
 
+`Pages` is what the panel holds: one of these pages per session on its frame,
+made on demand and then kept, because an agent id is only unique inside the
+session that spawned it.
+
 The page is rewritten only when the aggregate rows change. It is derived
 entirely from those rows, so "the rows are equal" and "the page would be
 identical" are the same statement — which is why session_panel compares the
@@ -226,6 +230,62 @@ def render(tree, reads=()):
         rows="\n".join(rows),
         reads=_reads_table(tree, reads))
 
+
+class _Writer:
+    """One session's page, and the URLs into it.
+
+    Held as an object rather than a closure because the panel has to be able to
+    say two things to it — here are new rows, and what is the URL for this
+    agent — and because the path it writes to is worth being able to print.
+    """
+
+    def __init__(self, path):
+        self.path = path
+
+    def refresh(self, poll, session_id):
+        write(self.path, session_tree.build(session_id, poll), poll.reads)
+
+    def url_of(self, agent_id):
+        return url(self.path, agent_id)
+
+
+class Pages:
+    """The click-through page for each session on the frame.
+
+    One page per session, each written beside the database and named after its
+    own session, so a frame holding three sessions writes the same three files
+    three single-session panels would have — and `write` above keeps knowing
+    nothing about a frame that holds more than one tree. It could not usefully
+    share one: an agent id is only unique inside the session that spawned it,
+    so a page covering several would need a two-part anchor.
+
+    Writers are made on demand and then kept. A session that falls out of the
+    window can come back into it, and holding the path is cheaper than deciding
+    when it is safe to forget one.
+    """
+
+    def __init__(self, db_path):
+        self.db_path = db_path
+        self._writers = {}
+
+    def refresh(self, polls):
+        """Rewrite the page of every session on this tick's frame."""
+        for session_id, poll in polls:
+            self._writer(session_id).refresh(poll, session_id)
+
+    def url_for(self, session_id):
+        """The callable that turns this session's agent ids into URLs."""
+        return self._writer(session_id).url_of
+
+    def paths(self):
+        """Every page written so far, for a caller that wants to name them."""
+        return [writer.path for writer in self._writers.values()]
+
+    def _writer(self, session_id):
+        if session_id not in self._writers:
+            self._writers[session_id] = _Writer(
+                page_path(self.db_path, session_id))
+        return self._writers[session_id]
 
 def _skills(names):
     """One agent's skills, spelled out in full.

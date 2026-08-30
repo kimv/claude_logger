@@ -93,7 +93,7 @@ other units — it adds to nothing: [[contextMeasuredReadsEstimated]].
 Each four-character id is an OSC 8 hyperlink to `session-<id>.html` beside the
 database, spelling the full ids out and listing every read behind each count —
 **Ctrl+click in Terminator** ([[truncatedIdLinks]]). The panel owns the pane
-([[panelOwnsPane]]) and prints plain frames when piped.
+([[panelOwnsPane]]), prints plain frames when piped, and sits beside `log_tail.py` in the saved layout [[panelInTerminator]] carries.
 
 The token estimate is the *whole file*, characters over a constant, so it is a
 bound and not a count ([[tokensPerCharacter]]) — and a partial read names its window while keeping that figure ([[partialReadsNamedNotDeducted]]).

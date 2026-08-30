@@ -92,7 +92,8 @@ entry point, so the driver stays and the tick moves. Doing the page-writer half
 before step 7 creates an import cycle. `paint_frame` must keep assembling one
 string and the caller must keep doing one write, or the pane tears —
 [[panelOwnsPane]]. The Terminator layout block in the docstring is operator
-documentation with no code to move with it; it belongs in the vault.
+documentation with no code to move with it; it is in the vault now —
+[[panelInTerminator]].
 
 ## Wave C — build the net, then cut
 
