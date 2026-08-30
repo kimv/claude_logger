@@ -9,8 +9,6 @@ logger/lineage
 **/__pycache__/**
 __pycache__/
 
-# .claude
-# .claude/settings.local.json
 .claude/worktrees
 notes/.obsidian
 notes/local.md

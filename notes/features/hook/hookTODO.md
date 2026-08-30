@@ -12,7 +12,8 @@ Titles only, each tagged `[bug]` `[feat]` `[chore]` `[manual-test]`
 note. See [[TODO]] for vault-wide and cross-feature items.
 
 ## To test
-Answers live in: [[Hook]] · [[Hook commands resolve the repo root themselves]]
+Answers live in: [[Hook]] · [[Hook commands resolve the repo root themselves]] · [[Move hook config into settings.json]]
+- [ ] [manual-test] Move hook config into settings.json — [[Move hook config into settings.json]]
 
 ## Bugs
 Answers live in: [[Hook]]
@@ -22,5 +23,4 @@ Answers live in: [[Hook]] · [[What each event's message carries]] · [[Deferred
 - [ ] [feat] Deferred v1 trigger points — [[Deferred v1 trigger points]]
 
 ## Cleanup
-Answers live in: [[Split up the hook script]] · [[Move hook config into settings.json]]
-- [ ] [chore] Move hook config into settings.json — [[Move hook config into settings.json]] + add settings.local.json to .gitignore
+Answers live in: [[Split up the hook script]]
