@@ -30,4 +30,4 @@ Answers live in: [[Split up the logger]]
 
 # Session logger
 - [ ] [feat] show the names of the agents next to their ids + move loaded skills one line below agent id/name
-- [ ] [feat] 
+- [ ] [feat] add skills loaded to total files read and total tokens
