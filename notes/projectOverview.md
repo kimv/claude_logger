@@ -81,7 +81,9 @@ markers, the environment variables — is [[dataTypes]].
 | `logger/session_poll.py` | The panel's database half: which sessions a tick covers, and `SessionPoll` — the seven named lists one tick of a session holds. |
 | `logger/session_tree.py` | The tree behind that panel: rows in, agents arranged, nothing else. Where an orphan hangs and why. |
 | `logger/session_panel_format.py` | What one frame of the panel looks like — box drawing, colour, the OSC 8 hyperlink, what gets cut when the pane is narrow. |
-| `logger/session_page.py` | The `session-<id>.html` a clicked id opens: every agent's full id, name and skills, and under it one row per read with the part of the file it asked for. `Pages` holds one per session on the frame. |
+| `logger/session_page.py` | Where the `session-<id>.html` a clicked id opens is written, and the `file://` URL that reaches one agent's row in it. `Pages` holds one per session on the frame. |
+| `logger/session_page_format.py` | What that page says: every agent's full id, name and skills, and under it one row per read with the part of the file it asked for. |
+| `logger/page_anchors.py` | Every anchor on that page, named once — so a file count and the reads heading it links to cannot disagree. |
 | `logger/log_levels.py` | The four levels the `tag` column holds and how they rank, which `--level` filters on. |
 | `logger/time_utils.py` | Date and time formats (`ddMMMYY-hh:mm:ss:ms`, and the ISO the table stores), and a stored stamp read back as the first. |
 | `logger/logs.config` | Database file name, log and lineage roots, default tag. |
