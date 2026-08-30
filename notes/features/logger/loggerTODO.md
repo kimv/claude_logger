@@ -30,4 +30,4 @@ Answers live in: [[eventMessageContents]] · [[e2eBlindSpots]] for why a driven 
 ## Cleanup
 
 # Session panel
-- [ ] [feat] when clicking on session id it must show each file read, mention partial file reads, and estimated token usage
+- [ ] [feat] when clicking on session id it must show each file read, mention partial file reads, estimated token usage, current context and name
