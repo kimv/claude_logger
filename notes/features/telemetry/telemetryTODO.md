@@ -16,6 +16,6 @@ Answers live in: [[Telemetry]] · [[A read is measured in its own table]] · [[D
 
 ## Features
 Answers live in: [[Telemetry]] · [[Data types]]
-- [ ] [feat] Spike: can I get context size when an agent's or a subagent's turn is finished and when they end?
+- [ ] [feat] display context size in the session panel. explore ways to do that within the context of this project; make suggestions on implementations -> save to db or just get dynamically? 
 - [ ] [feat] keep track of how many tokens Claude uses per feature build relative to complexity of feature
 - [ ] [feat] try to keep the context under 120k -> nothing active to do for now on this except log things

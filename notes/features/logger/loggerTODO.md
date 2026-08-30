@@ -26,8 +26,6 @@ Answers live in: [[What each event's message carries]] · [[What the e2e suite c
 - [ ] [feat] Log permission denied
 
 ## Cleanup
-Answers live in: [[Split up the logger]]
-- [ ] [chore] Split up the logger — [[Split up the logger]]
 
 # Session logger
-- [ ] [feat] add skills loaded to total files read and total tokens
+- [ ] [bug] session is currently disappearing if it doesn't have activity for over 1 min; if it showed up on screen at least once, it must always be displayed until the script stops, even if there is no more activity from it. Keep the rule about not displaying anything older than 1 minute on startup

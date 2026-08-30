@@ -25,5 +25,4 @@ Answers live in: [[Vault-doctor]] · [[Notes standards]] · [[Vault guide]]
 - [ ] [chore] check for stale notes
 
 ## Features
-- [ ] [feat] ensure the todo skill script that reads the todo item for Claude works properly
 - [ ] [feat] python doctor.py check_notes_structure

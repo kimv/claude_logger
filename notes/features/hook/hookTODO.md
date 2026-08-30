@@ -23,4 +23,4 @@ Answers live in: [[Hook]] · [[What each event's message carries]] · [[Deferred
 
 ## Cleanup
 Answers live in: [[Split up the hook script]] · [[Move hook config into settings.json]]
-- [ ] [chore] Move hook config into settings.json — [[Move hook config into settings.json]]
+- [ ] [chore] Move hook config into settings.json — [[Move hook config into settings.json]] + add settings.local.json to .gitignore

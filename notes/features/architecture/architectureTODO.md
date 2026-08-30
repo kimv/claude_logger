@@ -21,3 +21,4 @@ Answers live in: [[Data types]] · [[The note wins, and Data types says what it 
 - [ ] [feat] remove the 3 hops folder limit
 - [ ] [feat] camelCase for everything except the TODO
 - [ ] [feat] folder has same name as the notes -> no more agent-ids/Agent-ids.md; it becomes agentIds/agentIds.md and agentIds/agentIdsTODO.md
+- [ ] [feat] check integrity of the file vault when finished, no broken links, no old references, scripts and skills have the correct names, etc
