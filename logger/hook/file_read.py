@@ -239,16 +239,6 @@ def resolve_read(payload):
     return named, _on_disk(named, payload), _tool_range(payload, tool_input)
 
 
-def resolve_paths(payload):
-    """(the path the call named, the file on disk it resolves to).
-
-    The pair resolve_read returns without its window, kept because the paths
-    and the window are asked for separately as often as together.
-    """
-    named_path, path_on_disk, _ = resolve_read(payload)
-    return named_path, path_on_disk
-
-
 def estimate_tokens(path_on_disk):
     """(sonnet tokens, opus tokens) for a file, or (None, None) if unmeasured.
 

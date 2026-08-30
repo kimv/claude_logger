@@ -354,15 +354,6 @@ def flatten(tree):
     return lines
 
 
-def agents(tree):
-    """Every Node in the tree, in the same order flatten gives them.
-
-    What the click-through page lists. The session's own line is not among
-    them, for the same reason it is not in flatten.
-    """
-    return [node for _, node in flatten(tree)]
-
-
 def skill_names(tree):
     """Every distinct skill the session reached for, in first-use order.
 
@@ -378,7 +369,7 @@ def skill_names(tree):
     for name in tree.main_skills:
         if name not in seen:
             seen.append(name)
-    for node in agents(tree):
+    for _, node in flatten(tree):
         for name in node.skills:
             if name not in seen:
                 seen.append(name)
