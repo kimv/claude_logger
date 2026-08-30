@@ -27,5 +27,6 @@ Answers live in: [[What each event's message carries]] · [[What the e2e suite c
 
 ## Cleanup
 
-# Session logger
+# Session panel
 - [ ] [bug] session is currently disappearing if it doesn't have activity for over 1 min; if it showed up on screen at least once, it must always be displayed until the script stops, even if there is no more activity from it. Keep the rule about not displaying anything older than 1 minute on startup
+- [ ] [feat] when clicking on session id it must show each file read, mention partial file reads, and estimated token usage
