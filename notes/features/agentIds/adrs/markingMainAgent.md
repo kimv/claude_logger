@@ -11,4 +11,4 @@ The main thread is logged with the agent id `---MAIN AGENT---`, three dashes
 each side.
 
 Claude Code sends `agent_id` in a hook payload only from inside a subagent, so
-its **absence** is what identifies the main thread. 
+its **absence** is what identifies the main thread.

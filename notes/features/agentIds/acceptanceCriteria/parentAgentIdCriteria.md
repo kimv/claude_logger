@@ -8,8 +8,8 @@ audience: kim
 
 # Parent agent id acceptance criteria
 
-The scenarios the `parentAgentId` fix had to satisfy, and does. Diagnosis and
-design: [[parentLineageNoSidecar]].
+The scenarios the `parentAgentId` fix had to satisfy, and does. Design:
+[[parentLineage]].
 One test per scenario in `logger/hook/agent_ids_test.py`,
 `logger/hook/lineage_store_test.py` and `logger/hook/claude_hook_test.py`;
 scenarios 1–4, 6, 7 and 14 also run against real sessions from
@@ -168,8 +168,8 @@ than two days ago.*
 Given the test suite passes
 Then at least one test asserted a real agent id as a parent, end to end from a
 spawn to a later line.
-*The old suite stayed green while the feature resolved nothing in practice —
-see [[parentLineageNoSidecar]].*
+*A suite that asserts only the unknown markers passes while resolving no
+parent at all, which is how this scenario came to be written down.*
 
 ## Out of scope
 

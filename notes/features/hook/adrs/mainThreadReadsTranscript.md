@@ -51,10 +51,11 @@ value and costs a session nothing. This is a weaker guarantee than a payload
 field, and it is taken deliberately: the alternative was `UNKNOWN_MODEL` on
 every main thread line forever, which was Kim's call to reject.
 
-Not to be confused with the undocumented sidecar beside each *subagent*
-transcript, which is still never opened — see
-[[parentLineageNoSidecar]]. That one is absent for most subagents;
-this one is on every payload of every event.
+Not to be confused with the undocumented sidecar Claude Code writes beside each
+*subagent* transcript, which nothing here opens — scenario 9 of
+[[parentAgentIdCriteria]]. That one exists only for a subagent that got its own
+transcript, and most never do; `transcript_path` is on every payload of every
+event.
 
 ### Read fresh, not cached
 

@@ -10,7 +10,7 @@ status: active
 The subagent log lines say which model the subagent runs on and at what effort.
 Neither is in the event that triggers them, so both are carried through the
 lineage map — the same map that already answers the parent, described in
-[[parentLineageNoSidecar]]. They arrive from different places, and
+[[parentLineage]]. They arrive from different places, and
 the effort does not arrive until the agent has finished.
 
 ## What the payloads actually carry

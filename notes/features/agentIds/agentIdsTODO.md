@@ -12,5 +12,5 @@ Titles only, each tagged `[bug]` `[feat]` `[chore]` `[spike]` `[manual-test]`
 note. See [[TODO]] for vault-wide and cross-feature items.
 
 ## To test
-Answers live in: [[agentIds]] · [[parentLineageNoSidecar]] · [[parentAgentIdCriteria]]
+Answers live in: [[agentIds]] · [[parentLineage]] · [[parentAgentIdCriteria]]
 - [ ] [automated-test] come up with a comprehensive test suite for how agent ids are discovered

@@ -22,7 +22,7 @@ every row of an agent is checked rather than only its first.
 It also rests on one assumption nothing else here tests: that a subagent's own
 `Agent` call fires `PreToolUse` the same way the main thread's does. Without
 that there is no edge to record and `B` would resolve to a marker. See
-[[parentLineageNoSidecar]] for what the map does with the edge once
+[[parentLineage]] for what the map does with the edge once
 it has it.
 
 ## A spawning session reports the main thread's turn done more than once

@@ -61,7 +61,7 @@ breaks the edit you are making.
    that ended inside `notes/features` lands somewhere else and writes files to
    the wrong directory. Use absolute paths for vault edits.
 3. **A wikilink cannot wrap across a line break.** Brevity and an ~80 column
-   habit make it tempting to break inside `[[parentLineageNoSidecar]]`, but
+   habit make it tempting to break inside `[[nullParentReadsAsUnplaced]]`, but
    neither Obsidian nor `check` resolves a link with a newline in it — it is
    reported as broken. Let the line run long.
 4. **Renaming a note breaks every wikilink to it.** Obsidian's own rename fixes

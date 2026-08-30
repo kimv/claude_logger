@@ -102,7 +102,7 @@ At `SubagentStart` the child looked for an unclaimed spawn of its own
 1. **Nothing could see the spawn.** Claude Code's own internal agents are
    started without a `PreToolUse` on the `Agent` tool that any registerable hook
    sees, so no pending spawn is ever recorded. This is the expected, permanent
-   case — see [[parentLineageNoSidecar]].
+   case — see [[parentLineage]].
 2. Every matching spawn is already claimed, or the `agent_type` on the start
    payload differs from the `subagent_type` the `Agent` call named (a call
    naming none is recorded as `general-purpose`).
