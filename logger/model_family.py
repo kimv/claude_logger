@@ -19,6 +19,13 @@ estimate rather than about the model. `token_estimate` has one figure for
 every tokenizer that is not opus's, so haiku, sonnet and fable all read the
 same column, and naming that column SONNET says where the number came from.
 
+Which is why `of` is not the word a renderer prints. A column named after one
+of the models sharing it reads, on a haiku agent's line, as a claim about
+which model that agent ran — and it was wrong three times out of four. `name`
+answers that second question separately: the family word carried in the id
+itself, so the figure says which column measured it and the word beside it
+says whose bill it is.
+
 UNKNOWN is the third answer and it is not a family. It means the row never
 said, so neither figure can be claimed as the right one. Callers show the
 SONNET figure and mark it rather than picking silently — it is the estimate
@@ -44,12 +51,35 @@ UNKNOWN = "unknown"
 # land in the same family without this file being edited again.
 _OPUS = "opus"
 
+# The family words an id can carry, for `name` alone — never for `of`, which
+# has two answers because there are two columns. Matched inside the id for the
+# same reason _OPUS is: a generation this has never seen still carries the
+# word. A model naming none of them is not an error, and falls back to its
+# column.
+_NAMES = (OPUS, SONNET, "haiku", "fable")
+
 
 def of(model):
     """SONNET, OPUS or UNKNOWN for one value of the `model` column."""
     if not model or model == UNKNOWN_MODEL:
         return UNKNOWN
     return OPUS if _OPUS in model.lower() else SONNET
+
+
+def name(model):
+    """The one word for the model an agent ran, or UNKNOWN.
+
+    Not `of`. That answers which of the two columns the figure came from, and
+    every non-opus model shares one, so a haiku agent's line printed `sonnet`
+    and read as a model it never ran. A model whose id carries no family word
+    this knows falls back to its column, which is the most that can honestly
+    be said about it.
+    """
+    family = of(model)
+    if family == UNKNOWN:
+        return UNKNOWN
+    lowered = model.lower()
+    return next((word for word in _NAMES if word in lowered), family)
 
 
 def tokens(totals, family):

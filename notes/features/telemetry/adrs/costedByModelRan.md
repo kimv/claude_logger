@@ -1,6 +1,6 @@
 ---
 type: decision
-description: Why the session panel prints one token figure per agent — the sonnet_tokens or opus_tokens estimate for the model that agent actually ran — instead of both columns, where the model comes from, and what an agent whose model was never recorded shows.
+description: Why the session panel prints one token figure per agent — the sonnet_tokens or opus_tokens estimate for the model that agent actually ran — instead of both columns, where the model comes from, why the word beside an agent's figure names its model while the footer's names the estimate column, and what an agent whose model was never recorded shows.
 feature: telemetry
 status: active
 ---
@@ -27,12 +27,32 @@ The redundancy was also literal. `opus_tokens` is `sonnet_tokens` times a
 constant, so the second column carried no information the first did not, and
 the panel's own width rules already dropped it first when the pane got narrow.
 
-## The unit word carries the family, because the panel has no header
+## The unit word carries the model, because the panel has no header
 
-The figure is followed by `sonnet` or `opus`. A panel is redrawn in place and
-has no header row that stays put, which is why the unit words repeat on every
-line to begin with — and that is what makes a per-line family free: the word
-after the figure is already there and now says which column it came from.
+The figure is followed by `haiku`, `sonnet` or `opus`. A panel is redrawn in
+place and has no header row that stays put, which is why the unit words repeat
+on every line to begin with — and that is what makes a per-line model free: the
+word after the figure is already there.
+
+### The word on a line is not the column the figure came from
+
+Those were the same word at first, and it was wrong three times out of four.
+Everything that is not opus is billed on one column, so a haiku agent's line
+read `412,004 sonnet` and said, in the only place the panel says anything about
+a model, that the agent had run a model it never ran.
+
+So `model_family` answers two questions rather than one. `of` picks the column,
+because that is what the figure is; `name` is the family word carried in the id
+itself — `haiku`, `sonnet`, `opus`, `fable` — and that is what goes on the
+line. An id naming no family word this knows falls back to its column, which is
+the most that can honestly be said about it.
+
+The footer keeps the column word, and the two are meant to differ. A sum is
+over a column and has no single model to name — see the section below — so
+`531,579+ sonnet` in the footer covers the `haiku` line above it. Making the
+footer sum per model instead was considered and not taken: it would turn
+`SessionTotals`' two fixed sides into a mapping, for a footer that already says
+which sides it is summing.
 
 ## Where the model comes from
 
@@ -50,18 +70,21 @@ between two rows that both name one the later wins.
 
 ## A model nothing recorded shows the measurement, marked
 
-`model_family` answers with SONNET, OPUS, or UNKNOWN — the last for a NULL or
-an `UNKNOWN_MODEL` marker, the two halves of the distinction in
+`model_family.of` answers with SONNET, OPUS, or UNKNOWN — the last for a NULL
+or an `UNKNOWN_MODEL` marker, the two halves of the distinction in
 [[unknownLogValues]]. Everything that is not opus is SONNET, which is a
 statement about the estimate and not about the model: `token_estimate` has one
-figure for every tokenizer that is not opus's, so haiku and sonnet read the
-same column.
+figure for every tokenizer that is not opus's, so haiku, sonnet and fable read
+the same column. `model_family.name` is the separate answer that goes on the
+line.
 
 UNKNOWN prints the sonnet figure under a `sonnet?`, the red `?` this log
 already uses for a gap. The figure is real — it is what the estimate measured,
 before opus's constant — so blanking it would throw away a measurement, and
 choosing a family silently would present a guess as a fact. The mark says the
-number is the measurement and the family beside it is the fallback. Its
+number is the measurement and the word beside it is the column rather than a
+model — the one line where the panel still prints a column word beside an
+agent, because there is no model to print. Its
 position is what tells it from the other `?`: beside the id it marks a lineage,
 after the figure it marks a model.
 

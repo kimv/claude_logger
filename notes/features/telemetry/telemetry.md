@@ -64,7 +64,7 @@ python3 logger/session_panel.py            # or <session id> for just that one
 
 ```
 session 0ccf  notes         142 files    1,605,758 opus
-├─ 3f2a  greeting            31 files      412,004 sonnet
+├─ 3f2a  greeting            31 files      412,004 haiku
 │  └─ 9b71                    7 files       88,120 sonnet
 ├─ c04d ?  todo, notes       12 files       31,455+ sonnet
 
@@ -73,11 +73,11 @@ session 0ccf  notes         142 files    1,605,758 opus
 
 The root line is the session, and its numbers are the main thread's own; the
 footer is every agent's summed, which is a different number. One token figure
-per line, not two — an agent runs one model, and the word after the figure
-names it ([[costedByModelRan]]). A red `?` is a parent
-that could not be resolved ([[orphanAgentPlacement]]), `+` is at
-least this much because some reads were not measured, and `null` is none of
-them measured — never a zero.
+per line, not two — an agent runs one model, and the word after it names that
+model, while the footer's names the estimate column, so its `sonnet` covers
+the `haiku` line ([[costedByModelRan]]). A red `?` is a parent that could not
+be resolved ([[orphanAgentPlacement]]), `+` is at least this much because some
+reads were not measured, and `null` is none of them measured — never a zero.
 
 The names in yellow after each id are the skills that agent reached for, oldest
 first, a repeated skill named once. They come from the `Skill Triggered` rows

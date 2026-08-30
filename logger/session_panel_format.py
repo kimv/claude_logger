@@ -10,7 +10,7 @@ read, with the skills that agent reached for on the line under it:
 
     session 0ccf/logger session   142 files    1,605,758 opus   383,412 ctx
       notes
-    ├─ 3f2a/Explore                31 files      412,004 sonnet  184,650 ctx
+    ├─ 3f2a/Explore                31 files      412,004 haiku   184,650 ctx
     │    greeting
     │  └─ 9b71                      7 files       88,120 sonnet   16,284 ctx
     ├─ c04d/general-purpose ?      12 files      31,455+ sonnet     null ctx
@@ -56,15 +56,21 @@ cannot know who will ask. An agent runs one model, so only one of those two
 figures is its bill and the other is a number it never paid — printing both
 side by side invited exactly the arithmetic that a reader watching a budget
 must not do. So each line carries one figure, and the unit word after it names
-the family whose column it came from: `sonnet` or `opus`. Which model an agent
-ran comes off the `logs` table with the skills — see
+the model that agent ran: `haiku`, `sonnet`, `opus`. Which model that was comes
+off the `logs` table with the skills — see
 notes/features/telemetry/adrs/costedByModelRan.md.
+
+The word is the model rather than the column the figure came from, and the two
+are not the same: haiku, sonnet and fable are all costed on one column, so a
+line naming the column told three agents out of four they had run sonnet.
 
 The unit word therefore differs from line to line on a mixed frame, which is
 what a repeated unit buys that a header could not. The footer follows the same
-rule from the other end: it carries a figure for each family present, so a
-session that ran one model has one total and a mixed one has two sums over two
-disjoint sets of agents — never the same reads twice.
+rule from the other end, but not with the same word: it carries a figure for
+each *column* present, so a session that ran one model has one total and a
+mixed one has two sums over two disjoint sets of agents — never the same reads
+twice. A sum has no model to name, and `sonnet` in the footer is the column
+that measured the haiku line above it.
 
 A frame can hold more than one session. When the panel is run with no session
 named it draws every recently active one, and they are stacked — a tree each,
@@ -178,9 +184,9 @@ project's existing vocabulary rather than new signs:
            the log line and in file_read_tail.
     sonnet?  the same red `?`, on the unit word rather than beside the id: this
            agent never said which model it ran, so the figure is the estimate
-           as it was measured and the family beside it is a fallback. Its
-           position says which gap it is — the id column marks a lineage, the
-           unit column marks a model.
+           as it was measured and the word beside it is the column it came
+           from rather than a model. Its position says which gap it is — the id
+           column marks a lineage, the unit column marks a model.
 
 Numbers print in full, with thousands separators, and are never abbreviated to
 `1.2M`. The panel exists to be read against a token budget, and `118k` cannot
@@ -273,9 +279,9 @@ _MIN_TRAILING = 4
 
 # Three number columns on every line: how many files, what reading them cost,
 # and how full the context is. The unit word after the first is always `files`
-# and after the third always `ctx`; after the second it is the family of the
-# model that agent ran, so that column says whose number it is without a header
-# the panel has nowhere to put.
+# and after the third always `ctx`; after the second it is the model that agent
+# ran, so that column says whose number it is without a header the panel has
+# nowhere to put.
 #
 # `ctx` is last, so it is the first column dropped when the pane is too narrow
 # for all three — the rule _widths already follows, from the right. It goes
@@ -289,9 +295,9 @@ _COLUMN_COUNT = 3
 _GUTTER = "    "
 
 # What marks a token figure whose model was never recorded. The figure is the
-# sonnet estimate — see model_family — and this says the family is a fallback
-# rather than a fact. Red and `?`, which is what a gap already looks like
-# everywhere else in this log.
+# sonnet estimate — see model_family — and this says the word beside it names
+# the column rather than a model. Red and `?`, which is what a gap already
+# looks like everywhere else in this log.
 _UNRECORDED_MARK = "?"
 
 # Never narrower than this, however narrow the pane: below it the label column
@@ -641,8 +647,8 @@ def _numbers(totals, model, context, style):
 
     One token figure rather than two: the reads are the same reads either way,
     and costing them under both models puts a number on the line that no agent
-    ever paid. `model` says which of the two estimates is this one's, and the
-    unit word beside the figure names it — see
+    ever paid. `model` picks which of the two estimates is this one's, and is
+    also the unit word printed beside the figure — see
     notes/features/telemetry/adrs/costedByModelRan.md.
 
     A synthesised agent — one named as a parent that read nothing itself — has
@@ -683,13 +689,14 @@ def _token_unit(model, cost, style):
 
     An agent that never said what it ran gets the sonnet word and a red `?`.
     The figure under it is real — it is what the estimate measured, before
-    opus's constant — so the honest thing is to print it and say the family is
-    a fallback, rather than to blank a number that was measured or to pick one
-    of the two silently. Whether it is a fallback is session_cost's answer; the
-    mark is this module's, because the page writes the same fact as a sentence.
+    opus's constant — so the honest thing is to print it and say the word is
+    the column rather than a model, rather than to blank a number that was
+    measured or to pick one of the two silently. Whether it is a fallback is
+    session_cost's answer; the mark is this module's, because the page writes
+    the same fact as a sentence.
 
-    An agent with no totals has no cost to ask, so the family is read off its
-    model directly — the word still has to be there for the blank under it.
+    An agent with no totals has no cost to ask, so the word is read off its
+    model directly — it still has to be there for the blank under it.
     """
     unrecorded = model_family.of(model) == model_family.UNKNOWN if cost is None \
         else cost.unrecorded
@@ -697,7 +704,7 @@ def _token_unit(model, cost, style):
         return Cell(model_family.SONNET + _UNRECORDED_MARK,
                     style.paint(model_family.SONNET, GRAY)
                     + style.paint(_UNRECORDED_MARK, RED))
-    return _unit(model_family.of(model) if cost is None else cost.family,
+    return _unit(model_family.name(model) if cost is None else cost.family,
                  style)
 
 

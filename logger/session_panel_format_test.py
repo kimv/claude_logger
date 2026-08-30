@@ -277,17 +277,31 @@ def G_a_full_model_id_rather_than_an_alias_W_a_line_is_drawn_T_it_reads_the_same
     assert "130 opus" in line
 
 
-def G_a_model_outside_both_families_W_a_line_is_drawn_T_it_is_costed_as_sonnet():
+def G_an_agent_on_haiku_W_a_line_is_drawn_T_it_is_costed_as_sonnet_and_named_haiku():
     # given - token_estimate has one figure for every tokenizer that is not
-    # opus's, so haiku reads the column named after where the number came from.
+    # opus's, so haiku reads the sonnet column but must not be called sonnet.
     trees = [one_agent("aaaa1111", 1, sonnet=100, opus=130, model="haiku")]
 
     # when
     line = lines_for(trees)[0]
 
     # then
-    assert "100 sonnet" in line
+    assert "100 haiku" in line
+    assert "sonnet" not in line
     assert "130" not in line
+
+
+def G_a_model_naming_no_family_W_a_line_is_drawn_T_the_unit_is_the_column():
+    # given - an id this has never seen still reads the non-opus column, and
+    # that column is the only word there is to print for it.
+    trees = [one_agent("aaaa1111", 1, sonnet=100, opus=130,
+                       model="<synthetic>")]
+
+    # when
+    line = lines_for(trees)[0]
+
+    # then
+    assert "100 sonnet" in line
 
 
 def G_an_agent_that_never_said_what_it_ran_W_a_line_is_drawn_T_the_unit_is_marked():

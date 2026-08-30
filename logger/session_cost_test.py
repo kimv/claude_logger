@@ -41,9 +41,20 @@ def G_an_agent_that_ran_opus_W_its_cost_is_asked_T_it_is_billed_on_the_opus_colu
 
 
 def G_an_agent_that_ran_haiku_W_its_cost_is_asked_T_it_is_billed_on_the_sonnet_column():
-    # given - everything that is not opus reads the same estimate, and naming
-    # that column sonnet says where the number came from
+    # given - everything that is not opus reads the same estimate, so haiku is
+    # billed on the sonnet column, but the word beside the figure is its own
     cost = session_cost.of_agent(totals("kid"), "claude-haiku-4-5-20251001")
+
+    # then
+    assert cost.family == "haiku"
+    assert cost.tokens == 100
+    assert cost.unrecorded is False
+
+
+def G_an_agent_on_a_model_naming_no_family_W_its_cost_is_asked_T_the_word_is_its_column():
+    # given - the column is the most that can honestly be said about an id
+    # this has never seen, and it is still billed as a non-opus one
+    cost = session_cost.of_agent(totals("kid"), "<synthetic>")
 
     # then
     assert cost.family == model_family.SONNET

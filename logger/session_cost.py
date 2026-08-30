@@ -85,7 +85,11 @@ SessionTotals = namedtuple(
 
 # One figure a renderer has to print, and everything it needs to decide how.
 # `family` is the word beside the number and is never UNKNOWN — that is a
-# qualifier on the sonnet figure, which `unrecorded` carries. `unmeasured` is
+# qualifier on the sonnet figure, which `unrecorded` carries. It answers a
+# different question at the two ends: from `of_agent` it is the model that one
+# agent ran, from `of_session` it is the column a sum was taken over. A sum has
+# no model to name, and an agent should not be labelled with a column it shares
+# with two other families. `unmeasured` is
 # how many of the reads behind `tokens` had no estimate, which the panel turns
 # into a `+` and the page says in a sentence; neither is this module's to write.
 FamilyCost = namedtuple("FamilyCost", "family tokens unmeasured unrecorded")
@@ -97,16 +101,21 @@ def of_agent(totals, model):
     None when the agent has no totals at all — synthesised, or seen only in
     `logs` — which is a different fact from an agent whose reads were all
     unmeasured, and the caller tells them apart by which it got.
+
+    The column and the word are asked for separately. `of` picks the estimate,
+    because that is the one the agent's model is billed on; `name` is what goes
+    beside it, because a haiku agent billed on the sonnet column had been
+    printing `sonnet`.
     """
     family = model_family.of(model)
     if totals is None:
         return None
     unrecorded = family == model_family.UNKNOWN
     cost = FamilyCost(
-        family=model_family.SONNET if unrecorded else family,
+        family=model_family.SONNET if unrecorded else model_family.name(model),
         tokens=model_family.tokens(totals, family),
         unmeasured=totals.unmeasured, unrecorded=unrecorded)
-    assert cost.family in (model_family.SONNET, model_family.OPUS)
+    assert cost.family != model_family.UNKNOWN
     return cost
 
 

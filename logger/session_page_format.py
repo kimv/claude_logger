@@ -39,8 +39,9 @@ The token column is one figure per agent, not two, for the reason in
 notes/features/telemetry/adrs/costedByModelRan.md: an agent runs one model, so
 only one of the two estimates in `file_reads` is its bill. The model is spelled
 out beside it in the form the log recorded — `claude-sonnet-5` rather than the
-panel's one-word family — and the `whole session` row carries one labelled
-figure per family the session used, since a session is not an agent and its
+panel's one-word family name — and the `whole session` row carries one labelled
+figure per estimate column the session used, since a session is not an agent
+and its
 agents need not agree.
 
 The stylesheet stays here with the markup rather than in a file of its own:
@@ -343,10 +344,10 @@ def _context(context):
 def _model(model):
     """What the agent ran, written out in full rather than as its family.
 
-    The panel has room for one word and prints `sonnet`; this has room for
-    `claude-sonnet-5`, which is the answer to a different question — not
-    "which estimate is this" but "what was actually running" — and the page is
-    where the full form of everything goes.
+    The panel has room for one word and prints `haiku`; this has room for
+    `claude-haiku-4-5-20251001`, which is the answer to a different question —
+    not "which generation is this" but "what was actually running" — and the
+    page is where the full form of everything goes.
     """
     return _MISSING if not model else "<code>{}</code>".format(
         html.escape(model))
