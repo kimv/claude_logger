@@ -26,3 +26,7 @@ Answers live in: [[vaultDoctor]] · [[notesStandards]] · [[vaultGuide]]
 
 ## Features
 - [ ] [feat] python doctor.py check_notes_structure
+- [ ] [feat] vault doctor should support indented todo items, like this:
+	- [ ] [feat] this is ok with the vault doctor
+	- [ ] [feat] this is also ok but the following is not:
+		- [ ] [bug] this is NOT ok -> only 1 identation; mention in the notes that anything requiring another indentation should have its own todo file instead

@@ -13,7 +13,6 @@ note. See [[TODO]] for vault-wide and cross-feature items.
 
 ## To test
 Answers live in: [[hook]] · [[hooksResolveRepoRoot]] · [[moveHookConfig]]
-- [ ] [manual-test] Move hook config into settings.json — [[moveHookConfig]]
 
 ## Bugs
 Answers live in: [[hook]]
@@ -23,3 +22,4 @@ Answers live in: [[hook]] · [[eventMessageContents]] — the permission-use ite
 
 ## Cleanup
 Answers live in: [[splitHookScript]]
+- [ ] [bug] the todos in the hook feature are not listed in the hookTODO

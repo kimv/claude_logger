@@ -13,10 +13,11 @@ note. See [[TODO]] for vault-wide and cross-feature items.
 
 ## To test
 Answers live in: [[skills]]
+- [ ] [manual-test] review [[skillVsNote]]
 
 # Features
 - [ ] [feat] create a /note-editor skill
 - [ ] [feat] add /grill-me skill from mattpocock
 
 # Bugs
-- [ ] [bug] is there a OneWorktreeThings in my /worktree skill that I don't know about
+- [ ] [bug] what's up with the [[oneWorktreeOneCommit]] and [[worktreeBeforeLookup]] adrs? what do they bring to the table? are they ever read? Can they be removed?

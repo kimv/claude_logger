@@ -37,31 +37,6 @@ A row below the floor is still read: `log_tail.py` advances its last-seen id
 over it and only then decides whether to print. Raising the floor mid-session
 therefore shows what happens next, not a replay of what was already skipped.
 
-## Why a read is DEBUG
-
-Reads outnumber everything else in the log put together, and none of them was
-asked for — see [[tableNotLogFile]] for why the log is scanned
-rather than read. Giving them a level of their own is what makes them
-skippable, both by `--level` and by eye: `log_format.py` paints a `DEBUG`
-title light blue, pale enough to recede, where every other title takes its
-colour from the event.
-
-That colour is a fallback, not an override. A title `TITLE_COLORS` names keeps
-its own colour whatever the row's level, because an event given a colour was
-given it to be found by — a `Guardrail Violation` stays red.
-
-## Why a refusal is WARN and a stop is ERROR
-
-A refusal fails nothing: the [[guardrail]] did its job, the command did not run,
-and the session carries on and fixes what the check reported. That is exactly
-what `WARN` is for.
-
-A stop is different in the one way this scale measures — the session did not
-carry on. It ended, and it is waiting on Kim. `ERROR` was written into this
-scale unused, so that a caller with a real failure would reach for a level
-rather than invent a spelling of its own; this is the caller it was waiting
-for.
-
 ## Related
 - [[logger]] — the feature these levels belong to
 - [[hook]] — which event is written at which level
