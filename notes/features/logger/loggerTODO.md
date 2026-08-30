@@ -22,7 +22,7 @@ Answers live in: [[hook]] · [[skills]] · [[eventMessageContents]] · [[dataTyp
 
 ## To test
 Answers live in: [[codeStandards]] · [[suggestionNotLint]] · [[storesAreRepositories]] · [[loggerRefactorPlan]] — every wave step in detail · [[nullParentReadsAsUnplaced]] — the one decision wave C had to make · [[sessionAgentNameColumns]] — the rule wave D found three copies of · [[costedByModelRan]] — why a panel line names the model it ran and the footer names the estimate column
-- [ ] [manual-and-automated-test] haiku model shows up as sonnet
+- [x] [manual-and-automated-test] haiku model shows up as sonnet
 - [ ] [manual-test] the 15 code-line cap is written down — confirm Claude honours it in new code, and that an over-length body arrives with its docstring reason
 - [ ] [manual-and-automated-test] Wave A — mechanical, no dependencies
 	- [ ] [automated-test] 1 delete `file_read.resolve_paths` and `session_tree.agents`
