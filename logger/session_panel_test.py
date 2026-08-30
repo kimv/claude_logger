@@ -331,13 +331,26 @@ def G_a_window_that_is_not_whole_minutes_W_an_idle_frame_is_rendered_T_it_prints
     assert "in the last 2.5 minutes" in lines[0]
 
 
+def G_a_window_of_one_minute_W_an_idle_frame_is_rendered_T_it_says_minute_rather_than_1_minutes():
+    # given - one is the default window, so the singular is the sentence this
+    # message prints most of the time.
+    db_path = create_test_db("panel_render_idle_window_singular")
+
+    # when
+    lines = plain_frame(db_path, None, window=1.0)
+
+    # then
+    assert lines[0] == ("No session has read a file or reached for a skill "
+                        "in the last minute.")
+
+
 def G_no_session_is_given_on_the_command_line_W_the_arguments_are_parsed_T_the_session_id_is_none():
     # when
     arguments = session_panel.parse_arguments([])
 
     # then
     assert arguments.session_id is None
-    assert arguments.window == 15.0
+    assert arguments.window == 1.0
 
 
 def G_a_session_is_given_on_the_command_line_W_the_arguments_are_parsed_T_it_is_kept():

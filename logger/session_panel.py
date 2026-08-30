@@ -23,7 +23,7 @@ SQL — see poll below, and the decision note it names.
 The session id is optional, as it is in `file_read_tail.py`. Naming one draws
 that session and nothing else, for as long as the panel runs, whether or not it
 stays busy. Naming none draws every session that read a file or reached for a
-skill in the last fifteen minutes — one tree each, stacked, under a single
+skill in the last minute — one tree each, stacked, under a single
 footer, rather than one tree of all of them, which would not be a tree: they
 have no common root and inventing one would claim a relationship that does not
 exist.
@@ -35,7 +35,7 @@ reading — and leave a shape that no longer says who spawned whom.
 
 That set is resolved again on every poll rather than once at startup, so a
 session that starts while the panel is running appears on the next frame, and
-one that goes quiet for fifteen minutes drops off it.
+one that goes quiet for a minute drops off it.
 
 The old tailer is untouched and still works exactly as it did.
 
@@ -145,10 +145,12 @@ _SKILL_TITLE = ClaudeEvent.SKILL_TRIGGERED.value
 _DEFAULT_INTERVAL_SECONDS = 1.0
 
 # How recently a session must have done something to be drawn when no session
-# is named. Fifteen minutes because the panel answers "what is running now" —
-# long enough that a session thinking between tool calls does not blink out,
-# short enough that this morning's finished work is not still on the frame.
-_DEFAULT_WINDOW_MINUTES = 15.0
+# is named. One minute because the panel answers "what is running now", and a
+# tight window answers it more literally: a session that has touched nothing
+# for a minute is not what the reader is watching. The cost is that a session
+# thinking for longer than that blinks out and comes back on its next read —
+# `--window` buys the slower view back.
+_DEFAULT_WINDOW_MINUTES = 1.0
 
 _DEFAULT_ENV = "dev"
 _ENV_CHOICES = (_DEFAULT_ENV, "test")
@@ -195,8 +197,7 @@ _NOTHING_YET = (
 # reason the frame is empty, and a panel that just showed nothing would read
 # like one that had lost the database.
 _NOTHING_ACTIVE = (
-    "No session has read a file or reached for a skill in the last {} "
-    "minutes.")
+    "No session has read a file or reached for a skill in the last {}.")
 _WATCHING = "Watching for one that does."
 
 
@@ -315,8 +316,15 @@ def _idle_lines(window_minutes, size):
 
 
 def _minutes(window_minutes):
-    """The window as it prints: 15 rather than 15.0, and 2.5 left alone."""
-    return "{:g}".format(window_minutes)
+    """The window as it reads in a sentence: minute, 15 minutes, 2.5 minutes.
+
+    The number prints as 15 rather than 15.0, and 2.5 is left alone. One is
+    the default and so the common case, and "in the last 1 minutes" is not a
+    sentence — it drops the digit rather than pluralising around it.
+    """
+    if window_minutes == 1:
+        return "minute"
+    return "{:g} minutes".format(window_minutes)
 
 
 def _tree(rows, session_id):
@@ -564,7 +572,7 @@ def _nothing_drawn(session_id, window_minutes):
     Two different facts and two different sentences. A session named on the
     command line that has no rows is very likely a mistyped id or a database
     from before the parent column, which is what the longer message explains;
-    no session being active is just a quiet fifteen minutes.
+    no session being active is just a quiet minute.
     """
     if session_id is None:
         return _NOTHING_ACTIVE.format(_minutes(window_minutes))

@@ -55,7 +55,7 @@ python3 logger/file_read_tail.py --from-start --main-only
 the question a scrolling list cannot: how much has this session spent so far,
 and which agent spent it. It polls once a second, redraws one non-scrolling
 frame, and takes an optional session id: that one session, or every session
-active in the last fifteen minutes, a tree each, re-resolved on every poll —
+active in the last minute, a tree each, re-resolved on every poll —
 [[Every recent session, one tree each]].
 
 ```bash
@@ -121,7 +121,7 @@ sits beside.
 - [[Where an agent with no parent hangs]] — the session as the root, and the five agents that do not hang under their named parent
 - [[A truncated id links to the page that spells it out]] — OSC 8, the local page it opens, and Terminator's Ctrl+click
 - [[Two tables, folded in Python rather than joined in SQL]] — why the skills beside each agent are a second query and not a JOIN, and the one kind of loaded skill no row exists for
-- [[Every recent session, one tree each]] — what the panel draws with no session id: the fifteen minute window, why the sessions are stacked rather than merged, and why the window picks sessions and not agents
+- [[Every recent session, one tree each]] — what the panel draws with no session id: the one minute window, why the sessions are stacked rather than merged, and why the window picks sessions and not agents
 
 ## Open work
 See [[telemetryTODO]].

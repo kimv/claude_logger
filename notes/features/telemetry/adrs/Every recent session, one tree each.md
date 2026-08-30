@@ -1,6 +1,6 @@
 ---
 type: decision
-description: Why `session_panel.py` run with no session id draws every session active in the last 15 minutes as a stack of separate trees rather than one merged tree, why the window selects whole sessions rather than individual agents, and why the set is resolved on every poll.
+description: Why `session_panel.py` run with no session id draws every session active in the last minute as a stack of separate trees rather than one merged tree, why the window selects whole sessions rather than individual agents, and why the set is resolved on every poll.
 feature: telemetry
 status: active
 ---
@@ -15,7 +15,7 @@ draw more than one tree is not the same as refusing to draw more than one
 session.
 
 ```bash
-python3 logger/session_panel.py                 # every session active in the last 15 minutes
+python3 logger/session_panel.py                 # every session active in the last minute
 python3 logger/session_panel.py <session id>    # just that one, busy or not
 python3 logger/session_panel.py --window 60
 ```
@@ -40,10 +40,12 @@ all goes into.
 ## The window selects sessions, and each is then drawn whole
 
 A session is drawn when it read a file or reached for a skill in the last
-fifteen minutes. Fifteen because the panel answers "what is running now" — long
-enough that a session thinking between tool calls does not blink out, short
-enough that this morning's finished work is not still on the frame. `--window`
-moves it.
+minute. One minute because the panel answers "what is running now", and the
+tighter the window the more literally it answers it: a session that has touched
+nothing for a minute is not what the reader is watching. The cost is accepted
+rather than avoided — a session thinking for longer than a minute blinks out and
+returns on its next read. `--window` buys the slower view back for anyone who
+wants the last hour on one frame.
 
 The window is applied per session, never per agent. Drawing only the agents
 that were themselves busy inside it would cut branches out of the middle of a
@@ -90,7 +92,7 @@ runs once per poll rather than once per session drawn.
 
 The set of sessions is asked for again on every tick. A session that starts
 while the panel is running appears on the next frame, and one that goes quiet
-for fifteen minutes drops off it — which is what makes the no-argument panel
+for a minute drops off it — which is what makes the no-argument panel
 worth leaving open. The session ids are part of the value the redraw loop
 compares against the last tick, so a session entering or leaving redraws the
 frame even when every remaining session's rows are unchanged.
