@@ -26,15 +26,19 @@ how: it does not restate the README.
 
 ## The scenarios
 
-Five scenarios. Three run once per agent in `tests/agents.py` — haiku, sonnet at
+Six scenarios. Three run once per agent in `tests/agents.py` — haiku, sonnet at
 low, and sonnet at medium — for nine iterations; the two guardrail scenarios run
-once each, against sonnet, because that is what their criteria name.
+once each, against sonnet, because that is what their criteria name, and the
+typed-skill scenario once against haiku, because nothing it asserts depends on
+the model.
 
-- `session_lifecycle_test.py` holds two, both about the main thread. The first
+- `session_lifecycle_test.py` holds three, all about the main thread. The first
   proves that a session logs its start, its finished turn and its end — naming
   the session, tagging the main agent, carrying a time, and saying what it ran
   as. The second proves that a skill the model picked for itself is logged —
-  [[Driving a session that picks its own skill]].
+  [[Driving a session that picks its own skill]]. The third proves the other
+  road into the same row: a skill typed as `/greeting`, which never becomes a
+  `Skill` tool call — [[A slash command is a skill only if one is on disk]].
 - `subagent_lineage_test.py` holds the third, which is about everyone else: a
   session that spawns down two levels, and the parent each line names —
   [[A grandchild proves what a child cannot]].

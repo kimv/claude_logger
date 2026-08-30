@@ -78,6 +78,7 @@ markers, the environment variables — is [[Data types]].
 | `logger/claude_events.py` | `ClaudeEvent` — the events that get logged and their log titles. |
 | `logger/hook/claude_hook.py` | The single entry point every registered hook runs. |
 | `logger/hook/file_read.py` | Which file a finished call read, what it costs to read, and the `file_reads` row saying so. |
+| `logger/hook/skill_command.py` | Whether a typed prompt is a skill's slash command, and what that skill is called. |
 | `logger/hook/agent_ids.py` | The agent and parent agent ids, and which event reveals which lineage edge. |
 | `logger/hook/lineage_store.py` | The append-only lineage records, one file per session. |
 | `logger/hook/transcript.py` | The main thread's model and effort, read off the tail of its own transcript — the only place either is written down. |
@@ -109,8 +110,8 @@ now.
 
 The hook runs itself — it is already wired into `.claude/settings.local.json`
 for `SessionStart`, `SessionEnd`, `SubagentStart`, `SubagentStop`, `Stop`,
-`PermissionRequest`, `PreToolUse` on the `Skill` and `Agent` tools and
-`PostToolUse` on `Agent`, `Read`, `Grep`, `Glob` and `Bash`.
+`PermissionRequest`, `UserPromptSubmit`, `PreToolUse` on the `Skill` and `Agent`
+tools and `PostToolUse` on `Agent`, `Read`, `Grep`, `Glob` and `Bash`.
 The [[Guardrail]] rides on the same file, on `PreToolUse` for `Bash`. To watch what a session
 writes:
 

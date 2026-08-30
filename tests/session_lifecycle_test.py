@@ -6,13 +6,22 @@ Stop and SessionEnd, that the registered hook actually runs on each, and that
 the three rows name the session Claude Code says it started, tag the main
 thread, arrive in order, and say what the session ran as.
 
-Two scenarios, both about the main thread. The first is the lifecycle above.
+Three scenarios, all about the main thread. The first is the lifecycle above.
 The second greets the session with one word and asserts that the skill it
 reached for on its own was logged — nothing in that prompt names a skill, so a
 `Skill Triggered` row is proof the model chose it, which is the part worth
-testing. Both run once per agent in agents.py, so a full run starts six real
-Claude Code sessions and spends real tokens. This file is in tests/ rather than
-beside the code so that `cd logger && pytest` never picks it up by accident.
+testing. Those two run once per agent in agents.py, so they start six real
+Claude Code sessions and spend real tokens.
+
+The third is the same skill invoked the other way, by typing `/greeting`, which
+never becomes a `Skill` tool call and so needs a whole second road through the
+hook — see notes/features/hook/adrs/A slash command is a skill only if one is
+on disk.md. It runs against one agent rather than three: Claude Code expands
+the command before the model is asked anything, so no part of what is under
+test depends on which model the session runs.
+
+This file is in tests/ rather than beside the code so that `cd logger &&
+pytest` never picks it up by accident.
 
 Which columns are asserted, and which are left alone, is not arbitrary:
 
@@ -66,6 +75,18 @@ LIFECYCLE_TITLES = (SESSION_START, MAIN_AGENT_WORK_DONE, SESSION_END)
 # See .claude/skills/greeting/SKILL.md.
 GREETING_PROMPT = "hello"
 GREETING_SKILL = "greeting"
+
+# The same skill, invoked the other way: typed by name as a slash command.
+# Claude Code expands it into the prompt itself and never calls the Skill tool,
+# so the only thing that can log this is the UserPromptSubmit road through the
+# hook — skill_command.py.
+TYPED_SKILL_PROMPT = "/" + GREETING_SKILL
+
+# The one agent this scenario runs against. Which model the session runs is not
+# part of what is under test — the command is expanded before the model is
+# asked anything — so it runs once, on the cheapest of them, rather than three
+# times. agents.py's other columns are unused here for the same reason.
+TYPED_SKILL_AGENT = agents.AGENTS[0]
 
 
 @pytest.mark.parametrize("agent", agents.AGENTS, ids=agents.NAMES)
@@ -204,6 +225,67 @@ def G_a_repo_with_a_greeting_skill_W_the_main_agent_is_greeted_T_the_skill_it_ch
 
         # PreToolUse fires inside the turn, so the skill lands after the
         # session opened and before the turn that used it was reported done.
+        start = log_reader.first_with_title(rows, SESSION_START)
+        work_done = log_reader.first_with_title(rows, MAIN_AGENT_WORK_DONE)
+        check(start is not None and start.id < triggered.id,
+              "{} did not land before the skill row".format(SESSION_START))
+        check(work_done is not None and triggered.id < work_done.id,
+              "skill row did not land before {}".format(MAIN_AGENT_WORK_DONE))
+
+
+def G_a_repo_with_a_greeting_skill_W_the_main_agent_types_its_slash_command_T_the_skill_it_named_is_logged(tmp_path):
+    # given
+    logs_root = tmp_path / "logs"
+    lineage_root = tmp_path / "lineage"
+    last_id_before_run = log_reader.latest_id(logs_root)
+
+    # when
+    session_id, completed = claude_runner.run(
+        TYPED_SKILL_PROMPT, model=TYPED_SKILL_AGENT.model,
+        effort=TYPED_SKILL_AGENT.effort,
+        logs_root=logs_root, lineage_root=lineage_root, skills_enabled=True)
+
+    # then
+    assert session_id, claude_runner.failure_detail(completed)
+
+    rows = log_reader.wait_for_titles(
+        last_id_before_run, session_id, [SKILL_TRIGGERED], logs_root=logs_root)
+    triggered = log_reader.first_with_title(rows, SKILL_TRIGGERED)
+    assert triggered, (
+        "session {} logged {}, wanted a {} row; {}".format(
+            session_id, [row.title for row in rows], SKILL_TRIGGERED,
+            claude_runner.failure_detail(completed)))
+
+    # Soft: every check below is backed by the same real session, so stopping
+    # at the first one would hide the rest behind another run's tokens.
+    with SoftChecks() as check:
+        # The row names the skill spelled the way it was typed, without the
+        # slash — the same message the tool call road would have written.
+        check(triggered.message == GREETING_SKILL,
+              "triggered.message {!r} != {!r}".format(
+                  triggered.message, GREETING_SKILL))
+
+        # It is the main thread's own line: UserPromptSubmit only ever fires
+        # for a prompt a person sent, which no subagent has.
+        check(triggered.session_id == session_id,
+              "triggered.session_id {!r} != {!r}".format(
+                  triggered.session_id, session_id))
+        check(triggered.agent_id == agent_ids.MAIN_AGENT_ID,
+              "triggered.agent_id {!r} != {!r}".format(
+                  triggered.agent_id, agent_ids.MAIN_AGENT_ID))
+        check(triggered.parent_agent_id is None,
+              "triggered.parent_agent_id {!r} is not None".format(
+                  triggered.parent_agent_id))
+
+        # One row, not two. The prompt road and the tool call road both end in
+        # a Skill Triggered row, and a slash command that also reached the Skill
+        # tool would write the skill's name twice.
+        triggered_count = log_reader.count_with_title(rows, SKILL_TRIGGERED)
+        check(triggered_count == 1,
+              "{} logged {}, wanted 1".format(SKILL_TRIGGERED, triggered_count))
+
+        # UserPromptSubmit fires before the turn does anything, so this row
+        # lands after the session opened and before the turn was reported done.
         start = log_reader.first_with_title(rows, SESSION_START)
         work_done = log_reader.first_with_title(rows, MAIN_AGENT_WORK_DONE)
         check(start is not None and start.id < triggered.id,

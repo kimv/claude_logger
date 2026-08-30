@@ -5,11 +5,15 @@ as JSON. One script serves every registered hook: it reads that JSON, records
 anything the event reveals about which agent spawned which, works out which
 ClaudeEvent the event describes, and writes a single log entry for it.
 
-Skills have no event of their own. Claude Code runs one through a tool named
-"Skill", so a triggered skill arrives as a PreToolUse event whose tool_name is
-that string. A skill Claude picks by itself and one typed as a slash command
-both take that same path. Spawning a subagent arrives the same way, through a
-tool named "Agent", and is logged from inside the spawner.
+Skills have no event of their own, and reach this hook by two different roads.
+A skill Claude picks for itself is run through a tool named "Skill", so it
+arrives as a PreToolUse event whose tool_name is that string. A skill Kim types
+as a slash command never becomes a tool call at all — Claude Code expands it
+and hands the body to the model — so the only event that mentions it is
+UserPromptSubmit, and the name has to be read out of the prompt. Which slash
+commands count, and why a built-in like /clear must not, is skill_command.py.
+Spawning a subagent arrives the first way, through a tool named "Agent", and is
+logged from inside the spawner.
 
 A file read is the same again, through Read, Grep or Glob — every call to any
 of those three is a read, so the tool name alone decides. Bash is the odd one:
@@ -34,7 +38,8 @@ file_read.py. They are apart because they answer apart: the log narrates a
 session, and that table measures one.
 
 The message on a line is the placeholder, except for four. A triggered skill
-carries the skill's own name read off the tool call. A spawn carries the model
+carries the skill's own name, read off the tool call or out of the typed
+prompt, whichever of the two started it. A spawn carries the model
 of the child the Agent call is starting — the one thing on a line that is about
 an agent other than the line's own. A permission request and a file read both
 carry the tool involved and the one argument worth naming from its input —
@@ -98,6 +103,7 @@ sys.path.insert(0, _LOGGER_DIR)
 
 import agent_ids  # noqa: E402
 import file_read  # noqa: E402
+import skill_command  # noqa: E402
 from claude_events import ClaudeEvent  # noqa: E402
 from log_levels import LogLevel  # noqa: E402
 from logger import UNKNOWN_EFFORT, UNKNOWN_MODEL  # noqa: E402
@@ -108,8 +114,11 @@ _SESSION_ID_FIELD = "session_id"
 _TOOL_NAME_FIELD = "tool_name"
 _TOOL_INPUT_FIELD = "tool_input"
 _TOOL_RESPONSE_FIELD = "tool_response"
+_PROMPT_FIELD = "prompt"
+_CWD_FIELD = "cwd"
 _PRE_TOOL_USE_EVENT = "PreToolUse"
 _POST_TOOL_USE_EVENT = "PostToolUse"
+_USER_PROMPT_SUBMIT_EVENT = "UserPromptSubmit"
 _SKILL_TOOL_NAME = "Skill"
 _SKILL_NAME_KEY = "skill"
 _MODEL_KEY = "model"
@@ -216,12 +225,20 @@ def resolve_event(payload):
     decides there too, except for Bash, which is a read or not depending on the
     command it was called with. PostToolUse on the Agent tool still describes
     nothing: it is registered only so the lineage can be confirmed.
+
+    UserPromptSubmit fires for every prompt Kim sends and describes almost none
+    of them. It is registered for the one case that has no other event at all:
+    a skill invoked by typing its slash command, which never becomes a tool
+    call. Every other prompt — a sentence, a built-in command like /clear — is
+    left unlogged, the same as any tool this hook does not recognise.
     """
     hook_name = payload.get(_EVENT_NAME_FIELD)
     if hook_name == _PRE_TOOL_USE_EVENT:
         return _EVENTS_BY_TOOL_NAME.get(payload.get(_TOOL_NAME_FIELD))
     if hook_name == _POST_TOOL_USE_EVENT:
         return _resolve_read_event(payload)
+    if hook_name == _USER_PROMPT_SUBMIT_EVENT:
+        return _resolve_typed_skill_event(payload)
     return _EVENTS_BY_HOOK_NAME.get(hook_name)
 
 
@@ -241,6 +258,29 @@ def _resolve_read_event(payload):
     return None
 
 
+def _resolve_typed_skill_event(payload):
+    """SKILL_TRIGGERED when the prompt is a skill's slash command, None otherwise.
+
+    A prompt naming no skill is silence rather than a guess: skill_command
+    holds the whole of that judgement, and the reason it is deliberately narrow.
+    """
+    if _typed_skill_name(payload) is None:
+        return None
+    return ClaudeEvent.SKILL_TRIGGERED
+
+
+def _typed_skill_name(payload):
+    """The skill a typed prompt invokes, spelled as typed, or None.
+
+    The project directory comes off the payload rather than from this file's
+    own location: a session running in a worktree invokes that worktree's
+    skills, and CLAUDE_PROJECT_DIR would point at the checkout the hook was
+    configured from.
+    """
+    return skill_command.resolve(payload.get(_PROMPT_FIELD),
+                                 payload.get(_CWD_FIELD))
+
+
 def resolve_tag(event):
     """The level this event is logged at, or None to take logs.config's default.
 
@@ -258,10 +298,12 @@ def resolve_session_id(payload):
 def resolve_message(event, payload):
     """What the line says under its title.
 
-    A triggered skill says the name Claude Code was asked to run, which is the
-    skill parameter of the Skill tool call. Both a plugin skill
-    ("plugin:skill") and a directory scoped one ("apps/web:deploy") arrive
-    spelled the way they were called, and are logged that way.
+    A triggered skill says the name Claude Code was asked to run: the skill
+    parameter of the Skill tool call when the model reached for it, and the
+    first word of the prompt when Kim typed its slash command. Both a plugin
+    skill ("plugin:skill") and a directory scoped one ("apps/web:deploy")
+    arrive spelled the way they were called, either road, and are logged that
+    way.
 
     A spawn says what the child it is starting will run as. That is the one
     thing a message says about another agent, and it is here rather than in the
@@ -275,12 +317,24 @@ def resolve_message(event, payload):
     Every other event carries the placeholder.
     """
     if event is ClaudeEvent.SKILL_TRIGGERED:
-        return _tool_input(payload).get(_SKILL_NAME_KEY) or _UNNAMED_SKILL
+        return _skill_message(payload)
     if event is ClaudeEvent.SUBAGENT_SPAWNED:
         return _spawned_message(payload)
     if event in (ClaudeEvent.PERMISSION_REQUEST, ClaudeEvent.FILE_READ):
         return _identifying_call_message(payload)
     return _NO_PAYLOAD_MESSAGE
+
+
+def _skill_message(payload):
+    """The name of the skill that was run, whichever road it came in by.
+
+    A typed slash command has already been matched against a SKILL.md by the
+    time this is reached, so there is a name there; the tool call is the one
+    that can arrive naming nothing, and UNKNOWN_SKILL_NAME is for that.
+    """
+    if payload.get(_EVENT_NAME_FIELD) == _USER_PROMPT_SUBMIT_EVENT:
+        return _typed_skill_name(payload)
+    return _tool_input(payload).get(_SKILL_NAME_KEY) or _UNNAMED_SKILL
 
 
 def _tool_input(payload):

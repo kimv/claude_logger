@@ -36,7 +36,7 @@ cd logger && python3 -m pytest
 | `log_reader.py` | The rows a run caused, waited for and filtered by session id and by agent. |
 | `agents.py` | The agents a scenario runs against, and what the log should say for each. |
 | `soft_check.py` | Collects assertion failures so one paid session reports all of them. |
-| `session_lifecycle_test.py` | Two main-thread scenarios: WHEN a session runs THEN its start, its turn and its end are logged, naming the session, the main agent, a time, and what it ran as; and WHEN the session is greeted THEN the skill it reached for on its own is logged. |
+| `session_lifecycle_test.py` | Three main-thread scenarios: WHEN a session runs THEN its start, its turn and its end are logged, naming the session, the main agent, a time, and what it ran as; WHEN the session is greeted THEN the skill it reached for on its own is logged; and WHEN the session is sent `/greeting` THEN the skill it was told to run is logged once. |
 | `subagent_lineage_test.py` | One depth-2 scenario: WHEN a subagent spawns a subagent THEN every line names the agent that spawned it — the grandchild naming the child, the child naming the main thread. |
 | `notes_integrity_guard_test.py` | The guardrail: WHEN a session is asked to commit and the notes integrity check fails THEN the commit is refused and nothing lands while the vault is broken; WHEN it passes THEN the file is committed. Plus one non-session case, driving the hook twice, for the stop a driven session never reaches. |
 
@@ -98,9 +98,28 @@ sessions rather than by reading docs:
   skill from `hello`. Reliability comes from the description telling the model
   not to answer from memory, the same shape `math` uses.
 
+## The typed-skill scenario
+
+The third scenario sends `/greeting` and asserts one `Skill Triggered` row
+naming `greeting`. It is the same skill and the same row as the scenario above,
+reached by the other road: Claude Code expands a typed slash command into the
+prompt and never calls the `Skill` tool, so this one exercises the hook's
+`UserPromptSubmit` path and `logger/hook/skill_command.py` — see
+`notes/features/hook/adrs/A slash command is a skill only if one is on disk.md`.
+
+It runs once, against `haiku`, rather than once per agent. The command is
+expanded before the model is asked anything, so nothing it asserts depends on
+which model the session runs — where the scenario above is about the model's own
+choice and therefore has to be checked against each one.
+
+The row count is asserted, not just the row: both roads end in a
+`Skill Triggered` line, and a slash command that also reached the `Skill` tool
+would log the same skill twice.
+
 ## The agents
 
-`agents.py` is the parameter table. Each scenario runs once per row:
+`agents.py` is the parameter table. The two scenarios whose result depends on
+the model run once per row; the typed-skill scenario takes the first row only:
 
 | Agent | Run as | `Session End` model | `Session End` effort | `Main Agent Work Done` effort |
 | --- | --- | --- | --- | --- |

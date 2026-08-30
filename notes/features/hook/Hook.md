@@ -11,10 +11,13 @@ Claude Code hooks that feed session events into the [[Logger]]. Code lives in
 `logger/hook/`, wiring lives in `.claude/settings.local.json`.
 
 Registered: `SessionStart`, `SessionEnd`, `SubagentStart`, `SubagentStop`,
-`Stop`, `PermissionRequest`, `PreToolUse` on the `Skill` and `Agent` tools, and
-`PostToolUse` on `Agent`, `Read`, `Grep`, `Glob` and `Bash`. `PostToolUse` on
-`Agent` logs nothing — it only confirms a lineage edge; the other four are how
-a file read is logged.
+`Stop`, `PermissionRequest`, `UserPromptSubmit`, `PreToolUse` on the `Skill` and
+`Agent` tools, and `PostToolUse` on `Agent`, `Read`, `Grep`, `Glob` and `Bash`.
+`PostToolUse` on `Agent` logs nothing — it only confirms a lineage edge; the
+other four are how a file read is logged. `UserPromptSubmit` logs nothing for
+almost every prompt: it is registered for the one case with no other event at
+all, a skill Kim invokes by typing its slash command —
+[[A slash command is a skill only if one is on disk]].
 
 `Stop` fires when the main thread finishes a turn, the same moment
 `SubagentStop` marks one level down, and is logged as `Main Agent Work Done`.
@@ -72,6 +75,8 @@ their own feature: [[Agent-ids]]. Both are fixed.
 - [[The main thread reads its own transcript]] — why the one agent the map
   cannot answer for gets its model from a file rather than a payload, and which
   lines that still leaves unanswerable
+- [[A slash command is a skill only if one is on disk]] — why a typed skill is
+  logged from `UserPromptSubmit`, and what tells it apart from `/clear`
 
 No new unit tests get added to `logger/hook/*_test.py` — see
 [[E2E over unit tests]]. New coverage goes into [[Testing]]'s e2e suite.

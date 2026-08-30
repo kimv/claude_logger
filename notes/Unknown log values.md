@@ -219,6 +219,11 @@ On a `Skill Triggered` line, written by `logger/hook/claude_hook.py` when the
 not a dict. The skill's name is the whole point of that line, so the gap is
 spelled out rather than left to read as an ordinary message.
 
+A `Skill Triggered` line written for a typed slash command never carries this
+marker: the name is what identified the prompt as a skill in the first place, so
+a prompt naming none produces no line at all —
+[[A slash command is a skill only if one is on disk]].
+
 ## UNKNOWN_TOOL_NAME
 
 On a `Permission Request` line, written by `logger/hook/claude_hook.py` when the
