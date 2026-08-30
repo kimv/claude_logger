@@ -87,6 +87,7 @@ markers, the environment variables — is [[Data types]].
 | `guardrail/attempts.py` | How many checks a session has failed in a row, kept in a file because a hook remembers nothing. |
 | `vault_doctor/check_notes_integrity.py` | The check the guardrail runs. Four rules: a TODO note per feature folder, frontmatter on every note, every link resolving, and the standards that need no opinion — [[Vault-doctor]]. |
 | `vault_doctor/token_estimate.py` | What every note costs to read, as JSON shaped like `notes/` — [[Vault-doctor]]. |
+| `tools/kgit.py` | `kgit`: stage the whole working tree and commit it as `Updated [a, b, c, ...]`. Kim's own shortcut, wired to nothing else here. |
 | `logger/*_test.py`, `logger/hook/*_test.py` | Tests, next to the code they cover. |
 | `vault_doctor/check_notes_integrity_test.py` | One test per integrity rule, each over a throwaway vault. The one unit suite this project still adds to — [[E2E over unit tests]]. |
 | `tests/` | End to end tests: drive a real `claude` session, assert on the rows it caused. Three scenarios, one run each per agent — haiku, sonnet low, sonnet medium — so a full run starts nine sessions, three of which spawn two subagents apiece, and spends real tokens — [[Testing]]. |
@@ -167,13 +168,15 @@ where they belong. See [[Tests run in a released worktree]].
 cd logger       && python3 -m pytest  # 219 tests, logger and hook
 cd vault_doctor && python3 -m pytest  # every notes integrity rule
 cd tests        && python3 -m pytest  # 5 scenarios, 11 real sessions, real tokens
+cd tools        && python3 -m pytest  # the kgit commit subject, at its cap
 ```
 
 The first is existing coverage only — no new unit tests get added to it; see
 [[E2E over unit tests]]. The second is the one exception that decision carries:
 the integrity check's rules are predicates over a folder of notes, so each has
-a test instead of a paid session. Everything else new is covered by extending
-the third, [[Testing]]'s suite in `tests/`.
+a test instead of a paid session. The fourth covers `tools/kgit.py`, which is a
+pure function over a file list and no part of the harness. Everything else new
+is covered by extending the third, [[Testing]]'s suite in `tests/`.
 
 The third is [[Testing]]: it starts a real headless session and checks what the
 hooks logged, so it proves the wiring the other two can only assume. It reads
@@ -187,8 +190,8 @@ check that starts headless sessions and reads back the parents they logged:
 python3 logger/hook/live_lineage_check.py --model sonnet --model haiku
 ```
 
-`logger/pytest.ini`, `vault_doctor/pytest.ini` and `tests/pytest.ini` are
-separate rootdirs, hence the three runs. Run the first from `logger/`: it
+`logger/pytest.ini`, `vault_doctor/pytest.ini`, `tests/pytest.ini` and
+`tools/pytest.ini` are separate rootdirs, hence the four runs. Run the first from `logger/`: it
 sets
 `python_files = *_test.py` and `python_functions = G_*`, and lets the hook
 tests import `logger` and `claude_hook` as top level modules. Test names are
