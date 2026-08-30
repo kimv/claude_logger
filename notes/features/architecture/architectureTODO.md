@@ -18,6 +18,7 @@ Answers live in: [[architecture]] · [[notesStandards]] · [[adrTrimReport]]
 	- [ ] [manual-test] adrs like `todosReplaceIdeas` are completely pointless. it documents an old feature that is no longer relevant without adding anything useful
 	- [ ] [manual-test] explain `driftIsSuggestion` 
 	- [ ] [manual-test] create an adr report with generalizations of what was removed that can be used as instructions on what to trim down further and create vault guidelines
+- [ ] [chore] cleanup agentIds adrs
 
 # TODO
 Answers live in: [[architecture]] · [[adrTrimReport]] · [[notesStandards]]
@@ -31,7 +32,6 @@ Answers live in: [[architecture]] · [[adrTrimReport]] · [[notesStandards]]
 - [ ] [chore] clean up dangling todo files
 - [ ] [chore] adr cleanup everywhere
 	- [ ] [chore] delete [[skillCannotCallHidden]]
-	- [x] [chore] cleanup agentIds adrs
 	- [ ] [chore] clean up architecture adrs
 		- [ ] [chore] is [[acceptanceCriteriaFolder]] needed? Feels like it should just be a mention in [[notesStandards]]?
 	- [ ] [chore] clean up logger adrs
