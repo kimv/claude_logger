@@ -13,7 +13,6 @@ note. See [[TODO]] for vault-wide and cross-feature items.
 
 ## To test
 Answers live in: [[Skills]]
-- [ ] [manual-and-automated-test] remove the math skill completely, check it's no longer loaded at startup eitherl remove mentions of it from code
 
 # Features
 - [ ] [feat] create a /note-editor skill
