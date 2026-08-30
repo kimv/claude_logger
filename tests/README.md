@@ -102,7 +102,7 @@ sessions rather than by reading docs:
   by default, and this scenario is the only caller that turns it on.
 - **A greeting alone is enough to trigger it.** All three agents picked the
   skill from `hello`. Reliability comes from the description telling the model
-  not to answer from memory, the same shape `math` uses.
+  not to answer from memory.
 
 ## The typed-skill scenario
 

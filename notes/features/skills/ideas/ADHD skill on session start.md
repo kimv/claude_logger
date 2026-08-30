@@ -16,7 +16,7 @@ Wired as a second `SessionStart` entry in `.claude/settings.local.json` calling
 `SKILL.md` (a plugin skill under `~/.claude/plugins/cache/`, or falling back to
 a project skill under `.claude/skills/`), strips the frontmatter and prints the
 body. The skills to load are arguments, so the hook is not tied to this one —
-it currently runs with `i-have-adhd math`. That hook resolves the repo root the
+it currently runs with `i-have-adhd`. That hook resolves the repo root the
 same way every other registered command does — see
 [[Hook commands resolve the repo root themselves]].
 

@@ -37,5 +37,4 @@ standing cost is one line of context.
 
 The "rather than from memory" wording is what makes it reliable. A plain
 description of a greeting skill was not enough, and the model simply greeted
-back. `math` under [[Skills]] uses the same shape. The mechanics are in the
-tests README rather than here.
+back. The mechanics are in the tests README rather than here.

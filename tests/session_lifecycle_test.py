@@ -116,7 +116,7 @@ TYPED_SKILL_AGENT = agents.AGENTS[0]
 # notes/features/hook/adrs/A loaded skill is logged by the loader.md. Kept in
 # step with that command by hand; a name dropped from it fails this scenario
 # rather than passing quietly, which is the right way round.
-AUTO_LOADED_SKILLS = ("i-have-adhd", "math")
+AUTO_LOADED_SKILLS = ("i-have-adhd",)
 
 
 @pytest.mark.parametrize("agent", agents.AGENTS, ids=agents.NAMES)

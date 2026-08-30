@@ -75,7 +75,7 @@ values compared separately could get out of step.
 A skill loaded by the `SessionStart` hook in `.claude/hooks/` used to produce no
 `Skill Triggered` row at all. That hook prints a ruleset straight into context
 without the model calling the `Skill` tool, so the logging hook — which fires on
-tool calls — never saw it, and in this repo that is `i-have-adhd` and `math` on
+tool calls — never saw it, and in this repo that is `i-have-adhd` on
 every session; see [[ADHD skill on session start]].
 
 The loader hook now writes those rows itself, because it is the only thing that

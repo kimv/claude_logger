@@ -11,6 +11,9 @@ Titles only, each tagged `[bug]` `[feat]` `[chore]` `[manual-test]`
 `[automated-test]` or `[manual-and-automated-test]`. Detail lives in the linked
 note. See [[TODO]] for vault-wide and cross-feature items.
 
+## To test
+Answers live in: [[Skills]]
+- [ ] [manual-and-automated-test] remove the math skill completely, check it's no longer loaded at startup eitherl remove mentions of it from code
+
 # Features
-- [ ] [chore] remove the math skill completely, check it's no longer loaded at startup eitherl remove mentions of it from code
 - [ ] [feat] create a /note-editor skill
