@@ -7,35 +7,24 @@
 # Skill names to load are passed as argv, e.g. `... adhd-mode-session-start.py
 # i-have-adhd`. Never blocks session start: any failure exits 0 with no output.
 #
-# Every skill it actually loads also gets a `Skill Triggered` row of its own,
-# the same title the Skill tool and a typed slash command write. This script is
+# Every skill it actually loads also gets a skill events row of its own, the
+# same row the Skill tool and a typed slash command write. This script is
 # the only thing that can write those rows: a loaded skill reaches the model
 # through this one's stdout, so no tool call and no prompt ever names it and
-# logger/hook/claude_hook.py has nothing to see. See
+# panel/hook/claude_hook.py has nothing to see. See
 # notes/features/hook/adrs/loaderLogsSkill.md.
 #
 # stdout here is the ruleset itself, which Claude Code reads back into the
 # model's context, so unlike the logging hook nothing else may ever be printed
-# on it. A failure goes to stderr instead, the way guardrail's does.
+# on it. A failure goes to stderr instead.
 
 import glob
 import json
 import os
 import sys
 
-# The repo root, above .claude/hooks/, and the directory holding the logger.
-# logger.py and claude_events.py import their neighbours as top level modules
-# and agent_ids.py lives in logger/hook/, so both directories have to be
-# importable before any of the three is — done in _log_loaded, not here.
 _REPO = os.path.dirname(
     os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-_LOGGER_DIR = os.path.join(_REPO, "logger")
-
-
-# Said above a loaded skill's line, because the message alone reads exactly
-# like a skill Claude chose for itself. This is the one road where nobody
-# asked: the ruleset is in context because the settings say so.
-_LOADED_SUBTITLE = "auto-loaded at session start — not invoked"
 
 _FAILURE_PREFIX = "skill loader hook logging failed: "
 
@@ -107,18 +96,19 @@ def read_payload(stream=None):
 
 
 def _log_loaded(names, payload):
-    """One `Skill Triggered` row per skill whose ruleset reached the context.
+    """One skill events row per skill whose ruleset reached the context.
 
     A skill that was asked for and not found on disk writes no row: nothing
     entered the context, and a line saying otherwise would be a line that lies
     — the same rule skill_command.py follows for a typed slash command. A
     payload naming no session writes none either, because a row with no session
-    belongs to nothing.
+    belongs to nothing; log_skill holds that guard.
 
-    The logger is imported here rather than at the top of the file. Printing
-    the rulesets is this hook's job and logging them is only its record, so an
-    import that fails — a missing logger/, a broken module — has to cost the
-    rows and not the ruleset; at the top of the file it would cost both.
+    The panel package is imported here rather than at the top of the file.
+    Printing the rulesets is this hook's job and logging them is only its
+    record, so an import that fails — a missing panel/, a broken module — has
+    to cost the rows and not the ruleset; at the top of the file it would cost
+    both.
 
     Model and effort are resolved the way every other row's are, and at session
     start neither is knowable: this fires before the first turn has been
@@ -135,28 +125,13 @@ def _log_loaded(names, payload):
     if not names:
         return
     try:
-        sys.path.insert(0, os.path.join(_LOGGER_DIR, "hook"))
-        sys.path.insert(0, _LOGGER_DIR)
+        if _REPO not in sys.path:
+            sys.path.insert(0, _REPO)
 
-        import log_store
-        from agent_origin import AgentOrigin
-        from claude_events import ClaudeEvent
-        from logger import Logger
-        from logs_config import LogsConfig
+        from panel.hook import claude_hook
 
-        config = LogsConfig()
-        origin = AgentOrigin.of(payload, config.lineage_root_path)
-        if not origin.session_id:
-            return
-
-        logger = Logger(config)
         for name in names:
-            logger.log(log_store.LogRow(
-                message=name,
-                title=ClaudeEvent.SKILL_TRIGGERED.value,
-                subtitle=_LOADED_SUBTITLE,
-                **origin.columns,
-            ))
+            claude_hook.log_skill(payload, name)
     except Exception as error:
         print("{}{}".format(_FAILURE_PREFIX, error), file=sys.stderr)
 
