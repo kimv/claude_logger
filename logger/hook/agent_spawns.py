@@ -14,11 +14,17 @@ that do expose an edge:
 
 Between the two sits `SubagentStart`, which is where a child first needs its
 parent. It claims a pending spawn of its own agent type that no edge accounts
-for yet, oldest first. With one spawn in flight that is exact; with several that
-agree on the spawner it is still exact, which is what resolves a turn that
-spawned three subagents at once. Only spawns disagreeing about the spawner make
-the claim a guess, and `PostToolUse` corrects it in the map afterwards — the
-line already written keeps a subtitle saying it was unconfirmed.
+for yet. What the claim is exact about is the parent and nothing else: several
+spawns in flight that agree on the spawner all name the same parent, which is
+what resolves a turn that spawned three subagents at once. Which of those
+spawns this child came from, nothing says — `SubagentStart` does not arrive in
+the order the calls were made — so a claim over several records that it could
+not pair, and the model and the name on the spawn it took read as unobserved
+until `PostToolUse` names the child. The spawn is accounted for either way,
+because a pool that does not shrink as children start would offer the same
+candidates to the next one. Only spawns disagreeing about the spawner make the
+claim a guess, and `PostToolUse` corrects it in the map afterwards — the line
+already written keeps a subtitle saying it was unconfirmed.
 
 Claiming happens before the line is written, so `Subagent Start` names the
 parent rather than a marker. An agent whose spawn was never observable — Claude
@@ -96,10 +102,16 @@ def _record_pending_spawn(event, lineage_root_path, session_id):
 
 
 def _claim_pending_spawn(event, lineage_root_path, session_id):
-    """Match a starting subagent to the spawn it came from. True if it guessed.
+    """Match a starting subagent to its spawn; long for its four guards.
 
     A spawn run in the background is answered by its tool result before the
     child starts, so an agent the map already knows claims nothing.
+
+    The oldest candidate is accounted for either way, so the pool shrinks as
+    children start. `paired` is whether it is also the spawn this child came
+    from: nothing orders `SubagentStart` by the calls that made it, so that
+    needs one candidate standing and no earlier claim of the type having given
+    up its own pairing, which would leave this one a remainder.
     """
     agent_id = event.agent_id
     if not agent_id:
@@ -109,8 +121,8 @@ def _claim_pending_spawn(event, lineage_root_path, session_id):
     if lineage.knows(agent_id):
         return False
 
-    candidates = lineage.unclaimed_spawns(
-        event.agent_type or DEFAULT_AGENT_TYPE)
+    agent_type = event.agent_type or DEFAULT_AGENT_TYPE
+    candidates = lineage.unclaimed_spawns(agent_type)
     if not candidates:
         return False
 
@@ -124,6 +136,7 @@ def _claim_pending_spawn(event, lineage_root_path, session_id):
         tool_use_id=oldest.tool_use_id,
         source=lineage_record.SOURCE_CLAIM,
         guess=guess,
+        paired=len(candidates) == 1 and lineage.pairing_is_forced(agent_type),
     )
     return guess
 

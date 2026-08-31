@@ -1,8 +1,8 @@
 ---
 type: todo
-description: Why a SubagentStart claim in agent_spawns.py can take the wrong pending spawn — the oldest-first pairing that swaps two same-type children's model and name, and the read-then-append window where two children claim one spawn — with the measured window, and what PostToolUse heals and what it leaves wrong in the logs table.
+description: Why a SubagentStart claim in agent_spawns.py used to take the wrong pending spawn — the oldest-first pairing that swapped two same-type children's model and name, and the read-then-append window where two children claim one spawn — the measured window, and the `paired` flag that fixed both by separating what a claim accounts for from what it identifies.
 feature: architecture
-status: open
+status: done
 kind: bug
 audience: claude
 ---
@@ -76,26 +76,35 @@ are stored per row at write time. Every row a child writes between its own
 `SubagentStart` and its parent's `PostToolUse` keeps the wrong model and name
 for good, and says nothing about being unconfirmed.
 
-## Fixing it
+## What was done
 
-Not decided. Three directions, and the first two are independent of the third:
+The second direction, in the shape [[spawnClaimFixPlan]] settled on after the
+suite showed the mechanism it recommended could not work as written. A claim
+still binds the oldest candidate's `tool_use_id`, so the pool of unclaimed
+spawns shrinks as children start; a new `paired` field on the edge record says
+whether that spawn is also the one this child came from.
 
-- **Widen `guess`** to `len(candidates) > 1` at `agent_spawns.py:117`. One word,
-  and it makes both defects visible on the line. It stores the wrong model and
-  name anyway, and it marks as unconfirmed a parent that [[parentLineage]]
-  deliberately treats as exact.
-- **Split the flag from the pairing.** The parent is exact when the spawners
-  agree; the model and the name are not. Passing no `tool_use_id` to
-  `record_edge` unless one candidate stands would make `fold_details` find no
-  spawn rather than the wrong one, so the rows read `UNKNOWN_MODEL` and
-  `UNKNOWN_AGENT_NAME` until the tool result lands — a gap instead of a lie, per
-  [[unknownLogValues]].
-- **Close the window** for defect 2. `lineage_store`'s design rules out a lock:
-  its whole shape is one `os.write` under `O_APPEND`. So either an
-  `fcntl.flock` held across read-and-append in the claim path alone, or
-  claim-by-write — append the claim, re-read, and stand down when another
-  agent's claim on the same `tool_use_id` sorts first.
+`paired` is False unless the pairing is **forced** — one candidate standing,
+and no earlier claim of that type having given up its own pairing, which would
+make this one a remainder rather than a match. `lineage_fold.fold_details`
+declines to read the model and the name off an unpaired edge, so both read as
+unobserved and the line carries `UNKNOWN_MODEL` and the agent's own type until
+`PostToolUse` names the child. `fold_edges` ignores the field entirely, so the
+parent is untouched — which is what [[parentLineage]] now says the claim is
+exact about.
 
-Whichever lands, [[parentLineage]] needs the *exact* sentence amended to say
-what the claim is exact **about**, and the scenarios go in
-[[parentAgentIdCriteria]], which numbers to 16 today.
+Both defects verified against the reproductions above: the two children that
+swapped model and name now read neither, and the two that took one spawn read
+neither. After the tool results, both read their own. `contradicted_agents`
+still works on an unpaired claim, because the edge still names a spawn — the
+one consequence the plan expected to have to accept did not arise.
+
+Defect 2's window is untouched and still open, deliberately: with the pairing
+given up whenever two candidates stand, a race has to be over exactly one
+candidate to do harm. [[spawnClaimFixPlan]] holds the measurement and the case
+for deferring it.
+
+Written down in `logger/hook/lineage_record.py`, `lineage_store.py`,
+`lineage_fold.py` and `agent_spawns.py`; scenario 17 of
+[[parentAgentIdCriteria]] is the behaviour, and four tests in
+`logger/hook/agent_ids_test.py` pin it.

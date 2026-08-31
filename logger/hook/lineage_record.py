@@ -40,6 +40,7 @@ _AGENT_ID_KEY = "agent_id"
 _PARENT_KEY = "parent"
 _SOURCE_KEY = "src"
 _GUESS_KEY = "guess"
+_PAIRED_KEY = "paired"
 _AT_KEY = "at"
 
 _SPAWN_KIND = "spawn"
@@ -69,8 +70,10 @@ DROPPABLE_KEYS = (_NAME_KEY, _MODEL_KEY, _AGENT_TYPE_KEY)
 Spawn = namedtuple("Spawn", "tool_use_id spawner agent_type model name")
 
 # One edge as written, before the folding decides which of an agent's edges
-# wins. `source` is what that decision turns on.
-Edge = namedtuple("Edge", "agent_id parent tool_use_id model source")
+# wins. `source` is what that decision turns on. `paired` is whether the spawn
+# this edge names is the one that started the agent, or merely one of several
+# it accounted for without being able to tell them apart.
+Edge = namedtuple("Edge", "agent_id parent tool_use_id model source paired")
 
 # One agent's own effort, as its stop recorded it.
 Detail = namedtuple("Detail", "agent_id effort")
@@ -96,12 +99,20 @@ def spawn(tool_use_id, spawner, agent_type=None, model=None, name=None):
     return record
 
 
-def edge(agent_id, parent, tool_use_id, source, guess=False, model=None):
-    """One child and its parent, as the record that says so."""
+def edge(agent_id, parent, tool_use_id, source, guess=False, model=None,
+         paired=True):
+    """One child and its parent, as the record that says so.
+
+    paired is written only when it is False, so the ordinary edge costs no
+    bytes for it and a record written before the field existed reads as the
+    pairing it was.
+    """
     record = {_KIND_KEY: _EDGE_KIND, _AGENT_ID_KEY: agent_id,
               _PARENT_KEY: parent, _TOOL_USE_ID_KEY: tool_use_id,
               _SOURCE_KEY: source, _GUESS_KEY: bool(guess), _AT_KEY: _now()}
     _put(record, _MODEL_KEY, model)
+    if not paired:
+        record[_PAIRED_KEY] = False
     return record
 
 
@@ -135,7 +146,8 @@ def as_edge(record):
                 parent=record.get(_PARENT_KEY),
                 tool_use_id=record.get(_TOOL_USE_ID_KEY),
                 model=record.get(_MODEL_KEY),
-                source=record.get(_SOURCE_KEY))
+                source=record.get(_SOURCE_KEY),
+                paired=record.get(_PAIRED_KEY, True))
 
 
 def as_detail(record):

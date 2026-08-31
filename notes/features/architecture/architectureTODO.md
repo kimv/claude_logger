@@ -61,7 +61,7 @@ Answers live in: [[codeReviewReport]] — the whole-codebase review, ranked, wit
 		- [ ] [bug] the count parser is wrong for `tail -n +5` (from line 5, not last 5), `head -c 100` and `head -n 0`, which both fall through to the ten-line default
 	- [ ] [bug] [[codeReviewReport#4. Wrong values on a line, a page or a frame]] — a row, a page or a frame that renders something untrue
 		- [x] [bug] [quick-win] `hook/skill_command.py:111` interpolates the typed name into a glob unescaped, so `/*` resolves to a skill and writes a `Skill Triggered` row; `glob.escape` closes it
-		- [ ] [bug] [[spawnClaimMispairing]] — `agent_spawns.py:118` pairs oldest-first, so two same-type children take each other's model and name; `:108` reads before `:119` appends, so two can take one spawn. `guess` stays False for both, and only the map heals
+		- [x] [bug] [[spawnClaimMispairing]] — `agent_spawns.py:118` pairs oldest-first, so two same-type children take each other's model and name; `:108` reads before `:119` appends, so two can take one spawn. `guess` stays False for both, and only the map heals
 		- [ ] [bug] [needs-refinement] `session_panel_format.py:578` puts the name inside `identity` and returns an empty `trailing`, so a named session that does not fit loses its OSC 8 link and its colour, and it is the only route to that session's own page
 		- [x] [bug] [quick-win] `session_panel_format.py:921` budgets 13 characters for a clock `time_utils.format_time` prints as 23, so at width 80 the timestamp is what `_fit` cuts
 		- [x] [bug] [quick-win] `session_panel_format.py:799` floors the label column at 12 after dropping the number columns, so `frame` emits lines wider than the pane it promised never to exceed

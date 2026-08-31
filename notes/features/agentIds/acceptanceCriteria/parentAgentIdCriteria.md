@@ -1,6 +1,6 @@
 ---
 type: acceptance
-description: The sixteen numbered given-when-then scenarios the `parentAgentId` fix had to satisfy, each naming the test that proves it. The worked example of the scenario format.
+description: The seventeen numbered given-when-then scenarios the `parentAgentId` fix had to satisfy, each naming the test that proves it. The worked example of the scenario format.
 feature: agentIds
 status: active
 audience: kim
@@ -93,7 +93,9 @@ only unit-proven — see [[testingTODO]]'s open item on child agents and skills.
 Given the main thread called the `Agent` tool three times in one turn
 When each of the three subagents logs
 Then all three lines read `---MAIN AGENT---`, and no line borrows another
-subagent's parent.
+subagent's parent, model or name.
+*The parent is shared, so it is exact for all three. The model and the name are
+per-spawn, and scenario 17 is what says what happens to them.*
 
 **7 — Concurrent spawns at different depths**
 Given the main thread spawned `A` and `C`, and `A` spawned `B`, all in flight
@@ -107,7 +109,7 @@ When a subagent starts and can only be matched to one of them
 Then it takes the older, its line says
 `+++ unconfirmed parent — ambiguous spawn claim +++`, the map keeps
 `guess: true`, and the `PostToolUse` tool result later corrects the map.
-*A claim over spawns that agree on the spawner is exact and is not marked.*
+*A claim over spawns that agree on the spawner is exact about the parent and is not marked. What it is not exact about is scenario 17.*
 
 **15 — The spawn ran in the background**
 Given an `Agent` call made with `run_in_background`, whose tool result names the
@@ -120,6 +122,17 @@ Given a subagent that has already stopped is resumed and logs again
 When the line is written
 Then the map still answers: reading it does not consume the edge, and a
 session's records outlive the agent.
+
+**17 — Two spawns of one type are in flight**
+Given the main thread called the `Agent` tool twice for one agent type, naming
+a different model and name on each call
+When the two subagents start, in either order
+Then each line reads `---MAIN AGENT---`, and neither borrows the other's model
+or name: both read `UNKNOWN_MODEL` and their own agent type until the tool
+results land, after which each reads what its own call asked for.
+*A claim accounts for a spawn whether or not it can pair with it, so the pool
+still shrinks and a later child of the type is not offered it again. What is
+given up is only the attribution, and only until `PostToolUse` names the child.*
 
 ### Subagents whose spawn was never observable
 

@@ -79,11 +79,16 @@ def record_spawn(root_path, session_id, tool_use_id, spawner, agent_type=None,
 
 
 def record_edge(root_path, session_id, agent_id, parent, tool_use_id, source,
-                guess=False, model=None):
+                guess=False, model=None, paired=True):
     """One child and its parent. parent is None when the main thread spawned it.
 
     tool_use_id ties the edge back to the spawn it came from, which is what
     lets a later tool result correct an earlier claim of the same spawn.
+
+    paired is False when that spawn is one of several the claim could not tell
+    apart. It is still accounted for — the pool has to shrink as children start
+    — but the model and the name on it belong to no particular child, so
+    lineage_fold declines to read them off it.
 
     model is the model the Agent tool says it resolved, so only a tool result
     edge has one. It is the full model id, and it is right even when the call
@@ -91,7 +96,7 @@ def record_edge(root_path, session_id, agent_id, parent, tool_use_id, source,
     """
     return _append(root_path, session_id, lineage_record.edge(
         agent_id=agent_id, parent=parent, tool_use_id=tool_use_id,
-        source=source, guess=guess, model=model))
+        source=source, guess=guess, model=model, paired=paired))
 
 
 def record_detail(root_path, session_id, agent_id, effort):

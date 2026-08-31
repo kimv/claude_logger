@@ -1,8 +1,8 @@
 ---
 type: todo
-description: Which of the three fixes for the spawn claim to take, measured against 97 real lineage files — why binding no tool_use_id while two candidates stand is the one to land, why widening guess is rejected, and why the fcntl lock can wait.
+description: Which of the three fixes for the spawn claim was taken, measured against 97 real lineage files — why the recommended mechanism of binding no tool_use_id corrupts the parent it was meant to protect, what replaced it, why widening guess is rejected, and why the fcntl lock can wait.
 feature: architecture
-status: open
+status: done
 kind: bug
 audience: kim
 ---
@@ -90,18 +90,66 @@ its child starts. Worth doing when the in-flight number stops being 1; not
 before. A lock in the claim path alone does not stop a spawn or a tool result
 appending mid-window, so scope it deliberately rather than by reflex.
 
-## What lands with the change
+## What the suite said about the mechanism
 
-- `agent_spawns.py:117-127` — the two lines, and a docstring saying what the
-  claim is exact **about**.
+Direction 2's **goal** is right and shipped. The **mechanism** recommended
+above — pass no `tool_use_id` — does not work, and two existing tests said so
+the first time it ran.
+
+A bound `tool_use_id` does two jobs, and unbinding it gives up both. Besides
+identifying which spawn started the child, it is what `claimed_tool_use_ids`
+counts, so binding nothing means the pool of unclaimed spawns never shrinks.
+Consequence 2 above saw half of this and called it consistent; what it missed is
+that the pool does not shrink *afterwards* either. Those spawns stay candidates
+for the rest of the session, so the next child of that type — including one at
+another depth, whose own spawn is unambiguous — sees several candidates,
+becomes a `guess`, and takes the oldest one's spawner. That is scenario 7 of
+[[parentAgentIdCriteria]], and it fails: `B`'s parent reads `---MAIN AGENT---`
+where it should read `A`. Direction 2 as written corrupts the parent, which is
+the one field it was chosen to leave exact.
+
+The two jobs had to be separated instead. The claim keeps binding the oldest
+candidate, and a new `paired` field on the edge record says whether that spawn
+is the one this child came from. `fold_details` reads the model and the name
+only off a paired edge; `fold_edges` and `claimed_tool_use_ids` ignore the field
+and behave exactly as before.
+
+One further correction the suite forced: a sole candidate is not proof of a
+match. When an earlier claim of the same type gave up its pairing, what it left
+behind is a remainder, and the next child was pairing with it confidently — the
+same swap, displaced by one child. So pairing requires the candidate to be sole
+**and** no standing claim of that type to be unpaired. It is read off the folded
+edges, so a claim a tool result has already replaced stops holding its type
+suspect, which makes the restriction expire within the turn.
+
+Consequence 1 above did not arise: an unpaired edge still names a spawn, so a
+tool result can still contradict it and `PARENT_CLAIM_CONTRADICTED` still
+reaches the agent it should.
+
+## What landed with the change
+
+- `lineage_record.py` — `paired` on the `Edge` namedtuple and on the record,
+  written only when False so the ordinary edge costs no bytes for it and a
+  record written before the field existed reads as the pairing it was.
+- `lineage_fold.py` — `fold_details` skips the spawn lookup on an unpaired
+  edge, and `unpaired_spawn_types` plus `SessionLineage.pairing_is_forced`
+  answer whether a sole candidate is a match or a remainder.
+- `lineage_store.record_edge` — the `paired` parameter, and what it means.
+- `agent_spawns.py` — the claim passes
+  `len(candidates) == 1 and lineage.pairing_is_forced(agent_type)`, and the
+  docstrings say what the claim is exact **about**.
 - [[parentLineage]] — the sentence *a claim is exact whenever the unclaimed
   spawns agree on the spawner* names the parent only. Amend it to say the model
   and the name are not exact, and what they read instead.
 - [[parentAgentIdCriteria]] — scenario 6 gains the model and the name, and a
   new scenario covers two same-type spawns in flight. It numbers to 16 today.
-- [[spawnClaimMispairing]] — deleted with the bug, per the writing rules in
-  [[notesStandards]].
-- `logger/hook/agent_ids_test.py:409` already builds two candidates agreeing on
-  the spawner and asserts only that the claim is not a guess. It needs the model
-  and the name asserted beside that flag, which is the assertion whose absence
-  let both defects through the suite.
+- [[spawnClaimMispairing]] — kept rather than deleted. Its TODO item is
+  nested under [[codeReviewReport]] and so is ticked where it stands with its
+  wording untouched, and that wording links here; the note records what was
+  done instead.
+- `logger/hook/agent_ids_test.py` — the test that built two candidates
+  agreeing on the spawner and asserted only that the claim is not a guess now
+  asserts the model and the name beside that flag, which is the assertion whose
+  absence let both defects through the suite. Three more cover the swap, the
+  healing after both tool results, and the pool still shrinking so a later
+  child of the type takes its own spawn.

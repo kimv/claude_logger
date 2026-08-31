@@ -57,6 +57,16 @@ class SessionLineage:
                 if spawn.tool_use_id not in claimed
                 and spawn.agent_type == agent_type]
 
+    def pairing_is_forced(self, agent_type):
+        """Whether one candidate left is a match rather than a remainder.
+
+        A claim that gave up its pairing took a spawn that could have belonged
+        to any child of its type, so what it leaves behind is not identified
+        either. Forced again once the tool results replace those claims, which
+        is the same turn.
+        """
+        return agent_type not in unpaired_spawn_types(self.records)
+
 
 def spawns(records):
     """The spawn records, oldest first."""
@@ -66,6 +76,17 @@ def spawns(records):
         if spawn is not None:
             found.append(spawn)
     return found
+
+
+def unpaired_spawn_types(records):
+    """The agent types some standing claim took a spawn of without pairing.
+
+    Read off the folded edges rather than the raw records, so a claim a tool
+    result has already replaced stops holding its type suspect.
+    """
+    type_of = {spawn.tool_use_id: spawn.agent_type for spawn in spawns(records)}
+    return {type_of.get(edge.tool_use_id) for edge in _fold(records).values()
+            if not edge.paired and edge.tool_use_id}
 
 
 def claimed_tool_use_ids(records):
@@ -105,6 +126,10 @@ def fold_details(records):
     tool result corrects the model, because the `Agent` tool hands back the
     child's id and type and never the name the call chose for it.
 
+    An edge that is not paired names a spawn it accounted for rather than the
+    one that started the agent, so neither is read off it. Its parent still
+    stands: that is what the edge is exact about.
+
     Any field is None when nothing observed it, and is left that way rather
     than guessed at.
     """
@@ -113,7 +138,7 @@ def fold_details(records):
         efforts = _fold_efforts(records)
         details = {}
         for agent_id, edge in _fold(records).items():
-            spawn = spawn_of.get(edge.tool_use_id)
+            spawn = spawn_of.get(edge.tool_use_id) if edge.paired else None
             details[agent_id] = lineage_record.Details(
                 model=edge.model or (spawn.model if spawn else None),
                 effort=efforts.get(agent_id),

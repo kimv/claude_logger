@@ -1,6 +1,6 @@
 ---
 type: decision
-description: How `parentAgentId` is resolved from a lineage map this project records itself, and how a starting subagent claims the spawn that names its parent.
+description: How `parentAgentId` is resolved from a lineage map this project records itself, how a starting subagent claims the spawn that names its parent, and what that claim is and is not exact about.
 feature: agentIds
 status: active
 ---
@@ -23,11 +23,22 @@ by the hook from the three events that expose an edge:
 | `PostToolUse` on `Agent` | `tool_response.agentId` is the child's own id, so this edge needs no matching and overrides a claim |
 
 Claiming happens before the line is written, which is what lets a
-`Subagent Start` line name its parent. A claim is exact whenever the unclaimed
-spawns agree on the spawner, which covers concurrent spawns at one depth and at
-several. When they disagree, the line says
+`Subagent Start` line name its parent. A claim is exact about the **parent**
+whenever the unclaimed spawns agree on the spawner, which covers concurrent
+spawns at one depth and at several. When they disagree, the line says
 `+++ unconfirmed parent — ambiguous spawn claim +++` and the map is corrected
 once the tool result lands.
+
+It is never exact about **which** of those spawns the child came from, because
+nothing orders `SubagentStart` by the calls that made it — and that is where the
+model and the name are read from. So the claim takes the oldest candidate, to
+keep the pool shrinking as children start, and records separately whether the
+pairing was *forced*: one candidate standing, and no earlier claim of that type
+having given up its own. An unforced pairing leaves the model and the name
+unread, so the line carries `UNKNOWN_MODEL` and the agent's own type until the
+tool result names the child — a gap rather than a sibling's values, per
+[[unknownLogValues]]. The parent is unaffected, which is what the exactness rule
+above is about.
 
 An agent nothing saw spawn still reads `PARENT_CLAIM_NOT_FOUND`, never a guess,
 so a gap stays distinguishable from a genuine root's `null`. See

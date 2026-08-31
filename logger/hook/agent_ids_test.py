@@ -64,18 +64,23 @@ def lineage_root(tmp_path):
 
 
 def spawn_payload(tool_use_id, spawner=None, subagent_type=None, model=None,
-                  effort=None):
+                  effort=None, name=None):
     """PreToolUse on the Agent tool: the spawner calling for a subagent.
 
     effort sits beside the tool call rather than inside it, because it is the
     spawning turn's. Nothing reads it from here — it is the spawner's, not the
     child's — and one test exists to hold that.
+
+    name is what the call chose to call the child, and this payload is the only
+    place it is ever written down.
     """
     tool_input = {}
     if subagent_type is not None:
         tool_input["subagent_type"] = subagent_type
     if model is not None:
         tool_input["model"] = model
+    if name is not None:
+        tool_input["name"] = name
     payload = {
         "hook_event_name": "PreToolUse",
         "session_id": SESSION_ID,
@@ -406,17 +411,76 @@ def G_two_unclaimed_spawns_disagree_on_the_spawner_W_a_subagent_starts_T_the_cla
     assert parent == MAIN_AGENT
 
 
-def G_the_only_unclaimed_spawns_agree_on_the_spawner_W_a_subagent_starts_T_the_claim_is_not_a_guess(tmp_path):
+def G_the_only_unclaimed_spawns_agree_on_the_spawner_W_a_subagent_starts_T_the_parent_is_exact_and_no_model_or_name_is_borrowed(tmp_path):
     # given
     root = lineage_root(tmp_path)
-    observe_all([spawn_payload(TOOL_USE_ONE, spawner=AGENT_A),
-                 spawn_payload(TOOL_USE_TWO, spawner=AGENT_A)], root)
+    observe_all([spawn_payload(TOOL_USE_ONE, spawner=AGENT_A, model="opus",
+                               name="alpha"),
+                 spawn_payload(TOOL_USE_TWO, spawner=AGENT_A, model="haiku",
+                               name="beta")], root)
 
     # when
     ambiguous = agent_spawns.observe(start_payload(AGENT_B), root)
+    parent = agent_ids.resolve_parent_agent_id(start_payload(AGENT_B), root)
+    details = agent_ids.resolve_details(start_payload(AGENT_B), root)
 
     # then
     assert ambiguous is False
+    assert parent == AGENT_A
+    assert (details.model, details.name) == (None, GENERAL_PURPOSE)
+
+
+def G_two_spawns_of_one_type_are_in_flight_W_the_children_start_in_the_other_order_T_neither_takes_the_others_model_or_name(tmp_path):
+    """The defect: nothing orders SubagentStart by the calls that caused it."""
+    # given
+    root = lineage_root(tmp_path)
+    observe_all([spawn_payload(TOOL_USE_ONE, model="opus", name="alpha"),
+                 spawn_payload(TOOL_USE_TWO, model="haiku", name="beta")], root)
+
+    # when
+    observe_all([start_payload(AGENT_B), start_payload(AGENT_A)], root)
+    details = [agent_ids.resolve_details(stop_payload(agent), root)
+               for agent in (AGENT_A, AGENT_B)]
+
+    # then
+    assert [(one.model, one.name) for one in details] == [
+        (None, GENERAL_PURPOSE), (None, GENERAL_PURPOSE)]
+
+
+def G_two_children_took_a_spawn_each_without_pairing_W_the_tool_results_land_T_each_reads_its_own_model_and_name(tmp_path):
+    # given
+    root = lineage_root(tmp_path)
+    observe_all([spawn_payload(TOOL_USE_ONE, model="opus", name="alpha"),
+                 spawn_payload(TOOL_USE_TWO, model="haiku", name="beta"),
+                 start_payload(AGENT_B), start_payload(AGENT_A)], root)
+
+    # when
+    observe_all([tool_result_payload(TOOL_USE_ONE, AGENT_A),
+                 tool_result_payload(TOOL_USE_TWO, AGENT_B)], root)
+    details = [agent_ids.resolve_details(stop_payload(agent), root)
+               for agent in (AGENT_A, AGENT_B)]
+
+    # then
+    assert [(one.model, one.name) for one in details] == [
+        ("opus", "alpha"), ("haiku", "beta")]
+
+
+def G_two_spawns_of_one_type_went_unpaired_W_a_later_child_of_that_type_starts_T_the_pool_shrank_so_it_takes_its_own(tmp_path):
+    """The pairing is given up, the accounting is not: an unshrinking pool
+    would offer these same two candidates to every later child."""
+    # given
+    root = lineage_root(tmp_path)
+    observe_all([spawn_payload(TOOL_USE_ONE), spawn_payload(TOOL_USE_TWO),
+                 start_payload(AGENT_A), start_payload(AGENT_C),
+                 spawn_payload(TOOL_USE_THREE, spawner=AGENT_A)], root)
+
+    # when
+    ambiguous = agent_spawns.observe(start_payload(AGENT_B), root)
+    parent = agent_ids.resolve_parent_agent_id(stop_payload(AGENT_B), root)
+
+    # then
+    assert ambiguous is False
+    assert parent == AGENT_A
 
 
 def G_a_subagent_already_stopped_W_it_is_resumed_and_logs_again_T_the_map_still_answers(tmp_path):
