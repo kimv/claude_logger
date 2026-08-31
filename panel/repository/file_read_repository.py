@@ -1,0 +1,96 @@
+"""The `file_reads` table: append, per-agent totals, and activity.
+
+`chars` is a measurement — NULL is "not measured", never zero. Judgement
+between an agent's groups lives in panel/claims.py, per
+notes/features/telemetry/adrs/panelCountsEverySecond.md.
+"""
+
+from collections import namedtuple
+
+from panel.repository import sqlite
+from panel.repository.schema import TableSchema
+
+OUTPUT_ESTIMATE = "output"
+
+SCHEMA = TableSchema(
+    table="file_reads",
+    columns=(("id", "INTEGER PRIMARY KEY AUTOINCREMENT"),
+             ("at", "TEXT NOT NULL"),
+             ("session_id", "TEXT NOT NULL"),
+             ("agent_id", "TEXT NOT NULL"),
+             ("parent_agent_id", "TEXT"),
+             ("tool_name", "TEXT"),
+             ("file_path", "TEXT"),
+             ("chars", "INTEGER"),
+             ("read_range", "TEXT"),
+             ("estimate_of", "TEXT")),
+    index=("file_reads_by_session", "session_id"))
+
+Entry = SCHEMA.row("Entry")
+
+AgentTotals = namedtuple(
+    "AgentTotals",
+    "agent_id parent_agent_id files chars unmeasured first_id last_read_at")
+
+_SELECT_TOTALS_BY_AGENT = """
+SELECT agent_id,
+       parent_agent_id,
+       COUNT(*),
+       SUM(chars),
+       SUM(CASE WHEN chars IS NULL THEN 1 ELSE 0 END),
+       MIN(id),
+       MAX(at)
+FROM file_reads
+WHERE session_id = ? AND agent_id <> ''
+GROUP BY agent_id, parent_agent_id
+ORDER BY MIN(id)
+"""
+
+_SELECT_SESSIONS_ACTIVE_SINCE = """
+SELECT session_id
+FROM file_reads
+WHERE session_id <> '' AND agent_id <> ''
+GROUP BY session_id
+HAVING MAX(at) >= ?
+ORDER BY MIN(id)
+"""
+
+
+def append(db_path, entry):
+    """One Entry as a row; `at` filled by the caller from panel.clock.now_iso().
+
+    Returns whether it was written. `chars` stays NULL when nothing measured;
+    `read_range` is NULL for a whole-file read
+    (notes/features/telemetry/adrs/partialReadsNamedNotDeducted.md);
+    `estimate_of` is NULL for the file, OUTPUT_ESTIMATE for the call's output.
+    """
+    return sqlite.insert(db_path, SCHEMA, tuple(entry))
+
+
+def totals_by_agent(connection, session_id):
+    """One AgentTotals per (agent, claimed parent), oldest group first.
+
+    SUM(chars) skips NULLs and over nothing but NULLs stays None — unmeasured
+    reads are counted, never billed as zero. Groups are settled in
+    panel/claims.py.
+    """
+    return sqlite.run_read(connection, _SELECT_TOTALS_BY_AGENT,
+                           (session_id,), _rows_as(AgentTotals), ())
+
+
+def sessions_active_since(connection, cutoff_iso):
+    """Sessions naming session and agent with MAX(at) >= cutoff_iso; HAVING
+    over the group keeps the MIN(id) order stable as the window slides."""
+    return sqlite.run_read(connection, _SELECT_SESSIONS_ACTIVE_SINCE,
+                           (cutoff_iso,), _first_values, ())
+
+
+def _rows_as(record):
+    """An extractor reading every raw row back as one `record`."""
+    def extract(rows):
+        return tuple(record(*row) for row in rows)
+    return extract
+
+
+def _first_values(rows):
+    return tuple(row[0] for row in rows)
