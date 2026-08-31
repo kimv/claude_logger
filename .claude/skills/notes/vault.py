@@ -67,9 +67,9 @@ STATUSES = ("open", "active", "done", "dropped", "needs-refinement")
 TAGS = ("bug", "feat", "chore", "spike", "manual-test", "automated-test",
         "manual-and-automated-test")
 # A marker sits after the kind tag and says something about the item's state
-# rather than its kind, so one item carries one of each. A note says the same
+# rather than its kind; an item can carry more than one. A note says the same
 # thing with `status: needs-refinement`; `refine` prints both.
-MARKERS = ("needs-refinement",)
+MARKERS = ("needs-refinement", "quick-win")
 # One tab nests a TODO item under the one above it. Deeper than that and the
 # item has outgrown a TODO line — see notesStandards.md, "A TODO item nests
 # one level deep".

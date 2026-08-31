@@ -233,26 +233,31 @@ The list lives in `vault.py`'s `TAGS`, which
 `vault_doctor/check_notes_integrity.py` also reads — so an undocumented tag has
 its commit refused, and documenting a new one is one edit.
 
-### `[needs-refinement]` marks what is written down but not thought through
+### Markers say something about an item's state
 A marker sits after the kind tag — `- [ ] [feat] [needs-refinement] refine the
 session panel output` — and says something about the item's **state** rather
-than its kind, so one item carries one of each. It exists so an item can be
-captured the moment it is thought of and answered later, without either half
-being lost.
+than its kind. An item can carry more than one marker, in any order, each in
+its own brackets: `- [ ] [bug] [needs-refinement] [quick-win] the log tail
+drops a row at depth 2`.
 
-It is not exclusive to TODO items: a note carries the same thing as
-`status: needs-refinement`, in place of `open`. One command finds both, and it
-is where the `crud-todo` skill starts:
+- **`[needs-refinement]`** — written down but not thought through. It exists so
+  an item can be captured the moment it is thought of and answered later,
+  without either half being lost. It is not exclusive to TODO items: a note
+  carries the same thing as `status: needs-refinement`, in place of `open`. One
+  command finds both, and it is where the `crud-todo` skill starts:
 
-```bash
-python3 .claude/skills/notes/vault.py refine
-```
+  ```bash
+  python3 .claude/skills/notes/vault.py refine
+  ```
 
-`todo --tag needs-refinement` filters on it like any other tag. Markers live in
+  Clear the marker once the item is answered — an item that keeps it after the
+  answer lands is worse than one that never carried it.
+- **`[quick-win]`** — thought through, small, and low-risk to fix: the kind of
+  item worth grabbing between other work rather than scheduling.
+
+`todo --tag <marker>` filters on either like any other tag. Markers live in
 `vault.py`'s `MARKERS`, read by the same two readers as `TAGS`, so an
-undocumented one has its commit refused. Clear the marker once the item is
-answered — an item that keeps it after the answer lands is worse than one that
-never carried it.
+undocumented one has its commit refused.
 
 ### A TODO item nests one level deep
 A line indented one tab under an item is its sub-item, tagged the same way and
