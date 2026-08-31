@@ -17,7 +17,7 @@ import log_store
 import session_panel_format
 import session_poll
 import session_tree
-from log_values import MAIN_AGENT_ID
+from log_values import MAIN_AGENT_ID, UNKNOWN_EFFORT
 
 READ_AT = "2026-08-30T14:07:03.482516"
 
@@ -34,7 +34,8 @@ def totals(agent_id, first_id, files=1, sonnet=100, opus=130, parent=None,
         first_id=first_id, last_read_at=READ_AT)
 
 
-def tree(session_id, rows, skills=(), models=(), names=(), contexts=()):
+def tree(session_id, rows, skills=(), models=(), efforts=(), names=(),
+         contexts=()):
     """One tree, from the lists a poll would have carried.
 
     Named rather than positional because build takes one record now, and every
@@ -42,8 +43,8 @@ def tree(session_id, rows, skills=(), models=(), names=(), contexts=()):
     plausible tree rather than raise.
     """
     return session_tree.build(session_id, session_poll.SessionPoll(
-        read_totals=rows, skills=skills, models=models, names=names,
-        contexts=contexts))
+        read_totals=rows, skills=skills, models=models, efforts=efforts,
+        names=names, contexts=contexts))
 
 
 def measured(agent_id, tokens, last_id=1):
@@ -63,6 +64,12 @@ def ran(agent_id, name, last_id=1):
                                 last_id=last_id)
 
 
+def at(agent_id, effort, last_id=1):
+    """One agent's effort, as log_store.efforts_by_agent hands it over."""
+    return log_store.AgentEffort(agent_id=agent_id, effort=effort,
+                                 last_id=last_id)
+
+
 def called(agent_id, agent_name=None, session_name=None, last_id=1):
     """One agent's names, as log_store.names_by_agent hands them over.
 
@@ -80,16 +87,20 @@ def triggered(agent_id, name, first_id=1):
 
 
 def one_agent(session_id, first_id, sonnet=100, opus=130, files=1,
-              model="sonnet"):
+              model="sonnet", effort=None):
     """A session whose main thread read, and nothing else.
 
     A sonnet model by default, so a test that is not about models gets a
     single unmarked token column rather than the `sonnet?` an agent that never
-    said what it ran would draw.
+    said what it ran would draw. No effort by default for the same reason —
+    nothing observed one, so the unit word is the model alone and a test about
+    something else is not reading past a `/low` it did not ask for.
     """
     return tree(session_id, [totals(MAIN_AGENT_ID, first_id, files=files,
                                     sonnet=sonnet, opus=opus)],
-                models=[ran(MAIN_AGENT_ID, model, first_id)])
+                models=[ran(MAIN_AGENT_ID, model, first_id)],
+                efforts=() if effort is None
+                else [at(MAIN_AGENT_ID, effort, first_id)])
 
 
 def lines_for(trees, size=ROOMY):
@@ -650,3 +661,103 @@ def G_a_pane_too_narrow_for_three_columns_W_a_frame_is_drawn_T_the_context_goes_
     # wrong number - and the file count is the last thing kept.
     assert "ctx" not in lines[0]
     assert lines[0].endswith("142 files")
+
+
+def G_an_agent_that_logged_an_effort_W_a_frame_is_drawn_T_it_follows_the_model_after_a_slash():
+    # given - the pair field_display.PAIR_SEPARATOR is for, and the one the log
+    # line already prints: a model and the effort it ran at read as one field
+    trees = [one_agent("aaaa1111", 1, model="claude-opus-5", effort="xhigh")]
+
+    # when
+    lines = lines_for(trees)
+
+    # then
+    assert "opus/xhigh" in lines[0]
+
+
+def G_an_agent_on_a_model_that_takes_no_effort_W_a_frame_is_drawn_T_none_is_printed_as_the_answer_it_is():
+    # given - NO_EFFORT is haiku observed to have no effort parameter, which is
+    # worth as much on a live panel as a level is
+    trees = [one_agent("aaaa1111", 1, model="claude-haiku-4-5", effort="none")]
+
+    # when
+    lines = lines_for(trees)
+
+    # then
+    assert "haiku/none" in lines[0]
+
+
+def G_an_agent_nothing_observed_an_effort_for_W_a_frame_is_drawn_T_the_model_word_stands_alone():
+    # given - the panel's one dropped gap: a fourth marker in the unit column
+    # would spend width saying a word this frame does not need is missing
+    trees = [one_agent("aaaa1111", 1, model="claude-sonnet-5")]
+
+    # when
+    lines = lines_for(trees)
+
+    # then
+    assert "sonnet" in lines[0]
+    assert "/" not in lines[0].split("sonnet")[1]
+
+
+def G_an_agent_carrying_the_effort_marker_W_a_frame_is_drawn_T_the_marker_is_left_off_too():
+    # given - the marker is somebody should have looked and did not, which is
+    # not an effort either; the page is where the two absences are told apart
+    trees = [one_agent("aaaa1111", 1, model="claude-sonnet-5",
+                       effort=UNKNOWN_EFFORT)]
+
+    # when
+    lines = lines_for(trees)
+
+    # then
+    assert UNKNOWN_EFFORT not in lines[0]
+    assert "sonnet" in lines[0]
+
+
+def G_an_agent_whose_model_was_never_recorded_but_whose_effort_was_W_a_frame_is_drawn_T_both_marks_survive():
+    # given - the `?` says the word before it is the estimate column rather
+    # than a model, and the effort after it is still a real observation
+    trees = [tree("aaaa1111", [totals(MAIN_AGENT_ID, 1)],
+                  efforts=[at(MAIN_AGENT_ID, "low")])]
+
+    # when
+    lines = lines_for(trees)
+
+    # then
+    assert "sonnet?/low" in lines[0]
+
+
+def G_two_agents_at_two_efforts_W_a_frame_is_drawn_T_the_token_column_is_wide_enough_for_the_longer():
+    # given - the unit words vary by line, and _widths takes the widest so a
+    # frame holding both stays inside the width it was given
+    trees = [one_agent("aaaa1111", 1, model="claude-opus-5", effort="xhigh"),
+             one_agent("bbbb2222", 2, model="claude-haiku-4-5", effort="none")]
+
+    # when
+    lines = lines_for(trees)
+
+    # then
+    assert "opus/xhigh" in lines[0]
+    assert "haiku/none" in lines[2]
+    assert all(len(line) <= ROOMY[0] for line in lines)
+
+
+def G_two_agents_whose_unit_words_differ_in_width_W_a_frame_is_drawn_T_the_column_after_them_still_lines_up():
+    # given - the flaw the effort made visible: an unpadded unit pushed the
+    # context figure right of where a shorter word left it, so a column meant
+    # to be read down the frame stepped in and out on every row
+    trees = [tree("aaaa1111",
+                  [totals(MAIN_AGENT_ID, 1), totals("bbbb", 2, parent=MAIN_AGENT_ID)],
+                  models=[ran(MAIN_AGENT_ID, "claude-opus-5"),
+                          ran("bbbb", "claude-haiku-4-5", last_id=2)],
+                  efforts=[at(MAIN_AGENT_ID, "xhigh"), at("bbbb", "none", 2)],
+                  contexts=[measured(MAIN_AGENT_ID, 48210),
+                            measured("bbbb", 12800, last_id=2)])]
+
+    # when
+    lines = lines_for(trees)
+
+    # then
+    assert "opus/xhigh" in lines[0]
+    assert "haiku/none" in lines[1]
+    assert lines[0].index("ctx") == lines[1].index("ctx")

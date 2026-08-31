@@ -5,8 +5,8 @@ deciding when to repaint and giving the pane back are not here, and nothing
 here writes to a terminal — a caller wanting a tick's numbers without a screen
 calls poll_all and formats them itself.
 
-poll gathers seven lists and session_tree.build reads six of
-them. As a bare tuple every one of those was a position, and the six the tree
+poll gathers eight lists and session_tree.build reads seven of
+them. As a bare tuple every one of those was a position, and the seven the tree
 takes all carry rows whose first field is `agent_id` — so two swapped at a call
 site built a tree out of the wrong rows and raised nothing at all. Naming them
 is what turns a transposition into an AttributeError, and it is why the two
@@ -25,8 +25,8 @@ import log_store
 import time_utils
 from claude_events import ClaudeEvent
 
-# Six lists agent_claims.settled folds for the tree, and `reads` — every read, one
-# row each, which no frame has room for and only the click-through page lists.
+# Seven lists agent_claims.settled folds for the tree, and `reads` — every read,
+# one row each, which no frame has room for and only the click-through page lists.
 # It rides on the same poll so that list and the counts above it come from one
 # instant. Which store method fills each is in session_panel.poll, the only
 # thing that builds one of these from a database.
@@ -36,8 +36,8 @@ from claude_events import ClaudeEvent
 # nothing hung on it.
 SessionPoll = namedtuple(
     "SessionPoll",
-    "read_totals skills models names contexts agents reads",
-    defaults=((),) * 6)
+    "read_totals skills models efforts names contexts agents reads",
+    defaults=((),) * 7)
 
 
 # The title the skill rows carry in the `logs` table. Named here rather than in
@@ -149,9 +149,9 @@ def window_start(window_minutes, now=None):
 
 
 def poll(db_path, session_id):
-    """This session's reads, skills, models, names and contexts. One tick.
+    """This session's reads, skills, models, efforts, names and contexts.
 
-    Six folded queries against the same database rather than one join. The two tables
+    Seven folded queries against the same database rather than one join. The two tables
     answer different questions and an agent can be in either without being in
     the other, so a join would have to be an outer one in both directions —
     which SQLite cannot write directly — and would multiply a five-read agent's
@@ -164,6 +164,13 @@ def poll(db_path, session_id):
     same index, and it is what makes each line's token figure that agent's own
     rather than the same reads costed twice —
     notes/features/telemetry/adrs/costedByModelRan.md.
+
+    `efforts` is what each agent ran at, off that same table and index again —
+    the other half of the pair [[modelEffortColumns]] put on every row. Its own
+    query rather than a widening of `models`, because an agent whose effort was
+    observed later than its model would otherwise arrive as two rows for one
+    model and be settled on the wrong question — log_store.py's
+    _SELECT_EFFORTS_BY_AGENT has it in full.
 
     `names` is what each agent and the session itself are called, off that
     same table and index again — the two columns
@@ -196,14 +203,15 @@ def poll(db_path, session_id):
     and nothing else.
 
     Returned as one SessionPoll so the caller has one value to compare against
-    the last tick: a frame is redrawn when any of the seven moved, and a poll
-    that returned them separately would have made that seven comparisons that
+    the last tick: a frame is redrawn when any of the eight moved, and a poll
+    that returned them separately would have made that eight comparisons that
     could get out of step.
     """
     return SessionPoll(
         read_totals=file_read_store.totals_by_agent(db_path, session_id),
         skills=log_store.messages_by_agent(db_path, session_id, _SKILL_TITLE),
         models=log_store.models_by_agent(db_path, session_id),
+        efforts=log_store.efforts_by_agent(db_path, session_id),
         names=log_store.names_by_agent(db_path, session_id),
         contexts=log_store.context_by_agent(db_path, session_id),
         agents=log_store.agents_by_session(db_path, session_id),

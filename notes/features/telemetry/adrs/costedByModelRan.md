@@ -29,7 +29,8 @@ the panel's own width rules already dropped it first when the pane got narrow.
 
 ## The unit word carries the model, because the panel has no header
 
-The figure is followed by `haiku`, `sonnet` or `opus`. A panel is redrawn in
+The figure is followed by `haiku`, `sonnet` or `opus`, and by the effort that
+agent ran at where one was observed — [[effortBesideModel]] is that half. A panel is redrawn in
 place and has no header row that stays put, which is why the unit words repeat
 on every line to begin with — and that is what makes a per-line model free: the
 word after the figure is already there.
@@ -109,6 +110,7 @@ never asks the `logs` table anything. It is left as it is.
 
 ## Related
 - [[telemetry]] — the feature this belongs to
+- [[effortBesideModel]] — the effort written into this same unit word, and why it is folded separately
 - [[foldInPython]] — the fold this third query joins
 - [[modelEffortColumns]] — why `logs` can answer which model an agent ran
 - [[tokensPerCharacter]] — where the two estimates come from, and the constant between them

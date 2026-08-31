@@ -63,21 +63,21 @@ python3 logger/session_panel.py            # or <session id> for just that one
 ```
 
 ```
-session 0ccf  notes         142 files    1,605,758 opus
-├─ 3f2a  greeting            31 files      412,004 haiku
-│  └─ 9b71                    7 files       88,120 sonnet
-├─ c04d ?  todo, notes       12 files       31,455+ sonnet
+session 0ccf  notes         142 files  1,605,758 opus/xhigh
+├─ 3f2a  greeting            31 files    412,004 haiku/none
+│  └─ 9b71                    7 files     88,120 sonnet/low
+├─ c04d ?  todo, notes       12 files    31,455+ sonnet/high
 
 4 agents · 192 files · 531,579+ sonnet · 1,605,758 opus · 30Aug26-09:41:12
 ```
 
 The root line is the session, and its numbers are the main thread's own; the
-footer is every agent's summed, which is a different number. One token figure
-per line, not two — an agent runs one model, and the word after it names that
-model, while the footer's names the estimate column, so its `sonnet` covers
-the `haiku` line ([[costedByModelRan]]). A red `?` is a parent that could not
-be resolved ([[orphanAgentPlacement]]), `+` is at least this much because some
-reads were not measured, and `null` is none of them measured — never a zero.
+footer is every agent's summed, a different number. One token figure per line,
+not two — an agent runs one model, and the word after it names that model and
+the effort it ran at ([[effortBesideModel]]), while the footer's names the
+estimate column ([[costedByModelRan]]). A red `?` is a parent that could not be
+resolved ([[orphanAgentPlacement]]), `+` is at least this much because some
+reads were not measured, and `null` is none measured — never a zero.
 
 The names in yellow after each id are the skills that agent reached for, oldest
 first, a repeated skill named once. They come from the `Skill Triggered` rows
@@ -119,6 +119,7 @@ sits beside.
 - [[foldInPython]] — why the skills under each agent are a second query and not a JOIN, and which kind of loaded skill it can and cannot see
 - [[oneTreePerSession]] — what the panel draws with no session id: the one minute window, why the sessions are stacked rather than merged, and why the window picks sessions and not agents
 - [[costedByModelRan]] — why each line shows one token figure rather than both estimates, where the model comes from, and what an agent that never said what it ran prints
+- [[effortBesideModel]] — why the panel writes the effort into that same word as `sonnet/low` while the page gives it a column, why it is a query and a fold of its own, and why only the page names the two ways an effort can be missing
 - [[contextMeasuredReadsEstimated]] — where the `ctx` figure comes from, why the hook reads it rather than the panel, why it is a `logs` column, why it must not be compared with the token estimate beside it, and why the footer carries no total of it
 - [[partialReadsNamedNotDeducted]] — why a partial read is named in a `read_range` column rather than having its estimate scaled down, which calls count as partial, and why Claude Code's own truncation is not among them
 - [[outputMeasuredWhenNoFile]] — why a read that named no file is costed from what the call printed rather than left unmeasured, what `estimate_of` holds, and the counts showing 99.8% of unmeasured rows were pipelines

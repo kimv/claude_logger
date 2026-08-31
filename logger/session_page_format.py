@@ -46,6 +46,12 @@ figure per estimate column the session used, since a session is not an agent
 and its
 agents need not agree.
 
+The effort column is the other half of that pair — see
+notes/features/logger/adrs/modelEffortColumns.md. The panel joins the two into
+one word, `sonnet/low`, because it has one column for both; here they are two
+columns, which is what lets this page say which of the two absences an effort
+is where the panel can only leave it out.
+
 The stylesheet stays here with the markup rather than in a file of its own:
 every column added changes both, and a split that has to be edited in lockstep
 is not a seam.
@@ -169,7 +175,7 @@ class SummaryRow:
     """
 
     def __init__(self, anchor, depth, kind, agent_id, parent, note, name,
-                 skills, files, model, tokens, context):
+                 skills, files, model, effort, tokens, context):
         """Every cell of the row, in the order the table declares them."""
         self.anchor = html.escape(anchor)
         self.depth = min(depth, 3)
@@ -181,6 +187,7 @@ class SummaryRow:
         self.skills = skills
         self.files = files
         self.model = model
+        self.effort = effort
         self.tokens = tokens
         self.context = context
 
@@ -195,7 +202,7 @@ class SummaryRow:
         return cls._of(page_anchors.SESSION, 0, "session", tree.session_id,
                        _MISSING, tree.main, note=None, name=tree.session_name,
                        skills=tree.main_skills, model=tree.main_model,
-                       context=tree.main_context,
+                       effort=tree.main_effort, context=tree.main_context,
                        reads_anchor=_reads_anchor(MAIN_AGENT_ID, reads))
 
     @classmethod
@@ -212,7 +219,8 @@ class SummaryRow:
         return cls._of("total", 0, "whole session", _MISSING, _MISSING,
                        tree.totals, note=None, name=None,
                        skills=session_tree.skill_names(tree), model=None,
-                       context=None, tokens=_session_tokens(tree.totals),
+                       effort=None, context=None,
+                       tokens=_session_tokens(tree.totals),
                        reads_anchor=page_anchors.READS if reads else None)
 
     @classmethod
@@ -224,17 +232,18 @@ class SummaryRow:
         return cls._of(page_anchors.of_agent(node.agent_id), depth + 1,
                        "subagent", node.agent_id, parent, node.totals,
                        note=_note(node), name=node.name, skills=node.skills,
-                       model=node.model, context=node.context,
+                       model=node.model, effort=node.effort,
+                       context=node.context,
                        reads_anchor=_reads_anchor(node.agent_id, reads))
 
     @classmethod
     def _of(cls, anchor, depth, kind, agent_id, parent, totals, note, name,
-            skills, model, context, reads_anchor, tokens=None):
+            skills, model, effort, context, reads_anchor, tokens=None):
         """The cells every row shares, rendered from what the three have in common."""
         return cls(anchor, depth, kind, agent_id, parent,
                    note=_gloss(note, totals), name=_name(name),
                    skills=_skills(skills), files=_files(totals, reads_anchor),
-                   model=_model(model),
+                   model=_model(model), effort=_effort(effort),
                    tokens=_agent_tokens(totals, model) if tokens is None
                    else tokens,
                    context=_context(context))
@@ -360,6 +369,24 @@ def _model(model):
     """
     return _MISSING if not model else "<code>{}</code>".format(
         html.escape(model))
+
+
+def _effort(effort):
+    """What the agent ran at, as the row stored it.
+
+    The panel writes this after the model as `sonnet/low` and prints nothing at
+    all when nothing observed one, because a fourth gap in a unit column costs
+    width the pane does not have. The page is the other end of that trade: it
+    has a column, so UNKNOWN_EFFORT is written out as itself the way an
+    unrecorded model already is, and only a NULL — a row from before the column
+    existed — gets the filler. The two are different answers and this is where
+    there is room to say which — see notes/unknownLogValues.md.
+
+    `none` is neither of them. It is a model that takes no effort parameter,
+    observed and recorded as having none.
+    """
+    return _MISSING if not effort else "<code>{}</code>".format(
+        html.escape(effort))
 
 
 def _agent_tokens(totals, model):
@@ -605,6 +632,7 @@ _ROW = """    <tr id="{anchor}">
       <td class="s">{skills}</td>
       <td class="n">{files}</td>
       <td>{model}</td>
+      <td>{effort}</td>
       <td class="n">{tokens}</td>
       <td class="n">{context}</td>
     </tr>"""
@@ -622,7 +650,8 @@ _DOCUMENT = """<!DOCTYPE html>
 <table>
   <thead>
     <tr><th>agent</th><th>what</th><th>parent</th><th>skills</th>
-        <th>files</th><th>model</th><th>tokens</th><th>context</th></tr>
+        <th>files</th><th>model</th><th>effort</th><th>tokens</th>
+        <th>context</th></tr>
   </thead>
   <tbody>
 {rows}

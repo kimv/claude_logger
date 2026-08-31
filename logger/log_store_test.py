@@ -19,7 +19,7 @@ import sys
 from datetime import datetime, timedelta
 
 import log_store
-from log_values import UNKNOWN_PARENT_AGENT_ID
+from log_values import UNKNOWN_EFFORT, UNKNOWN_PARENT_AGENT_ID
 
 TEST_LOGS_ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)),
                               "test_logs")
@@ -463,6 +463,52 @@ def G_an_agent_whose_rows_disagree_W_the_models_are_asked_for_T_both_values_come
 
     # then
     assert {row.model for row in models} == {None, "opus"}
+
+
+def G_two_agents_at_two_efforts_W_the_efforts_are_asked_for_T_each_comes_back_with_its_own():
+    # given
+    db_path = create_test_db("efforts_by_agent_two")
+    append(db_path, session_id="one", agent_id="aaaa", effort="xhigh")
+    append(db_path, session_id="one", agent_id="bbbb", effort="none")
+
+    # when
+    efforts = log_store.efforts_by_agent(db_path, "one")
+
+    # then
+    assert {(row.agent_id, row.effort) for row in efforts} == {
+        ("aaaa", "xhigh"), ("bbbb", "none")}
+
+
+def G_an_agent_whose_effort_was_observed_late_W_the_efforts_are_asked_for_T_both_values_come_back():
+    # given - the ordinary shape of a subagent: nothing had observed the child
+    # when its first row was written. Which of the two wins is agent_claims'.
+    db_path = create_test_db("efforts_by_agent_disagree")
+    append(db_path, session_id="one", agent_id="aaaa",
+           effort=UNKNOWN_EFFORT, model="claude-sonnet-5")
+    append(db_path, session_id="one", agent_id="aaaa", effort="low",
+           model="claude-sonnet-5")
+
+    # when
+    efforts = log_store.efforts_by_agent(db_path, "one")
+
+    # then
+    assert {row.effort for row in efforts} == {UNKNOWN_EFFORT, "low"}
+
+
+def G_an_agent_whose_model_was_observed_late_W_the_efforts_are_asked_for_T_its_one_effort_is_one_row():
+    # given - the reason this is not a widening of the models query: grouping
+    # by both columns would split one effort across two models, and the models
+    # fold picks between rows on whether they name a model
+    db_path = create_test_db("efforts_by_agent_not_split_by_model")
+    append(db_path, session_id="one", agent_id="aaaa", effort="low")
+    append(db_path, session_id="one", agent_id="aaaa", effort="low",
+           model="claude-sonnet-5")
+
+    # when
+    efforts = log_store.efforts_by_agent(db_path, "one")
+
+    # then
+    assert [(row.agent_id, row.effort) for row in efforts] == [("aaaa", "low")]
 
 
 def G_another_session_also_logged_W_one_session_is_asked_for_T_only_its_agents_come_back():

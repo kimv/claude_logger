@@ -27,7 +27,8 @@ import log_store
 import session_page_format
 import session_poll
 import session_tree
-from log_values import MAIN_AGENT_ID, PARENT_CLAIM_NOT_FOUND
+from log_values import (MAIN_AGENT_ID, PARENT_CLAIM_NOT_FOUND,
+                        UNKNOWN_EFFORT)
 
 TEST_LOGS_ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)),
                               "test_logs")
@@ -80,6 +81,11 @@ def populated_db(name):
     an agent seen only in `logs`, which has no figures at all; a read with a
     window, two costed from their output because they named no file, and one
     nothing could measure; skills, models, names and a context.
+
+    Every shape the effort column has a rendering for is here too, because the
+    two absences print differently and only a fixture carrying both proves it:
+    a level, `none` for a model that takes no effort parameter, the marker for
+    an agent nothing observed, and a NULL for a row from before the column.
     """
     db_path = create_test_db(name)
     read(db_path, MAIN_AGENT_ID, "14:01:07")
@@ -100,19 +106,20 @@ def populated_db(name):
     read(db_path, "orphan01", "14:04:31", file_path="/usr/bin/claude",
          parent=PARENT_CLAIM_NOT_FOUND, tool="Bash", sonnet=None, opus=None)
     logged(db_path, MAIN_AGENT_ID, "14:00:59", model="claude-opus-5",
-           session_name="wave C, the net", context_tokens=48210)
+           effort="xhigh", session_name="wave C, the net",
+           context_tokens=48210)
     logged(db_path, MAIN_AGENT_ID, "14:01:04", title=SKILL_TITLE,
            message="notes")
     logged(db_path, MAIN_AGENT_ID, "14:01:05", title=SKILL_TITLE,
            message="todo")
     logged(db_path, "sub00001", "14:02:09", model="claude-sonnet-5",
-           agent_name="Explore", parent_agent_id=MAIN_AGENT_ID,
+           effort="low", agent_name="Explore", parent_agent_id=MAIN_AGENT_ID,
            context_tokens=12800)
     logged(db_path, "grand001", "14:03:00", model="claude-sonnet-5",
-           parent_agent_id="sub00001")
+           effort=UNKNOWN_EFFORT, parent_agent_id="sub00001")
     logged(db_path, "skillonly", "14:05:00", title=SKILL_TITLE,
            message="worktree", parent_agent_id=MAIN_AGENT_ID,
-           model="claude-haiku-4-5-20251001")
+           model="claude-haiku-4-5-20251001", effort="none")
     return db_path
 
 
@@ -209,3 +216,17 @@ def G_a_session_name_holding_markup_W_the_page_is_rendered_T_it_is_escaped_once(
     # then
     assert "&lt;script&gt;alert(1)&lt;/script&gt;" in page
     assert "<script>" not in page
+
+
+def G_agents_at_four_kinds_of_effort_W_the_page_is_rendered_T_each_prints_as_what_the_row_stored():
+    # given - the trade the page is the other end of: the panel writes the
+    # model word alone for both absences, and this column has room to say which
+    db_path = populated_db("page_efforts")
+
+    # when
+    page = rendered(db_path)
+
+    # then
+    assert "<td><code>xhigh</code></td>" in page
+    assert "<td><code>none</code></td>" in page
+    assert "<td><code>{}</code></td>".format(UNKNOWN_EFFORT) in page

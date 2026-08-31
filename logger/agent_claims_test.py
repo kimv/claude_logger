@@ -17,9 +17,10 @@ and unresolved from the other. Both call `outranks` now, and these pin it.
 
 import agent_claims
 from file_read_store import AgentTotals
-from log_store import AgentContext, AgentMessage, AgentModel, AgentName, AgentSeen
+from log_store import (AgentContext, AgentEffort, AgentMessage, AgentModel,
+                       AgentName, AgentSeen)
 from log_values import (MAIN_AGENT_ID, PARENT_CLAIM_NOT_FOUND,
-                        UNKNOWN_AGENT_NAME, UNKNOWN_MODEL,
+                        UNKNOWN_AGENT_NAME, UNKNOWN_EFFORT, UNKNOWN_MODEL,
                         UNKNOWN_SESSION_NAME)
 
 DAY = "2026-08-30T"
@@ -177,6 +178,44 @@ def G_two_rows_that_both_name_a_model_W_they_are_folded_T_the_later_row_wins():
 
     # then
     assert models["kid"] == "claude-opus-5"
+
+
+def G_a_row_carrying_the_effort_marker_and_a_later_one_naming_it_W_the_efforts_are_folded_T_the_named_one_wins():
+    # given - the ordinary subagent: Subagent Start says nothing has observed
+    # the child yet, and Subagent Work Done says what it actually ran at
+    rows = [AgentEffort("kid", UNKNOWN_EFFORT, 1),
+            AgentEffort("kid", "low", 2)]
+
+    # when
+    efforts = agent_claims.efforts_by_agent(rows)
+
+    # then
+    assert efforts["kid"] == "low"
+
+
+def G_a_row_naming_an_effort_and_a_later_one_that_does_not_W_the_efforts_are_folded_T_the_named_one_wins():
+    # given - the same asymmetry the models fold has: a silence that arrived
+    # late is still a silence
+    rows = [AgentEffort("kid", "high", 1), AgentEffort("kid", None, 2)]
+
+    # when
+    efforts = agent_claims.efforts_by_agent(rows)
+
+    # then
+    assert efforts["kid"] == "high"
+
+
+def G_a_row_saying_the_model_takes_no_effort_W_the_efforts_are_folded_T_it_counts_as_an_answer():
+    # given - `none` is haiku observed to have no effort parameter, which is a
+    # fact and not the silence the marker stands for
+    rows = [AgentEffort("kid", "none", 1),
+            AgentEffort("kid", UNKNOWN_EFFORT, 2)]
+
+    # when
+    efforts = agent_claims.efforts_by_agent(rows)
+
+    # then
+    assert efforts["kid"] == "none"
 
 
 def G_one_agent_nothing_named_and_one_marked_unnamed_W_the_names_are_folded_T_the_two_absences_stay_apart():

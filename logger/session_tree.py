@@ -102,15 +102,15 @@ notes/features/hook/adrs/slashCommandIsSkill.md.
 
 ## What the rows claim, and which claim wins
 
-The model each agent ran, its name, its parent and the session's own name are
-each carried by several rows that disagree, and every one of them has to be one
-value before a tree can be built. Settling that is agent_claims.py's — one
+The model each agent ran, the effort it ran at, its name, its parent and the
+session's own name are each carried by several rows that disagree, and every one
+of them has to be one value before a tree can be built. Settling that is agent_claims.py's — one
 precedence rule, applied to both tables, rather than the four prose copies of
 it that used to sit here. What arrives is one answer per agent per question, so
 the only judgements left below are about shape: where an agent hangs, in what
 order its siblings are drawn, and what the session's line adds up to.
 
-Two of the five are worth knowing about from here. A context size is a
+Two of the six are worth knowing about from here. A context size is a
 measurement rather than a claim, so it is a lookup and not a fold — and an
 agent nothing measured is absent from it, which a Node fills in as None and the
 panel draws as `null`, never a zero. And the session's name is folded across
@@ -151,6 +151,12 @@ _UNORDERED = math.inf
 # so a reader that wants to print `claude-opus-5` still can. model_family.of
 # turns it into which of the two estimates in `totals` is this agent's own.
 #
+# `effort` is the other half of that pair, straight from the `effort` column
+# and equally unclassified — the stored word, the UNKNOWN_EFFORT marker, or
+# None. The marker and the None are left apart on purpose: `none` is a model
+# that takes no effort parameter, the marker is nobody having looked yet, and
+# a renderer with room says those differently.
+#
 # `name` is what Claude Code calls this agent, or None when nothing named it —
 # which for the main thread of an ordinary session is not a gap but a fact, the
 # way a root agent has no parent. UNKNOWN_AGENT_NAME survives as itself, so the
@@ -160,25 +166,25 @@ _UNORDERED = math.inf
 # Node it is a live figure rather than a claim, so it is the newest reading and
 # not the best one — see _contexts_by_agent.
 Node = namedtuple("Node", "agent_id totals children unresolved synthetic "
-                          "skills model name context")
+                          "skills model effort name context")
 
 # One session. `main` is the main thread's own AgentTotals, or None when the
 # main thread read nothing; `totals` is every agent's summed, which is not the
 # same number and is shown beside it. `children` are the nodes directly under
 # the session. `main_skills` is what the main thread itself reached for, held
-# beside `main` because the session line draws both, and `main_model` is what
-# it ran as, held there for the same reason. `session_name` is what the session
+# beside `main` because the session line draws both, and `main_model` and
+# `main_effort` are what it ran as and at, held there for the same reason. `session_name` is what the session
 # is called — the name the session line pairs with `session_id`, not the main
 # thread's own, which is the NULL every ordinary main thread carries.
 Tree = namedtuple("Tree",
                   "session_id main children totals main_skills main_model "
-                  "session_name main_context")
+                  "main_effort session_name main_context")
 
 def build(session_id, poll):
     """One session's per-agent rows, as a Tree.
 
     `poll` is a session_poll.SessionPoll — one tick, with each of its lists
-    named. Six of its seven are read here. `reads` is not: the tree arranges
+    named. Seven of its eight are read here. `reads` is not: the tree arranges
     agents, and a list of individual reads is not an arrangement but detail
     hung off the agents once they are placed, which is the page's business.
 
@@ -196,6 +202,7 @@ def build(session_id, poll):
                                                         facts.parents)),
                 main_skills=facts.skills.get(MAIN_AGENT_ID, ()),
                 main_model=facts.models.get(MAIN_AGENT_ID),
+                main_effort=facts.efforts.get(MAIN_AGENT_ID),
                 session_name=facts.session_name,
                 main_context=facts.contexts.get(MAIN_AGENT_ID))
 
@@ -381,6 +388,7 @@ def _nodes_for(agent_ids, folded, children, unresolved, facts):
             synthetic=agent_id not in folded,
             skills=facts.skills.get(agent_id, ()),
             model=facts.models.get(agent_id),
+            effort=facts.efforts.get(agent_id),
             name=facts.names.get(agent_id),
             context=facts.contexts.get(agent_id)))
     return built

@@ -8,14 +8,14 @@ finds again.
 A frame is the session's agent tree, one line per agent, each naming what it
 read, with the skills that agent reached for on the line under it:
 
-    session 0ccf/logger session   142 files    1,605,758 opus   383,412 ctx
+    session 0ccf/logger session   142 files  1,605,758 opus/xhigh   383,412 ctx
       notes
-    ├─ 3f2a/Explore                31 files      412,004 haiku   184,650 ctx
+    ├─ 3f2a/Explore                31 files    412,004 haiku/none    184,650 ctx
     │    greeting
-    │  └─ 9b71                      7 files       88,120 sonnet   16,284 ctx
-    ├─ c04d/general-purpose ?      12 files      31,455+ sonnet     null ctx
+    │  └─ 9b71                      7 files     88,120 sonnet/low     16,284 ctx
+    ├─ c04d/general-purpose ?      12 files    31,455+ sonnet/high      null ctx
     │    todo, notes
-    └─ 7e15                         2 files         null sonnet?    null ctx
+    └─ 7e15                         2 files       null sonnet?           null ctx
 
     5 agents · 194 files · 531,579+ sonnet? · 1,605,758 opus · 29Aug26-09:41
 
@@ -56,9 +56,15 @@ cannot know who will ask. An agent runs one model, so only one of those two
 figures is its bill and the other is a number it never paid — printing both
 side by side invited exactly the arithmetic that a reader watching a budget
 must not do. So each line carries one figure, and the unit word after it names
-the model that agent ran: `haiku`, `sonnet`, `opus`. Which model that was comes
-off the `logs` table with the skills — see
-notes/features/telemetry/adrs/costedByModelRan.md.
+the model that agent ran and the effort it ran at: `haiku/none`, `sonnet/low`,
+`opus/xhigh`. Which model that was comes off the `logs` table with the skills —
+see notes/features/telemetry/adrs/costedByModelRan.md — and the effort is the
+other column notes/features/logger/adrs/modelEffortColumns.md put beside it, in
+the `model/effort` pair the log line already prints.
+
+An agent nothing has observed an effort for prints the model word alone rather
+than a marker after the slash. That is the one place the panel drops a gap
+instead of naming it, and _with_effort has the reasoning.
 
 The word is the model rather than the column the figure came from, and the two
 are not the same: haiku, sonnet and fable are all costed on one column, so a
@@ -76,12 +82,12 @@ A frame can hold more than one session. When the panel is run with no session
 named it draws every recently active one, and they are stacked — a tree each,
 a blank line between neighbours, and one footer covering the lot:
 
-    session 0ccf/logger session   142 files    1,605,758 opus
+    session 0ccf/logger session   142 files  1,605,758 opus/xhigh
       notes
-    └─ 3f2a/Explore                31 files      412,004 sonnet
+    └─ 3f2a/Explore                31 files    412,004 sonnet/low
          greeting
 
-    session 91b4                    8 files       74,220 sonnet
+    session 91b4                    8 files     74,220 sonnet/medium
 
     2 sessions · 3 agents · 181 files · 486,224 sonnet · 1,605,758 opus · …
 
@@ -215,6 +221,7 @@ import session_tree
 import time_utils
 from ansi import DARK_BROWN, DARK_GREEN, GRAY, GREEN, RED, YELLOW, paint
 from field_display import MISSING_VALUE, NAME_LIMIT, PAIR_SEPARATOR, last4
+from log_values import UNKNOWN_EFFORT
 
 # One piece of a line: what it measures as, and what is actually written. The
 # two differ by however much colour and hyperlinking was wrapped around it, and
@@ -417,15 +424,15 @@ def frames(trees, width, height, unicode_safe=True, decorated=True):
     marks = _Marks(unicode_safe)
     style = _PAINTED if decorated else _PLAIN
     rows = _stacked(trees, marks, style)
-    label_width, columns = _widths([row for row in rows if _is_agent(row)],
-                                   width)
-    lines = [_drawn(row, label_width, columns, width, marks, style)
+    label_width, columns, units = _widths(
+        [row for row in rows if _is_agent(row)], width)
+    lines = [_drawn(row, label_width, columns, units, width, marks, style)
              for row in rows]
     footer = _footer([tree for tree, _ in trees], marks, width, style)
     return _fit_height(lines, rows, footer, height, marks, style)
 
 
-def _drawn(row, label_width, columns, width, marks, style):
+def _drawn(row, label_width, columns, units, width, marks, style):
     """One row as the line it writes: a gap, a skills line, or an agent's.
 
     A skills line is cut to the whole frame's width rather than to the label
@@ -437,7 +444,7 @@ def _drawn(row, label_width, columns, width, marks, style):
         return ""
     if isinstance(row, SkillLine):
         return _fit_label(row.label, width, marks, style).painted.rstrip()
-    return _line(row, label_width, columns, marks, style)
+    return _line(row, label_width, columns, units, marks, style)
 
 
 def _is_agent(row):
@@ -482,13 +489,15 @@ def _rows(tree, marks, url_for, style):
     has been decided.
     """
     rows = [(_session_label(tree, url_for, marks, style),
-             _numbers(tree.main, tree.main_model, tree.main_context, style))]
+             _numbers(tree.main, tree.main_model, tree.main_effort,
+                      tree.main_context, style))]
     _add_skills(rows, tree.main_skills, _SKILL_INDENT, marks, style)
     flattened = session_tree.flatten(tree)
     for index, (_, node) in enumerate(flattened):
         rows.append((_agent_label(node, _prefix(flattened, index, marks),
                                   url_for, marks, style),
-                     _numbers(node.totals, node.model, node.context, style)))
+                     _numbers(node.totals, node.model, node.effort,
+                              node.context, style)))
         _add_skills(rows, node.skills, _skill_prefix(flattened, index, marks),
                     marks, style)
     return rows
@@ -642,7 +651,7 @@ def _linked(cell, agent_id, url_for, session=False):
                           agent_id if agent_id else "session"))
 
 
-def _numbers(totals, model, context, style):
+def _numbers(totals, model, effort, context, style):
     """The three figures for one agent, with a `null` for each it has none of.
 
     One token figure rather than two: the reads are the same reads either way,
@@ -667,7 +676,7 @@ def _numbers(totals, model, context, style):
     rather than a sum — there is no part of it that could be missing.
     """
     cost = session_cost.of_agent(totals, model)
-    units = [_unit(_FILES, style), _token_unit(model, cost, style),
+    units = [_unit(_FILES, style), _token_unit(model, effort, cost, style),
              _unit(_CONTEXT, style)]
     measured = Figure(number(context, 0, style), units[2])
     if cost is None:
@@ -684,8 +693,9 @@ def _unit(word, style):
     return Cell(word, style.paint(word, GRAY))
 
 
-def _token_unit(model, cost, style):
-    """The word after the token figure: which model's estimate this is.
+def _token_unit(model, effort, cost, style):
+    """The word after the token figure: which model's estimate this is, and at
+    what effort it ran.
 
     An agent that never said what it ran gets the sonnet word and a red `?`.
     The figure under it is real — it is what the estimate measured, before
@@ -701,15 +711,51 @@ def _token_unit(model, cost, style):
     unrecorded = model_family.of(model) == model_family.UNKNOWN if cost is None \
         else cost.unrecorded
     if unrecorded:
-        return Cell(model_family.SONNET + _UNRECORDED_MARK,
+        word = Cell(model_family.SONNET + _UNRECORDED_MARK,
                     style.paint(model_family.SONNET, GRAY)
                     + style.paint(_UNRECORDED_MARK, RED))
-    return _unit(model_family.name(model) if cost is None else cost.family,
-                 style)
+    else:
+        word = _unit(model_family.name(model) if cost is None else cost.family,
+                     style)
+    return _with_effort(word, effort, style)
+
+
+def _with_effort(word, effort, style):
+    """The unit word with the effort this agent ran at written after it.
+
+    `sonnet/low`, the pair field_display.PAIR_SEPARATOR is for and the one the
+    log line already prints — a model and the effort it ran at read as one
+    field. `haiku/none` is not a gap: NO_EFFORT is a model that takes no effort
+    parameter, which is worth as much on a live panel as a level is.
+
+    Nothing at all when nothing observed it, the way _name prints no marker
+    where a name would go. The panel's gaps are the figures — a `null` there
+    stands for a measurement that has not happened — and a fourth of them in
+    the unit column would spend width on saying that a word this frame does not
+    need is missing. The page is where every absence is spelled out.
+    """
+    spoken = _spoken_effort(effort)
+    if spoken is None:
+        return word
+    text = PAIR_SEPARATOR + spoken
+    return Cell(word.plain + text, word.painted + style.paint(text, GRAY))
+
+
+def _spoken_effort(effort):
+    """The effort worth a word beside the model, or None for the two absences.
+
+    The NULL is a row written before the column existed and the marker is an
+    agent nothing had observed yet — see notes/unknownLogValues.md for the
+    distinction. Neither is an effort, and the panel treats them alike; only
+    the page, which has room to say which, keeps them apart.
+    """
+    if not effort or effort == UNKNOWN_EFFORT:
+        return None
+    return effort
 
 
 def _widths(rows, width):
-    """(label column width, [number column widths]), inside `width`.
+    """(label column width, [figure widths], [unit widths]), inside `width`.
 
     The number columns are as wide as their widest figure: a figure that
     wrapped or was cut would be a wrong number rather than a shortened one. The
@@ -728,9 +774,12 @@ def _widths(rows, width):
     down the frame, and two figures that cannot be compared by eye are worth
     less than the few columns the widest one costs.
 
-    The unit words are measured the same way. They vary by line now that each
-    names the model its agent ran, and taking the widest is what keeps a frame
-    holding both `sonnet` and `opus` inside the width it was given.
+    The unit words are measured the same way, and handed back rather than only
+    counted. They vary by line now that each names the model its agent ran and
+    the effort it ran at, so taking the widest is what keeps a frame holding
+    both `opus/xhigh` and `haiku/none` inside the width it was given — and _line
+    needs the same figure to pad against, or the column after a short unit
+    starts further left than the column after a long one.
 
     Only the rows that carry figures are measured. A skills line has none, and
     it is drawn against the whole frame's width rather than against the label
@@ -748,7 +797,7 @@ def _widths(rows, width):
         columns.pop()
         units.pop()
     return (max(_MIN_LABEL_WIDTH, width - _fixed_width(columns, units)),
-            columns)
+            columns, units)
 
 
 def _widest(rows, index, part):
@@ -762,7 +811,7 @@ def _fixed_width(columns, units):
                for size, unit in zip(columns, units))
 
 
-def _line(row, label_width, columns, marks, style):
+def _line(row, label_width, columns, units, marks, style):
     """One agent's line: the label, then the figures with their units.
 
     The units repeat on every line rather than sitting in a header, because a
@@ -770,20 +819,26 @@ def _line(row, label_width, columns, marks, style):
     bare numbers whose meaning is off the top of the pane is worse than the
     seven characters it saves. Repeating them is also what lets the token unit
     differ from line to line, which is how a mixed frame says which agent ran
-    which model without a column of its own.
+    which model and at what effort without a column of its own.
 
-    The unit is not padded to the column's width. It is the last thing on the
-    line, so a shorter word costs the line nothing and the figures — which are
-    padded — still line up.
+    A unit is padded out to its column's widest, because a unit that varies by
+    line is not the last thing on the line — the context figure follows the
+    token word, and an unpadded `opus/xhigh` pushed that figure nine characters
+    right of where `sonnet` left it, so a column meant to be read down the frame
+    stepped in and out on every row. The width is already reserved either way:
+    _fixed_width counts the widest unit, so padding spends space the line was
+    given rather than taking any. The trailing run is stripped, so the last unit
+    on a line still costs nothing.
     """
     label, numbers = row
     fitted = _fit_label(label, label_width, marks, style)
     parts = [fitted.painted, " " * (label_width - len(fitted.plain))]
-    for size, figure in zip(columns, numbers):
+    for size, unit, figure in zip(columns, units, numbers):
         parts.append(_GUTTER)
         parts.append(" " * (size - len(figure.cell.plain)))
         parts.append(figure.cell.painted)
         parts.append(" " + figure.unit.painted)
+        parts.append(" " * (unit - len(figure.unit.plain)))
     return "".join(parts).rstrip()
 
 

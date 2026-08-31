@@ -53,6 +53,12 @@ brand new database already took. Rows written before the columns existed keep
 NULL, which reads as "the writer never said" — see the three way distinction in
 [[unknownLogValues]].
 
+## Where they are shown
+
+The log line prints the pair as `<model>/<effort>`. The session panel writes
+the same pair into the unit word after its token figure, and the click-through
+page gives each a column — [[effortBesideModel]].
+
 ## Where they come from
 
 Not decided here. A subagent's come from the lineage map

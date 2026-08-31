@@ -105,6 +105,14 @@ AgentMessage = namedtuple("AgentMessage", "agent_id message first_id uses")
 # `last_id` is what the judgement orders by.
 AgentModel = namedtuple("AgentModel", "agent_id model last_id")
 
+# One agent, one distinct value its rows carried in the `effort` column, and
+# the id of the last row that carried it. What efforts_by_agent returns.
+#
+# The same shape as AgentModel and settled by the same rule, but its own row
+# rather than a widening of that one — see _SELECT_EFFORTS_BY_AGENT for why the
+# pair these columns are written as is not the pair they are read back as.
+AgentEffort = namedtuple("AgentEffort", "agent_id effort last_id")
+
 # One agent and how full its context was the last time anything measured it.
 # What context_by_agent returns, and the one of these shapes that is already
 # folded: a model or a name is a fact about the agent, so two values are two
@@ -206,6 +214,29 @@ FROM logs
 WHERE session_id = ?
   AND agent_id IS NOT NULL AND agent_id <> ''
 GROUP BY agent_id, model
+ORDER BY MAX(id)
+"""
+
+# What effort each agent in one session ran at, one row per agent and distinct
+# effort. The panel prints it after the model it ran, which is the pair
+# field_display.PAIR_SEPARATOR exists for.
+#
+# Not a widening of the query above, though a writer sets both columns from one
+# AgentOrigin. An agent whose effort was observed a turn after its model — the
+# ordinary shape of a subagent, see
+# notes/features/logger/adrs/modelEffortColumns.md — would arrive as two rows
+# naming one model, and the models fold picks between rows on whether they name
+# a *model*, so it would settle that pair on the wrong question and drop
+# whichever effort the loser carried. A query and a fold of its own is the
+# answer _SELECT_NAMES_BY_AGENT reached, for the same reason.
+_SELECT_EFFORTS_BY_AGENT = """
+SELECT agent_id,
+       effort,
+       MAX(id)
+FROM logs
+WHERE session_id = ?
+  AND agent_id IS NOT NULL AND agent_id <> ''
+GROUP BY agent_id, effort
 ORDER BY MAX(id)
 """
 
@@ -391,6 +422,21 @@ def models_by_agent(db_path, session_id):
                              (session_id,), _rows_to_models, [])
 
 
+def efforts_by_agent(db_path, session_id):
+    """What effort each agent in one session ran at, per distinct value.
+
+    A list of AgentEffort, ordered by the id of the last row each value
+    appeared on. An agent usually has exactly one; two mean its rows disagreed,
+    the ordinary case being a subagent whose first rows carried UNKNOWN_EFFORT
+    because nothing had observed what it was running at yet.
+
+    Deciding between them is agent_claims.py's, beside the same judgement it
+    makes about two models; this hands over everything the rows said.
+    """
+    return sqlite_store.read(db_path, _SELECT_EFFORTS_BY_AGENT,
+                             (session_id,), _rows_to_efforts, [])
+
+
 def names_by_agent(db_path, session_id):
     """What each agent in one session is called, per distinct pair of names.
 
@@ -481,6 +527,10 @@ def _rows_to_messages(rows):
 
 def _rows_to_models(rows):
     return [AgentModel(*row) for row in rows]
+
+
+def _rows_to_efforts(rows):
+    return [AgentEffort(*row) for row in rows]
 
 
 def _rows_to_names(rows):

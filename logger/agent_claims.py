@@ -30,7 +30,7 @@ apart is what lets one rule serve both tables, and it is why the two orderings
 are separate functions rather than a flag.
 
 `AgentFacts` is the whole of it as one record — the folded read totals plus the
-five lookups and the session's name. A bundle rather than six returns, because
+six lookups and the session's name. A bundle rather than six returns, because
 every one of them is a `{agent id: something}` map and four of the six are maps
 of strings: two swapped at a call site built a plausible tree and raised
 nothing, which is the same reason session_poll.SessionPoll exists.
@@ -41,12 +41,12 @@ from collections import namedtuple
 import agent_lineage
 import file_read_store
 import model_family
-from log_values import (MAIN_AGENT_ID, UNKNOWN_AGENT_NAME,
+from log_values import (MAIN_AGENT_ID, UNKNOWN_AGENT_NAME, UNKNOWN_EFFORT,
                         UNKNOWN_SESSION_NAME)
 
 # Everything one tick of a session says about its agents, each question already
 # answered. `totals` is one row per agent, the reads folded across the groups
-# the store returned; the four lookups beside it are keyed by agent id and hold
+# the store returned; the five lookups beside it are keyed by agent id and hold
 # what to hang on that agent; `parents` is what `logs` said, which places an
 # agent that has logged and not yet read.
 #
@@ -59,20 +59,21 @@ from log_values import (MAIN_AGENT_ID, UNKNOWN_AGENT_NAME,
 # one fold across every row answers for all of them.
 AgentFacts = namedtuple(
     "AgentFacts",
-    "totals skills models names contexts parents session_name")
+    "totals skills models efforts names contexts parents session_name")
 
 
 def settled(poll):
     """Everything one tick claims about its agents, each question answered once.
 
-    `poll` is a session_poll.SessionPoll. Six of its seven lists are read; the
-    seventh, `reads`, is individual reads and is the page's business rather than
+    `poll` is a session_poll.SessionPoll. Seven of its eight lists are read; the
+    eighth, `reads`, is individual reads and is the page's business rather than
     the tree's.
     """
     return AgentFacts(
         totals=read_totals(poll.read_totals),
         skills=skills_by_agent(poll.skills),
         models=models_by_agent(poll.models),
+        efforts=efforts_by_agent(poll.efforts),
         names=names_by_agent(poll.names),
         contexts=contexts_by_agent(poll.contexts),
         parents=parents_by_agent(poll.agents),
@@ -165,6 +166,25 @@ def models_by_agent(model_rows):
     return {agent_id: row.model
             for agent_id, row in best_per_agent(model_rows,
                                                 names_a_model).items()}
+
+
+def efforts_by_agent(effort_rows):
+    """{agent id: the one effort it ran at}, from everything its rows said.
+
+    Exactly models_by_agent's shape, over the other column
+    notes/features/logger/adrs/modelEffortColumns.md put on every row, and
+    settled by the same `outranks`. It says two things when a subagent's early
+    rows carried UNKNOWN_EFFORT — nothing had observed the child yet — and its
+    later ones the real value.
+
+    The value survives as the row stored it, the way names_by_agent leaves an
+    agent's own: NO_EFFORT is a fact about a model that takes no effort
+    parameter, and it has to stay tellable from the marker that means nobody
+    looked. Which of those a renderer prints is the renderer's call.
+    """
+    return {agent_id: row.effort
+            for agent_id, row in best_per_agent(effort_rows,
+                                                names_an_effort).items()}
 
 
 def names_by_agent(name_rows):
@@ -294,6 +314,16 @@ def names_a_parent(row):
 
 def names_a_model(row):
     return model_family.of(row.model) != model_family.UNKNOWN
+
+
+def names_an_effort(row):
+    """Whether this row said anything about what its agent ran at.
+
+    NO_EFFORT counts as an answer and only the marker and the NULL do not — a
+    model that takes no effort parameter was observed to have none, which is a
+    fact rather than the silence UNKNOWN_EFFORT stands for.
+    """
+    return row.effort is not None and row.effort != UNKNOWN_EFFORT
 
 
 def names_an_agent(row):
