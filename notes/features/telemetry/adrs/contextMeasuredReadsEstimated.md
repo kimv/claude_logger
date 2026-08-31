@@ -90,16 +90,26 @@ second is worse than a number a few rows stale.
 
 `transcript_path` names the session's transcript at every depth — the same fact
 [[namesNotOnPayload]] rests on — and a subagent's turns are not in
-it. They are written to a file derived from that path:
+it. They are written under a directory derived from that path, in one of two
+layouts:
 
 ```
 <session transcript without .jsonl>/subagents/agent-<agent id>.jsonl
+<session transcript without .jsonl>/subagents/workflows/<run id>/agent-<agent id>.jsonl
 ```
 
-where the id is byte for byte the `agent_id` on the payload. Verified against
-334 session transcripts: of the 25 sessions that have both a `subagents/`
-directory and rows in the live database, every id in that directory was one the
-database already knew.
+where the id is byte for byte the `agent_id` on the payload. The first is what
+the `Agent` tool writes; the second is what the `Workflow` tool writes, keeping
+one run's agents together beside that run's own `journal.jsonl`. Verified
+against 334 session transcripts: of the 25 sessions that have both a
+`subagents/` directory and rows in the live database, every id in that
+directory was one the database already knew.
+
+**Only the first layout can be constructed.** Nothing on the payload names the
+run id, so the workflow file is found by searching `subagents/workflows/*/` for
+the agent's name rather than by building a path to it. The search runs only
+when the constructed path misses, which is the common case for an ordinary
+subagent and never costs it a directory listing.
 
 **The sidechain flag inverts between the two files.** In the session's own
 transcript a record flagged `isSidechain: true` is some subagent's turn and must
@@ -113,6 +123,16 @@ without one are the ones Claude Code starts internally — the population
 [[parentAgentIdCriteria]] already measured from the other end,
 where 44 of 47 `Subagent Work Done` lines belonged to agents no registerable
 hook ever saw spawn. Those read `null`, and that is honest rather than missing.
+
+**That first measurement counted only the constructible layout, and reading it
+as the whole population was the bug.** A second pass over 380 transcripts found
+256 workflow agent files against 124 ordinary ones, so most of the agents this
+was willing to call internal had a transcript all along, one directory below
+where it looked. Of the 696 subagents the live database knows, the single
+layout could answer 64; both layouts answer 323. The rest genuinely have no
+file. The lesson is narrower than the fix: a `null` this module writes is
+evidence about *where it looked*, and it is only evidence about Claude Code
+once every layout is known.
 
 ## `ctx` and the token figure beside it are not comparable
 

@@ -71,11 +71,22 @@ characters. This does not: it is the number the API was billed for.
 
 A subagent's context is in another file. `transcript_path` names the session's
 transcript at every depth, and a subagent's own turns are not in it — they are
-written to `<session transcript without .jsonl>/subagents/agent-<agent
-id>.jsonl`, where the id is the same `agent_id` the payload carries. So the
-subagent path is derived rather than given, and `subagent_transcript_path`
-answers None when no such file exists, which is the ordinary state of the
-internal agents Claude Code starts without a hook ever seeing them.
+written under `<session transcript without .jsonl>/subagents/`, in a file named
+after the same `agent_id` the payload carries. So the subagent path is derived
+rather than given, and `subagent_transcript_path` answers None when no such
+file exists, which is the ordinary state of the internal agents Claude Code
+starts without a hook ever seeing them.
+
+Two layouts sit under that directory, and a reader that knows only the first
+answers None for most of the agents a session runs. An agent started by the
+`Agent` tool writes `subagents/agent-<agent id>.jsonl`; one started by the
+`Workflow` tool writes `subagents/workflows/<run id>/agent-<agent id>.jsonl`,
+a directory deeper, because a workflow keeps its run's agents together beside
+that run's `journal.jsonl`. The run id cannot be derived — no payload names it
+— so the workflow layout is searched for rather than constructed. Measured on
+380 transcripts written by Claude Code 2.1.250, those two are the only shapes
+there are, and workflow agents are 256 of them — see
+[[contextMeasuredReadsEstimated]].
 
 The one trap is the sidechain flag. Every record in a subagent's own file
 carries `isSidechain: true`, so the filter that is right for the session
@@ -115,6 +126,7 @@ lands a moment later — so a session whose transcript holds no completed turn
 reads UNKNOWN_MODEL. Every line after it reads the model.
 """
 
+import glob
 import json
 import os
 from collections import namedtuple
@@ -172,10 +184,12 @@ _CONTEXT_FIELDS = ("input_tokens", "cache_creation_input_tokens",
                    "cache_read_input_tokens")
 
 # Where a subagent's own transcript sits, relative to the session transcript
-# with its extension dropped. Verified against Claude Code 2.1.250 on 334
-# session transcripts: the id in the file name is byte for byte the `agent_id`
-# on the payload.
+# with its extension dropped. Verified against Claude Code 2.1.250 on 380
+# transcripts: the id in the file name is byte for byte the `agent_id` on the
+# payload, and a workflow's agents sit one run directory deeper.
 _SUBAGENT_DIR = "subagents"
+_WORKFLOW_DIR = "workflows"
+_ANY_RUN = "*"
 _SUBAGENT_FILE = "agent-{}.jsonl"
 
 _NOTHING = Turn(model=None, effort=None)
@@ -285,15 +299,32 @@ def subagent_transcript_path(transcript_path, agent_id):
 
     Derived rather than given: no payload names it except `SubagentStop`, and
     a figure that only appeared on one event would leave every line before it
-    blank. The existence check is what keeps the derivation honest — a rule
-    that stopped holding would answer None rather than a wrong file.
+    blank. The `Agent` tool's layout is tried first because it can be built
+    outright; a workflow's is searched for, since nothing names its run id.
+    The existence check is what keeps both honest — a layout that stopped
+    holding would answer None rather than a wrong file.
     """
     if not transcript_path or not agent_id:
         return None
-    session_dir = os.path.splitext(transcript_path)[0]
-    path = os.path.join(session_dir, _SUBAGENT_DIR,
-                        _SUBAGENT_FILE.format(agent_id))
-    return path if os.path.isfile(path) else None
+    subagents = os.path.join(os.path.splitext(transcript_path)[0],
+                             _SUBAGENT_DIR)
+    name = _SUBAGENT_FILE.format(agent_id)
+    spawned = os.path.join(subagents, name)
+    if os.path.isfile(spawned):
+        return spawned
+    return _newest(glob.glob(os.path.join(subagents, _WORKFLOW_DIR,
+                                          _ANY_RUN, name)))
+
+
+def _newest(paths):
+    """The most recently written of some candidate paths, or None if empty.
+
+    One agent id matches at most one workflow run in practice, so this is
+    picking from a list of one. It reads the newest rather than the first
+    because glob order is the filesystem's, and a reused id would otherwise
+    answer with whichever run happened to be listed first.
+    """
+    return max(paths, key=os.path.getmtime) if paths else None
 
 
 def _last_context(records, main_thread):

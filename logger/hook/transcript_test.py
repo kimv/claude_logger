@@ -323,16 +323,20 @@ def G_no_transcript_holds_a_usage_W_the_context_is_resolved_T_nothing_is_answere
 AGENT_ID = "a2ea5ee8d1f4da89a"
 
 
-def subagent(tmp_path, agent_id, *records, session="session.jsonl"):
+def subagent(tmp_path, agent_id, *records, session="session.jsonl", run=None):
     """A subagent transcript where Claude Code puts one, and the session path.
 
     The layout is the measured one: the session transcript with its extension
     dropped becomes a directory, and the agent's own file sits under
-    `subagents/` inside it, named after the same id the payload carries.
+    `subagents/` inside it, named after the same id the payload carries. Naming
+    a `run` puts it where the `Workflow` tool writes instead, a run directory
+    deeper under `subagents/workflows/`.
     """
     session_path = tmp_path / session
     session_path.write_text("")
     directory = tmp_path / session_path.stem / "subagents"
+    if run:
+        directory = directory / "workflows" / run
     directory.mkdir(parents=True)
     agent_path = directory / "agent-{}.jsonl".format(agent_id)
     agent_path.write_text(
@@ -376,6 +380,50 @@ def G_a_subagent_is_asked_about_W_the_path_is_derived_T_it_is_under_the_session(
 
     # then
     assert path.endswith("/session/subagents/agent-{}.jsonl".format(AGENT_ID))
+
+
+def G_a_workflow_agent_has_a_transcript_W_its_context_is_resolved_T_its_own_figure_answers(tmp_path):
+    # given the layout the Workflow tool writes, a run directory deeper
+    session_path = subagent(
+        tmp_path, AGENT_ID,
+        turn(MODEL, sidechain=True, usage=usage(fresh=2, creating=2923,
+                                                cached=189734)),
+        run="wf_2a4bc31f-cee")
+
+    # when
+    context = transcript.resolve_subagent_context(session_path, AGENT_ID)
+
+    # then a workflow's agent reads its own window like any other subagent's
+    assert context == 192659
+
+
+def G_a_workflow_agent_is_asked_about_W_the_path_is_derived_T_the_run_is_searched_for(tmp_path):
+    # given a run id nothing on the payload names
+    session_path = subagent(tmp_path, AGENT_ID,
+                            turn(MODEL, sidechain=True, usage=usage()),
+                            run="wf_2a4bc31f-cee")
+
+    # when
+    path = transcript.subagent_transcript_path(session_path, AGENT_ID)
+
+    # then
+    assert path.endswith(
+        "/session/subagents/workflows/wf_2a4bc31f-cee/"
+        "agent-{}.jsonl".format(AGENT_ID))
+
+
+def G_a_workflow_run_holds_another_agent_W_this_one_is_asked_about_T_nothing_is_answered(tmp_path):
+    # given
+    session_path = subagent(tmp_path, AGENT_ID,
+                            turn(MODEL, sidechain=True, usage=usage()),
+                            run="wf_2a4bc31f-cee")
+
+    # when an agent no run directory names is asked about
+    context = transcript.resolve_subagent_context(session_path, "anever")
+
+    # then the search answers None rather than some other agent's window
+    assert transcript.subagent_transcript_path(session_path, "anever") is None
+    assert context is None
 
 
 def G_neither_a_path_nor_an_id_W_a_subagent_context_is_resolved_T_nothing_is_answered():

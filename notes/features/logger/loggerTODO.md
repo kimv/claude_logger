@@ -20,9 +20,10 @@ Answers live in: [[hook]] · [[skills]] · [[eventMessageContents]] · [[dataTyp
 - [ ] [chore] rename vault to brain :)
 
 ## To test
-Answers live in: [[codeStandards]] · [[suggestionNotLint]] · [[storesAreRepositories]] · [[loggerRefactorPlan]] — every wave step in detail · [[loggerRefactorTODO]] — the wave checklist · [[nullParentReadsAsUnplaced]] — the one decision wave C had to make · [[sessionAgentNameColumns]] — the rule wave D found three copies of · [[costedByModelRan]] — why a panel line names the model it ran and the footer names the estimate column
+Answers live in: [[codeStandards]] · [[suggestionNotLint]] · [[storesAreRepositories]] · [[loggerRefactorPlan]] — every wave step in detail · [[loggerRefactorTODO]] — the wave checklist · [[nullParentReadsAsUnplaced]] — the one decision wave C had to make · [[sessionAgentNameColumns]] — the rule wave D found three copies of · [[costedByModelRan]] — why a panel line names the model it ran and the footer names the estimate column · [[contextMeasuredReadsEstimated]] — the two layouts a subagent's own transcript is written in, and why only one of them can be constructed
 - [x] [manual-and-automated-test] haiku model shows up as sonnet
 - [ ] [manual-test] the 15 code-line cap is written down — confirm Claude honours it in new code, and that an over-length body arrives with its docstring reason
+- [ ] [manual-and-automated-test] each subagents should display its own total context -> right now the context is always null
 - [ ] [manual-and-automated-test] Logger refactor — waves A through D, nineteen steps, checklist in [[loggerRefactorTODO]]
 
 ## Features
@@ -36,7 +37,6 @@ Answers live in: [[eventMessageContents]] · [[e2eBlindSpots]] for why a driven 
 - [ ] [feat] max subagents displayed -> scale back to fit window better; subagents with biggest context are shown first; always show number of subagents, total file reads for subagents, and total token usage by subagents for each session
 - [ ] [feat] token cost breakdown per feature ->agentIds, architecture, guardrail, etc
 - [ ] [feat] token cost breakdown per note type -> todos, main note, ...
-- [ ] [bug] each subagents should display its own total context -> right now the context is always null
 - [ ] [bug] the session page reports a lot of unmeasured reads — [[unmeasuredReadsArePipes]]: 99.8% of them are Bash pipelines that read no file, so the row should not exist and the wording asserts a failure that did not happen
 - [ ] [feat] display effort in session logger
 - [ ] [bug] all subagents show up as sonnet? double check
