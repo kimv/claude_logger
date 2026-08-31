@@ -46,7 +46,9 @@ naming any open item refines that one whether or not it was ever flagged — an
 empty refine list is not a reason to stop. Refining
 writes the item's `todos/` note, or adds to the one it has, from whichever Kim
 asks for: information they hand you, an investigation, a test run written up, or
-a spike. Clear `[needs-refinement]` from the item and `status: needs-refinement`
+a spike. Ask which to do, more than one allowed — the same three as in Create:
+write down only what Kim gave you · investigate it in the code · search online.
+Clear `[needs-refinement]` from the item and `status: needs-refinement`
 from the note once it is answered.
 
 **Split a new note out when the one it has is shared.** An item whose only note
