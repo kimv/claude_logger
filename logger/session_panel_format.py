@@ -121,11 +121,12 @@ what tells it apart from the next one. The limit is a ceiling and not a column
 from where the label actually ends.
 
 An agent with no name prints its id and nothing else, with no marker where the
-name would go. agent_claims collapses both of the log's absences to None before
-a frame sees them — a NULL that means nobody spoke, and the marker that means
-somebody should have — because the log keeps every row and can afford to tell
-them apart, while the panel keeps one value per agent and neither absence gives
-it anything to print. The commonest of them is not a gap at all: the main
+name would go. The panel collapses both of the log's absences itself — a NULL
+that means nobody spoke, and UNKNOWN_AGENT_NAME, the marker that means somebody
+should have — because the log keeps every row and can afford to tell them
+apart, while the panel keeps one value per agent and neither absence gives it
+anything to print. agent_claims.names_by_agent hands both over intact, on
+purpose, so that a renderer that does want them apart still can. The commonest of them is not a gap at all: the main
 thread of an ordinary session has no name, which is why the session line so
 often carries a name and the agents under it do not.
 
@@ -221,7 +222,7 @@ import session_tree
 import time_utils
 from ansi import DARK_BROWN, DARK_GREEN, GRAY, GREEN, RED, YELLOW, paint
 from field_display import MISSING_VALUE, NAME_LIMIT, PAIR_SEPARATOR, last4
-from log_values import UNKNOWN_EFFORT
+from log_values import UNKNOWN_AGENT_NAME, UNKNOWN_EFFORT
 
 # One piece of a line: what it measures as, and what is actually written. The
 # two differ by however much colour and hyperlinking was wrapped around it, and
@@ -307,8 +308,10 @@ _GUTTER = "    "
 # looks like everywhere else in this log.
 _UNRECORDED_MARK = "?"
 
-# Never narrower than this, however narrow the pane: below it the label column
-# holds nothing but a connector, and the frame stops saying anything at all.
+# Never narrower than this while the pane has room for it: below it the label
+# column holds nothing but a connector, and the frame stops saying anything at
+# all. A pane narrower than the floor gets the pane's own width — frame promises
+# never to draw wider than it was asked, and that promise outranks this floor.
 _MIN_LABEL_WIDTH = 12
 
 # What OSC 8 will carry. VTE drops a link whose URI is longer than the first
@@ -606,16 +609,17 @@ def _name(name, color, marks, style):
     """What a thing is called, as the text trailing the id that says it too.
 
     An empty Cell when nothing named it — no marker where the name would go.
-    agent_claims has already turned both of the log's absences into None by the
-    time a frame sees them; see the module docstring for why the panel does not
-    keep them apart the way the log does.
+    Both of the log's absences are collapsed here, a NULL and
+    UNKNOWN_AGENT_NAME alike: agent_claims.names_by_agent hands them over
+    intact, and the module docstring says why the panel does not keep them
+    apart the way the log does.
 
     Cut to NAME_LIMIT here rather than by the width fitting below, because the
     limit is about what a name is worth reading and the fitting is about what
     the pane can hold — a wide pane still has no use for the tail of a
     forty-character agent name.
     """
-    if not name:
+    if not name or name == UNKNOWN_AGENT_NAME:
         return Cell("", "")
     cut = _fit(Cell(name, name), NAME_LIMIT, marks).plain
     text = PAIR_SEPARATOR + cut
@@ -788,6 +792,11 @@ def _widths(rows, width):
     No rows at all — a frame with no sessions on it — is zero-wide columns
     rather than an error, so an empty frame is still a footer and not a
     traceback.
+
+    The label floor is capped by the pane. Once every number column has been
+    dropped there is nothing left to trade, and a floor of 12 against a pane of
+    10 emitted 12-column lines out of a frame whose docstring promises never to
+    be wider than asked.
     """
     columns = [_widest(rows, index, lambda figure: figure.cell)
                for index in range(_COLUMN_COUNT)]
@@ -796,8 +805,8 @@ def _widths(rows, width):
     while columns and _fixed_width(columns, units) + _MIN_LABEL_WIDTH > width:
         columns.pop()
         units.pop()
-    return (max(_MIN_LABEL_WIDTH, width - _fixed_width(columns, units)),
-            columns, units)
+    room = width - _fixed_width(columns, units)
+    return (min(width, max(_MIN_LABEL_WIDTH, room)), columns, units)
 
 
 def _widest(rows, index, part):
@@ -918,7 +927,7 @@ def _footer(trees, marks, width, style):
     ])
     fields.extend(_token_fields(totals))
     if totals.last_read_at is not None:
-        fields.append(time_utils.format_time(totals.last_read_at))
+        fields.append(time_utils.format_time_short(totals.last_read_at))
     text = marks.separator.join(fields)
     return style.paint(_fit(Cell(text, text), width, marks).plain, GRAY)
 

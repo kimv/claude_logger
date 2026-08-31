@@ -65,3 +65,32 @@ def G_a_todo_item_is_indented_two_levels_W_check_runs_T_it_is_warned_about(
     warning = next(l for l in out.split("\n") if "grandchild item" in l)
     assert "indented 2 levels" in warning
     assert "todos/" in warning
+
+
+def G_a_subitem_indented_with_spaces_W_todo_runs_T_it_is_shown_nested(
+        tmp_path, capsys):
+    notes = _demo_todo(str(tmp_path),
+                        "## Features\n- [ ] [feat] parent item\n"
+                        "    - [ ] [feat] child item\n")
+
+    vault.cmd_todo(notes, feature="demo")
+
+    lines = capsys.readouterr().out.split("\n")
+    parent = next(l for l in lines if "parent item" in l)
+    child = next(l for l in lines if "child item" in l)
+    indent = len(child) - len(child.lstrip(" "))
+    assert indent > len(parent) - len(parent.lstrip(" "))
+
+
+def G_a_subitem_two_levels_deep_in_spaces_W_check_runs_T_it_is_warned_about(
+        tmp_path, capsys):
+    notes = _demo_todo(str(tmp_path),
+                        "## Features\n- [ ] [feat] parent item\n"
+                        "    - [ ] [feat] child item\n"
+                        "        - [ ] [bug] grandchild item\n")
+
+    vault.cmd_check(notes)
+
+    out = capsys.readouterr().out
+    warning = next(l for l in out.split("\n") if "grandchild item" in l)
+    assert "indented 2 levels" in warning

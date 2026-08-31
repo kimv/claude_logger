@@ -301,7 +301,7 @@ def _session_id(session_id):
 
 
 def _agent_id(agent_id):
-    if agent_id is None:
+    if not agent_id:
         return paint(last4(MISSING_AGENT_ID), RED)
     if agent_id == MAIN_AGENT_ID:
         return MAIN_AGENT_ID_SHORT

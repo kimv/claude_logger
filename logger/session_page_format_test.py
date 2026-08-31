@@ -230,3 +230,21 @@ def G_agents_at_four_kinds_of_effort_W_the_page_is_rendered_T_each_prints_as_wha
     assert "<td><code>xhigh</code></td>" in page
     assert "<td><code>none</code></td>" in page
     assert "<td><code>{}</code></td>".format(UNKNOWN_EFFORT) in page
+
+
+def G_an_agent_both_synthetic_and_unresolved_W_its_page_is_rendered_T_both_notes_are_on_the_row():
+    # given - an agent that has logged and not yet read, whose parent is a
+    # marker, is both facts at once, and the panel draws a red `?` it leaves
+    # this page to explain
+    db_path = create_test_db("page_two_notes")
+    read(db_path, MAIN_AGENT_ID, "14:01:07")
+    logged(db_path, MAIN_AGENT_ID, "14:00:59", model="claude-opus-5")
+    logged(db_path, "lost0001", "14:05:00", model="claude-sonnet-5",
+           parent_agent_id=PARENT_CLAIM_NOT_FOUND)
+
+    # when
+    page = rendered(db_path)
+
+    # then
+    assert "read no files" in page
+    assert "parent unresolved" in page

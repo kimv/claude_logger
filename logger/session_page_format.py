@@ -200,7 +200,7 @@ class SummaryRow:
         one in front of them — which is why the two are always drawn together.
         """
         return cls._of(page_anchors.SESSION, 0, "session", tree.session_id,
-                       _MISSING, tree.main, note=None, name=tree.session_name,
+                       _MISSING, tree.main, notes=(), name=tree.session_name,
                        skills=tree.main_skills, model=tree.main_model,
                        effort=tree.main_effort, context=tree.main_context,
                        reads_anchor=_reads_anchor(MAIN_AGENT_ID, reads))
@@ -217,7 +217,7 @@ class SummaryRow:
         nobody paid.
         """
         return cls._of("total", 0, "whole session", _MISSING, _MISSING,
-                       tree.totals, note=None, name=None,
+                       tree.totals, notes=(), name=None,
                        skills=session_tree.skill_names(tree), model=None,
                        effort=None, context=None,
                        tokens=_session_tokens(tree.totals),
@@ -231,17 +231,17 @@ class SummaryRow:
                   else parent_id)
         return cls._of(page_anchors.of_agent(node.agent_id), depth + 1,
                        "subagent", node.agent_id, parent, node.totals,
-                       note=_note(node), name=node.name, skills=node.skills,
+                       notes=_note(node), name=node.name, skills=node.skills,
                        model=node.model, effort=node.effort,
                        context=node.context,
                        reads_anchor=_reads_anchor(node.agent_id, reads))
 
     @classmethod
-    def _of(cls, anchor, depth, kind, agent_id, parent, totals, note, name,
+    def _of(cls, anchor, depth, kind, agent_id, parent, totals, notes, name,
             skills, model, effort, context, reads_anchor, tokens=None):
         """The cells every row shares, rendered from what the three have in common."""
         return cls(anchor, depth, kind, agent_id, parent,
-                   note=_gloss(note, totals), name=_name(name),
+                   note=_gloss(notes, totals), name=_name(name),
                    skills=_skills(skills), files=_files(totals, reads_anchor),
                    model=_model(model), effort=_effort(effort),
                    tokens=_agent_tokens(totals, model) if tokens is None
@@ -253,15 +253,16 @@ class SummaryRow:
         return _ROW.format(**vars(self))
 
 
-def _gloss(note, totals):
+def _gloss(notes, totals):
     """Why this agent sits where it does, and how much of it went unmeasured.
 
     Both are red notes under the id, and a row can carry either, both or
     neither — the placement is a fact about the tree and the count is a fact
-    about the reads, so one never stands in for the other.
+    about the reads, so one never stands in for the other. The placement can
+    be two facts at once, and each gets a line of its own for the same reason.
     """
     unmeasured = 0 if totals is None else totals.unmeasured
-    gloss = "" if note is None else _NOTE.format(text=html.escape(note))
+    gloss = "".join(_NOTE.format(text=html.escape(text)) for text in notes)
     if unmeasured:
         gloss += _NOTE.format(text="{} of {} reads were not measured".format(
             unmeasured, totals.files))
@@ -276,17 +277,22 @@ def _note(node):
     something under it and was placed by that; the other is a leaf, seen in
     `logs` and nowhere else. Saying "named as a parent" about the second would
     invent a child it never had.
+
+    An unresolved parent is a third fact and stands beside them rather than
+    behind them: an agent that has logged and not yet read is both, and the
+    panel draws a red `?` it delegates to this page to explain.
     """
+    notes = []
     if node.synthetic and node.children:
-        return ("read nothing itself, so it is on the tree for what is under "
-                "it rather than for anything it did")
-    if node.synthetic:
-        return ("has logged but read no files, so it is on the tree with no "
-                "figures of its own")
+        notes.append("read nothing itself, so it is on the tree for what is "
+                     "under it rather than for anything it did")
+    elif node.synthetic:
+        notes.append("has logged but read no files, so it is on the tree with "
+                     "no figures of its own")
     if node.unresolved:
-        return ("parent unresolved — shown under the session; see "
-                "notes/unknownLogValues.md for the causes")
-    return None
+        notes.append("parent unresolved — shown under the session; see "
+                     "notes/unknownLogValues.md for the causes")
+    return notes
 
 
 def _skills(names):

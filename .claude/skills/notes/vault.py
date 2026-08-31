@@ -87,10 +87,19 @@ WIKILINK = re.compile(r"(!?)\[\[([^\]\|#\^]+)([^\]]*)\]\]")
 # A TODO item and the mandatory tag that opens it.
 ITEM = re.compile(r"\s*- \[( |x)\]\s*(.+)")
 TAG = re.compile(r"^\[([a-z][a-z-]*)\]\s*")
-# Leading tabs before a TODO item's checkbox — how deep it nests.
-INDENT = re.compile(r"^\t*")
+# The whitespace before a TODO item's checkbox, and one level of nesting in it:
+# a tab, or a run of up to four spaces. ITEM accepts either, so counting tabs
+# alone read a space-indented sub-item as depth 0 and the nesting rule below
+# never fired on it.
+LEADING = re.compile(r"^[ \t]*")
+INDENT = re.compile(r"\t| {1,4}")
 # The routing line under a TODO section heading — see cmd_todo.
 ANSWERS = re.compile(r"^\s*Answers live in:\s*(.+)$", re.I)
+
+
+def indent_depth(line):
+    """How deep a TODO item nests, counting a tab and four spaces alike."""
+    return len(INDENT.findall(LEADING.match(line).group()))
 
 
 def parse_item_tags(text):
@@ -362,7 +371,7 @@ def cmd_check(notes):
                 if m not in MARKERS:
                     warns.append("%s: unknown marker %r after the tag "
                                  "(documented: %s)" % (n.rel, m, ", ".join(MARKERS)))
-            depth = len(INDENT.match(line).group())
+            depth = indent_depth(line)
             if depth > MAX_TODO_DEPTH:
                 warns.append("%s: TODO item indented %d levels (max %d) — split "
                              "it into its own note under todos/ instead: %s"
@@ -413,7 +422,7 @@ def cmd_todo(notes, feature=None, tag=None, section=None, state=None):
             hit = ITEM.match(line)
             if not hit:
                 continue
-            depth = len(INDENT.match(line).group())
+            depth = indent_depth(line)
             done, text = hit.group(1) == "x", hit.group(2)
             itag, markers, title = parse_item_tags(text)
             itag = itag or ""

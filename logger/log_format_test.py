@@ -616,3 +616,17 @@ def G_an_info_row_with_an_uncoloured_title_W_it_is_formatted_T_it_stays_uncolour
 
     # then
     assert lines[0] == LOGGED_AT_PRETTY + " Subagent Spawned"
+
+
+def G_the_agent_id_is_the_empty_string_W_the_ids_line_is_formatted_T_it_prints_as_the_missing_id_error():
+    # given - the module's own SQL filters for `agent_id <> ''`, so an empty
+    # string is an absence the table holds and not a value to print. Rendered
+    # as nothing it left a zero-width field with no marker, and the line after
+    # it lost its alignment.
+    row = entry(agent_id="")
+
+    # when
+    line = log_format.format_ids(row)
+
+    # then
+    assert line == ids_line(agent_id=MISSING_AGENT_ID)

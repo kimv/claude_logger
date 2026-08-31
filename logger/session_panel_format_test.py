@@ -17,7 +17,8 @@ import log_store
 import session_panel_format
 import session_poll
 import session_tree
-from log_values import MAIN_AGENT_ID, UNKNOWN_EFFORT
+import time_utils
+from log_values import MAIN_AGENT_ID, UNKNOWN_AGENT_NAME, UNKNOWN_EFFORT
 
 READ_AT = "2026-08-30T14:07:03.482516"
 
@@ -761,3 +762,45 @@ def G_two_agents_whose_unit_words_differ_in_width_W_a_frame_is_drawn_T_the_colum
     assert "opus/xhigh" in lines[0]
     assert "haiku/none" in lines[1]
     assert lines[0].index("ctx") == lines[1].index("ctx")
+
+
+def G_a_pane_narrower_than_the_label_floor_W_a_frame_is_drawn_T_nothing_is_wider_than_asked():
+    # given - by width 10 every number column has been dropped, and the label
+    # floor of 12 used to win over the pane frame promised never to exceed.
+    trees = [one_agent("aaaa1111", 1)]
+
+    # then
+    for width in range(0, 13):
+        lines = lines_for(trees, size=(width, 40))
+        assert max(len(line) for line in lines) <= width
+
+
+def G_an_eighty_column_pane_W_the_footer_is_drawn_T_the_clock_is_not_what_is_cut():
+    # given - the footer declines a skills field so the clock survives 80
+    # columns, which a 23 character stamp spent anyway.
+    trees = [one_agent("aaaa1111", 1)]
+
+    # when
+    lines = lines_for(trees, size=(80, 40))
+
+    # then
+    assert lines[-1].endswith(time_utils.format_time_short(READ_AT))
+
+
+def G_an_agent_named_the_unknown_marker_W_its_line_is_drawn_T_the_marker_is_not_drawn():
+    # given - agent_claims hands the marker over intact on purpose, so the
+    # panel is what collapses it into the absence it renders as nothing.
+    trees = [tree("aaaa1111",
+                  [totals(MAIN_AGENT_ID, 1), totals("bbbb3f2a", 2,
+                                                    parent=MAIN_AGENT_ID)],
+                  models=[ran(MAIN_AGENT_ID, "sonnet", 1),
+                          ran("bbbb3f2a", "sonnet", 2)],
+                  names=[called("bbbb3f2a", agent_name=UNKNOWN_AGENT_NAME,
+                                last_id=2)])]
+
+    # when
+    lines = lines_for(trees)
+
+    # then
+    assert UNKNOWN_AGENT_NAME not in "\n".join(lines)
+    assert lines[1].startswith("└─ 3f2a ")

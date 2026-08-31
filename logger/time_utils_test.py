@@ -29,3 +29,26 @@ def G_a_timestamp_that_will_not_parse_W_it_is_formatted_T_it_is_printed_as_it_wa
 
     # then
     assert formatted == "not a time"
+
+
+def G_an_iso_timestamp_W_it_is_formatted_short_T_it_is_the_thirteen_the_panel_budgets():
+    # given
+    logged_at = "2026-08-23T14:07:03.482516"
+
+    # when
+    formatted = time_utils.format_time_short(logged_at)
+
+    # then
+    assert formatted == "23Aug26-14:07"
+    assert len(formatted) == 13
+
+
+def G_a_timestamp_that_will_not_parse_W_it_is_formatted_short_T_it_is_printed_as_stored():
+    # given
+    logged_at = "not a time"
+
+    # when
+    formatted = time_utils.format_time_short(logged_at)
+
+    # then
+    assert formatted == "not a time"
