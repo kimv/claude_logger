@@ -37,5 +37,6 @@ Answers live in: [[eventMessageContents]] · [[e2eBlindSpots]] for why a driven 
 - [ ] [feat] max subagents displayed -> scale back to fit window better; subagents with biggest context are shown first; always show number of subagents, total file reads for subagents, and total token usage by subagents for each session
 - [ ] [bug] all subagents show up as sonnet? double check
 - [ ] [bug] if session is compacted the panel still shows old data
+- [ ] [feat] if model is missing do not show `sonnet?` -> show `?model?` instead -> same for effort -> `?effort?`
 
 # Cleanup
