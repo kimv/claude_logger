@@ -56,7 +56,7 @@ Answers live in: [[codeReviewReport]] — the whole-codebase review, ranked, wit
 		- [ ] [bug] [[laterFilterDropsRows]] — `table_schema.py:113` filters on `later`, a sixth hand-kept list nothing checks, so a column added to `columns` alone drops every row of any database made before it; `_build` runs `create_table` first, which is what makes the filter redundant. All three `Logger.log` call sites discard the `False`, so the drop is silent wherever it starts
 	- [ ] [bug] [[codeReviewReport#3. The bash read heuristic logs writes as reads]] — `file_reads` rows and token estimates against calls that read nothing
 		- [ ] [bug] [quick-win] `bash_read.is_read_like` tests every token though its comment says first word, so `rm -rf build/file`, `chmod 700 /etc/od` and `echo cat > /tmp/x` each write a `file_reads` row with a token estimate
-		- [ ] [bug] [needs-refinement] `sed -i 's/a/b/' config.yaml` is logged as a whole-file read of a file the call rewrote
+		- [ ] [bug] [[sedInPlaceLoggedAsRead]] — the estimate is taken after the rewrite, so the row is a measurement of the write: 0 tokens for a sed that emptied the file, 4010 for one that grew it, against 7 truly in context. 30 such rows already in `app.db`, claiming 63k tokens. A predicate over the GNU flag surface scores 32 of 32
 		- [ ] [bug] [needs-refinement] `arguments_after` drops a flag but keeps its value, so `grep -f patterns.txt src/app.py` logs a read of the pattern file
 		- [ ] [bug] the count parser is wrong for `tail -n +5` (from line 5, not last 5), `head -c 100` and `head -n 0`, which both fall through to the ten-line default
 	- [ ] [bug] [[codeReviewReport#4. Wrong values on a line, a page or a frame]] — a row, a page or a frame that renders something untrue
