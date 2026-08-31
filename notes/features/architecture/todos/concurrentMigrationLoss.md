@@ -1,8 +1,8 @@
 ---
 type: todo
-description: Why a writer loses its row when several migrate one database at once — sqlite_store._build reads PRAGMA table_info and runs ALTER TABLE ADD COLUMN with no transaction around them, the losing ALTER raises duplicate column name and _insert returns False — with the rate measured against the live logs schema, the window and the stagger that clears it, and the fixture a reproduction needs. The fix is chosen in concurrentMigrationFixPlan.
+description: Why a writer loses its row when several migrate one database at once — sqlite_store._build reads PRAGMA table_info and runs ALTER TABLE ADD COLUMN with no transaction around them, the losing ALTER raises duplicate column name and _insert returns False — with the rate measured against the live logs schema, the window and the stagger that clears it, and the fixture a reproduction needs. Fixed by a BEGIN IMMEDIATE around _build, chosen in concurrentMigrationFixPlan.
 feature: architecture
-status: open
+status: done
 kind: bug
 audience: claude
 ---
@@ -128,15 +128,18 @@ same shape one layer down for `file_reads`, and makes the case for saying it on
 stderr — the same ending reached from its own direction, and the one
 [[readPathMigration]] describes from the read side.
 
-## Fixing it
+## What was done
 
-[[concurrentMigrationFixPlan]] measures the three candidates against the live
-`logs` schema and recommends one. In short: a `BEGIN IMMEDIATE` around `_build`
-holds the read and the ALTERs together, needs no change to
-`connect_for_writing`, and loses nothing at 0 of 300; tolerating `duplicate
-column name` per ALTER matches it and is the runner-up; retrying the INSERT
-does not clear a five-column migration and is not a fix.
+`_build` takes `BEGIN IMMEDIATE` before the `create_table` and commits after
+the last ALTER, so the write lock is held from before the `table_info` read
+until the columns that read decided on are in. A rival waits on the lock rather
+than reading an answer about to go stale, and the busy timeout covers the wait.
+[[concurrentMigrationFixPlan]] carries why that candidate and not the other two.
 
-`sqlite_store_test.py` has no concurrency test of any kind. Whichever lands is
-pinnable with two launched processes over a pre-migration database carrying its
-index, which is what every number in this note was measured with.
+`sqlite_store_test.py` had no concurrency test of any kind and now pins this
+one. Five writers connect, block on a line from stdin, and are released
+together over a pre-migration database carrying its index — the same fixture
+every number above was measured with, and the gate is what makes the losing
+interleaving reliable rather than a matter of startup jitter. Against the
+unfixed module it failed 6 runs of 6; against the fixed one it passed 10 of
+10.

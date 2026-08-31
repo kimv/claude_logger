@@ -75,14 +75,28 @@ def _insert(connection, schema, values):
 
 
 def _build(connection, schema):
-    """The table, its index, and any column added since the file was made."""
-    with connection:
+    """The table, its index, and any column added since the file was made.
+
+    BEGIN IMMEDIATE rather than `with connection:`, which holds nothing
+    together here: sqlite3 opens a transaction of its own only before an
+    INSERT, UPDATE, DELETE or REPLACE, so a PRAGMA and the ALTERs it decides
+    autocommit one at a time. A rival migrating in between then makes an ALTER
+    raise `duplicate column name` and every writer but the first loses its row.
+    Taking the write lock before the read makes that rival wait for an answer
+    still true when it reads it; the busy timeout covers the wait.
+    """
+    connection.execute("BEGIN IMMEDIATE")
+    try:
         connection.execute(schema.create_table)
         if schema.create_index:
             connection.execute(schema.create_index)
         present = {row[1] for row in connection.execute(schema.table_info)}
         for statement in schema.add_columns_missing_from(present):
             connection.execute(statement)
+    except Exception:
+        connection.rollback()
+        raise
+    connection.commit()
 
 
 def read(db_path, statement, parameters, extract, fallback):

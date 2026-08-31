@@ -24,6 +24,8 @@ what reached the file, and asking the file is the only way to know.
 
 import os
 import sqlite3
+import subprocess
+import sys
 
 import sqlite_store
 from table_schema import TableSchema
@@ -57,6 +59,22 @@ def rows_schema_with_note():
     """The same table one column later — what an older database is missing."""
     return CountingSchema(table="rows", columns=COLUMNS + (("note", "TEXT"),),
                           index=INDEX, later=("note",))
+
+
+LATER_COLUMNS = ("note", "colour", "shape", "size", "weight")
+
+
+def rows_schema_five_columns_later():
+    """The same table five columns later — the shape `logs` migrates through.
+
+    Five rather than one because `_build` stops at the first ALTER that raises,
+    so a single later column hides whatever a half-finished migration leaves
+    behind it.
+    """
+    return CountingSchema(
+        table="rows",
+        columns=COLUMNS + tuple((name, "TEXT") for name in LATER_COLUMNS),
+        index=INDEX, later=LATER_COLUMNS)
 
 
 def create_test_db(name):
@@ -137,6 +155,49 @@ def G_the_column_is_already_there_W_a_row_is_inserted_T_no_alter_is_attempted():
     assert landed is True
     assert rows_in(db_path, "SELECT note FROM rows ORDER BY id") == [
         ("one",), ("two",)]
+
+
+def G_a_pre_migration_database_W_five_processes_migrate_it_at_once_T_every_row_lands():
+    # given - the fixture carries the table's index, because without one every
+    # writer takes the write lock at create_index instead and serialises there,
+    # ahead of the ALTER, which all but hides the race this pins
+    db_path = create_test_db("sqlite_concurrent_migration")
+    sqlite_store.insert(db_path, rows_schema(), ("before",))
+    writers = [_migrate_in_subprocess(db_path, str(n)) for n in range(5)]
+
+    # when - all five are connected and waiting, so releasing them together
+    # puts every table_info read before any ALTER, which is the losing order
+    for writer in writers:
+        writer.stdin.write("go\n")
+        writer.stdin.flush()
+
+    # then
+    for writer in writers:
+        assert writer.wait(timeout=60) == 0, writer.stderr.read()
+    assert len(rows_in(db_path)) == 6
+
+
+def _migrate_in_subprocess(db_path, name):
+    """A writer connected and poised on the migration, released by a line in.
+
+    It connects before the gate so the release leaves only `_insert` to run:
+    two writers that have both read `table_info` before either ALTERs is the
+    interleaving that loses a row, and launching them cold would leave whether
+    that happens to interpreter startup jitter.
+    """
+    script = (
+        "import sys; sys.path.insert(0, {logger!r})\n"
+        "import sqlite_store\n"
+        "from sqlite_store_test import rows_schema_five_columns_later\n"
+        "schema = rows_schema_five_columns_later()\n"
+        "connection = sqlite_store.connect_for_writing({db!r})\n"
+        "sys.stdin.readline()\n"
+        "assert sqlite_store._insert(connection, schema, ({name!r},) + ('x',) * 5)\n"
+    ).format(logger=os.path.dirname(os.path.abspath(__file__)), db=db_path,
+             name=name)
+    return subprocess.Popen([sys.executable, "-c", script],
+                            stdin=subprocess.PIPE, stdout=subprocess.PIPE,
+                            stderr=subprocess.PIPE, text=True)
 
 
 def G_a_schema_that_will_not_build_W_a_row_is_inserted_T_nothing_lands_and_false_comes_back():

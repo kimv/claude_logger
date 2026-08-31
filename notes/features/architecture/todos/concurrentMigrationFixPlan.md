@@ -2,7 +2,7 @@
 type: todo
 description: Which of the three fixes for the concurrent migration to take, measured against the live logs schema over real interpreter launches — why BEGIN IMMEDIATE around _build is the one to land, why tolerating duplicate column name is the runner-up, and why retrying the INSERT is not a fix at all.
 feature: architecture
-status: open
+status: done
 kind: bug
 audience: kim
 ---
@@ -80,17 +80,16 @@ It remains the shape the `sqlite_store.py:64` item wants, which asks for the
 INSERT to be re-run when the `OperationalError` was `database is locked`. That
 item is not settled by this one and still wants deciding on its own.
 
-## What lands with the change
+## What landed
 
 - `logger/sqlite_store.py:77` — `_build` takes `BEGIN IMMEDIATE` before the
   `create_table`, commits after the last `ALTER`, and rolls back on the way out
-  of an exception. Six lines, and a docstring saying what the transaction is
-  for, since the module docstring's account of `with connection:` is what made
-  the gap easy to miss.
-- `sqlite_store_test.py` — it has no concurrency test of any kind. The fix is
-  pinnable with two launched processes over a pre-migration database **carrying
-  its index**, which is what every number above was measured with; without the
-  index both writers serialise on `create_index` ahead of the `ALTER` and the
-  defect all but disappears.
-- [[concurrentMigrationLoss]] — deleted with the bug, per the writing rules in
-  [[notesStandards]].
+  of an exception, with a docstring saying what the transaction is for.
+- `sqlite_store_test.py` — five processes connect, block on stdin and are
+  released together over a pre-migration database **carrying its index**, which
+  is what every number above was measured with; without the index both writers
+  serialise on `create_index` ahead of the `ALTER` and the defect all but
+  disappears.
+- [[concurrentMigrationLoss]] — kept and marked done rather than deleted. The
+  TODO item is nested, so it is ticked where it stands and goes on linking to
+  that note; [[readPathMigration]] is the same shape.
