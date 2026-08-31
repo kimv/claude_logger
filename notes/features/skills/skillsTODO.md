@@ -25,6 +25,9 @@ Answers live in: [[skills]]
 	- [ ] [spike] check online for similar skills -> compare -> review
 - [ ] [feat] clean up /crud-todo
 	- [ ] [chore] /grill-with-docs is not callable -> it's mentioned in the skill but can't be used
+	- [ ] [chore] add actions (Refine, Create, Delete) as arguments+hints to the skill frontmatter 
+- [ ] [feat] clean up the /todo skill
+	- [ ] [feat] add arguments+hint to the frontmatter: feature, todo item(s) or section
 
 # Bugs
 - [ ] [bug] `vault.py todo` resolves wikilinks without stripping inline code, unlike `check` — a backticked `[[name]]` passes `check` and prints `?? UNRESOLVED`
