@@ -12,7 +12,7 @@ Titles only, each tagged `[bug]` `[feat]` `[chore]` `[spike]` `[manual-test]`
 note. See [[TODO]] for vault-wide and cross-feature items.
 
 ## To test
-Answers live in: [[hook]] · [[hooksResolveRepoRoot]] · [[moveHookConfig]]
+Answers live in: [[hook]] · [[hooksResolveRepoRoot]] 
 
 ## Bugs
 Answers live in: [[hook]]
@@ -21,5 +21,3 @@ Answers live in: [[hook]]
 Answers live in: [[hook]] · [[eventMessageContents]] — the permission-use item is [[loggerTODO]]'s
 
 ## Cleanup
-Answers live in: [[splitHookScript]]
-- [ ] [bug] the todos in the hook feature are not listed in the hookTODO
