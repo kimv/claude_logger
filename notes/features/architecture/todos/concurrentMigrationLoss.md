@@ -1,6 +1,6 @@
 ---
 type: todo
-description: Why every writer but one loses its row when several migrate one database at once — sqlite_store._build reads PRAGMA table_info and runs ALTER TABLE ADD COLUMN with no transaction around them, the losing ALTER raises duplicate column name and _insert returns False — with the measured window, the stagger that clears it, and two fixes measured at zero losses.
+description: Why a writer loses its row when several migrate one database at once — sqlite_store._build reads PRAGMA table_info and runs ALTER TABLE ADD COLUMN with no transaction around them, the losing ALTER raises duplicate column name and _insert returns False — with the rate measured against the live logs schema, the window and the stagger that clears it, and the fixture a reproduction needs. The fix is chosen in concurrentMigrationFixPlan.
 feature: architecture
 status: open
 kind: bug
@@ -15,9 +15,10 @@ rival that migrates in between makes the `ALTER` raise `duplicate column name`,
 `_insert`'s blanket `except Exception` returns False, and the row is gone.
 
 [[codeReviewReport]] reasoned this out and called it *two hooks migrating the
-same database at the same moment lose one of the rows*. Run, it is worse on
-both halves — **every writer but one loses its row**, and the loser does not
-lose a race so much as arrive after one that was already decided.
+same database at the same moment lose one of the rows*. Run, the failure is
+larger than that and rarer. It fires in roughly two trials in three, and when
+it fires **every writer but one loses its row** — the losers do not lose a race
+so much as arrive after one that was already decided.
 
 ## `with connection:` is not a transaction here
 
@@ -40,24 +41,46 @@ after ALTER  in_transaction: False
 Every statement autocommits as it runs, so a rival sees the column appear in
 the middle of `_build`.
 
-## Every writer but one loses its row
+## When it fires, exactly one row survives
 
 Real interpreter launches, not `fork`, because a hook is `python3 <script>`
 from scratch and forking would understate the jitter. One pre-migration
-database per trial, the processes started back to back with no barrier:
+database per trial, against the live `logs` schema and the five columns
+[[laterFilterDropsRows]] lists it as gaining, the processes started back to
+back with no barrier:
 
 | Hooks launched together | Trials | Trials that lost a row | Rows lost |
 | --- | --- | --- | --- |
-| 2 | 40 | 40 (100%) | 40 of 80 |
-| 3 | 40 | 40 (100%) | 80 of 120 |
-| 5 | 40 | 40 (100%) | 160 of 200 |
+| 2 | 60 | 39 (65%) | 39 of 120 |
+| 3 | 60 | 40 (67%) | 80 of 180 |
+| 5 | 60 | 42 (70%) | 155 of 300 |
 
-Exactly one row survives every trial, whichever process won the `ALTER`. The
-loser is certain rather than likely, and the reason is the write lock — its
-`ALTER` waits on the busy timeout until the winner has committed, so by the
-time it runs the column it is adding is always already there. Once two writers
-have both read `table_info` before either alters, the second one is not in a
-race it could win.
+The outcome is bimodal rather than graded. A trial keeps either exactly one row
+or every row, and almost nothing in between — 40 trials each, released together
+from a gate rather than launched back to back:
+
+| Writers | 1 row kept | an intermediate count | all kept |
+| --- | --- | --- | --- |
+| 2 | 25 of 40 | — | 15 of 40 |
+| 3 | 23 of 40 | 2 of 40 | 15 of 40 |
+| 5 | 31 of 40 | — | 9 of 40 |
+
+Which of the two a trial gets is settled before any writer reaches its `ALTER`.
+Once two writers have both read `table_info` before either alters, the second
+is not in a race it could win: its `ALTER` waits on the write lock until the
+winner has committed, so the column it is adding is always already there, and
+every writer after the first loses. When the winner instead gets through all of
+`_build` before a rival's first INSERT runs, that rival never enters `_build` at
+all — its INSERT lands against the migrated table and the trial loses nothing.
+
+### Measuring it needs the index in the fixture
+
+A pre-migration database has to carry the table's index as well as its columns.
+`_build` runs `create_index` ahead of the `table_info` read, so against a
+fixture with no index both writers take the write lock there instead — which
+serialises them before the `ALTER` and all but hides the defect. The same rig
+measured 2 rows lost of 150 on an index-less fixture against 155 of 300 on this
+one.
 
 ## How wide the window is
 
@@ -107,41 +130,13 @@ stderr — the same ending reached from its own direction, and the one
 
 ## Fixing it
 
-Not decided. SQLite has [no `ADD COLUMN IF NOT EXISTS`](https://www.sqlite.org/lang_altertable.html),
-so `_build`'s ask-then-add stays and the question is only what holds the two
-together. Its DDL *is* transactional — `BEGIN IMMEDIATE`, `ALTER`, `ROLLBACK`
-leaves the column off — so both directions are open. Both measured at 30 trials
-against today's 30 of 30:
+[[concurrentMigrationFixPlan]] measures the three candidates against the live
+`logs` schema and recommends one. In short: a `BEGIN IMMEDIATE` around `_build`
+holds the read and the ALTERs together, needs no change to
+`connect_for_writing`, and loses nothing at 0 of 300; tolerating `duplicate
+column name` per ALTER matches it and is the runner-up; retrying the INSERT
+does not clear a five-column migration and is not a fix.
 
-| | 2 processes | 5 processes |
-| --- | --- | --- |
-| `insert` today | 30 of 30 lost | 30 of 30 lost |
-| `BEGIN IMMEDIATE` around the read and the `ALTER` | 0 of 30 | 0 of 30 |
-| retry the INSERT after a failed `_build` | 0 of 30 | 0 of 30 |
-
-- **`BEGIN IMMEDIATE` around `_build`.** Takes the write lock before the
-  `table_info` read, so a rival waits rather than reading an answer about to go
-  stale, and the busy timeout already covers that wait. It fixes the race
-  itself. The cost is that it needs the connection on `isolation_level=None`,
-  which is a change to `connect_for_writing` and so to every writer in the
-  harness rather than to this path.
-- **Retry the INSERT after a failed `_build`.** A `_build` that raised because
-  someone else did the work leaves the schema correct, so the INSERT that
-  follows lands. Three lines in `_insert`, no connection change, and both
-  existing failure tests still hold — verified, a schema that cannot build
-  still returns False and `builds` is still 1, so `_build` is not re-run. It
-  treats the symptom rather than the race, and costs one wasted INSERT when the
-  schema genuinely cannot be built. It is also the shape the
-  `sqlite_store.py:64` item wants, which asks for the INSERT to be re-run when
-  the `OperationalError` was `database is locked`; settling both together is
-  likely the smaller change.
-
-[[laterFilterDropsRows]] proposes dropping the `later` filter so
-`add_columns_missing_from` offers an ALTER for every declared column a file
-lacks. That widens what goes through this loop rather than narrowing it, so it
-makes this race reachable on more shapes of database than today's; the two want
-settling together.
-
-`sqlite_store_test.py` has no concurrency test of any kind. Both fixes are
-pinnable with two launched processes over a pre-migration database, which is
-what every number above was measured with.
+`sqlite_store_test.py` has no concurrency test of any kind. Whichever lands is
+pinnable with two launched processes over a pre-migration database carrying its
+index, which is what every number in this note was measured with.

@@ -38,7 +38,7 @@ Answers live in: [[architecture]] · [[adrTrimReport]] · [[notesStandards]]
 - [ ] [bug] waaaaay too many docstrings: clean up docstrings + enforce smaller docstrings
 
 ## Code review next steps
-Answers live in: [[codeReviewReport]] — the whole-codebase review, ranked, with a reproduction per finding · [[spawnClaimFixPlan]] — which of the three spawn-claim fixes to take, measured over 97 real lineage files · [[architecture]] · [[codeStandards]]
+Answers live in: [[codeReviewReport]] — the whole-codebase review, ranked, with a reproduction per finding · [[spawnClaimFixPlan]] — which of the three spawn-claim fixes to take, measured over 97 real lineage files · [[concurrentMigrationFixPlan]] — which of the three concurrent-migration fixes to take, measured against the live logs schema · [[architecture]] · [[codeStandards]]
 - [ ] [chore] work through [[codeReviewReport]] — decide what to fix, what to accept, and which findings earn an item of their own; the guardrail bypasses and the two silent read failures are the ones to settle first
 	- [ ] [bug] [[codeReviewReport#1. The guardrail does not guard]] — four bypasses that let a bad commit through and one refusal over good text
 		- [x] [bug] [quick-win] `git_commands._tokenize` calls plain `shlex.split`, so `cd notes;git commit -m x` never yields a `git` token and the commit is allowed; `punctuation_chars=True` is already used one module over in `hook/bash_read.py:144`
