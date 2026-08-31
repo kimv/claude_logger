@@ -1,0 +1,185 @@
+"""Tests for panel.hook.transcript: tail memo, sidechain inversion, subagent
+layouts, context summing, naming precedence, garbage tolerance."""
+
+import json
+import os
+
+from panel.hook import transcript
+
+
+def _write(path, records):
+    path.write_text("".join(json.dumps(r) + "\n" for r in records))
+
+
+def _append(path, records):
+    with open(path, "a") as tail:
+        tail.write("".join(json.dumps(r) + "\n" for r in records))
+
+
+def _assistant(model, usage=None, sidechain=False, effort=None):
+    message = {"role": "assistant", "model": model}
+    if usage is not None:
+        message["usage"] = usage
+    record = {"type": "assistant", "isSidechain": sidechain,
+              "message": message}
+    if effort is not None:
+        record["effort"] = effort
+    return record
+
+
+def _usage(inp, creation, read):
+    return {"input_tokens": inp, "cache_creation_input_tokens": creation,
+            "cache_read_input_tokens": read}
+
+
+def G_grown_file_W_resolve_again_T_fresh_tail_read(tmp_path):
+    path = tmp_path / "t.jsonl"
+    _write(path, [_assistant("m-old")])
+    assert transcript.resolve(str(path)).model == "m-old"
+    _append(path, [_assistant("m-new")])
+    assert transcript.resolve(str(path)).model == "m-new"
+
+
+def G_same_size_rewrite_W_resolve_again_T_memoised_tail_answers(tmp_path):
+    path = tmp_path / "t.jsonl"
+    _write(path, [_assistant("m-one")])
+    assert transcript.resolve(str(path)).model == "m-one"
+    _write(path, [_assistant("m-two")])
+    assert transcript.resolve(str(path)).model == "m-one"
+
+
+def G_sidechain_newest_turn_W_resolve_T_main_thread_model(tmp_path):
+    path = tmp_path / "t.jsonl"
+    _write(path, [_assistant("m-main", effort="high"),
+                  _assistant("m-sub", sidechain=True)])
+    assert transcript.resolve(str(path)) == transcript.Turn(model="m-main",
+                                                            effort="high")
+
+
+def G_only_sidechain_turns_in_session_file_W_resolve_context_T_none(tmp_path):
+    path = tmp_path / "sess.jsonl"
+    _write(path, [_assistant("m-sub", usage=_usage(5, 5, 5), sidechain=True)])
+    assert transcript.resolve_context(str(path)) is None
+
+
+def G_sidechain_only_subagent_file_W_resolve_subagent_context_T_summed(tmp_path):
+    session = tmp_path / "sess.jsonl"
+    _write(session, [])
+    subagents = tmp_path / "sess" / "subagents"
+    subagents.mkdir(parents=True)
+    _write(subagents / "agent-a1.jsonl",
+           [_assistant("m-sub", usage=_usage(2, 3, 5), sidechain=True)])
+    assert transcript.resolve_subagent_context(str(session), "a1") == 10
+
+
+def G_agent_tool_layout_W_subagent_transcript_path_T_direct_file(tmp_path):
+    session = tmp_path / "sess.jsonl"
+    direct = tmp_path / "sess" / "subagents" / "agent-a1.jsonl"
+    direct.parent.mkdir(parents=True)
+    _write(direct, [])
+    assert transcript.subagent_transcript_path(str(session),
+                                               "a1") == str(direct)
+
+
+def G_workflow_layout_W_subagent_transcript_path_T_run_file_found(tmp_path):
+    session = tmp_path / "sess.jsonl"
+    run = tmp_path / "sess" / "subagents" / "workflows" / "run-1"
+    run.mkdir(parents=True)
+    _write(run / "agent-a2.jsonl", [])
+    assert transcript.subagent_transcript_path(
+        str(session), "a2") == str(run / "agent-a2.jsonl")
+
+
+def G_two_workflow_runs_W_subagent_transcript_path_T_newest_wins(tmp_path):
+    session = tmp_path / "sess.jsonl"
+    workflows = tmp_path / "sess" / "subagents" / "workflows"
+    old = workflows / "run-old" / "agent-a3.jsonl"
+    new = workflows / "run-new" / "agent-a3.jsonl"
+    for path in (old, new):
+        path.parent.mkdir(parents=True)
+        _write(path, [])
+    os.utime(old, (1000, 1000))
+    os.utime(new, (2000, 2000))
+    assert transcript.subagent_transcript_path(str(session),
+                                               "a3") == str(new)
+
+
+def G_no_subagent_file_W_resolve_subagent_context_T_none(tmp_path):
+    session = tmp_path / "sess.jsonl"
+    _write(session, [_assistant("m", usage=_usage(1, 1, 1))])
+    assert transcript.resolve_subagent_context(str(session), "ghost") is None
+
+
+def G_usage_missing_fields_W_resolve_context_T_present_fields_summed(tmp_path):
+    path = tmp_path / "t.jsonl"
+    _write(path, [_assistant("m", usage={"cache_read_input_tokens": 100})])
+    assert transcript.resolve_context(str(path)) == 100
+
+
+def G_usage_with_output_tokens_W_resolve_context_T_output_excluded(tmp_path):
+    path = tmp_path / "t.jsonl"
+    usage = _usage(1, 2, 3)
+    usage["output_tokens"] = 1000
+    _write(path, [_assistant("m", usage=usage)])
+    assert transcript.resolve_context(str(path)) == 6
+
+
+def G_usage_naming_no_input_fields_W_resolve_context_T_older_record_answers(tmp_path):
+    path = tmp_path / "t.jsonl"
+    _write(path, [_assistant("m", usage=_usage(2, 3, 5)),
+                  _assistant("m", usage={"output_tokens": 50})])
+    assert transcript.resolve_context(str(path)) == 10
+
+
+def G_custom_and_ai_titles_W_resolve_names_T_custom_wins(tmp_path):
+    path = tmp_path / "t.jsonl"
+    _write(path, [{"type": "custom-title", "customTitle": "picked"},
+                  {"type": "ai-title", "aiTitle": "generated"}])
+    assert transcript.resolve_names(str(path)).session == "picked"
+
+
+def G_ai_title_only_W_resolve_names_T_generated_answers(tmp_path):
+    path = tmp_path / "t.jsonl"
+    _write(path, [{"type": "ai-title", "aiTitle": "first"},
+                  {"type": "ai-title", "aiTitle": "latest"}])
+    assert transcript.resolve_names(str(path)).session == "latest"
+
+
+def G_agent_name_record_W_resolve_names_T_agent_named(tmp_path):
+    path = tmp_path / "t.jsonl"
+    _write(path, [{"type": "agent-name", "agentName": "runner"}])
+    assert transcript.resolve_names(str(path)) == transcript.Names(
+        session=None, agent="runner")
+
+
+def G_malformed_lines_between_records_W_resolve_T_good_record_read(tmp_path):
+    path = tmp_path / "t.jsonl"
+    path.write_text('{"broken\n[1, 2]\n'
+                    + json.dumps(_assistant("m-good")) + "\n")
+    assert transcript.resolve(str(path)).model == "m-good"
+
+
+def G_binary_garbage_file_W_every_reader_T_none(tmp_path):
+    path = tmp_path / "t.jsonl"
+    path.write_bytes(b"\x00\xff\xfe not json\n{{{\n")
+    assert transcript.resolve(str(path)) == transcript.Turn(None, None)
+    assert transcript.resolve_names(str(path)) == transcript.Names(None, None)
+    assert transcript.resolve_context(str(path)) is None
+    assert transcript.resolve_subagent_context(str(path), "a1") is None
+
+
+def G_no_path_W_every_reader_T_none():
+    assert transcript.resolve(None) == transcript.Turn(None, None)
+    assert transcript.resolve_names("") == transcript.Names(None, None)
+    assert transcript.resolve_context(None) is None
+    assert transcript.resolve_subagent_context(None, None) is None
+    assert transcript.subagent_transcript_path(None, "a") is None
+    assert transcript.subagent_transcript_path("/x.jsonl", None) is None
+
+
+def G_file_longer_than_tail_W_resolve_T_partial_first_line_survives(tmp_path):
+    path = tmp_path / "t.jsonl"
+    filler = [{"type": "filler", "pad": "x" * 1000} for _ in range(300)]
+    _write(path, filler + [_assistant("m-tail")])
+    assert path.stat().st_size > 262144
+    assert transcript.resolve(str(path)).model == "m-tail"
