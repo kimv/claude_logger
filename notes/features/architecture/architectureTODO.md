@@ -22,7 +22,8 @@ Answers live in: [[architecture]] · [[notesStandards]] · [[adrTrimReport]]
 - [ ] [manual-test] clean up dangling todo files
 
 # TODO
-Answers live in: [[architecture]] · [[adrTrimReport]] · [[notesStandards]]
+Answers live in: [[architecture]] · [[adrTrimReport]] · [[notesStandards]] · [[codeReviewReport]] — the whole-codebase review, ranked, with a reproduction per finding
+- [ ] [chore] work through [[codeReviewReport]] — decide what to fix, what to accept, and which findings earn an item of their own; the guardrail bypasses and the two silent read failures are the ones to settle first
 - [ ] [spike] what's with the path features in skills? Check online docs,  and show a list of pros and cons for whether they should be added to this specific project. 
 - [ ] [spike] can I reference files in the notes outside of the vault -> `../logger/log_tail.py` ?
 - [ ] [bug] [[scenarioNamesTest]] says `vault.py check` greps `tests/` and `vault_doctor/` for `def <name>(` — no such code exists, so the `Test:` line convention is unenforced
