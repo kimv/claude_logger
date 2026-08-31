@@ -27,7 +27,7 @@ Answers live in: [[architecture]] · [[adrTrimReport]] · [[notesStandards]]
 - [ ] [bug] [[scenarioNamesTest]] says `vault.py check` greps `tests/` and `vault_doctor/` for `def <name>(` — no such code exists, so the `Test:` line convention is unenforced
 - [ ] [chore] [[dataTypes]] carries a `mirrors:` block no code reads — it was the input for the drift checker that was never built
 - [ ] [feat] promote the [[adrTrimReport]] rules into [[notesStandards]] — what an ADR is for, and the tests for trimming one
-- [ ] [chore] check where given-when-then is documented within the notes
+- [ ] [chore] the given-when-then is documented only in [[pythonLogger]] -> it should live somewhere else, like [[codeStandards]]
 - [ ] [chore] clean up dangling todo files
 - [ ] [chore] adr cleanup everywhere
 	- [ ] [chore] delete [[skillCannotCallHidden]]
