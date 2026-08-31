@@ -117,3 +117,8 @@ Do not copy them here. Worth remembering here rather than there: `--bare` and
 `--safe-mode` look like the barebones flags to reach for, but both skip hooks,
 so a session run under either logs nothing and there is nothing left to
 assert on.
+
+Capping a session's output is the other flag worth not reaching for —
+[[outputTokenCap]]: there is no `--max-tokens`, the environment variable that
+does exist breaks any turn that emits a tool call, and output is under one
+percent of what a run spends anyway.

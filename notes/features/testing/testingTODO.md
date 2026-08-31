@@ -11,8 +11,9 @@ Titles only, each tagged `[bug]` `[feat]` `[chore]` `[spike]` `[manual-test]`
 `[automated-test]` or `[manual-and-automated-test]`. Detail lives in the linked
 note. See [[TODO]] for vault-wide and cross-feature items.
 
-# Low hanging fruit
-- [ ] [feat] make test agents run with --max-tokens; can I set it to 1? do not use a worktree for this because you won't be able to run the tests
+## Low hanging fruit
+Answers live in: [[testing]] · `tests/README.md`
+- [ ] [feat] cap what a test run may spend with `--max-budget-usd` — there is no `--max-tokens` flag and an output cap saves nothing, [[outputTokenCap]]; do not use a worktree for this because you won't be able to run the tests
 ## Bugs
 Answers live in: [[testing]] · `tests/README.md`
 - [ ] [bug] there's a failing test — seen again on 2.1.251: the lineage scenario's `[haiku]` case builds a chain of 1, not 2. Haiku spawns the child and the child replies instead of spawning the grandchild, so the hard assert on `CHAIN_DEPTH` fails before any soft check runs. `[sonnet-low]` passes. It is the prompt's hold on a weaker model, not the lineage — [[grandchildProves]]
