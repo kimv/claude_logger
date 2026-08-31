@@ -271,3 +271,28 @@ def G_a_path_holding_a_question_mark_W_it_is_read_T_the_row_comes_back():
 
     # then
     assert names == ["first"]
+
+
+def G_a_path_holding_a_percent_W_it_is_read_T_the_row_comes_back():
+    # given - SQLite percent-decodes a URI path, so an unescaped % turns the
+    # two characters after it into something else and opens another file
+    db_path = create_test_db("sqlite uri%20percent")
+    sqlite_store.insert(db_path, rows_schema(), ("first",))
+
+    # when
+    names = sqlite_store.read(db_path, "SELECT name FROM rows", (),
+                              lambda rows: [row[0] for row in rows], None)
+
+    # then
+    assert names == ["first"]
+
+
+def G_a_path_holding_a_percent_and_a_question_mark_W_it_is_escaped_T_the_percent_went_first():
+    # given - escaping % after ? would rewrite the %3f that ? just produced
+    db_path = os.path.join(TEST_LOGS_ROOT, "100% sure?.db")
+
+    # when
+    uri = sqlite_store._uri_path(db_path)
+
+    # then
+    assert uri.endswith("100%25 sure%3f.db")

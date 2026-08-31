@@ -200,7 +200,15 @@ under `## To test` is misfiled, and verifying it would confirm work nobody built
 
 1. **implement — move the line**, byte-for-byte, out of whatever section it sits in
    (`## Features`, `## Bugs`, `## Cleanup`, `## TODO now`) into `## To test` in the
-   same file. The one edit allowed is the tag: `[feat]`/`[bug]`/`[chore]` becomes
+   same file. **A nested item is the exception: it is ticked where it stands.**
+   An item indented under another `- [ ]` line — everything under
+   `[[codeReviewReport]]` in `architectureTODO.md` — stays at its own indent, in
+   its own place, and the only edit is `- [ ]` to `- [x]`. Wording and tag are
+   untouched, so a finished `[bug]` stays `[bug]`. Its parent line is what says
+   which finding it belongs to and where the reproduction is written down;
+   lifting it out flattens it to depth 0, strands it from that parent, and
+   leaves the parent reading as unstarted while several of its children are
+   done. Everything from here to the end of this step is about a top-level item. The one edit allowed is the tag: `[feat]`/`[bug]`/`[chore]` becomes
    `[manual-test]`, `[automated-test]` or `[manual-and-automated-test]` by how it
    will be verified. If the file has no `## To test`, create it above the section
    the item came from, with an `Answers live in:` line under the heading. Some

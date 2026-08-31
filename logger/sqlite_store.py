@@ -145,11 +145,16 @@ def connect_for_reading(db_path):
 
 
 def _uri_path(db_path):
-    """The path as a SQLite URI needs it: absolute, and ? and # escaped.
+    """The path as a SQLite URI needs it: absolute, and % ? # escaped.
 
     A relative path is resolved here rather than left to the connection,
     because a URI path is read against the process's cwd in a way a plain path
     is not, and the caller's cwd is not something this module gets to assume.
+
+    % is escaped first, and has to be: SQLite percent-decodes the path, so a %
+    escaped after the others would eat the escapes they just wrote.
     """
     absolute = os.path.abspath(db_path)
-    return absolute.replace("?", "%3f").replace("#", "%23")
+    for character, escaped in (("%", "%25"), ("?", "%3f"), ("#", "%23")):
+        absolute = absolute.replace(character, escaped)
+    return absolute

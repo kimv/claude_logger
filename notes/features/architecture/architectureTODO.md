@@ -50,7 +50,7 @@ Answers live in: [[codeReviewReport]] — the whole-codebase review, ranked, wit
 		- [ ] [chore] [needs-refinement] [[guardedGitCommands]] lists three blind spots and none of the four real ones, so by [[adrTrimReport]] rule 5 it claims a mechanism the code does not have
 		- [ ] [automated-test] [needs-refinement] `guardrail/` has no unit tests at all, though all four bypasses are pure functions of a string or a dict; weigh against [[e2eOverUnit]], which argues about wiring rather than these
 	- [ ] [bug] [[codeReviewReport#2. Rows are written that no reader can ever see]] — writes keep succeeding while every read comes back empty
-		- [ ] [bug] [quick-win] `sqlite_store._uri_path` escapes `?` and `#` but never `%`, so a `%` in the database path makes every read open a file that is not there; `session_page._quote` escapes `%` first
+		- [x] [bug] [quick-win] `sqlite_store._uri_path` escapes `?` and `#` but never `%`, so a `%` in the database path makes every read open a file that is not there; `session_page._quote` escapes `%` first
 		- [ ] [bug] [needs-refinement] `log_store.py:159` migrates on the write path only, so against a pre-`later` database `read_since` returns the fallback for ever while the panel beside it works; `file_read_store.py:139` has the identical shape
 		- [ ] [bug] [needs-refinement] `sqlite_store._build` reads `PRAGMA table_info` and `ALTER`s as two autocommit statements, so two hooks migrating at once lose one row to `duplicate column name`
 		- [ ] [bug] [needs-refinement] `table_schema.add_columns_missing_from` filters on `later`, so a column added to `columns` alone drops every row silently, and every caller of `Logger.log` discards the `False`
