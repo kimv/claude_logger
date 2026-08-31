@@ -19,6 +19,7 @@ Answers live in: [[architecture]] · [[notesStandards]] · [[adrTrimReport]]
 	- [ ] [manual-test] explain `driftIsSuggestion` 
 	- [ ] [manual-test] create an adr report with generalizations of what was removed that can be used as instructions on what to trim down further and create vault guidelines
 - [ ] [chore] cleanup agentIds adrs
+- [ ] [manual-test] clean up dangling todo files
 
 # TODO
 Answers live in: [[architecture]] · [[adrTrimReport]] · [[notesStandards]]
@@ -28,7 +29,6 @@ Answers live in: [[architecture]] · [[adrTrimReport]] · [[notesStandards]]
 - [ ] [chore] [[dataTypes]] carries a `mirrors:` block no code reads — it was the input for the drift checker that was never built
 - [ ] [feat] promote the [[adrTrimReport]] rules into [[notesStandards]] — what an ADR is for, and the tests for trimming one
 - [ ] [chore] the given-when-then is documented only in [[pythonLogger]] -> it should live somewhere else, like [[codeStandards]]
-- [ ] [chore] clean up dangling todo files
 - [ ] [chore] adr cleanup everywhere
 	- [ ] [chore] delete [[skillCannotCallHidden]]
 	- [ ] [chore] clean up architecture adrs

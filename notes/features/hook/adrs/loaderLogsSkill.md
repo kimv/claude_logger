@@ -65,7 +65,7 @@ the settings say so.
 
 **stdout is the ruleset.** Claude Code reads it back into the model's context,
 which is exactly what the loader wants and exactly what the logging hook spends
-a whole decision avoiding — [[logSpillsIntoContext]]. So nothing else
+a whole decision avoiding — see [[hook]]. So nothing else
 may ever be printed there, and a failure goes to stderr.
 
 **The logger is imported inside the logging function, not at the top of the

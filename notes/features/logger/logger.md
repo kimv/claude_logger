@@ -35,8 +35,6 @@ as three lines — [[projectOverview]] has the shape. Code lives in `logger/`.
   one means, and which renderings only look like gaps
 - [[loggerRefactorPlan]] — the nineteen ordered steps that bring `logger/`
   and `logger/hook/` up to [[codeStandards]], and the seams not taken
-- [[collapseTestPatterns]] — idea, undecided; collapse the logger tests
-  into format patterns instead of one scenario each
 - [[pythonLogger]] — the prompt this logger was built from, kept as a record
 - [[agentIdsLogging]] — the prompt the three id columns were added from
 

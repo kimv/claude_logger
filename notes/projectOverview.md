@@ -52,9 +52,8 @@ tag as `I` — the stored values are unchanged, only the rendering. See
 [[unknownLogValues#How the markers print]].
 
 Nothing else prints a log line: the logger writes rows and echoes nothing,
-because Claude Code feeds a hook's stdout back into the model's context —
-[[logSpillsIntoContext]]. Why a table rather than a daily log file is
-[[tableNotLogFile]].
+because Claude Code feeds a hook's stdout back into the model's context. Why a
+table rather than a daily log file is [[tableNotLogFile]].
 
 ## Where things are
 

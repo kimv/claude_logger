@@ -7,7 +7,7 @@ description: The original prompt Kim handed Claude to build the python logger, k
 
 **Partly superseded.** The daily `app_<ddMMMYY>.log` file, the `print(log_line)`
 echo and the dashed banner above and below a title are all gone —
-[[tableNotLogFile]] and [[logSpillsIntoContext]]. `default_log_file_name` is now
+[[tableNotLogFile]] and [[hook]]. `default_log_file_name` is now
 `default_db_file_name`. Everything else still holds, and some of it is recorded
 nowhere else: `logs_root_path` and `default_log_tag` in `logger/logs.config`, the
 `+++ ` and ` +++` subtitle affixes, the `ddMMMYY-hh:mm:ss:ms` time format, and

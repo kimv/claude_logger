@@ -42,7 +42,7 @@ one row.
 
 The hook writes its row to the table and prints nothing. Claude Code reads a
 hook's stdout back into the model's context, so a printed log line costs tokens at
-every session start — see [[logSpillsIntoContext]], fixed. Only a
+every session start — fixed. Only a
 failure is printed. `Logger` still echoes by default for anyone running it by
 hand; the hook passes `echo=False`.
 
