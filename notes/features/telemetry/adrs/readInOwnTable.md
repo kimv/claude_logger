@@ -63,7 +63,10 @@ Databases already existed without it, so it is migrated rather than refused:
 because it looks like a bug. Until a hook writes once, every read of the table
 fails on the missing column and comes back as no rows — so a panel opened on an
 old database before any session has run since shows an empty session rather
-than an error. The panel's empty state names that cause. Forcing the migration
+than an error. Both readers say so rather than fixing it: the panel's empty
+state names every later column of both tables, and `log_tail.py` asks
+`PRAGMA table_info` once before its first poll and names the ones this file
+actually lacks — `logger/schema_age.py`. Forcing the migration
 from the reader was rejected outright: a reader taking a write lock on the file
 a live session depends on is the one thing `sqlite_store.py` exists to prevent.
 

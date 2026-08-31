@@ -102,6 +102,7 @@ import time
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 import db_option  # noqa: E402
+import schema_age  # noqa: E402
 import session_page  # noqa: E402
 import session_panel_format  # noqa: E402
 import session_poll  # noqa: E402
@@ -146,11 +147,15 @@ _END_SYNC = "\033[?2026l"
 
 _FALLBACK_SIZE = (80, 24)
 
+# The columns come from the two schemas rather than being written out: this
+# sentence named one of the eight and went stale the moment `logs` grew later
+# columns of its own — notes/features/architecture/todos/readPathMigration.md.
 _NOTHING_YET = (
-    "No file reads or skills recorded for session {}.\n"
+    "No file reads or skills recorded for session {session}.\n"
     "Either no session by that id has read anything or reached for a skill "
-    "yet, or the database predates the parent agent id column and no session "
-    "has written to it since — one read from any live session migrates it.")
+    "yet, or this database predates a column the panel reads — {columns} — "
+    "and no session has written to it since; one read from any live session "
+    "migrates it.")
 
 # What the no-session panel says instead of a frame, both while it is running
 # and on the way out. It states the window because the window is the whole
@@ -399,7 +404,8 @@ def _nothing_drawn(session_id, window_minutes):
     """
     if session_id is None:
         return _NOTHING_ACTIVE.format(_minutes(window_minutes))
-    return _NOTHING_YET.format(session_id)
+    return _NOTHING_YET.format(session=session_id,
+                               columns=schema_age.later_columns_phrase())
 
 
 def parse_arguments(argv=None):

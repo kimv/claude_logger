@@ -21,6 +21,13 @@ instead.
 A database that does not exist yet is waited for rather than treated as an
 error. This script is often started before the session that will write to it.
 
+A database made before one of the `logs` columns added since is said out loud
+once, before the first poll. Every read of that table falls back to no rows
+while a column it names is missing, so a tailer that stayed silent would look
+like a quiet log rather than an unreadable one — schema_age.py, and
+notes/features/architecture/todos/readPathMigration.md for why the tailer says
+this rather than fixing it.
+
 --level names a floor on log_levels' scale rather than one level to show: the
 question a person watching has is "show me this and anything worse", and every
 row above the floor still prints. Filtering happens here rather than in the
@@ -40,6 +47,7 @@ import db_option  # noqa: E402
 import log_format  # noqa: E402
 import log_levels  # noqa: E402
 import log_store  # noqa: E402
+import schema_age  # noqa: E402
 
 _DEFAULT_INTERVAL_SECONDS = 1.0
 
@@ -68,9 +76,23 @@ def print_new_entries(db_path, last_id, out=None, level=None):
     return last_id
 
 
+def print_schema_notice(db_path, out=None):
+    """Say that this database is too old to read, if it is. Once, at the start.
+
+    Not repeated every poll: the fact does not change until a session writes,
+    and a line repeated once a second is the log this script exists to print.
+    """
+    out = sys.stdout if out is None else out
+    notice = schema_age.notice(db_path, log_store.SCHEMA)
+    if notice:
+        print(notice, file=out)
+        out.flush()
+
+
 def follow(db_path, from_start=False, interval=_DEFAULT_INTERVAL_SECONDS,
            out=None, level=None):
     """Poll until interrupted, printing each row once."""
+    print_schema_notice(db_path, out)
     last_id = 0 if from_start else log_store.latest_id(db_path)
     while True:
         last_id = print_new_entries(db_path, last_id, out, level)

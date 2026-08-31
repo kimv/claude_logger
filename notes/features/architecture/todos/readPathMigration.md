@@ -1,8 +1,8 @@
 ---
 type: todo
-description: What a pre-`later` database actually does to every log_store and file_read_store read, why migrating from the reader is already rejected, and the two gaps that are genuinely left.
+description: What a pre-`later` database actually does to every log_store and file_read_store read, why migrating from the reader is already rejected, and the two messages that closed the two gaps that were genuinely left.
 feature: architecture
-status: open
+status: done
 kind: bug
 ---
 
@@ -40,15 +40,24 @@ What it does not rule out is the reader *detecting* the old schema. `PRAGMA tabl
 
 The wider practice is no help here. [Migrate on open, keyed on `PRAGMA user_version`](https://sqlite.org/pragma.html), is the standard answer, and it assumes the opener may write. This project's readers may not, which is why the ordinary answer is unavailable and the question is what to print instead.
 
-## What is left
+## What was left
 
 1. `log_tail.py`'s `follow` has no empty state at all. On an old database it prints nothing and keeps polling, where the panel prints `_NOTHING_YET`. That is the whole of the reported symptom.
 2. `_NOTHING_YET` names only "the parent agent id column" — one of `file_reads`'s three later columns — and nothing about `logs`'s five. A panel blank because `model` is missing explains itself with the wrong cause.
 
 Both are messages rather than migrations, so neither touches the decision above.
 
-## Options
+## What was done
 
-- **Say it in the tailer, from `table_info`.** One read-only `PRAGMA` before the first poll; if a `later` column is missing, print the sentence `_NOTHING_YET` already carries and carry on polling. Smallest change, and it puts the same fact in both readers.
-- **Widen `_NOTHING_YET` to both tables.** Cheap, and needed either way, since the message is wrong on `logs` today.
-- **Leave the tailer silent.** Defensible if the old-database case is judged rare enough to not be worth a `PRAGMA` per run — but then the finding is closed as accepted rather than fixed, and this note is the record of why.
+Both, as two messages, in `logger/schema_age.py` — one module for whether a database predates a table's later columns and for how a reader says so. Nothing migrates; the rejection above stands.
+
+- `log_tail.py` asks `PRAGMA table_info` once, before the first poll, and prints the columns this database is actually missing:
+
+  > This database predates `logs`'s model, effort, session_name, agent_name, context_tokens, so every read of that table comes back empty until a live session writes to it once, which migrates it.
+
+  Once rather than per poll: the fact cannot change until a session writes, and a line repeated every second is the log the script exists to print.
+- `_NOTHING_YET` in `session_panel.py` names every later column of both tables, generated from `log_store.SCHEMA.later` and `file_read_store.SCHEMA.later` rather than written out, so the sentence cannot go stale the way it did when `logs` grew five columns of its own. It stays a disjunction — the panel prints it on the way out without having asked the file which of the two causes it is.
+
+The third option, leaving the tailer silent, was not taken: one read-only `PRAGMA` per run is cheaper than the symptom it explains.
+
+Tests are `logger/schema_age_test.py` (an old `logs`, an old `file_reads`, a current table, an absent file and an absent table), plus one in `logger/log_tail_test.py` that pins the notice against a hand-built old database whose row prints nothing, and one in `logger/session_panel_test.py` that pins every later column of both tables into the panel's message.

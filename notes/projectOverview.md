@@ -69,6 +69,7 @@ markers, the environment variables — is [[dataTypes]].
 | `logger/log_store.py` | The `logs` table declared once: its columns, the `LogRow` a writer hands over, the `Entry` a reader gets back, and every question asked of it. |
 | `logger/table_schema.py` | `TableSchema` — a table's columns stated once, and the CREATE, INSERT, SELECT and records generated from them. |
 | `logger/sqlite_store.py` | The connection handling both tables share: WAL, the busy timeout, read-only readers, and the one place a declared schema is applied. |
+| `logger/schema_age.py` | Whether a database is missing a table's later columns, and the sentence both readers say when it is — it names the gap and never migrates it, per [[readInOwnTable]]. |
 | `logger/file_read_store.py` | The `file_reads` table: one row per read, with a per-model token estimate and the part of the file the call asked for — [[telemetry]]. |
 | `logger/log_format.py` | Every rendering decision for a log line — what a row prints as, including which colour a title takes. |
 | `logger/ansi.py` | The nine terminal colours and `paint()`, shared by the log line and the panel. |

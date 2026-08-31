@@ -13,6 +13,7 @@ A frame must hold still: a session must not change place between two frames a
 second apart, because a person is reading it while it redraws.
 """
 
+import io
 import os
 from datetime import datetime, timedelta
 
@@ -274,3 +275,17 @@ def G_an_agent_that_logged_before_the_column_existed_and_after_W_a_frame_is_rend
 
     # then
     assert "1,300 opus" in line
+
+
+def G_a_named_session_with_no_rows_W_the_last_frame_is_printed_T_it_names_every_column_a_blank_frame_can_be_blank_for():
+    # given - a database from before any later column reads as empty in both
+    # tables, and this message named one of the eight before it was widened
+    db_path = create_test_db("panel_nothing_yet")
+    out = io.StringIO()
+
+    # when
+    session_panel._print_last_frame(db_path, "aaaa1111", 1, out)
+
+    # then
+    for column in log_store.SCHEMA.later + file_read_store.SCHEMA.later:
+        assert column in out.getvalue()

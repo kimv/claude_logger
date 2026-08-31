@@ -38,7 +38,7 @@ The retry path is what makes it permanent rather than momentary. `_insert` catch
 
 `table_schema.py`'s own docstring is the case against this: the column list "used to be written five times over", four of them having to agree in order and the fifth in spelling, "and nothing checked any of it". `later` is a sixth, agreeing in spelling with `columns`, checked by nothing.
 
-It is also read in exactly one place. `self.later` is assigned at `table_schema.py:52` and read at `table_schema.py:113`, the filter itself — nowhere else in the repo. Nothing on the read path consults it, and [[readPathMigration]] proposes `PRAGMA table_info` for the one reader that wants the same question answered.
+It was read in exactly one place when this was measured: `self.later` is assigned at `table_schema.py:52` and read at `table_schema.py:113`, the filter itself. [[readPathMigration]] has since shipped a second reader — `logger/schema_age.py` asks `PRAGMA table_info` and names the missing columns against `schema.later`, once in `missing_later_columns` and once in `later_columns_phrase`, so both readers can say a database is too old. The list is still checked by nothing, and it now has to be right for a message as well as for an ALTER.
 
 ## Dropping the filter, measured
 
@@ -72,7 +72,7 @@ This half is the pattern the last item under [[codeReviewReport#What this says]]
 **The filter**
 
 1. **Drop the `later` filter, keep the parameter for its docstring.** `add_columns_missing_from` returns an ALTER for every declared column the file lacks. One line, no behaviour change on any file in the wild, and the forgotten-`later` class of drop stops existing.
-2. **Drop the parameter too.** Nothing else reads it, so it goes with the filter — but the docstring paragraph explaining why later columns must be nullable is worth keeping, and it currently hangs off the name.
+2. **Drop the parameter too.** No longer available as written: `schema_age.py` reads `schema.later` for the sentence both readers print, so dropping the attribute means giving that module another way to ask which columns were added since — and the docstring paragraph explaining why later columns must be nullable is worth keeping either way, since it currently hangs off the name.
 
 **The discarded False**
 

@@ -11,6 +11,7 @@ holds back.
 
 import io
 import os
+import sqlite3
 
 import log_format
 import log_store
@@ -29,6 +30,36 @@ def create_test_db(name):
         if os.path.isfile(db_path + suffix):
             os.remove(db_path + suffix)
     return db_path
+
+
+def write_older_schema(db_path, message="An older message"):
+    """A `logs` table as an earlier version left it, holding one row.
+
+    Spelled out rather than built by calling log_store, because the point is
+    the schema it no longer writes: none of the five columns added since. A
+    live app.db that no session has written to lately is exactly this.
+    """
+    connection = sqlite3.connect(db_path)
+    try:
+        with connection:
+            connection.execute("""
+                CREATE TABLE logs (
+                    id              INTEGER PRIMARY KEY AUTOINCREMENT,
+                    logged_at       TEXT NOT NULL,
+                    session_id      TEXT,
+                    agent_id        TEXT,
+                    parent_agent_id TEXT,
+                    tag             TEXT NOT NULL,
+                    message         TEXT NOT NULL,
+                    title           TEXT,
+                    subtitle        TEXT
+                )
+            """)
+            connection.execute(
+                "INSERT INTO logs (logged_at, tag, message) VALUES (?, ?, ?)",
+                (LOGGED_AT, "INFO", message))
+    finally:
+        connection.close()
 
 
 def append(db_path, message, tag="INFO", **fields):
@@ -120,6 +151,36 @@ def G_a_database_that_does_not_exist_yet_W_a_poll_runs_T_nothing_is_printed_and_
     # then
     assert printed == ""
     assert last_id == 0
+
+
+def G_a_log_from_before_the_later_columns_W_the_tailer_starts_T_it_says_why_no_row_prints():
+    # given - the reported symptom: rows in the table and every read of it
+    # empty, because a SELECT naming a column the file has not got raises
+    db_path = create_test_db("older_schema")
+    write_older_schema(db_path)
+
+    # when
+    out = io.StringIO()
+    log_tail.print_schema_notice(db_path, out)
+    printed, _ = poll(db_path, 0)
+
+    # then
+    assert "predates" in out.getvalue()
+    assert "model" in out.getvalue()
+    assert printed == ""
+
+
+def G_a_log_the_current_schema_wrote_W_the_tailer_starts_T_it_says_nothing_first():
+    # given
+    db_path = create_test_db("current_schema")
+    append(db_path, "first")
+
+    # when
+    out = io.StringIO()
+    log_tail.print_schema_notice(db_path, out)
+
+    # then the notice is for an old file, not a quiet one
+    assert out.getvalue() == ""
 
 
 def G_a_row_with_a_title_and_a_subtitle_W_a_poll_runs_T_it_prints_exactly_what_log_format_renders():
