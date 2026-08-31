@@ -7,11 +7,15 @@ status: active
 
 # Partial reads are named, not deducted
 
-The two token columns in `file_reads` estimate the **whole** file, always. A
-`Read` given an offset, a `head`, a `tail`, a line-ranged `sed` and a grep of
-any kind all put a fraction of that into the context, and until now a row
-saying `18,000` for a twenty-line window was indistinguishable from one that
-really did read the file.
+Wherever the two token columns in `file_reads` estimate a file, they estimate
+the **whole** of it. A `Read` given an offset, a `head`, a `tail`, a line-ranged
+`sed` and a grep of any kind all put a fraction of that into the context, and
+until now a row saying `18,000` for a twenty-line window was indistinguishable
+from one that really did read the file.
+
+(A row that names no file is costed from the call's own output instead, and
+says so in `estimate_of` — [[outputMeasuredWhenNoFile]]. Nothing below applies
+to those: there is no file, so there is no window into one.)
 
 The fix is a column that says which part was asked for, not a smaller number.
 `file_reads.read_range` holds a short phrase — `lines 40-99`, `first 20 lines`,
@@ -78,6 +82,8 @@ is not the window of the `sed` further along that did.
 See also:
 
 - [[readInOwnTable]] — why `file_reads` exists apart from `logs`
+- [[outputMeasuredWhenNoFile]] — the other column qualifying these figures, for
+  a read that had no file to window into
 - [[costedByModelRan]] — which of the two estimates a read is costed on
 - [[contextMeasuredReadsEstimated]] — why the context figure beside these must
   not be compared with them

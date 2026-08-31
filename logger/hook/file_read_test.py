@@ -16,11 +16,14 @@ here touches a database: `record` is the part that does, and what it writes is
 already covered by the driven sessions in `tests/`.
 """
 
+import json
 import os
 import shutil
 import tempfile
 
 import file_read
+import file_read_store
+from hook_payload import HookPayload
 
 TEST_FILES_ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)),
                                "test_reads")
@@ -378,3 +381,71 @@ def G_a_temporary_directory_outside_the_project_W_a_bash_read_names_an_absolute_
     # then
     assert named == absolute
     assert on_disk == absolute
+
+
+def G_a_pipeline_that_read_no_file_W_it_is_measured_T_its_output_is_costed_and_the_row_says_so():
+    # given - the case that made half of every Bash row read as unmeasured: a
+    # read-like word to the right of a pipe read a stream, so nothing is on disk
+    event = HookPayload({"tool_name": "Bash",
+                         "tool_input": {"command": "pytest | tail -60"},
+                         "tool_response": "x" * 400})
+
+    # when
+    sonnet_tokens, opus_tokens, estimate_of = file_read.measure(event, None)
+
+    # then
+    assert sonnet_tokens == 100
+    assert opus_tokens == 135
+    assert estimate_of == file_read_store.OUTPUT_ESTIMATE
+
+
+def G_a_call_that_named_a_real_file_W_it_is_measured_T_the_file_wins_and_nothing_qualifies_it():
+    # given - the output is there to fall back to and is deliberately not used
+    directory = create_test_dir("measure_real")
+    event = HookPayload({"tool_name": "Read", "cwd": directory,
+                         "tool_input": {"file_path": "real.txt"},
+                         "tool_response": "x" * 4000})
+
+    # when
+    sonnet_tokens, _, estimate_of = file_read.measure(
+        event, os.path.join(directory, "real.txt"))
+
+    # then
+    assert sonnet_tokens == round(len(CONTENTS) / 4)
+    assert estimate_of is None
+
+
+def G_a_call_that_handed_nothing_back_W_it_is_measured_T_it_is_the_one_case_still_unmeasured():
+    # given - no file and no response, which is what a NULL estimate now means
+    event = HookPayload({"tool_name": "Bash", "tool_input": {}})
+
+    # when
+    answer = file_read.measure(event, None)
+
+    # then
+    assert answer == (None, None, None)
+
+
+def G_a_grep_that_matched_nothing_W_it_is_measured_T_an_empty_output_is_a_real_zero():
+    # given - nothing reached the context, which is a thing that was measured
+    # rather than a measurement that failed
+    event = HookPayload({"tool_name": "Bash", "tool_input": {},
+                         "tool_response": ""})
+
+    # when
+    sonnet_tokens, opus_tokens, estimate_of = file_read.measure(event, None)
+
+    # then
+    assert (sonnet_tokens, opus_tokens) == (0, 0)
+    assert estimate_of == file_read_store.OUTPUT_ESTIMATE
+
+
+def G_a_response_that_is_a_structure_W_its_tokens_are_estimated_T_it_is_measured_as_the_json_it_arrived_as():
+    # given - some tools answer with a string and some with a structure
+    response = {"filenames": ["a.py", "b.py"], "numFiles": 2}
+
+    # when
+    sonnet_tokens, _ = file_read.estimate_output(response)
+
+    # then
+    assert sonnet_tokens == round(len(json.dumps(response)) / 4)

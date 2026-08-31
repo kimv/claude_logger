@@ -26,14 +26,16 @@ it. The `whole session` row leaves it empty rather than summing it: every agent
 has a window of its own and a sum of several is a number nobody paid, which is
 the same rule that row already follows for the token families.
 
-The `read` column on the second table is what part of the file the call asked
-for, and it is the one column that changes how the figure beside it should be
-read. `whole file` is the ordinary case. Anything else — `lines 40-99`,
-`first 20 lines`, `matching lines only` — means the estimate beside it is still
-the whole file's cost while only a slice of that reached the context. The
-estimate is deliberately not scaled down; see
-notes/features/telemetry/adrs/partialReadsNamedNotDeducted.md for why, and the
-sentence above the table says the same thing to whoever is reading the page.
+The `read` column on the second table is the one column that changes how the
+figure beside it should be read, and it says one of three things. `whole file`
+is the ordinary case. A window — `lines 40-99`, `first 20 lines`, `matching
+lines only` — means the estimate is still the whole file's cost while only a
+slice of that reached the context; it is deliberately not scaled down, see
+notes/features/telemetry/adrs/partialReadsNamedNotDeducted.md. `output only`
+means no file was measured and the figure is what the call printed, which is
+the one case where it is exactly what reached the context rather than a bound
+over it — notes/features/telemetry/adrs/outputMeasuredWhenNoFile.md. The
+sentence above the table says the same to whoever is reading the page.
 
 The token column is one figure per agent, not two, for the reason in
 notes/features/telemetry/adrs/costedByModelRan.md: an agent runs one model, so
@@ -51,6 +53,7 @@ is not a seam.
 
 import html
 
+import file_read_store
 import model_family
 import page_anchors
 import session_cost
@@ -72,6 +75,12 @@ _MISSING = "—"
 # value gets: a NULL read_range is an answer and not a gap, the same way the
 # main thread's NULL parent is.
 _WHOLE_FILE = "whole file"
+
+# What the `read` column says for a call that named no file this could measure,
+# whose figure is therefore what the call printed. Unlike the phrases beside
+# it, this one qualifies where the estimate came from rather than how much of a
+# file it covers — see notes/features/telemetry/adrs/outputMeasuredWhenNoFile.md.
+_OUTPUT_ONLY = "output only"
 
 # A read_at is the ISO time_utils.current_iso wrote. Only the clock part is
 # worth a column here — every read on the page happened in the same session, so
@@ -478,14 +487,29 @@ def _reads_block(agent_id, name, model, reads):
 
 def _read_row(read, family):
     """One read: when, by what tool, of what, how much of it, and what it cost."""
-    window = read.read_range
+    window = _window(read)
     return _READ_ROW.format(
         time=html.escape(_clock(read.read_at)),
         tool=html.escape(read.tool_name or _MISSING),
         file=_path(read.file_path),
-        part="w part" if window else "w",
-        window=html.escape(window or _WHOLE_FILE),
+        part="w" if window == _WHOLE_FILE else "w part",
+        window=html.escape(window),
         tokens=_read_tokens(read, family))
+
+
+def _window(read):
+    """What the `read` column says, which is what qualifies the figure beside it.
+
+    Three answers rather than two. `whole file` is the ordinary case; a phrase
+    from `read_range` means the estimate is the whole file's cost while only a
+    slice of it reached the context; and `output only` means no file was
+    measured at all and the figure is what the call printed — a Bash pipeline,
+    a Grep over a directory. The last is the one case where the figure is
+    exactly what reached the context rather than a bound over it.
+    """
+    if read.estimate_of == file_read_store.OUTPUT_ESTIMATE:
+        return _OUTPUT_ONLY
+    return read.read_range or _WHOLE_FILE
 
 
 def _read_tokens(read, family):
@@ -542,15 +566,17 @@ _NO_READS = """<h2 id="{anchor}">Every read</h2>
 <p class="lede">No individual reads were passed to this page.</p>""".format(
     anchor=page_anchors.READS)
 
-# The reads table, and the sentence that has to sit above it. Every token
-# figure on it is the whole file's estimate, including on the rows whose `read`
-# column says only part of the file was asked for — so the reader is told that
-# once, here, rather than on every partial row.
+# The reads table, and the sentence that has to sit above it. The `read` column
+# is what qualifies the figure beside it, in the three ways the sentence names,
+# so the reader is told once here rather than on every row.
 _READS_TABLE = """<h2 id="{anchor}">Every read</h2>
 <p class="lede">One row per read, grouped by the agent that made it and in the
-order it happened. Every token figure is the estimate for the <em>whole</em>
-file: where the <code>read</code> column names a window, less than that reached
-the context and the figure is an upper bound rather than what was spent.</p>
+order it happened. The <code>read</code> column says how to take the figure
+beside it: <code>whole file</code> is that file's whole estimate; a window —
+<code>lines 40-99</code>, <code>matching lines only</code> — means less than
+that reached the context and the figure is an upper bound rather than what was
+spent; and <code>output only</code> means the call named no file, so the figure
+is what it printed, which is exactly what reached the context.</p>
 <table>
   <thead>
     <tr><th>time</th><th>tool</th><th>file</th><th>read</th><th>tokens</th></tr>

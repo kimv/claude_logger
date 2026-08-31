@@ -98,6 +98,7 @@ markers, the environment variables — is [[dataTypes]].
 | `logger/hook/bash_read.py` | What a shell command read, in command order — the syntax half, which never touches the disk. |
 | `logger/hook/read_window.py` | `ReadWindow`: how a partial read is named, in the words `read_range` stores. |
 | `logger/hook/hook_payload.py` | `HookPayload` — the dict Claude Code writes to stdin, named once and read without ever raising. |
+| `logger/hook/tool_output.py` | What a finished tool call handed back, flattened to one string — the field both the `out=` on a read's log line and the fallback estimate are measured from. |
 | `logger/hook/skill_command.py` | Whether a typed prompt is a skill's slash command, and what that skill is called. |
 | `logger/hook/agent_ids.py` | The agent and parent agent ids, the model and the two names, read back out of the lineage map. |
 | `logger/hook/agent_spawns.py` | The other half: which event reveals which lineage edge, and the records that write it down. |

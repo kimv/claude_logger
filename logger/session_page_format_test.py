@@ -54,11 +54,13 @@ def create_test_db(name):
 
 
 def read(db_path, agent_id, clock, file_path="notes/codeStandards.md",
-         parent=None, tool="Read", window=None, sonnet=1200, opus=1560):
+         parent=None, tool="Read", window=None, sonnet=1200, opus=1560,
+         estimate_of=None):
     file_read_store.append(db_path, file_read_store.Read(
         read_at=DAY + clock, session_id=SESSION_ID, agent_id=agent_id,
         parent_agent_id=parent, tool_name=tool, file_path=file_path,
-        sonnet_tokens=sonnet, opus_tokens=opus, read_range=window))
+        sonnet_tokens=sonnet, opus_tokens=opus, read_range=window,
+        estimate_of=estimate_of))
 
 
 def logged(db_path, agent_id, clock, title="Session Start", message="started",
@@ -76,21 +78,27 @@ def populated_db(name):
     The main thread and two placed subagents, one nested under the other; an
     agent whose parent is a marker, which hangs under the session with a note;
     an agent seen only in `logs`, which has no figures at all; a read with a
-    window and a read that named no file; skills, models, names and a context.
+    window, two costed from their output because they named no file, and one
+    nothing could measure; skills, models, names and a context.
     """
     db_path = create_test_db(name)
     read(db_path, MAIN_AGENT_ID, "14:01:07")
     read(db_path, MAIN_AGENT_ID, "14:01:29", file_path="logger/session_page.py",
          window="lines 1-120")
+    read(db_path, MAIN_AGENT_ID, "14:01:45", file_path=None, tool="Bash",
+         sonnet=310, opus=419, estimate_of=file_read_store.OUTPUT_ESTIMATE)
     read(db_path, "sub00001", "14:02:11", file_path="logger/session_tree.py",
          parent=MAIN_AGENT_ID, sonnet=8100, opus=10530)
     read(db_path, "sub00001", "14:02:40", file_path=None, tool="Glob",
-         parent=MAIN_AGENT_ID, sonnet=None, opus=None)
+         parent=MAIN_AGENT_ID, sonnet=110, opus=143,
+         estimate_of=file_read_store.OUTPUT_ESTIMATE)
     read(db_path, "grand001", "14:03:02", file_path="notes/projectOverview.md",
          parent="sub00001", tool="Grep", window="matching lines only",
          sonnet=430, opus=559)
     read(db_path, "orphan01", "14:04:15", file_path="README.md",
          parent=PARENT_CLAIM_NOT_FOUND, sonnet=90, opus=117)
+    read(db_path, "orphan01", "14:04:31", file_path="/usr/bin/claude",
+         parent=PARENT_CLAIM_NOT_FOUND, tool="Bash", sonnet=None, opus=None)
     logged(db_path, MAIN_AGENT_ID, "14:00:59", model="claude-opus-5",
            session_name="wave C, the net", context_tokens=48210)
     logged(db_path, MAIN_AGENT_ID, "14:01:04", title=SKILL_TITLE,

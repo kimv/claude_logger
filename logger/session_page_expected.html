@@ -56,29 +56,29 @@
       <td>session</td>
       <td><code>—</code></td>
       <td class="s"><code>notes</code><br><code>todo</code></td>
-      <td class="n"><a href="#reads-main">2</a></td>
+      <td class="n"><a href="#reads-main">3</a></td>
       <td><code>claude-opus-5</code></td>
-      <td class="n">3,120 <small>opus</small></td>
+      <td class="n">3,539 <small>opus</small></td>
       <td class="n">48,210</td>
     </tr>
     <tr id="total">
-      <td class="depth0"><code>—</code><span class="note">1 of 6 reads were not measured</span></td>
+      <td class="depth0"><code>—</code><span class="note">1 of 8 reads were not measured</span></td>
       <td>whole session</td>
       <td><code>—</code></td>
       <td class="s"><code>notes</code><br><code>todo</code><br><code>worktree</code></td>
-      <td class="n"><a href="#reads">6</a></td>
+      <td class="n"><a href="#reads">8</a></td>
       <td>—</td>
-      <td class="n">8,620 <small>sonnet (model unrecorded)</small><br>3,120 <small>opus</small></td>
+      <td class="n">8,730 <small>sonnet (model unrecorded)</small><br>3,539 <small>opus</small></td>
       <td class="n">—</td>
     </tr>
     <tr id="sub00001">
-      <td class="depth1"><code>sub00001</code><span class="name">Explore</span><span class="note">1 of 2 reads were not measured</span></td>
+      <td class="depth1"><code>sub00001</code><span class="name">Explore</span></td>
       <td>subagent</td>
       <td><code>aaaa1111-bbbb-2222-cccc-333333333333 (session)</code></td>
       <td class="s">—</td>
       <td class="n"><a href="#reads-sub00001">2</a></td>
       <td><code>claude-sonnet-5</code></td>
-      <td class="n">8,100 <small>sonnet</small></td>
+      <td class="n">8,210 <small>sonnet</small></td>
       <td class="n">12,800</td>
     </tr>
     <tr id="grand001">
@@ -92,11 +92,11 @@
       <td class="n">—</td>
     </tr>
     <tr id="orphan01">
-      <td class="depth1"><code>orphan01</code><span class="note">parent unresolved — shown under the session; see notes/unknownLogValues.md for the causes</span></td>
+      <td class="depth1"><code>orphan01</code><span class="note">parent unresolved — shown under the session; see notes/unknownLogValues.md for the causes</span><span class="note">1 of 2 reads were not measured</span></td>
       <td>subagent</td>
       <td><code>aaaa1111-bbbb-2222-cccc-333333333333 (session)</code></td>
       <td class="s">—</td>
-      <td class="n"><a href="#reads-orphan01">1</a></td>
+      <td class="n"><a href="#reads-orphan01">2</a></td>
       <td>—</td>
       <td class="n">90 <small>sonnet (model unrecorded)</small></td>
       <td class="n">—</td>
@@ -115,9 +115,12 @@
 </table>
 <h2 id="reads">Every read</h2>
 <p class="lede">One row per read, grouped by the agent that made it and in the
-order it happened. Every token figure is the estimate for the <em>whole</em>
-file: where the <code>read</code> column names a window, less than that reached
-the context and the figure is an upper bound rather than what was spent.</p>
+order it happened. The <code>read</code> column says how to take the figure
+beside it: <code>whole file</code> is that file's whole estimate; a window —
+<code>lines 40-99</code>, <code>matching lines only</code> — means less than
+that reached the context and the figure is an upper bound rather than what was
+spent; and <code>output only</code> means the call named no file, so the figure
+is what it printed, which is exactly what reached the context.</p>
 <table>
   <thead>
     <tr><th>time</th><th>tool</th><th>file</th><th>read</th><th>tokens</th></tr>
@@ -140,6 +143,13 @@ the context and the figure is an upper bound rather than what was spent.</p>
       <td class="w part">lines 1-120</td>
       <td class="n">1,560</td>
     </tr>
+    <tr>
+      <td class="w">14:01:45</td>
+      <td>Bash</td>
+      <td class="f">—</td>
+      <td class="w part">output only</td>
+      <td class="n">419</td>
+    </tr>
     <tr class="who" id="reads-sub00001">
       <th colspan="5"><code>sub00001</code><span class="name">Explore</span></th>
     </tr>
@@ -154,8 +164,8 @@ the context and the figure is an upper bound rather than what was spent.</p>
       <td class="w">14:02:40</td>
       <td>Glob</td>
       <td class="f">—</td>
-      <td class="w">whole file</td>
-      <td class="n">null</td>
+      <td class="w part">output only</td>
+      <td class="n">110</td>
     </tr>
     <tr class="who" id="reads-grand001">
       <th colspan="5"><code>grand001</code></th>
@@ -176,6 +186,13 @@ the context and the figure is an upper bound rather than what was spent.</p>
       <td class="f"><code>README.md</code></td>
       <td class="w">whole file</td>
       <td class="n">90</td>
+    </tr>
+    <tr>
+      <td class="w">14:04:31</td>
+      <td>Bash</td>
+      <td class="f"><code>/usr/bin/claude</code></td>
+      <td class="w">whole file</td>
+      <td class="n">null</td>
     </tr>
   </tbody>
 </table>

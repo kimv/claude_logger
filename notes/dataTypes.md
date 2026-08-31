@@ -102,13 +102,21 @@ of its own is [[readInOwnTable]]. Rows are never deleted.
 | `parent_agent_id` | TEXT | The spawner of the agent in `agent_id`. NULL for the main thread, a marker when unresolved — the same three-way distinction `logs` draws. What `session_panel.py` builds its tree from |
 | `tool_name` | TEXT | `Read`, `Grep`, `Glob` or `Bash` |
 | `file_path` | TEXT | The file as the call named it, or NULL when none could be picked out |
-| `sonnet_tokens` | INTEGER | Estimated Sonnet cost of the whole file, or NULL when unmeasured |
-| `opus_tokens` | INTEGER | Estimated Opus cost of the whole file, or NULL when unmeasured |
+| `sonnet_tokens` | INTEGER | Estimated Sonnet cost of what was read, or NULL when unmeasured |
+| `opus_tokens` | INTEGER | Estimated Opus cost of what was read, or NULL when unmeasured |
 | `read_range` | TEXT | Which part of the file the call asked for — `lines 40-99`, `first 20 lines`, `matching lines only` — or NULL for the whole of it |
+| `estimate_of` | TEXT | What the two estimates are of: NULL for the file, `output` when no file could be measured and what the call printed was measured instead |
 
 The two estimates are NULL together and never apart: NULL is "not measured",
 never "measured as nothing". Both come from `vault_doctor/token_estimate.py`
 — [[tokensPerCharacter]].
+
+`estimate_of` is what makes those figures readable. A call that named no file —
+a Bash pipeline, a Glob, a Grep over a directory — is costed from its own
+output rather than left NULL, and this column says so, which is why the session
+page prints `output only` in the `read` column for such a row. NULL there is
+the ordinary case and not a gap. Both estimates are NULL only when neither the
+file nor the output could be measured. See [[outputMeasuredWhenNoFile]].
 
 `read_range` never changes those two figures: they stay the whole file's cost
 even for a read that took twenty lines of it, and this column is what says the
@@ -117,8 +125,9 @@ whole file — which is why the session page prints `whole file` rather than the
 em dash every other absent value gets. Which calls count, and why the estimate
 is not scaled down, is [[partialReadsNamedNotDeducted]].
 
-`parent_agent_id` and `read_range` are added by `_LATER_COLUMNS` to a database
-that predates them, the same way `logs` gains `model` and `effort`. A row
+`parent_agent_id`, `read_range` and `estimate_of` are added by `_LATER_COLUMNS`
+to a database that predates them, the same way `logs` gains `model` and
+`effort`. A row
 written before `parent_agent_id` existed holds NULL, which the column alone
 cannot tell from the main thread's genuine NULL — so the main thread is
 identified by `agent_id` and never by this column. See
@@ -140,7 +149,8 @@ agent's line. `AgentRead` is the third shape and the newest:
 | `tool_name` | `Read`, `Grep`, `Glob` or `Bash` |
 | `file_path` | The file as the call named it, or NULL |
 | `read_range` | The window asked for, or NULL for the whole file |
-| `sonnet_tokens`, `opus_tokens` | The whole file's estimate, either side |
+| `sonnet_tokens`, `opus_tokens` | The estimate, either side |
+| `estimate_of` | Whether those are of the file (NULL) or of the call's output |
 
 One row per read rather than one per agent, unfolded on purpose: it answers
 "what, exactly, went in" where `AgentTotals` answers "what is the total". It is
@@ -281,7 +291,7 @@ naming code that is gone, is drift.
 | --- | --- |
 | `logger` | `logger/logger.py`, `log_store.py`, `sqlite_store.py`, `table_schema.py`, `log_format.py`, `log_tail.py`, `claude_events.py`, `log_levels.py`, `time_utils.py` |
 | `telemetry` | `logger/file_read_store.py`, `logger/file_read_tail.py`, `logger/hook/file_read.py`, `logger/hook/bash_read.py`, `logger/hook/read_window.py`, `logger/session_panel.py`, `logger/session_poll.py`, `logger/session_tree.py`, `logger/agent_claims.py`, `logger/agent_lineage.py`, `logger/session_cost.py`, `logger/session_panel_format.py`, `logger/session_page.py`, `logger/session_page_format.py`, `logger/page_anchors.py` |
-| `hook` | `logger/hook/claude_hook.py`, `logger/hook/transcript.py`, `logger/hook/hook_payload.py` |
+| `hook` | `logger/hook/claude_hook.py`, `logger/hook/transcript.py`, `logger/hook/hook_payload.py`, `logger/hook/tool_output.py` |
 | `agentIds` | `logger/hook/agent_ids.py`, `logger/hook/agent_spawns.py`, `logger/hook/agent_effort.py`, `logger/hook/agent_origin.py`, `logger/hook/lineage_store.py`, `logger/hook/lineage_record.py`, `logger/hook/lineage_fold.py`, `logger/hook/live_lineage_check.py` |
 | `guardrail` | `guardrail/commit_guard_hook.py`, `guardrail/git_commands.py`, `guardrail/attempts.py` |
 | `vaultDoctor` | `vault_doctor/token_estimate.py`, `vault_doctor/check_notes_integrity.py` |

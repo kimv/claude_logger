@@ -95,8 +95,7 @@ database, spelling the full ids out and listing every read behind each count —
 **Ctrl+click in Terminator** ([[truncatedIdLinks]]). The panel owns the pane
 ([[panelOwnsPane]]), prints plain frames when piped, and sits beside `log_tail.py` in the saved layout [[panelInTerminator]] carries.
 
-The token estimate is the *whole file*, characters over a constant, so it is a
-bound and not a count ([[tokensPerCharacter]]) — and a partial read names its window while keeping that figure ([[partialReadsNamedNotDeducted]]).
+The token estimate is the *whole file*, characters over a constant, so it is a bound and not a count ([[tokensPerCharacter]]) — and a partial read names its window while keeping that figure ([[partialReadsNamedNotDeducted]]). A call that named no file is costed from what it printed instead ([[outputMeasuredWhenNoFile]]).
 
 ## What is still open
 
@@ -122,6 +121,7 @@ sits beside.
 - [[costedByModelRan]] — why each line shows one token figure rather than both estimates, where the model comes from, and what an agent that never said what it ran prints
 - [[contextMeasuredReadsEstimated]] — where the `ctx` figure comes from, why the hook reads it rather than the panel, why it is a `logs` column, why it must not be compared with the token estimate beside it, and why the footer carries no total of it
 - [[partialReadsNamedNotDeducted]] — why a partial read is named in a `read_range` column rather than having its estimate scaled down, which calls count as partial, and why Claude Code's own truncation is not among them
+- [[outputMeasuredWhenNoFile]] — why a read that named no file is costed from what the call printed rather than left unmeasured, what `estimate_of` holds, and the counts showing 99.8% of unmeasured rows were pipelines
 
 ## Open work
 See [[telemetryTODO]].

@@ -46,10 +46,20 @@ lines are not equal in length — and the whole-file figure is still the bound
 worth budgeting against. See
 notes/features/telemetry/adrs/partialReadsNamedNotDeducted.md.
 
-Either estimate is NULL when no file could be measured, which covers a Glob
-that read no contents, a Grep over a directory, a Bash command this could not
-pick a file out of, and a file that would not open as text. NULL is "not
-measured" and never "measured as nothing".
+When no file could be measured, the call's own output is measured instead. A
+Bash line whose read-like word sits to the right of a pipe read a stream and
+not a file, and there is nothing on disk to cost — but what it put into the
+context is exactly what it printed, and that arrives on this hook's stdin as
+`tool_response`. The same fallback catches a Glob that read no contents, a Grep
+over a directory, and a binary that would not open as text. `estimate_of` says
+which of the two a row's figures are, so a number costed off an output is never
+read as a file's. See
+notes/features/telemetry/adrs/outputMeasuredWhenNoFile.md.
+
+Either estimate is NULL only when neither could be taken — a payload carrying
+no response at all, or a vault_doctor that would not import. NULL is still
+"not measured" and never "measured as nothing"; a response of nothing is a
+real zero.
 
 The import of token_estimate is guarded rather than plain. Nothing in a hook
 may disrupt a session, and a bare import failure here would break every hook
@@ -87,6 +97,7 @@ import agent_ids  # noqa: E402
 import bash_read  # noqa: E402
 import file_read_store  # noqa: E402
 import time_utils  # noqa: E402
+import tool_output  # noqa: E402
 from hook_payload import HookPayload  # noqa: E402
 from read_window import ReadWindow, line_number  # noqa: E402
 
@@ -110,8 +121,8 @@ _GREP_TOOL_NAME = "Grep"
 
 # Past this, the file is not read to count its characters. A read of this size
 # is not the ordinary case this measures, and opening it inside a hook that
-# shares a ten second budget with the session is a worse outcome than the NULL
-# it gets instead.
+# shares a ten second budget with the session is a worse outcome than falling
+# back to the output it gets instead.
 _MEASURABLE_BYTES_LIMIT = 8 * 1024 * 1024
 
 
@@ -138,24 +149,53 @@ def record(payload, config):
     os.path.isfile, and there is no version of that worth a broken hook.
     """
     try:
-        event = HookPayload(payload)
-        named_path, path_on_disk, window = resolve_read(event)
-        sonnet_tokens, opus_tokens = estimate_tokens(path_on_disk)
-        return file_read_store.append(
-            config.db_path,
-            file_read_store.Read(
-                read_at=time_utils.current_iso(),
-                session_id=event.session_id,
-                agent_id=agent_ids.resolve_agent_id(event),
-                parent_agent_id=agent_ids.resolve_parent_agent_id(
-                    event, config.lineage_root_path),
-                tool_name=event.tool_name,
-                file_path=named_path,
-                sonnet_tokens=sonnet_tokens,
-                opus_tokens=opus_tokens,
-                read_range=window))
+        return file_read_store.append(config.db_path,
+                                      _row(HookPayload(payload), config))
     except Exception:
         return False
+
+
+def _row(event, config):
+    """The `file_reads` row one finished read becomes, a column at a time.
+
+    The two ids beside the session's are resolved here rather than handed in,
+    so this stands on its own; `agent_spawns.observe()` has already run by the
+    time either is asked, so neither can disagree with the log line's.
+    """
+    named_path, path_on_disk, window = resolve_read(event)
+    sonnet_tokens, opus_tokens, estimate_of = measure(event, path_on_disk)
+    return file_read_store.Read(
+        read_at=time_utils.current_iso(),
+        session_id=event.session_id,
+        agent_id=agent_ids.resolve_agent_id(event),
+        parent_agent_id=agent_ids.resolve_parent_agent_id(
+            event, config.lineage_root_path),
+        tool_name=event.tool_name,
+        file_path=named_path,
+        sonnet_tokens=sonnet_tokens,
+        opus_tokens=opus_tokens,
+        read_range=window,
+        estimate_of=estimate_of)
+
+
+def measure(event, path_on_disk):
+    """(sonnet tokens, opus tokens, what the two are of) for one finished read.
+
+    The file when the call named one this could open, and what the call handed
+    back when it did not — a pipeline that read no file, a binary that is not
+    text. The third value names which happened, and is None for the file, which
+    is the ordinary case and the one every reader already assumes.
+
+    All three are None only when neither could be measured, which is the one
+    remaining case the word unmeasured is honest about.
+    """
+    sonnet_tokens, opus_tokens = estimate_tokens(path_on_disk)
+    if sonnet_tokens is not None:
+        return sonnet_tokens, opus_tokens, None
+    sonnet_tokens, opus_tokens = estimate_output(event.tool_response)
+    if sonnet_tokens is None:
+        return None, None, None
+    return sonnet_tokens, opus_tokens, file_read_store.OUTPUT_ESTIMATE
 
 
 def resolve_read(payload):
@@ -197,6 +237,27 @@ def estimate_tokens(path_on_disk):
         return estimate["sonn"], estimate["opus"]
     except Exception:
         return None, None
+
+
+def estimate_output(response):
+    """(sonnet tokens, opus tokens) for what a call handed back, or (None, None).
+
+    Measured over the response's characters, which is the same figure
+    token_estimate takes off a file — so a row costed this way is comparable
+    with the rows beside it rather than being in units of its own. No size
+    guard: the response is already in memory, having arrived on the hook's own
+    stdin.
+
+    A response of nothing is a real zero and not a gap. A grep that matched
+    nothing put nothing in the context, which is a thing that was measured.
+    """
+    if token_estimate is None:
+        return None, None
+    text = tool_output.text(response)
+    if text is None:
+        return None, None
+    estimate = token_estimate.estimate(len(text))
+    return estimate["sonn"], estimate["opus"]
 
 
 def _first_named_path(tool_input):

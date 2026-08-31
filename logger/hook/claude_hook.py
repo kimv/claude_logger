@@ -120,6 +120,7 @@ sys.path.insert(0, _LOGGER_DIR)
 import agent_spawns  # noqa: E402
 import file_read  # noqa: E402
 import skill_command  # noqa: E402
+import tool_output  # noqa: E402
 import transcript  # noqa: E402
 from claude_events import ClaudeEvent  # noqa: E402
 from log_levels import LogLevel  # noqa: E402
@@ -425,21 +426,13 @@ def _output_size(payload):
     """How many bytes the finished call handed back, or None if it has not.
 
     Only a PostToolUse payload carries a response at all, so None here is what
-    tells a read apart from a permission request. The response is whatever the
-    tool returned — a string for some tools, a structure for others — so it is
-    measured as the JSON it arrived as rather than reached into: the question
-    is how much came back, not what was in it.
+    tells a read apart from a permission request. Flattening it to text is
+    tool_output.py's, shared with the estimate file_read takes off the same
+    field.
     """
-    response = HookPayload(payload).tool_response
-    if response is None:
+    text = tool_output.text(HookPayload(payload).tool_response)
+    if text is None:
         return None
-    if isinstance(response, str):
-        text = response
-    else:
-        try:
-            text = json.dumps(response)
-        except Exception:
-            text = str(response)
     return len(text.encode("utf-8", "replace"))
 
 

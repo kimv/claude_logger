@@ -40,13 +40,19 @@ as the whole file's cost — it is the upper bound worth budgeting against — a
 this column is what lets a reader see that the bound is loose. See
 notes/features/telemetry/adrs/partialReadsNamedNotDeducted.md.
 
-sonnet_tokens and opus_tokens are an estimate of what the file costs to read,
-from vault_doctor/token_estimate.py, and they are INTEGER because that is what
-an estimate rounds to. Both are NULL together when no file could be measured —
-a Glob that read no file's contents, a Grep over a whole directory, a Bash
-command whose file this could not pick out, or a file that could not be opened
-as text. NULL there means "not measured", never "measured as nothing", which is
-the same distinction the `logs` table draws between a NULL and a marker.
+sonnet_tokens and opus_tokens are an estimate of what the read costs, from
+vault_doctor/token_estimate.py, and they are INTEGER because that is what an
+estimate rounds to. Both are NULL together and only when neither the file nor
+the call's output could be measured, which is now rare. NULL there means "not
+measured", never "measured as nothing", which is the same distinction the
+`logs` table draws between a NULL and a marker.
+
+estimate_of says which of the two those figures are of: NULL for the file,
+which is the ordinary case, and `output` for a call that named no file this
+could open — a Bash pipeline, a Glob, a Grep over a directory, a binary. Those
+rows held NULL estimates until the fallback existed, and counted as unmeasured
+on every panel and page that says so. See
+notes/features/telemetry/adrs/outputMeasuredWhenNoFile.md.
 
 Rows are never deleted, for the same reason `logs` rows are not: the point of a
 table is that a question can span days.
@@ -61,6 +67,12 @@ from collections import namedtuple
 import sqlite_store
 from table_schema import TableSchema
 
+# What `estimate_of` holds for a row costed from what the call printed rather
+# than from a file. Declared beside the column so the hook that writes it and
+# the page that reads it back share one spelling; NULL there is the file, which
+# is the ordinary case.
+OUTPUT_ESTIMATE = "output"
+
 # The `file_reads` table, declared once. Both records below and every statement
 # further down come out of this list — see table_schema.py.
 SCHEMA = TableSchema(
@@ -74,7 +86,8 @@ SCHEMA = TableSchema(
              ("file_path", "TEXT"),
              ("sonnet_tokens", "INTEGER"),
              ("opus_tokens", "INTEGER"),
-             ("read_range", "TEXT")),
+             ("read_range", "TEXT"),
+             ("estimate_of", "TEXT")),
     # Almost every question asked of this table is about one session, so that
     # is the one index worth its write cost. Ordering is the primary key's job.
     # The exception is sessions_active_since below, which groups the whole
@@ -83,7 +96,7 @@ SCHEMA = TableSchema(
     index=("file_reads_by_session", "session_id"),
     # Added after the table already existed in the wild, the same treatment
     # log_store.py gives `model` and `effort` and for the same reason.
-    later=("parent_agent_id", "read_range"))
+    later=("parent_agent_id", "read_range", "estimate_of"))
 
 # One row on the way out, in the order the columns are declared. A namedtuple
 # rather than sqlite3.Row so a caller reads entry.file_path without knowing it
@@ -101,7 +114,9 @@ Read = SCHEMA.row("Read")
 # `unmeasured` counts the reads under this agent that carried no estimate, so
 # a total can say it is a floor rather than silently reading as the whole cost.
 # One counter covers both models, because the two estimates are NULL together
-# and never apart.
+# and never apart. A row costed from its output is measured and counts as such
+# — which is what took this figure from half of every Bash read down to the
+# handful of reads nothing could measure at all.
 AgentTotals = namedtuple(
     "AgentTotals",
     "agent_id parent_agent_id files sonnet_tokens opus_tokens unmeasured "
@@ -119,7 +134,7 @@ AgentTotals = namedtuple(
 AgentRead = namedtuple(
     "AgentRead",
     "id read_at agent_id tool_name file_path read_range sonnet_tokens "
-    "opus_tokens")
+    "opus_tokens estimate_of")
 
 _SELECT_SINCE = ("SELECT {} FROM file_reads WHERE id > ? ORDER BY id".format(
     SCHEMA.selection))
@@ -172,7 +187,7 @@ ORDER BY MIN(id)
 # row the page has nowhere to put, exactly as it is a row the tree cannot place.
 _SELECT_READS_BY_AGENT = """
 SELECT id, read_at, agent_id, tool_name, file_path, read_range,
-       sonnet_tokens, opus_tokens
+       sonnet_tokens, opus_tokens, estimate_of
 FROM file_reads
 WHERE session_id = ? AND agent_id IS NOT NULL AND agent_id <> ''
 ORDER BY id
@@ -223,6 +238,9 @@ def append(db_path, row):
     ordinary case, and a short phrase naming the window otherwise. It never
     changes the two estimates beside it: those stay the whole file's cost, and
     this is what says the read was smaller than they claim.
+
+    estimate_of is NULL when those estimates are of a file, and `output` when
+    no file could be measured and what the call printed was measured instead.
     """
     return sqlite_store.insert(db_path, SCHEMA, tuple(row))
 
