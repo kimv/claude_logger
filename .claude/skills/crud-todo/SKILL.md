@@ -49,6 +49,13 @@ asks for: information they hand you, an investigation, a test run written up, or
 a spike. Clear `[needs-refinement]` from the item and `status: needs-refinement`
 from the note once it is answered.
 
+**Split a new note out when the one it has is shared.** An item whose only note
+is a report covering many findings —
+`notes/features/architecture/todos/codeReviewReport.md` is the case — gets its
+own `todos/` note and a link from the item, because a per-item answer bloats a
+shared report and is the wrong kind of thing to put in one: a report says what
+was found, not what was decided.
+
 Kim can ask to be grilled on a refine too, and it is the same stop as in Create:
 say the command and wait, because Claude cannot invoke it. The command is
 `/grill-with-docs`. `grill-me` and `grill-with-docs` are two separate skills, so
