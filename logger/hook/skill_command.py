@@ -98,7 +98,12 @@ def _bare_name(name):
 
 
 def _skill_exists(bare_name, project_dir):
-    """Whether any of the three places Claude Code looks holds this skill."""
+    """Whether any of the three places Claude Code looks holds this skill.
+
+    The name reaches the plugin lookup through glob.escape, because it is a
+    word off a typed prompt and glob reads `*`, `?` and `[` as wildcards: `/*`
+    would otherwise match the first plugin skill on disk and answer yes.
+    """
     if not bare_name or bare_name in _RELATIVE_DIRECTORY_NAMES:
         return False
     if any(separator in bare_name for separator in _PATH_SEPARATORS):
@@ -108,4 +113,4 @@ def _skill_exists(bare_name, project_dir):
         return True
     if os.path.isfile(_PERSONAL_SKILL.format(bare_name)):
         return True
-    return bool(glob.glob(_PLUGIN_SKILL_GLOB.format(bare_name)))
+    return bool(glob.glob(_PLUGIN_SKILL_GLOB.format(glob.escape(bare_name))))
