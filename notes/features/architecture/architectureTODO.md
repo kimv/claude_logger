@@ -99,9 +99,9 @@ Answers live in: [[codeReviewReport]] — the whole-codebase review, ranked, wit
 		- [ ] [chore] [needs-refinement] `tools/kgit.py:43` and `commit_guard_hook._run_check` are the same eight lines and already differ on the timeout, though `check_notes_integrity.check(repo)` already returns the problems as a list
 		- [ ] [chore] [quick-win] `file_read_store.py:189` hand-lists nine columns that must match `AgentRead` positionally, where `_SELECT_SINCE` fifty lines above derives its list from `SCHEMA.selection`
 		- [ ] [chore] [quick-win] `hook/live_lineage_check.py:67` restates the `"---MAIN AGENT---"` literal one line above a line that imports its sibling marker from `log_values`
-	- [ ] [bug] [[codeReviewReport#9. Two tests that no longer test anything]] — a suite that passes whatever the code does
-		- [ ] [bug] [quick-win] `session_page_test.py:183` has every test write to one path that `create_test_db` never deletes, so the two-sessions test asserts against files an earlier run left behind and has never caught a broken page write
-		- [ ] [chore] [quick-win] `hook/file_read_test.py:372` uses `tempfile.mkdtemp()` with no cleanup where its neighbours use `create_test_dir`, leaving one `/tmp` directory per suite run
+	- [x] [bug] [[codeReviewReport#9. Two tests that no longer test anything]] — a suite that passes whatever the code does
+		- [x] [bug] [quick-win] `session_page_test.py:183` has every test write to one path that `create_test_db` never deletes, so the two-sessions test asserts against files an earlier run left behind and has never caught a broken page write
+		- [x] [chore] [quick-win] `hook/file_read_test.py:372` uses `tempfile.mkdtemp()` with no cleanup where its neighbours use `create_test_dir`, leaving one `/tmp` directory per suite run
 	- [ ] [bug] [[codeReviewReport#10. Smaller, still real]] — real, but cheap to lose an argument about
 		- [ ] [bug] [quick-win] `tools/kgit.py:64` calls `git("add", ".")` with no `cwd=repo`, so run from a subdirectory it stages only that subdirectory against a docstring promising the whole working tree
 		- [ ] [bug] [needs-refinement] `time_utils.py:44` writes naive local time and claims "it sorts as text", which fails across a DST fall-back and keeps a dead session on the panel

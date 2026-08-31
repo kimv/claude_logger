@@ -15,6 +15,7 @@ can type; what stops it is `safe_name` plus the resolved-path check inside
 """
 
 import os
+import shutil
 
 import file_read_store
 import log_store
@@ -32,13 +33,17 @@ DAY = "2026-08-30T"
 
 
 def create_test_db(name):
-    """A fresh database path of this test's own, with nothing in it."""
-    os.makedirs(TEST_LOGS_ROOT, exist_ok=True)
-    db_path = os.path.join(TEST_LOGS_ROOT, "{}.db".format(name))
-    for suffix in ("", "-wal", "-shm"):
-        if os.path.exists(db_path + suffix):
-            os.remove(db_path + suffix)
-    return db_path
+    """A fresh database in a directory of this test's own, with nothing in it.
+
+    Its own directory because `page_path` names the page from the database's
+    directory: tests sharing a directory share a page file, and then a stale
+    one an earlier test — or an earlier run — left behind is what answers
+    `os.path.exists` for a write that never landed.
+    """
+    directory = os.path.join(TEST_LOGS_ROOT, name)
+    shutil.rmtree(directory, ignore_errors=True)
+    os.makedirs(directory)
+    return os.path.join(directory, "{}.db".format(name))
 
 
 def populated_db(name):

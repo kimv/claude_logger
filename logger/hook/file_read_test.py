@@ -19,7 +19,6 @@ already covered by the driven sessions in `tests/`.
 import json
 import os
 import shutil
-import tempfile
 
 import file_read
 import file_read_store
@@ -367,12 +366,11 @@ def G_a_payload_whose_tool_input_is_not_a_dict_W_the_read_is_resolved_T_every_pa
     assert answer == (None, None, None)
 
 
-def G_a_temporary_directory_outside_the_project_W_a_bash_read_names_an_absolute_path_T_it_is_taken_as_given():
-    # given
-    directory = tempfile.mkdtemp()
-    absolute = os.path.join(directory, "elsewhere.txt")
-    with open(absolute, "w") as handle:
-        handle.write(CONTENTS)
+def G_an_absolute_path_and_no_usable_cwd_W_the_read_is_resolved_T_it_is_taken_as_given():
+    # given - the pair to the test above: the same unusable cwd, but a path
+    # that needs no base to resolve
+    directory = create_test_dir("absolute_path")
+    absolute = os.path.join(directory, "real.txt")
 
     # when
     named, on_disk, _ = file_read.resolve_read(
