@@ -23,7 +23,6 @@ Answers live in: [[architecture]] · [[notesStandards]] · [[adrTrimReport]]
 # TODO
 Answers live in: [[architecture]] · [[adrTrimReport]] · [[notesStandards]]
 - [ ] [spike] what's with the path features in skills? Check online docs,  and show a list of pros and cons for whether they should be added to this specific project. 
-- [ ] [chore] review all addrs, trim down the fat, etc 
 - [ ] [spike] can I reference files in the notes outside of the vault -> `../logger/log_tail.py` ?
 - [ ] [bug] [[scenarioNamesTest]] says `vault.py check` greps `tests/` and `vault_doctor/` for `def <name>(` — no such code exists, so the `Test:` line convention is unenforced
 - [ ] [chore] [[dataTypes]] carries a `mirrors:` block no code reads — it was the input for the drift checker that was never built
