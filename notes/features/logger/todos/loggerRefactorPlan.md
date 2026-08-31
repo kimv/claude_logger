@@ -13,10 +13,10 @@ Nineteen steps that bring `logger/` and `logger/hook/` up to [[codeStandards]].
 Tests are out of scope — `*_test.py` files move and split with the module they
 cover and nothing more.
 
-Each step lands alone with both suites green, so each is one TODO item in
-[[loggerTODO]] and one worktree. The two suites that verify every step unless it
-says otherwise are the unit run from `logger/` and the real-session run from
-`tests/` — [[projectOverview]] has the commands.
+Each step lands alone with both suites green, so each is one checklist item in
+[[loggerRefactorTODO]] and one worktree. The two suites that verify every step
+unless it says otherwise are the unit run from `logger/` and the real-session
+run from `tests/` — [[projectOverview]] has the commands.
 
 Waves are ordered by dependency, not by value. Do not start a wave before the
 one above it.
