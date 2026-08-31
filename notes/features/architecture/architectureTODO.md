@@ -41,8 +41,8 @@ Answers live in: [[architecture]] · [[adrTrimReport]] · [[notesStandards]]
 Answers live in: [[codeReviewReport]] — the whole-codebase review, ranked, with a reproduction per finding · [[architecture]] · [[codeStandards]]
 - [ ] [chore] work through [[codeReviewReport]] — decide what to fix, what to accept, and which findings earn an item of their own; the guardrail bypasses and the two silent read failures are the ones to settle first
 	- [ ] [bug] [[codeReviewReport#1. The guardrail does not guard]] — four bypasses that let a bad commit through and one refusal over good text
-		- [ ] [bug] [quick-win] `git_commands._tokenize` calls plain `shlex.split`, so `cd notes;git commit -m x` never yields a `git` token and the commit is allowed; `punctuation_chars=True` is already used one module over in `hook/bash_read.py:144`
-		- [ ] [bug] `git_commands._SEPARATORS` and the loop at line 129 are dead code, because `shlex.split` never emits `;` as a token
+		- [x] [bug] [quick-win] `git_commands._tokenize` calls plain `shlex.split`, so `cd notes;git commit -m x` never yields a `git` token and the commit is allowed; `punctuation_chars=True` is already used one module over in `hook/bash_read.py:144`
+		- [x] [bug] `git_commands._SEPARATORS` and the loop at line 129 are dead code, because `shlex.split` never emits `;` as a token — live as of the `punctuation_chars` fix above, which is what makes those tokens real
 		- [ ] [bug] [quick-win] `attempts.record_failure` is the one function in the module with no `try`, and it raises on the refusal path, so a plain file at `guardrail/attempts` lets the commit run over a check that just failed
 		- [ ] [bug] [needs-refinement] `commit_guard_hook.py:163` returns `_ALLOW` for a payload with no `session_id` before the check runs, so the vault is never inspected and no `GUARDRAIL_VIOLATION` row is written
 		- [ ] [bug] [quick-win] `tools/kgit.py:49` reads a non-zero exit with nothing on either stream as a pass; `commit_guard_hook`'s `_NO_OUTPUT` is the fix

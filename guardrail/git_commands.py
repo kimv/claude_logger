@@ -23,6 +23,7 @@ What it gets right, and why `shlex` rather than a regex:
 
     git commit -m "wip"                 -> commit
     cd notes && git merge topic         -> merge
+    cd notes;git commit -m x            -> commit
     git -C /repo --no-pager rebase main -> rebase
     /usr/bin/git push                   -> push
     git commit -m "then git push"       -> commit, not push
@@ -30,12 +31,18 @@ What it gets right, and why `shlex` rather than a regex:
 
 `shlex` keeps a quoted argument as one token, so a subcommand named inside a
 commit message or an `echo` is not mistaken for a command about to run — which
-is exactly the case a regex over the raw string gets wrong.
+is exactly the case a regex over the raw string gets wrong. It reads
+punctuation as punctuation, so an operator written without a space beside it
+starts a fresh command rather than gluing onto the word before it; without
+that, the `;` line above hands back `notes;git` and nothing matches.
 
 What it does not see, and does not try to: a git alias (`git ci`), a command
-built at runtime by another program (`python3 release.py`), and anything inside
-a heredoc. A shell is not being emulated here; the question is only whether the
-command as written names one of the six.
+built at runtime by another program (`python3 release.py`), a command inside a
+quoted argument (`sh -c 'git commit'`), and anything inside a heredoc. The
+third is the price of the quoting rule above rather than a separate oversight —
+the token boundary that makes `-m "then git push"` safe is the one that hides
+`-c 'git commit'`. A shell is not being emulated here; the question is only
+whether the command as written names one of the six.
 """
 
 import os
@@ -60,11 +67,11 @@ _OPTIONS_TAKING_A_VALUE = frozenset({
     "--super-prefix", "--config-env",
 })
 
-# Shell operators shlex hands back as ordinary tokens. A token list is scanned
-# for `git` from any position, so these need no special handling — they are
-# named only so `git` following one of them is understood to be a fresh
-# command rather than an argument.
-_SEPARATORS = frozenset({"&&", "||", ";", "|", "&", "\n"})
+# The operators `_tokenize` hands back as tokens of their own. A token list is
+# scanned for `git` from any position, so a fresh command after one of these is
+# found without help; what the set is for is the other direction — stopping the
+# search for a subcommand at the end of the command that named git.
+_SEPARATORS = frozenset({"&&", "||", ";", "|", "&", "(", ")", "<", ">"})
 
 
 def guarded_subcommand(command):
@@ -84,15 +91,22 @@ def guarded_subcommand(command):
 
 
 def _tokenize(command):
-    """The command as shell tokens, quotes honoured.
+    """The command as shell tokens, quotes honoured and operators standing alone.
 
-    An unbalanced quote makes `shlex` raise rather than guess. A whitespace
-    split is the fallback: it over-reports — a subcommand inside a broken
-    quote can reach the scan — and over-reporting is the safe direction for a
-    string that is not a valid command in the first place.
+    punctuation_chars is what puts a semicolon or a pipe in a token of its own
+    instead of gluing it to the word beside it, so `cd notes;git commit` names
+    git where a plain `shlex.split` hands back `notes;git` and nothing matches.
+    The same argument is made at greater length in `logger/hook/bash_read.py`.
+    `#` is left an ordinary character, because a subcommand reaching the scan
+    from a place a real shell would ignore is the safe direction to be wrong
+    in. A lexer that refuses the string — an unbalanced quote is the usual
+    cause — falls back to a whitespace split for that same reason.
     """
+    lexer = shlex.shlex(command, posix=True, punctuation_chars=True)
+    lexer.whitespace_split = True
+    lexer.commenters = ""
     try:
-        return shlex.split(command, comments=False, posix=True)
+        return list(lexer)
     except ValueError:
         return command.split()
 
