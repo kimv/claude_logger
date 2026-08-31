@@ -24,7 +24,7 @@ Answers live in: [[codeStandards]] · [[suggestionNotLint]] · [[storesAreReposi
 - [x] [manual-and-automated-test] haiku model shows up as sonnet
 - [ ] [manual-and-automated-test] the session page reports a lot of unmeasured reads — [[outputMeasuredWhenNoFile]]: 99.8% of them were Bash pipelines that read no file, now costed from what the call printed
 - [ ] [manual-test] the 15 code-line cap is written down — confirm Claude honours it in new code, and that an over-length body arrives with its docstring reason
-- [ ] [manual-and-automated-test] each subagents should display its own total context -> right now the context is always null
+- [x] [manual-and-automated-test] each subagents should display its own total context -> right now the context is always null
 - [ ] [manual-and-automated-test] Logger refactor — waves A through D, nineteen steps, checklist in [[loggerRefactorTODO]]
 
 ## Features
