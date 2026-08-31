@@ -75,7 +75,7 @@ Answers live in: [[codeReviewReport]] — the whole-codebase review, ranked, wit
 		- [ ] [bug] [needs-refinement] `.claude/skills/notes/vault.py:301` iterates a set so `check` orders its errors differently every run, `:407`'s `lstrip("# ")` strips a character set, and `:426` resolves TODO links with a regex `check` disagrees with
 		- [ ] [bug] [quick-win] `.claude/skills/notes/vault.py:91` matches `INDENT` as `^\t*` while `ITEM` accepts any whitespace, so a space-indented sub-item reads as depth 0 and the nesting rule silently never fires
 	- [ ] [chore] [[codeReviewReport#5. What the vault says that the code does not]] — the code is right and the note is wrong, so the note changes
-		- [ ] [chore] [quick-win] [[dataTypes]] names `log_store.py` as the definer of all eight `log_values` constants, which defines none, and puts `NO_EFFORT` in `lineage_store.py` rather than `lineage_record.py`
+		- [x] [chore] [quick-win] [[dataTypes]] names `log_store.py` as the definer of all eight `log_values` constants, which defines none, and puts `NO_EFFORT` in `lineage_store.py` rather than `lineage_record.py`
 		- [ ] [chore] [needs-refinement] [[projectOverview]] says `The claim found no match` prints as `noMatch`; `log_format.py:317` applies the short form then `last4`, so it prints `atch`, and whether a four-character fragment is wanted at all is the open question
 		- [ ] [chore] [quick-win] [[unknownLogValues]] says a null `session_id` prints as `sion`; it prints `noSession` in full, unboxed, against a comment saying both markers are boxed
 		- [ ] [chore] [quick-win] [[projectOverview]] says the logger suite is 322 tests; it is 472

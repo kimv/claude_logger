@@ -11,7 +11,8 @@ mirrors:
   - logger/logger.py
   - logger/logs.config
   - logger/hook/claude_hook.py
-  - logger/hook/lineage_store.py
+  - logger/log_values.py
+  - logger/hook/lineage_record.py
   - guardrail/commit_guard_hook.py
   - .claude/skills/notes/vault.py
 ---
@@ -224,27 +225,30 @@ rule `AgentSeen`'s parent is settled by. Which of them wins is
 
 The stored value, and what a log line prints. Every *reason* each one appears
 is [[unknownLogValues]] — that note is the causes, this table is the names.
+`logger/log_values.py` declares the first eight, which are the spellings no one
+table owns; the rest belong to the module that writes them.
 
 | Constant | Stored value | Short form | Defined in |
 | --- | --- | --- | --- |
-| `UNKNOWN_PARENT_AGENT_ID` | UNKNOWN_PARENT_AGENT_ID | `nullParent` | `log_store.py` |
-| `PARENT_CLAIM_NOT_FOUND` | The claim found no match | `noMatch` | `log_store.py` |
-| `PARENT_CLAIM_CONTRADICTED` | The claim was contradicted | `contradicted` | `log_store.py` |
-| `UNKNOWN_MODEL` | UNKNOWN_MODEL | `nullModel` | `log_store.py` |
-| `UNKNOWN_EFFORT` | UNKNOWN_EFFORT | `nullEffort` | `log_store.py` |
-| `UNKNOWN_SESSION_NAME` | UNKNOWN_SESSION_NAME | `unnamed` | `log_store.py` |
-| `UNKNOWN_AGENT_NAME` | UNKNOWN_AGENT_NAME | `unnamed` | `log_store.py` |
-| `MAIN_AGENT_ID` | ---MAIN AGENT--- | (boxed to `agt0`) | `log_store.py` |
+| `UNKNOWN_PARENT_AGENT_ID` | UNKNOWN_PARENT_AGENT_ID | `nullParent` | `log_values.py` |
+| `PARENT_CLAIM_NOT_FOUND` | The claim found no match | `noMatch` | `log_values.py` |
+| `PARENT_CLAIM_CONTRADICTED` | The claim was contradicted | `contradicted` | `log_values.py` |
+| `UNKNOWN_MODEL` | UNKNOWN_MODEL | `nullModel` | `log_values.py` |
+| `UNKNOWN_EFFORT` | UNKNOWN_EFFORT | `nullEffort` | `log_values.py` |
+| `UNKNOWN_SESSION_NAME` | UNKNOWN_SESSION_NAME | `unnamed` | `log_values.py` |
+| `UNKNOWN_AGENT_NAME` | UNKNOWN_AGENT_NAME | `unnamed` | `log_values.py` |
+| `MAIN_AGENT_ID` | ---MAIN AGENT--- | (boxed to `agt0`) | `log_values.py` |
 | `MISSING_SESSION_ID` | — render only | `noSession` | `log_format.py` |
 | `MISSING_AGENT_ID` | — render only | `noAgent` | `log_format.py` |
-| `NO_EFFORT` | none | none | `hook/lineage_store.py` |
+| `NO_EFFORT` | none | none | `hook/lineage_record.py` |
 | `UNKNOWN_SKILL_NAME` | UNKNOWN_SKILL_NAME | not shortened | `hook/claude_hook.py` |
 | `UNKNOWN_TOOL_NAME` | UNKNOWN_TOOL_NAME | not shortened | `hook/claude_hook.py` |
 
-`UNRESOLVED_PARENT_MARKERS` is the first three, grouped so `log_format` tests
-membership rather than three equalities. `MAIN_AGENT_ID` is **not** a marker —
-a scraper that treats every screaming-snake string constant in `log_store.py`
-as one will pick it up wrongly.
+`UNRESOLVED_PARENT_MARKERS`, in the same module, is the first three, grouped so
+callers ask `log_values.is_unresolved_parent` rather than testing three
+equalities. `MAIN_AGENT_ID` is **not** a marker — a scraper that treats every
+screaming-snake string constant in `log_values.py` as one will pick it up
+wrongly.
 
 ## The vault's own vocabulary
 
@@ -289,7 +293,7 @@ naming code that is gone, is drift.
 
 | Feature | Code |
 | --- | --- |
-| `logger` | `logger/logger.py`, `log_store.py`, `sqlite_store.py`, `table_schema.py`, `log_format.py`, `log_tail.py`, `claude_events.py`, `log_levels.py`, `time_utils.py` |
+| `logger` | `logger/logger.py`, `log_store.py`, `log_values.py`, `sqlite_store.py`, `table_schema.py`, `log_format.py`, `log_tail.py`, `claude_events.py`, `log_levels.py`, `time_utils.py` |
 | `telemetry` | `logger/file_read_store.py`, `logger/file_read_tail.py`, `logger/hook/file_read.py`, `logger/hook/bash_read.py`, `logger/hook/read_window.py`, `logger/session_panel.py`, `logger/session_poll.py`, `logger/session_tree.py`, `logger/agent_claims.py`, `logger/agent_lineage.py`, `logger/session_cost.py`, `logger/session_panel_format.py`, `logger/session_page.py`, `logger/session_page_format.py`, `logger/page_anchors.py` |
 | `hook` | `logger/hook/claude_hook.py`, `logger/hook/transcript.py`, `logger/hook/hook_payload.py`, `logger/hook/tool_output.py` |
 | `agentIds` | `logger/hook/agent_ids.py`, `logger/hook/agent_spawns.py`, `logger/hook/agent_effort.py`, `logger/hook/agent_origin.py`, `logger/hook/lineage_store.py`, `logger/hook/lineage_record.py`, `logger/hook/lineage_fold.py`, `logger/hook/live_lineage_check.py` |
