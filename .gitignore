@@ -1,10 +1,9 @@
 .idea
 .venv
 
-logger/test_logs
-logger/hook/test_reads
-logger/logs_output
-logger/lineage
+panel/db
+panel/lineage
+panel/test_output
 
 # py artefacts
 **/__pycache__/**
@@ -13,5 +12,3 @@ __pycache__/
 .claude/worktrees
 notes/.obsidian
 notes/local.md
-
-guardrail/attempts
