@@ -197,7 +197,7 @@ ends** — two of the e2e scenarios commit for real, so the main checkout is not
 where they belong. See [[testsInReleasedWorktree]].
 
 ```bash
-cd logger       && python3 -m pytest  # 322 tests, logger and hook
+cd logger       && python3 -m pytest  # logger and hook
 cd vault_doctor && python3 -m pytest  # every notes integrity rule
 cd tests        && python3 -m pytest  # 7 scenarios, 12 real sessions, real tokens
 cd tools        && python3 -m pytest  # the kgit commit subject, and its vault doctor gate

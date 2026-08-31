@@ -51,9 +51,9 @@ A second job means a second file. There is no line limit, but **200 code lines**
 is where Claude stops and asks whether the file still names one job.
 
 **No split is ever justified by length alone.** The largest files here are large
-with prose, not code: `session_panel_format.py` is 939 lines and 275 of code.
-Splitting one of those puts the same prose in two files. Move the prose to the
-vault instead.
+with prose, not code: roughly a quarter of `session_panel_format.py`, the
+biggest of them, is code. Splitting one of those puts the same prose in two
+files. Move the prose to the vault instead.
 
 ## 5. No SQL outside a store module
 

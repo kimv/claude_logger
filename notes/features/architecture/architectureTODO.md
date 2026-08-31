@@ -77,9 +77,9 @@ Answers live in: [[codeReviewReport]] — the whole-codebase review, ranked, wit
 	- [ ] [chore] [[codeReviewReport#5. What the vault says that the code does not]] — the code is right and the note is wrong, so the note changes
 		- [x] [chore] [quick-win] [[dataTypes]] names `log_store.py` as the definer of all eight `log_values` constants, which defines none, and puts `NO_EFFORT` in `lineage_store.py` rather than `lineage_record.py`
 		- [ ] [chore] [needs-refinement] [[projectOverview]] says `The claim found no match` prints as `noMatch`; `log_format.py:317` applies the short form then `last4`, so it prints `atch`, and whether a four-character fragment is wanted at all is the open question
-		- [ ] [chore] [quick-win] [[unknownLogValues]] says a null `session_id` prints as `sion`; it prints `noSession` in full, unboxed, against a comment saying both markers are boxed
-		- [ ] [chore] [quick-win] [[projectOverview]] says the logger suite is 322 tests; it is 472 -> remove the number of tests from [[projectOverview]], no point keeping them there as the number changes often
-		- [ ] [chore] [quick-win] [[codeStandards]] gives `session_panel_format.py` as 939 lines and 275 of code; it is 993 and 284, the shape [[adrTrimReport]] rule 4 calls a future lie, in the two notes read most often
+		- [x] [chore] [quick-win] [[unknownLogValues]] says a null `session_id` prints as `sion`; it prints `noSession` in full, unboxed, against a comment saying both markers are boxed
+		- [x] [chore] [quick-win] [[projectOverview]] says the logger suite is 322 tests; it is 472 -> remove the number of tests from [[projectOverview]], no point keeping them there as the number changes often
+		- [x] [chore] [quick-win] [[codeStandards]] gives `session_panel_format.py` as 939 lines and 275 of code; it is 993 and 284, the shape [[adrTrimReport]] rule 4 calls a future lie, in the two notes read most often
 		- [ ] [bug] [needs-refinement] `logger/page_anchors.py:57` returns the anchor `main` for a heading nobody writes, in the module whose docstring says it exists to make that impossible; `session_page_test.py:104` pins the broken URL
 	- [ ] [chore] [[codeReviewReport#6. Cheaper for nothing]] — work repeated per hook, per tick or per append, measured against the live database
 		- [ ] [chore] [quick-win] every one of the sixteen hook commands in `.claude/settings.json` runs `git rev-parse --show-toplevel` first, 1.23 ms of shell and git per hook, for a directory `CLAUDE_PROJECT_DIR` already names

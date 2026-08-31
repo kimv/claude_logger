@@ -38,7 +38,7 @@ the mistake this section exists to prevent.
 | `none`, in the effort column | Observed, and there is none — the agent's model takes no effort parameter. Stored as `NO_EFFORT`. |
 | `null`, grey, in the model or effort column | The caller said nothing about them at all: an entry logged by hand, or a row written before the columns existed. Not a session event whose value went unobserved, which is the marker. |
 | `null`, grey, in the agent name column | The agent has no name. The main thread of an ordinary session is the case: nothing in Claude Code names it unless the session was started with `--agent` — see [[sessionAgentNameColumns]]. A row predating the column reads the same. |
-| `sion`, `gent`, red | The row itself is malformed: a stored null in a column that must never be null (`noSession` / `noAgent`, boxed to its last four characters — see [[unknownLogValues#How the markers print]]). A logger bug, not an unobservable fact. |
+| `noSession`, `gent`, red | The row itself is malformed: a stored null in a column that must never be null (`noSession` whole, `noAgent` boxed to its last four characters — see [[unknownLogValues#How the markers print]]). A logger bug, not an unobservable fact. |
 
 ## How the markers print
 
@@ -57,7 +57,8 @@ nothing about prints exactly as stored.
 | `UNKNOWN_EFFORT` | `nullEffort` | `nullEffort` |
 | `UNKNOWN_SESSION_NAME` | `unnamed` | `unnamed` |
 | `UNKNOWN_AGENT_NAME` | `unnamed` | `unnamed` |
-| a null `session_id` / `agent_id` | `noSession` / `noAgent` | `sion` / `gent` |
+| a null `session_id` | `noSession` | `noSession` |
+| a null `agent_id` | `noAgent` | `gent` |
 
 The colours are unchanged: all of the above are red. `UNKNOWN_SKILL_NAME` and
 `UNKNOWN_TOOL_NAME` sit in a message rather than a column, so nothing shortens
@@ -68,13 +69,16 @@ database column, which makes it several times longer than the id or model it
 stands next to, and the id line is positional rather than labelled, so the
 longest thing on the line was always a gap.
 
-The three id-shaped rows above — the parent markers and the two malformed-row
-errors — go a step further: every box on the id line is cut to its last four
-characters, the same rule a real agent, session or parent id gets, so the
-short form here is only an intermediate step before that cut. `nullModel` and
-`nullEffort` are not touched by it, since model and effort are not ids.
-Grepping the log for a cause now means grepping for that final four-character
-form; grepping the table still means the stored one.
+A marker is rendered the way the value it stands in for is rendered. The four
+agent-id-shaped rows above — the three parent markers and `noAgent` — go a step
+further than the short form: every box on the id line is cut to its last four
+characters, the same rule a real parent or agent id gets, so the short form
+here is only an intermediate step before that cut. `noSession` is not cut,
+because a real session id is not either — `_session_id` prints it whole, so the
+marker prints whole. `nullModel` and `nullEffort` are untouched for the same
+reason, since model and effort are not ids at all. Grepping the log for a
+parent or agent cause now means grepping for that final four-character form;
+grepping the table still means the stored one.
 
 The three parent markers reach a second column now — `file_reads.parent_agent_id`
 — and a second reader with a rendering of its own. `logger/session_panel.py`

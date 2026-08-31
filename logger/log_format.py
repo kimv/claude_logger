@@ -110,9 +110,10 @@ _INDENT_UNIT = "    "
 
 # What is printed in place of a NULL. A session id and an agent id are supposed
 # to be there, so their absence is an error and reads as one — in red, below;
-# a parent may legitimately be absent, so it reads as a quiet null. These are
-# boxed to four characters the same way a real id is — see last4 — so an
-# error id is exactly as wide as the one it replaces.
+# a parent may legitimately be absent, so it reads as a quiet null. Each is
+# rendered the way the id it replaces is: an agent id is boxed to four
+# characters — see last4 — so noAgent is boxed too, and a session id prints
+# whole, so noSession does.
 MISSING_SESSION_ID = "noSession"
 MISSING_AGENT_ID = "noAgent"
 
