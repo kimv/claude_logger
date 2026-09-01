@@ -173,5 +173,4 @@ reading rather than a sum with a part missing.
 ## Related
 - [[readInOwnTable]] — the line this decision is on the other side of
 - [[costedByModelRan]] — the same argument about a figure nobody paid, one column over
-- [[modelEffortColumns]] · [[sessionAgentNameColumns]] — the four columns this is the fifth of
 - [[tokensPerCharacter]] — what the column beside it actually measures

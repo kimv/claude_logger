@@ -12,18 +12,6 @@ Every name the code and the vault must agree on is listed once, in
 [[dataTypes]]. When that note and the code disagree, **the note is right and
 the code is what changes** — the rule [[notesStandards]] already states,
 applied to something specific enough to check.
-
-## Why the note and not the code
-
-Two reasons, and the second is the one that decided it.
-
-- It is the rule the vault already runs on. Inverting it for data types alone
-  would mean the vault is the product owner except where it is inconvenient.
-- **A note can describe a column that does not exist yet.** That is intent, not
-  a fault. If the code were authoritative, writing down where the harness is
-  going would read as an error, and the only safe note would be one that
-  describes the past.
-
 ## The shape, and why it is a table
 
 The first cell of every row is the bare identifier in backticks. That is the

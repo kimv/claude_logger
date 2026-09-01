@@ -33,11 +33,6 @@ scenario to something the project does not run.
 [[acceptanceCriteriaFolder]] starts with no `Test:` line at all. That backlog is
 the work list, and it is the price of writing the scenario before the test.
 
-## Nothing resolves the name for you
-
-No check greps for the function, so a `Test:` line is a claim a reader verifies
-rather than a fact a tool asserts — the same shape as [[suggestionNotLint]].
-
 ## What it does not prove
 
 That the test asserts the scenario. A `Test:` line proves a function of that

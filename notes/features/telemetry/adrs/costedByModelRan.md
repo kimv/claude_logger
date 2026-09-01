@@ -112,6 +112,5 @@ never asks the `logs` table anything. It is left as it is.
 - [[telemetry]] — the feature this belongs to
 - [[effortBesideModel]] — the effort written into this same unit word, and why it is folded separately
 - [[foldInPython]] — the fold this third query joins
-- [[modelEffortColumns]] — why `logs` can answer which model an agent ran
 - [[tokensPerCharacter]] — where the two estimates come from, and the constant between them
 - [[unknownLogValues]] — the three way distinction the unrecorded case follows

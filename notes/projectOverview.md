@@ -137,5 +137,5 @@ than mocking storage.
 [[TODO]] holds only what belongs to no single feature; everything else lives in
 that feature's own `<feature>TODO.md`, and `vault.py todo` reads them together.
 The features on this branch are [[telemetry]] — the panel and the `file_reads`
-table — [[hook]], [[agentIds]], [[logger]], [[skills]] and [[architecture]],
+table — [[hook]], [[agentIds]], [[skills]] and [[architecture]],
 how the vault itself is shaped.
