@@ -1,0 +1,392 @@
+"""One frame of the panel: each session's agent tree, stacked, under one
+footer, never wider or taller than the pane.
+
+Everything is measured on plain text and painted afterwards. What a frame
+looks like is notes/features/telemetry/telemetry.md; the figure and unit rules
+are in notes/features/telemetry/adrs/costedByModelRan.md, effortBesideModel.md
+and contextMeasuredReadsEstimated.md; stacking in oneTreePerSession.md.
+"""
+
+from collections import namedtuple
+
+from panel import clock, cost, model_family
+from panel.ansi import (DARK_BROWN, DARK_GREEN, GRAY, GREEN, PAINTED, PLAIN,
+                        RED, YELLOW)
+from panel.tree import flatten
+from panel.values import UNKNOWN_AGENT_NAME, UNKNOWN_EFFORT
+
+Cell = namedtuple("Cell", "plain painted")
+Label = namedtuple("Label", "identity trailing color")
+SkillLine = namedtuple("SkillLine", "label")
+Figure = namedtuple("Figure", "cell unit")
+
+PAIR_SEPARATOR = "/"
+MISSING_VALUE = "null"
+NAME_LIMIT = 20
+
+_BRANCH, _LAST, _THROUGH, _BLANK = "├─ ", "└─ ", "│  ", "   "
+_ASCII_BRANCH, _ASCII_LAST, _ASCII_THROUGH = "+- ", "\\- ", "|  "
+_ELLIPSIS = "…"
+_ASCII_ELLIPSIS = "..."
+_MIDDOT = " · "
+_ASCII_MIDDOT = " | "
+
+_SESSION_LABEL = "session "
+_UNRESOLVED_MARK = " ?"
+_AT_LEAST = "+"
+_UNRECORDED_MARK = "?"
+_SKILL_SEPARATOR = ", "
+_SKILL_INDENT = "  "
+_MIN_TRAILING = 4
+
+_FILES = "files"
+_CONTEXT = "ctx"
+_COLUMN_COUNT = 3
+_GUTTER = "    "
+_MIN_LABEL_WIDTH = 12
+
+_MORE = "{} more agent{}"
+_BLANK_AND_FOOTER = 2
+_SEPARATOR = None
+
+
+def last4(id_str):
+    """The last four characters of an id: the tail, since one generator's ids
+    share their front."""
+    return id_str[-4:]
+
+
+def number(value, unmeasured, style=PAINTED):
+    """A token total as it prints: the figure, grey `null` for a NULL that is
+    never a zero, or the figure and a grey `+` when some read went unmeasured."""
+    if value is None:
+        return Cell(MISSING_VALUE, style.paint(MISSING_VALUE, GRAY))
+    figure = "{:,}".format(value)
+    if not unmeasured:
+        return Cell(figure, figure)
+    return Cell(figure + _AT_LEAST, figure + style.paint(_AT_LEAST, GRAY))
+
+
+def frames(trees, width, height, unicode_safe=True, decorated=True):
+    """Several panel.tree.Trees as the lines of one frame: a tree each, a
+    blank between neighbours, one footer summing all, columns measured across
+    the whole frame; `unicode_safe` False draws ASCII marks, `decorated`
+    False no colour."""
+    trees = list(trees)
+    marks = _Marks(unicode_safe)
+    style = PAINTED if decorated else PLAIN
+    rows = _stacked(trees, marks, style)
+    label_width, columns, units = _widths(
+        [row for row in rows if _is_agent(row)], width)
+    lines = [_drawn(row, label_width, columns, units, width, marks, style)
+             for row in rows]
+    footer = _footer(trees, marks, width, style)
+    return _fit_height(lines, rows, footer, height, marks, style)
+
+
+class _Marks:
+    """The characters a frame is drawn from, in whichever set will encode."""
+
+    def __init__(self, unicode_safe):
+        self.branch = _BRANCH if unicode_safe else _ASCII_BRANCH
+        self.last = _LAST if unicode_safe else _ASCII_LAST
+        self.through = _THROUGH if unicode_safe else _ASCII_THROUGH
+        self.blank = _BLANK
+        self.ellipsis = _ELLIPSIS if unicode_safe else _ASCII_ELLIPSIS
+        self.separator = _MIDDOT if unicode_safe else _ASCII_MIDDOT
+
+
+def _stacked(trees, marks, style):
+    """Every tree's rows in order, a separator between neighbours and never
+    after the last."""
+    stacked = []
+    for tree in trees:
+        if stacked:
+            stacked.append(_SEPARATOR)
+        stacked.extend(_rows(tree, marks, style))
+    return stacked
+
+
+def _rows(tree, marks, style):
+    """The session row, then each agent's in drawing order, a SkillLine after
+    any that reached for one; the tree's shape becomes connector text here."""
+    rows = [(_session_label(tree, marks, style),
+             _numbers(tree.main, tree.main_model, tree.main_effort,
+                      tree.main_context, style))]
+    _add_skills(rows, tree.main_skills, _SKILL_INDENT, style)
+    flattened = flatten(tree)
+    for index, (_, node) in enumerate(flattened):
+        rows.append((_agent_label(node, _prefix(flattened, index, marks),
+                                  marks, style),
+                     _numbers(node.totals, node.model, node.effort,
+                              node.context, style)))
+        _add_skills(rows, node.skills,
+                    _skill_prefix(flattened, index, marks), style)
+    return rows
+
+
+def _add_skills(rows, names, prefix, style):
+    """A yellow skills line under the row just added; no line at all when the
+    agent reached for none."""
+    if not names:
+        return
+    rows.append(SkillLine(Label(
+        identity=Cell(prefix, style.paint(prefix, DARK_BROWN)),
+        trailing=_skills(names, style),
+        color=YELLOW)))
+
+
+def _skill_prefix(flattened, index, marks):
+    """The bars leading to an agent's skills line, one level past _prefix and
+    then the indent, so the line sits inside its agent and breaks no tree."""
+    depth, _ = flattened[index]
+    parts = [marks.blank if _is_last(flattened, index, level)
+             else marks.through for level in range(depth + 1)]
+    return "".join(parts) + _SKILL_INDENT
+
+
+def _prefix(flattened, index, marks):
+    """The connectors leading to this line, read off the drawing order."""
+    depth, _ = flattened[index]
+    parts = [marks.blank if _is_last(flattened, index, level)
+             else marks.through for level in range(depth)]
+    return "".join(parts) + (marks.last if _is_last(flattened, index, depth)
+                             else marks.branch)
+
+
+def _is_last(flattened, index, level):
+    """Whether the branch at `level` has nothing left below this line."""
+    for depth, _ in flattened[index + 1:]:
+        if depth == level:
+            return False
+        if depth < level:
+            return True
+    return True
+
+
+def _session_label(tree, marks, style):
+    """`session 0ccf` as the identity with the session's name trailing it, so
+    a narrow pane cuts the name and never the id or its colour."""
+    text = _SESSION_LABEL + last4(tree.session_id)
+    return Label(identity=Cell(text, style.paint(text, GREEN)),
+                 trailing=_name(tree.session_name, GREEN, marks, style),
+                 color=GREEN)
+
+
+def _agent_label(node, prefix, marks, style):
+    boxed = last4(node.agent_id)
+    text = prefix + boxed
+    painted = style.paint(prefix, DARK_BROWN) + style.paint(boxed, DARK_GREEN)
+    if node.unresolved:
+        text += _UNRESOLVED_MARK
+        painted += style.paint(_UNRESOLVED_MARK, RED)
+    return Label(identity=Cell(text, painted),
+                 trailing=_name(node.name, DARK_GREEN, marks, style),
+                 color=DARK_GREEN)
+
+
+def _name(name, color, marks, style):
+    """`/name` trailing an id, cut to NAME_LIMIT; an empty Cell for a NULL and
+    for UNKNOWN_AGENT_NAME alike, with no marker where the name would go."""
+    if not name or name == UNKNOWN_AGENT_NAME:
+        return Cell("", "")
+    cut = _fit(Cell(name, name), NAME_LIMIT, marks).plain
+    text = PAIR_SEPARATOR + cut
+    return Cell(text, style.paint(PAIR_SEPARATOR, DARK_BROWN)
+                + style.paint(cut, color))
+
+
+def _skills(names, style):
+    """The skills an agent reached for, comma separated in first-use order."""
+    text = _SKILL_SEPARATOR.join(names)
+    return Cell(text, style.paint(text, YELLOW))
+
+
+def _numbers(totals, model, effort, context, style):
+    """The three Figures for one agent, `null` for each it has none of; the
+    context is asked for apart from the totals, since the two absences are
+    independent, and never carries a `+`."""
+    figure = cost.of_agent(totals, model)
+    units = [_unit(_FILES, style), _token_unit(model, effort, figure, style),
+             _unit(_CONTEXT, style)]
+    measured = Figure(number(context, 0, style), units[2])
+    if figure is None:
+        blank = Cell(MISSING_VALUE, style.paint(MISSING_VALUE, GRAY))
+        return [Figure(blank, units[0]), Figure(blank, units[1]), measured]
+    files = "{:,}".format(totals.files)
+    tokens = number(figure.tokens, figure.unmeasured, style)
+    return [Figure(Cell(files, files), units[0]), Figure(tokens, units[1]),
+            measured]
+
+
+def _unit(word, style):
+    """A unit word, grey like every other label on the frame."""
+    return Cell(word, style.paint(word, GRAY))
+
+
+def _token_unit(model, effort, figure, style):
+    """The word after the token figure: the family the agent ran, or grey
+    sonnet with a red `?` when it never said, then the effort after it."""
+    unrecorded = (model_family.of(model) == model_family.UNKNOWN
+                  if figure is None else figure.unrecorded)
+    if unrecorded:
+        word = Cell(model_family.SONNET + _UNRECORDED_MARK,
+                    style.paint(model_family.SONNET, GRAY)
+                    + style.paint(_UNRECORDED_MARK, RED))
+    else:
+        word = _unit(model_family.name(model) if figure is None
+                     else figure.family, style)
+    return _with_effort(word, effort, style)
+
+
+def _with_effort(word, effort, style):
+    """The unit word with grey `/effort` after it: `none` prints, a NULL and
+    UNKNOWN_EFFORT print nothing;
+    notes/features/telemetry/adrs/effortBesideModel.md."""
+    spoken = _spoken_effort(effort)
+    if spoken is None:
+        return word
+    text = PAIR_SEPARATOR + spoken
+    return Cell(word.plain + text, word.painted + style.paint(text, GRAY))
+
+
+def _spoken_effort(effort):
+    if not effort or effort == UNKNOWN_EFFORT:
+        return None
+    return effort
+
+
+def _widths(rows, width):
+    """(label width, [figure widths], [unit widths]) inside `width`: each
+    column as wide as its widest cell over every agent row of the frame,
+    whole columns dropped from the right while the label floor would not fit,
+    the floor itself capped by the pane."""
+    columns = [_widest(rows, index, lambda figure: figure.cell)
+               for index in range(_COLUMN_COUNT)]
+    units = [_widest(rows, index, lambda figure: figure.unit)
+             for index in range(_COLUMN_COUNT)]
+    while columns and _fixed_width(columns, units) + _MIN_LABEL_WIDTH > width:
+        columns.pop()
+        units.pop()
+    room = width - _fixed_width(columns, units)
+    return (min(width, max(_MIN_LABEL_WIDTH, room)), columns, units)
+
+
+def _widest(rows, index, part):
+    return max((len(part(row[1][index]).plain) for row in rows), default=0)
+
+
+def _fixed_width(columns, units):
+    """What the number columns and their units take, gutters included."""
+    return sum(size + unit + 1 + len(_GUTTER)
+               for size, unit in zip(columns, units))
+
+
+def _drawn(row, label_width, columns, units, width, marks, style):
+    """One row as its line: a gap, a skills line cut to the whole frame's
+    width since nothing sits right of it, or an agent's."""
+    if row is _SEPARATOR:
+        return ""
+    if isinstance(row, SkillLine):
+        return _fit_label(row.label, width, marks, style).painted.rstrip()
+    return _line(row, label_width, columns, units, marks, style)
+
+
+def _is_agent(row):
+    """Whether this row carries figures, and so sets widths and is counted."""
+    return row is not _SEPARATOR and not isinstance(row, SkillLine)
+
+
+def _line(row, label_width, columns, units, marks, style):
+    """An agent's line: the fitted label, then each figure right-aligned with
+    its unit padded to the column's widest, the trailing run stripped."""
+    label, numbers = row
+    fitted = _fit_label(label, label_width, marks, style)
+    parts = [fitted.painted, " " * (label_width - len(fitted.plain))]
+    for size, unit, figure in zip(columns, units, numbers):
+        parts.append(_GUTTER)
+        parts.append(" " * (size - len(figure.cell.plain)))
+        parts.append(figure.cell.painted)
+        parts.append(" " + figure.unit.painted)
+        parts.append(" " * (unit - len(figure.unit.plain)))
+    return "".join(parts).rstrip()
+
+
+def _fit_label(label, width, marks, style):
+    """The identity and its trailing half as one cell: the trailing half is
+    cut first and repainted in the label's colour; the identity is cut only
+    when it does not fit alone, the one cut that costs the colour."""
+    whole = Cell(label.identity.plain + label.trailing.plain,
+                 label.identity.painted + label.trailing.painted)
+    if len(whole.plain) <= width:
+        return whole
+    room = width - len(label.identity.plain)
+    floor = _MIN_TRAILING + len(marks.ellipsis)
+    if not label.trailing.plain or room < floor:
+        return _fit(label.identity, width, marks)
+    cut = _fit(Cell(label.trailing.plain, label.trailing.plain),
+               room, marks).plain
+    return Cell(label.identity.plain + cut,
+                label.identity.painted + style.paint(cut, label.color))
+
+
+def _fit(cell, width, marks):
+    """A cell cut to `width` on its plain text; a cut cell comes back
+    undecorated, since a cut escape sequence corrupts the pane."""
+    if len(cell.plain) <= width:
+        return cell
+    if width <= len(marks.ellipsis):
+        return Cell(cell.plain[:width], cell.plain[:width])
+    cut = cell.plain[:width - len(marks.ellipsis)] + marks.ellipsis
+    return Cell(cut, cut)
+
+
+def _footer(trees, marks, width, style):
+    """One grey line: the session count only when the frame holds other than
+    one, agents, files, a figure per family, the latest read's clock; no
+    context total ever."""
+    totals = cost.combined(tree.totals for tree in trees)
+    fields = []
+    if len(trees) != 1:
+        fields.append("{:,} session{}".format(len(trees), _plural(len(trees))))
+    fields.extend([
+        "{:,} agent{}".format(totals.agents, _plural(totals.agents)),
+        "{:,} files".format(totals.files),
+    ])
+    fields.extend(_token_fields(totals))
+    if totals.last_read_at is not None:
+        fields.append(clock.footer_clock(totals.last_read_at))
+    text = marks.separator.join(fields)
+    return style.paint(_fit(Cell(text, text), width, marks).plain, GRAY)
+
+
+def _token_fields(totals):
+    """`<figure>[+] <family>[?]` per family the frame's agents used, each
+    with its own unmeasured count; nothing for a frame with no agents."""
+    return ["{} {}{}".format(number(figure.tokens, figure.unmeasured,
+                                    PLAIN).plain,
+                             figure.family,
+                             _UNRECORDED_MARK if figure.unrecorded else "")
+            for figure in cost.of_session(totals)]
+
+
+def _fit_height(lines, rows, footer, height, marks, style):
+    """The frame cut to `height` keeping the footer, a grey `… N more agents`
+    counting agent rows alone, and no separator left dangling by the cut."""
+    room = height - _BLANK_AND_FOOTER
+    if room < 1:
+        return [footer][:max(height, 0)]
+    if len(lines) <= room:
+        return lines + ["", footer]
+    dropped = sum(1 for row in rows[room - 1:] if _is_agent(row))
+    more = _MORE.format(dropped, _plural(dropped))
+    return (_without_trailing_blank(lines[:room - 1])
+            + [style.paint(marks.ellipsis + " " + more, GRAY), "", footer])
+
+
+def _without_trailing_blank(lines):
+    return lines[:-1] if lines and not lines[-1] else lines
+
+
+def _plural(count):
+    return "" if count == 1 else "s"
