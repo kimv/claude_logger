@@ -32,13 +32,4 @@ session over a value the rest of the system handles gracefully, which is the
 same rule behind the `except Exception` in `resolve_parent_agent_id` —
 [[unknownLogValues]].
 
-## What this costs
 
-A typo in `logs.config` is found by reading a log line, not by an error. Every
-row written under it carries the typo, `--level` stops filtering them, and
-nothing says so. Accepted for the same reason the code standards are read rather
-than linted — [[suggestionNotLint]]: the mechanical version of the rule is the
-wrong rule.
-
-Settled during step 3 of [[loggerRefactorPlan]], which moved `LogsConfig` out of
-`logger.py` into `logger/logs_config.py`.

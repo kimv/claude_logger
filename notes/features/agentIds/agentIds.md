@@ -35,8 +35,6 @@ the agent that spawned it at any depth.
   the parents they log; run by hand, it spends real tokens
 
 ## Related
-- [[agentIdsLogging]] (logger) — the log method's `agentId`/`parentAgentId`
-  columns and their colours.
 - [[unknownLogValues]] — every reason `parentAgentId` resolves to one of its
   three unknown markers, and why a root's `null` is not one of them.
 - [[spawnClaimMispairing]] (architecture) — open bug; a `SubagentStart`

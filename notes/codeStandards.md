@@ -10,9 +10,6 @@ status: active
 How the Python here is shaped. [[notesStandards]] is the same thing for the
 vault; this note is about the code. Both are read before writing, not after.
 
-The five rules are suggestions to Claude rather than checks a machine runs —
-[[suggestionNotLint]] says why, and what that costs.
-
 **Code lines** below means lines that are not blank, not a comment and not part
 of a docstring. Both numbers count the same way, so a file full of prose is not
 a file full of code.

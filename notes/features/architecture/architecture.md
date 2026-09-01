@@ -24,8 +24,6 @@ built.
   a bug's scenarios have to outlive the bug
 - [[scenarioNamesTest]] — given-when-then traces to `panel/`, and an
   untraced scenario becomes suggested work
-- [[suggestionNotLint]] — why the code standards are a rule Claude reads
-  rather than a linter, and why the 15-line cap has a written escape
 
 ## Related
 - [[dataTypes]] — the tables the decisions above are about
@@ -33,8 +31,6 @@ built.
   camelCase two-to-four-word naming rule
 - [[codeStandards]] — the same thing for the Python: no inline comments, the
   15 code-line cap, one job per file
-- [[adrTrimReport]] — what the ADR cleanup removed, as five tests for judging
-  any ADR, and which ADRs are still owed one
 
 ## Open work
 See [[architectureTODO]].
