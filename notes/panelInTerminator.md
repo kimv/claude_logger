@@ -1,17 +1,17 @@
 ---
 type: guide
-description: The Terminator profile and layout that opens session_panel.py in a pane beside log_tail.py — the saved layout, why exit_action and scrollback_lines and disable_mousewheel_zoom are set, why use_custom_command must stay False, and the remotinator hsplit for a window already open.
+description: The Terminator profile and layout that opens panel/panel.py in a pane of its own — the saved layout, why exit_action and scrollback_lines and disable_mousewheel_zoom are set, why use_custom_command must stay False, and the remotinator hsplit for a window already open.
 status: active
 audience: kim
 ---
 
 # The panel in Terminator
 
-[[telemetry]]'s `logger/session_panel.py` is meant for a pane of its own next to
-`logger/log_tail.py`: the panel holds the running totals, the tail scrolls the
-lines. This is the Terminator setup that opens the two together. It is operator
-documentation with no code behind it, which is why it is here rather than in the
-script's docstring.
+[[telemetry]]'s `panel/panel.py` is meant for a pane of its own beside the
+shell the Claude session runs in: the panel holds the running totals, the
+session scrolls. This is the Terminator setup that opens the two together. It
+is operator documentation with no code behind it, which is why it is here
+rather than in the script's docstring.
 
 ## A saved layout
 
@@ -39,7 +39,7 @@ Split Horizontally builds a `VPaned`, so a saved layout for the two is:
       parent = child1
       order = 0
       profile = monitor
-      command = python3 logger/session_panel.py <session id>
+      command = python3 panel/panel.py
     [[[terminal2]]]
       type = Terminal
       parent = child1
@@ -47,7 +47,9 @@ Split Horizontally builds a `VPaned`, so a saved layout for the two is:
       profile = monitor
 ```
 
-Launch it with `terminator -l agents`.
+Launch it with `terminator -l agents`. With no session id the panel draws every
+session that has spoken in the last minute; add one to pin a single session —
+[[oneTreePerSession]].
 
 ## Why those profile keys
 
@@ -66,14 +68,12 @@ Launch it with `terminator -l agents`.
 ## While it is running
 
 Ctrl+Shift+X zooms a pane. Ctrl+Shift+Z scales the font instead, which reflows
-the frame. A truncated id needs **Ctrl+left-click** to open its page unless
-*Preferences → Global → "Open links with a single click"* is on
-([[truncatedIdLinks]]).
+the frame.
 
 To split a window that is already open:
 
 ```bash
-remotinator hsplit -x python3 logger/session_panel.py <session id>
+remotinator hsplit -x python3 panel/panel.py
 ```
 
 That does not work in a window launched from a saved layout, which is not on the
