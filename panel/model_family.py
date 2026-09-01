@@ -14,7 +14,6 @@ UNKNOWN = "unknown"
 CHARS_PER_TOKEN = 4
 OPUS_TOKENIZER_FACTOR = 1.35
 
-_OPUS = "opus"
 _NAMES = (OPUS, SONNET, "haiku", "fable")
 
 
@@ -23,7 +22,7 @@ def of(model):
     everything that is not opus reads the sonnet figure."""
     if not model or model == UNKNOWN_MODEL:
         return UNKNOWN
-    return OPUS if _OPUS in model.lower() else SONNET
+    return OPUS if OPUS in model.lower() else SONNET
 
 
 def name(model):

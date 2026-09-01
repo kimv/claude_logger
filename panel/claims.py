@@ -54,13 +54,6 @@ def later_event_row(row, current):
     return row.last_id > current.last_id
 
 
-def later_seen_row(row, current):
-    """Which of two AgentSeen rows came second: they carry no id, and the
-    repository hands its groups over in MIN(id) order, so the later one is
-    the one handed over later."""
-    return True
-
-
 def later_read_group(row, current):
     """Which of two `file_reads` groups for one agent read last.
 
@@ -123,8 +116,8 @@ def parents_by_agent(agent_rows):
     """{agent id: the one parent it claimed}, the `events` half of where an
     agent hangs; `read_totals` settles the `file_reads` half the same way."""
     return {agent_id: row.parent_agent_id
-            for agent_id, row in best_per_agent(agent_rows, names_a_parent,
-                                                later_seen_row).items()}
+            for agent_id, row in best_per_agent(agent_rows,
+                                                names_a_parent).items()}
 
 
 def contexts_by_agent(context_rows):

@@ -34,7 +34,7 @@ def G_fresh_file_W_append_T_database_created_and_row_lands(tmp_path):
     _append(db, model="opus")
     assert db.exists()
     agents = _read(db, event_repository.agents_by_session, "s1")
-    assert agents == (event_repository.AgentSeen("a1", None),)
+    assert agents == (event_repository.AgentSeen("a1", None, 1),)
     assert agents[0].agent_id == "a1"
 
 
@@ -107,7 +107,7 @@ def G_newer_unmeasured_row_W_context_by_agent_T_last_measurement_stands(tmp_path
     assert contexts[0].context_tokens == 250
 
 
-def G_agent_claiming_two_parents_W_agents_by_session_T_both_rows_kept(tmp_path):
+def G_agent_claiming_two_parents_W_agents_by_session_T_both_rows_kept_with_last_ids(tmp_path):
     db = tmp_path / "panel.db"
     _append(db, at=_T1)
     _append(db, at=_T2, agent_id="a2",
@@ -116,9 +116,9 @@ def G_agent_claiming_two_parents_W_agents_by_session_T_both_rows_kept(tmp_path):
     _append(db, at=_T4)
     agents = _read(db, event_repository.agents_by_session, "s1")
     assert agents == (
-        event_repository.AgentSeen("a1", None),
-        event_repository.AgentSeen("a2", values.UNKNOWN_PARENT_AGENT_ID),
-        event_repository.AgentSeen("a2", "a1"))
+        event_repository.AgentSeen("a1", None, 4),
+        event_repository.AgentSeen("a2", values.UNKNOWN_PARENT_AGENT_ID, 2),
+        event_repository.AgentSeen("a2", "a1", 3))
 
 
 def G_sliding_window_W_sessions_active_since_T_order_stable_quiet_dropped(tmp_path):

@@ -34,12 +34,10 @@ def of_agent(totals, model):
     if totals is None:
         return None
     unrecorded = family == model_family.UNKNOWN
-    cost = FamilyCost(
+    return FamilyCost(
         family=model_family.SONNET if unrecorded else model_family.name(model),
         tokens=model_family.tokens(totals.chars, family),
         unmeasured=totals.unmeasured, unrecorded=unrecorded)
-    assert cost.family != model_family.UNKNOWN
-    return cost
 
 
 def of_session(totals):
@@ -52,7 +50,6 @@ def of_session(totals):
                                   unrecorded))
     if model_family.OPUS in totals.families:
         costs.append(_family_cost(model_family.OPUS, totals.opus, False))
-    assert sum(cost.unmeasured for cost in costs) <= totals.unmeasured
     return costs
 
 

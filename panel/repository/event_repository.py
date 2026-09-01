@@ -31,7 +31,7 @@ AgentModel = namedtuple("AgentModel", "agent_id model last_id")
 AgentEffort = namedtuple("AgentEffort", "agent_id effort last_id")
 AgentName = namedtuple("AgentName", "agent_id agent_name session_name last_id")
 AgentContext = namedtuple("AgentContext", "agent_id context_tokens last_id")
-AgentSeen = namedtuple("AgentSeen", "agent_id parent_agent_id")
+AgentSeen = namedtuple("AgentSeen", "agent_id parent_agent_id last_id")
 
 _SELECT_SKILLS_BY_AGENT = """
 SELECT agent_id,
@@ -89,7 +89,8 @@ ORDER BY events.id
 
 _SELECT_AGENTS_BY_SESSION = """
 SELECT agent_id,
-       parent_agent_id
+       parent_agent_id,
+       MAX(id)
 FROM events
 WHERE session_id = ? AND agent_id <> ''
 GROUP BY agent_id, parent_agent_id
@@ -151,7 +152,7 @@ def context_by_agent(connection, session_id):
 
 def agents_by_session(connection, session_id):
     """Every agent heard from in one session, with each parent it claimed,
-    oldest agent first."""
+    oldest agent first; panel/claims.py settles disagreements by last_id."""
     return sqlite.run_read(connection, _SELECT_AGENTS_BY_SESSION,
                            (session_id,), _rows_as(AgentSeen), ())
 

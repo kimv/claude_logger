@@ -1,8 +1,7 @@
 """Tests for panel.claims: one precedence rule over two tables."""
 
-from collections import namedtuple
-
 from panel import claims
+from panel.poll import SessionPoll as Poll
 from panel.repository.event_repository import (AgentContext, AgentEffort,
                                                AgentModel, AgentName,
                                                AgentSeen, AgentSkill)
@@ -12,9 +11,6 @@ from panel.values import (MAIN_AGENT_ID, PARENT_CLAIM_NOT_FOUND,
                           UNKNOWN_SESSION_NAME)
 
 DAY = "2026-08-30T"
-
-Poll = namedtuple("Poll",
-                  "read_totals skills models efforts names contexts agents")
 
 
 def group(agent_id, parent, clock, files=1, chars=400, unmeasured=0,
@@ -138,18 +134,20 @@ def G_groups_for_two_agents_W_read_totals_T_insertion_order_is_first_read():
 
 
 def G_seen_row_naming_a_parent_then_one_carrying_a_marker_W_parents_by_agent_T_named_one_wins():
-    rows = [AgentSeen("kid", "sub"), AgentSeen("kid", PARENT_CLAIM_NOT_FOUND)]
+    rows = [AgentSeen("kid", "sub", 1),
+            AgentSeen("kid", PARENT_CLAIM_NOT_FOUND, 2)]
     assert claims.parents_by_agent(rows)["kid"] == "sub"
 
 
 def G_seen_row_with_null_parent_then_one_naming_it_W_parents_by_agent_T_named_one_wins():
-    rows = [AgentSeen("kid", None), AgentSeen("kid", "sub")]
+    rows = [AgentSeen("kid", None, 1), AgentSeen("kid", "sub", 2)]
     assert claims.parents_by_agent(rows)["kid"] == "sub"
 
 
-def G_seen_rows_naming_two_real_parents_W_parents_by_agent_T_later_handed_over_wins():
-    rows = [AgentSeen("kid", "first"), AgentSeen("kid", "second")]
-    assert claims.parents_by_agent(rows)["kid"] == "second"
+def G_seen_rows_naming_two_real_parents_W_parents_by_agent_T_later_last_id_wins_whatever_the_order():
+    rows = [AgentSeen("kid", "first", 3), AgentSeen("kid", "second", 2)]
+    assert claims.parents_by_agent(rows)["kid"] == "first"
+    assert claims.parents_by_agent(reversed(rows))["kid"] == "first"
 
 
 def G_row_naming_a_model_then_one_that_does_not_W_models_by_agent_T_named_one_wins():
@@ -263,7 +261,7 @@ def G_one_tick_of_rows_W_settled_T_every_question_answered_in_one_record():
         efforts=[AgentEffort("kid", "low", 1)],
         names=[AgentName("kid", "reviewer", "wave C", 1)],
         contexts=[AgentContext("kid", 12800, 1)],
-        agents=[AgentSeen("kid", MAIN_AGENT_ID)])
+        agents=[AgentSeen("kid", MAIN_AGENT_ID, 1)])
     assert claims.settled(poll) == claims.AgentFacts(
         totals={"kid": poll.read_totals[0]}, skills={"kid": ("notes",)},
         models={"kid": "claude-opus-5"}, efforts={"kid": "low"},
