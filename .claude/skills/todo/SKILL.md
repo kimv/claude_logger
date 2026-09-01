@@ -1,6 +1,7 @@
 ---
 name: todo
 description: Work one or more open TODO items from a feature's TODO file in their own git worktree, implementing, spiking or planning them, then hand the branch back unmerged. Use when Kim runs /todo <feature> <item(s)>, asks to pick up a backlog item, or names open work for a feature such as hook, logger, telemetry or skills.
+argument-hint: "[feature] [todo item(s) or section]"
 ---
 
 # todo

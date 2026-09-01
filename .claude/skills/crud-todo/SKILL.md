@@ -1,6 +1,7 @@
 ---
 name: crud-todo
 description: Create, refine or delete something in the notes/ vault — a TODO item, the note behind it, or the links into it. Use whenever a task adds, changes or removes anything under notes/, including when the notes skill routes a write here. Optional argument: create, refine or delete.
+argument-hint: "[create|refine|delete]"
 ---
 
 # crud-todo

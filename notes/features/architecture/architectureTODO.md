@@ -12,6 +12,7 @@ Titles only, same rules as [[TODO]].
 
 ## To test
 Answers live in: [[architecture]] · [[notesStandards]]
+- [ ] [manual-test] add parameters and parameter hints to /todo and /crud-todo
 
 ## todo
 Answers live in: [[architecture]] ·  · [[notesStandards]]
@@ -28,9 +29,6 @@ Answers live in: [[architecture]] ·  · [[notesStandards]]
 
 ## Code standards
 - [ ] [bug] waaaaay too many docstrings: clean up docstrings + enforce smaller docstrings
-
-##  Skills
-- [ ] [chore] add parameters and parameter hints to /todo and /crud-todo
 
 ## Obsidian
 - [ ] [feat] stop using obsidian -> switch to real markup
