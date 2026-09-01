@@ -1,0 +1,8 @@
+{"k":"spawn","tool_use_id":"toolu_016h88LLspbu1jfSYjoz3iqZ","spawner":null,"at":"30Aug26-14:05:56:154594","agent_type":"Explore"}
+{"k":"edge","agent_id":"a0d80e7f8d091c85f","parent":null,"tool_use_id":"toolu_016h88LLspbu1jfSYjoz3iqZ","src":"tool_result","guess":false,"at":"30Aug26-14:05:57:756607","model":"claude-sonnet-5"}
+{"k":"detail","agent_id":"a511d23c4f80c2506","effort":"xhigh","at":"30Aug26-14:06:01:484446"}
+{"k":"detail","agent_id":"ae6ee6426381ccde5","effort":"xhigh","at":"30Aug26-14:06:29:575998"}
+{"k":"detail","agent_id":"a1c240684a10ab0d1","effort":"xhigh","at":"30Aug26-14:06:58:138338"}
+{"k":"detail","agent_id":"a0d80e7f8d091c85f","effort":"xhigh","at":"30Aug26-14:07:00:314661"}
+{"k":"detail","agent_id":"ad1f2e54e0d9fd4e8","effort":"xhigh","at":"30Aug26-14:07:15:321854"}
+{"k":"detail","agent_id":"abfac91009c37c002","effort":"xhigh","at":"30Aug26-14:10:15:536988"}

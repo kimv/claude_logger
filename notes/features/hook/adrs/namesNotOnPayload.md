@@ -80,6 +80,3 @@ whose `PreToolUse` was never observed leaves that child known by its type, and
 nothing corrects it later the way a tool result corrects the model. Claude
 Code's own internal agents are the permanent case, the same ones that read
 `PARENT_CLAIM_NOT_FOUND` for a parent.
-
-Being unreachable from a headless run also puts the named spawn among
-[[e2eBlindSpots]].

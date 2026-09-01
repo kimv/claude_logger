@@ -49,7 +49,7 @@ exists in the table: this project reaches for Bash instead.
 | named none and handed nothing back | nothing — both estimates NULL | NULL |
 
 The fallback measures the response's **characters** through the same
-`vault_doctor/token_estimate.py` a file goes through, so a row costed this way
+chars-to-tokens conversion a file goes through, so a row costed this way
 is comparable with the rows beside it rather than being in units of its own —
 [[tokensPerCharacter]]. There is no size guard on it, because the response is
 already in memory, having arrived on the hook's own stdin.

@@ -8,7 +8,7 @@ kind: bug
 
 # Later filter drops rows
 
-Refines the fourth item under [[codeReviewReport#2. Rows are written that no reader can ever see]], which called it "reasoned, not run". It has been run. Both halves hold, with one qualifier the finding leaves out and one measurement that decides the fix.
+Refines the fourth item under [[codeReviewReport#1. Rows are written that no reader can ever see]], which called it "reasoned, not run". It has been run. Both halves hold, with one qualifier the finding leaves out and one measurement that decides the fix.
 
 ## The drop, run
 
@@ -53,12 +53,11 @@ Five of the six cases need no filter to come out right. The sixth is the one the
 
 ## The discarded False
 
-Three production call sites, all discarding it:
+Two production call sites, both discarding it:
 
 | Call site | What it drops |
 | --- | --- |
 | `logger/hook/claude_hook.py:484` | every `logs` row a session produces |
-| `guardrail/commit_guard_hook.py:246` | the `GUARDRAIL_VIOLATION` row |
 | `.claude/hooks/adhd-mode-session-start.py:154` | one `Skill Triggered` row per skill loaded |
 
 `file_reads` has the same shape one layer down: `hook/file_read.py:152` returns the boolean and `claude_hook.py:538` drops it.

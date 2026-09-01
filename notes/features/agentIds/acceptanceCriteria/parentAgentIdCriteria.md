@@ -15,13 +15,9 @@ One test per scenario in `logger/hook/agent_ids_test.py`,
 scenarios 1–4, 6, 7 and 14 also run against real sessions from
 `logger/hook/live_lineage_check.py`.
 
-Scenarios 3 and 5 name a `Test:` line; the rest do not yet. Those two are the
-grandchild case, and `tests/subagent_lineage_test.py` covers them end to end —
-see [[testing]] for why depth 2 is the level that proves anything. Every other
-scenario is proven by the unit suites listed above, and
-[[scenarioNamesTest]] resolves a `Test:` only against `tests/`, which
-does not cover them. Each of those therefore reads as unproven and is suggested
-work rather than an error.
+Scenarios 3 and 5 name a `Test:` line; the rest do not yet. Every other
+scenario is proven by the unit suites listed above, and by [[scenarioNamesTest]]
+each of those reads as unproven — suggested work rather than an error.
 
 ## Premises
 
@@ -86,8 +82,8 @@ Given a subagent logged a resolved parent at `SubagentStart`
 When it later triggers a skill, and when `SubagentStop` fires
 Then every one of those lines carries the same parent.
 Test: `G_a_subagent_spawned_another_W_a_line_is_written_T_the_parent_is_the_spawner`
-*The e2e case covers the spawn and the stop; the skill in the middle is still
-only unit-proven — see [[testingTODO]]'s open item on child agents and skills.*
+*The spawn and the stop are covered; the skill in the middle is still only
+unit-proven.*
 
 **6 — Several spawned in one turn**
 Given the main thread called the `Agent` tool three times in one turn

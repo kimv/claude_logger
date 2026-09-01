@@ -35,10 +35,10 @@ standing preferences no project doc carries.
 | `notesManagement/` | Vault meta: this note, [[vaultGuide]], [[obsidianMarkdown]]. |
 
 **Work that owns no feature gets no folder.** A standalone script or utility
-wired to nothing else here — `tools/kgit.py` is the example — is documented by a
-row in [[projectOverview]]'s *Where things are* table and nothing more. A
-feature folder costs an entry note, a TODO note and the ADRs to justify it; open
-one only when there are decisions to record.
+wired to nothing else here is documented by a row in [[projectOverview]]'s
+*Where things are* table and nothing more. A feature folder costs an entry note,
+a TODO note and the ADRs to justify it; open one only when there are decisions
+to record.
 
 ## Frontmatter
 Frontmatter is the very first line of the file — a blank line above it silently
@@ -105,7 +105,7 @@ depends on what is inside it.
   feature is known, `map --feature <slug>` describes every leaf under it for
   less than the entry note costs to read.
 - **Filter `todo`** — `--feature`, `--tag`, `--section`, `--open`/`--done`
-  combine freely. A scoped task needs one section of one of ten files; the rest
+  combine freely. A scoped task needs one section of one of eight files; the rest
   measurably degrades the answer.
 - **A big reference note is entered by search, not read** — `find "Skill
   Triggered"` returns the row in [[dataTypes]] with its line number.
@@ -169,9 +169,9 @@ would collide, keep the word that separates them
 `features/agentIds/` holds `agentIds.md`, and `features/hook/` holds `hook.md`.
 The folder name, the entry note and the TODO note all fall out of the slug, so
 `vault.py` derives them (`entry_name`, `todo_name`) rather than transforming a
-hyphenated slug into a capitalized filename. Multi-word features are camelCase
-throughout — `agentIds`, `vaultDoctor` — with the readable form kept in the
-note's `# H1` heading (`# Agent ids`).
+hyphenated slug into a capitalized filename. A multi-word feature is camelCase
+throughout — `agentIds` — with the readable form kept in the note's `# H1`
+heading (`# Agent ids`).
 
 ### TODO links to a feature entry note, not a folder
 Wikilinks resolve to **notes, not folders**: a bare folder path produces no
@@ -229,9 +229,8 @@ deliverable is fixed: answering it always produces a note under that feature's
 code change on its own. Both the `todo` and `crud-todo` skills hand back that
 note — [[skills]].
 
-The list lives in `vault.py`'s `TAGS`, which
-`vault_doctor/check_notes_integrity.py` also reads — so an undocumented tag has
-its commit refused, and documenting a new one is one edit.
+The list lives in `vault.py`'s `TAGS`, so an undocumented tag is warned about
+on the next `check` and documenting a new one is one edit.
 
 ### Markers say something about an item's state
 A marker sits after the kind tag — `- [ ] [feat] [needs-refinement] refine the
@@ -256,8 +255,8 @@ drops a row at depth 2`.
   item worth grabbing between other work rather than scheduling.
 
 `todo --tag <marker>` filters on either like any other tag. Markers live in
-`vault.py`'s `MARKERS`, read by the same two readers as `TAGS`, so an
-undocumented one has its commit refused.
+`vault.py`'s `MARKERS`, beside `TAGS`, so an undocumented one is warned about
+the same way.
 
 ### A TODO item nests one level deep
 A line indented one tab under an item is its sub-item, tagged the same way and
@@ -283,8 +282,8 @@ Test: `G_a_subagent_spawned_another_W_a_line_is_written_T_the_parent_is_the_spaw
 
 - **Numbers are append-only** — never reused or renumbered, so `N` is stable to
   point at.
-- **`Test:` names a function in `tests/`**, and only there —
-  [[scenarioNamesTest]]. One with no resolvable test is suggested work,
+- **`Test:` names a function in `panel/`**, and only there —
+  [[scenarioNamesTest]]. One with no test named yet is suggested work,
   not an error.
 - **Bugs get scenarios too**, kept here rather than in `todos/` so the deletion
   rule above does not take them — a regression scenario outlives its bug.
@@ -301,12 +300,3 @@ whether anyone has agreed it is wrong: a broken link is an error, and a fact
 that still needs a human call is a warning. A check that goes red for something
 nobody agreed was wrong trains its reader to ignore red, so anything short of a
 settled rule stays soft and the exit code keeps meaning what it means.
-
-`vault_doctor/check_notes_integrity.py` enforces four rules again *before a
-commit*, run by the [[guardrail]] ahead of every git command that writes
-history: a TODO note in every feature folder — which `check` does not look for
-at all — plus frontmatter on every note, every wikilink resolving, and the
-standards above that need no opinion (filenames, unique names, the `type` and
-`status` vocabularies, feature folder shape, TODO item tags). It refuses over
-all of them, warnings included; what it leaves as a warning is [[vaultDoctor]].
-Run `check` yourself first — it reports everything at once.

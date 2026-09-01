@@ -1,6 +1,6 @@
 ---
 type: decision
-description: Why the code standards are a rule Claude reads in every session rather than a linter or a guardrail check, and why a function body over 15 code lines is allowed when its docstring says why.
+description: Why the code standards are a rule Claude reads in every session rather than a linter or a hook that refuses a commit, and why a function body over 15 code lines is allowed when its docstring says why.
 feature: architecture
 status: active
 audience: claude
@@ -12,14 +12,14 @@ audience: claude
 
 ## Read by Claude, not run by a machine
 
-The alternatives were a linter with a CI gate, and a [[guardrail]] hook refusing
-a commit the way the vault integrity check does. Both were rejected.
+The alternatives were a linter with a CI gate, and a `PreToolUse` hook refusing
+a commit. Both were rejected.
 
 Almost every line of Python here is written by Claude, so the rule is worth more
 in context while the code is being written than in a report afterwards. A linter
 arrives once the shape is already wrong, and the cheapest way to satisfy it is
 the wrong split — a body chopped at the line count rather than at the seam. A
-guardrail refusal is worse again: it cannot tell a body that is long because it
+refused commit is worse again: it cannot tell a body that is long because it
 is doing too much from one that is long because it is indivisible, so it would
 refuse both and train its reader to work around it.
 

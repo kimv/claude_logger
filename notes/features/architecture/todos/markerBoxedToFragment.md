@@ -8,7 +8,7 @@ kind: cleanup
 
 # A boxed marker reads as an id tail
 
-Refines the second item under [[codeReviewReport#5. What the vault says that the code does not]], whose section heading assumes the code is right and the note is wrong. For this one item that is the half still open: `atch` is what the code prints, and whether a four-character fragment is the wanted answer is a decision nobody has made.
+Refines the second item under [[codeReviewReport#4. What the vault says that the code does not]], whose section heading assumes the code is right and the note is wrong. For this one item that is the half still open: `atch` is what the code prints, and whether a four-character fragment is the wanted answer is a decision nobody has made.
 
 ## What prints, run
 

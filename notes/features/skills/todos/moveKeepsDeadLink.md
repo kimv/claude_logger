@@ -1,6 +1,6 @@
 ---
 type: todo
-description: Why the `/todo` skill's phase 5 hand-off cannot commit an item whose wikilink target the work itself deleted — the byte-for-byte move rule allows only a tag edit, so the dead link survives and the guardrail refuses the commit.
+description: Why the `/todo` skill's phase 5 hand-off leaves a broken wikilink when the work deleted the note an item links to — the byte-for-byte move rule allows only a tag edit, so the dead link survives the move.
 feature: skills
 status: open
 kind: bug
@@ -10,11 +10,9 @@ kind: bug
 
 Phase 5.1 of the `todo` skill moves a finished item into `## To test`
 "byte-for-byte", and names the tag as **the one edit allowed**. When the work
-deleted a note that item's line links to, the rule preserves a link to nothing:
-`vault.py check` reports it as an error and the guardrail refuses the commit.
-The skill has no wording for taking the link out, so the item cannot be handed
-off at all — and the retry is the second refusal that stops the session, per
-[[guardrail]].
+deleted a note that item's line links to, the rule preserves a link to nothing,
+and `vault.py check` reports it as an error. The skill has no wording for taking
+the link out, so the item cannot be handed off with the vault left clean.
 
 The same paragraph orders the deletion in the commonest case: an item from
 `## Bugs` carrying a `todos/` note that documents the bug takes the note with
@@ -33,9 +31,6 @@ unchanged otherwise. `vault.py check` goes from `0 error(s)` to:
 ```
 ERROR  features/skills/skillsTODO.md: broken link [[tailDropsRow]]
 ```
-
-and `vault_doctor/check_notes_integrity.py` reports the same thing in its own
-words, which is what the hook hands back as the reason the commit was refused.
 
 **A live item, with no `## Bugs` clause in play.** [[architectureTODO]] carries
 `- [ ] [chore] delete [[skillCannotCallHidden]]`. Doing the work deletes that

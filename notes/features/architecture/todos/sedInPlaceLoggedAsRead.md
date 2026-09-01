@@ -8,7 +8,7 @@ kind: bug
 
 # Sed in place logged as read
 
-Refines the third item under [[codeReviewReport#3. The bash read heuristic logs writes as reads]], which reasoned it from the source. It has been run against the real `bash_read` and `file_read` modules, against GNU sed 4.9, and against the live `logger/logs_output/app.db`. The finding holds and understates it: the estimate is taken from the file **after** the call rewrote it, so the number is not merely the wrong kind of number, it is a measurement of the write.
+Refines the third item under [[codeReviewReport#2. The bash read heuristic logs writes as reads]], which reasoned it from the source. It has been run against the real `bash_read` and `file_read` modules, against GNU sed 4.9, and against the live `logger/logs_output/app.db`. The finding holds and understates it: the estimate is taken from the file **after** the call rewrote it, so the number is not merely the wrong kind of number, it is a measurement of the write.
 
 ## Two rows, both wrong, run
 

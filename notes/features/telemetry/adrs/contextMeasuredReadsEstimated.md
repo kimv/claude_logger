@@ -140,7 +140,7 @@ They sit next to each other and measure different things.
 
 | | Token column | `ctx` |
 | --- | --- | --- |
-| Source | `vault_doctor/token_estimate.py`, characters over a constant | the API's own `usage` |
+| Source | `panel/model_family.py`, characters over a constant | the API's own `usage` |
 | Covers | whole files this agent read | the entire prompt last sent |
 | Direction | only ever grows | falls when the window is compacted |
 

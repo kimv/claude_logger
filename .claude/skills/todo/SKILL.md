@@ -1,6 +1,6 @@
 ---
 name: todo
-description: Work one or more open TODO items from a feature's TODO file in their own git worktree, implementing, spiking or planning them, then hand the branch back unmerged. Use when Kim runs /todo <feature> <item(s)>, asks to pick up a backlog item, or names open work for a feature such as hook, logger, testing or guardrail.
+description: Work one or more open TODO items from a feature's TODO file in their own git worktree, implementing, spiking or planning them, then hand the branch back unmerged. Use when Kim runs /todo <feature> <item(s)>, asks to pick up a backlog item, or names open work for a feature such as hook, logger, telemetry or skills.
 ---
 
 # todo
@@ -187,14 +187,8 @@ under `## To test` is misfiled, and verifying it would confirm work nobody built
    not follow you into phase 5:
 
    ```bash
-   (cd "$WT/logger"       && python3 -m pytest)   # 219 tests, seconds
-   (cd "$WT/vault_doctor" && python3 -m pytest)
+   (cd "$WT" && python3 -m pytest panel -q)   # seconds
    ```
-
-   **Not `tests/` here** — twelve real Claude sessions at real token cost, two of
-   which check out a branch and commit for real, so it needs a worktree released the
-   moment the run ends (`notes/features/testing/adrs/testsInReleasedWorktree.md`)
-   and phase 5 leaves this one standing. Say in the hand-off that it went unrun.
 
 ## 5. Hand off
 
@@ -238,38 +232,17 @@ under `## To test` is misfiled, and verifying it would confirm work nobody built
    python3 "$WT/.claude/skills/notes/vault.py" check
    ```
 
-   The commit waits on `vault_doctor/check_notes_integrity.py` and a second refusal
-   in a row stops the session — `notes/features/guardrail/guardrail.md`. The three
-   ways this skill trips it are a new note under `todos/` or `adrs/` with no
-   frontmatter, a wikilink to something you renamed or deleted, and a TODO item whose
-   tag is not on the list — `notesStandards.md` → Check your work. Commit as often
-   as suits, imperative subject; Finish squashes the branch anyway.
-   `git status --short` must end empty.
-
-   **`vault.py check` passing does not mean the commit will be allowed.** The
-   guardrail hook resolves the project through `CLAUDE_PROJECT_DIR`, so it runs
-   the integrity check over the **main checkout's** `notes/`, while `vault.py`
-   above lints this worktree's. A stray file in Kim's main checkout — a 0-byte
-   note, a name that collides with a real one — refuses every worktree's commit
-   and says nothing about your work. So run the guardrail's own check too, from
-   the worktree, before the first commit:
-
-   ```bash
-   python3 "$WT/vault_doctor/check_notes_integrity.py"     # this tree
-   python3 /home/kim/dev/claude_harness/vault_doctor/check_notes_integrity.py
-   ```
-
-   A failure naming a path this worktree does not have is the main checkout's.
-   **Do not fix it silently and do not retry the commit** — the retry is the
-   second refusal that stops the session. Name the file, say it is not yours,
-   and ask Kim before removing anything from their live editing surface.
+   The three ways this skill breaks the vault are a new note under `todos/` or
+   `adrs/` with no frontmatter, a wikilink to something you renamed or deleted,
+   and a TODO item whose tag is not on the list — `notesStandards.md` → Check
+   your work. Commit as often as suits, imperative subject; Finish squashes the
+   branch anyway. `git status --short` must end empty.
 4. **Stop there.** Do not rebase, do not merge, do not `ExitWorktree`, do not touch
    the parent branch. Finish is Kim-invoked, in the `worktree` skill —
    `notes/features/skills/adrs/worktreeBeforeLookup.md`.
 5. **Report, next action first, five lines**: how it lands (the `worktree` skill's
    Finish, into `$PARENT`), worktree path and branch, the mode per item and why, the
-   deliverable paths and where each item now sits, what is left for Kim — `tests/`
-   unrun included.
+   deliverable paths and where each item now sits, and what is left for Kim.
 
 ## Gotchas
 

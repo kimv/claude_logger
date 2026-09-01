@@ -27,10 +27,6 @@ its own `Skill Triggered` row per skill it loaded —
 
 `Stop` fires when the main thread finishes a turn, the same moment
 `SubagentStop` marks one level down, and is logged as `Main Agent Work Done`.
-This is not the only hook in `.claude/settings.json`. The [[guardrail]]'s
-`commit_guard_hook.py` sits alongside it on `PreToolUse`, matching `Bash`,
-where this one matches `Skill` and `Agent` — separate entries, separate
-reasons, one file.
 
 `SessionEnd` is registered without a matcher, so it fires however the session
 ended — `clear`, `resume`, `logout`, `prompt_input_exit` or `other`. The reason
@@ -97,11 +93,6 @@ their own feature: [[agentIds]]. Both are fixed.
 - [[hooksResolveRepoRoot]] — why every registered
   command builds its script path from `git rev-parse --show-toplevel` rather
   than trusting `CLAUDE_PROJECT_DIR`
-
-No new unit tests get added to `logger/hook/*_test.py` — see
-[[e2eOverUnit]]. New coverage goes into [[testing]]'s e2e suite.
-`PermissionRequest` is the one registered event the suite cannot reach —
-[[e2eBlindSpots]].
 
 ## Open work
 See [[hookTODO]].

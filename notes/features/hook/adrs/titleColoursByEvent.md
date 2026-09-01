@@ -11,8 +11,8 @@ Title banners are coloured by event: `Session Start` green, `Subagent Start` a
 darker green under it, `Subagent Work Done` and `Main Agent Work Done` grey and
 `Session End` black, so a log scrolls as openings first, depth reads off the
 shade, and the two ends of a session are the two ends of the scale. `Skill
-Triggered` is yellow and `Permission Request` orange, sitting between that
-yellow and the red a `Guardrail Violation` takes. `Subagent Spawned` stays
+Triggered` is yellow and `Permission Request` orange, at the warm end of the
+scale. `Subagent Spawned` stays
 uncoloured — it punctuates a session rather than bounding it. `File Read` takes
 no colour from its title either, and falls back to its level's: light blue, for
 `DEBUG` — see [[logLevels]].

@@ -1,0 +1,9 @@
+{"k":"spawn","tool_use_id":"toolu_01N8oWtVCWyTDd1Ro8jsGC51","spawner":null,"at":"30Aug26-18:27:18:646581","agent_type":"claude-code-guide","model":"sonnet"}
+{"k":"edge","agent_id":"a913bdf9131d4573f","parent":null,"tool_use_id":"toolu_01N8oWtVCWyTDd1Ro8jsGC51","src":"tool_result","guess":false,"at":"30Aug26-18:27:20:842245","model":"claude-sonnet-5"}
+{"k":"edge","agent_id":"a913bdf9131d4573f","parent":null,"tool_use_id":"toolu_01N8oWtVCWyTDd1Ro8jsGC51","src":"claim","guess":false,"at":"30Aug26-18:27:20:842258"}
+{"k":"detail","agent_id":"a54500343f9e4804f","effort":"high","at":"30Aug26-18:27:52:650322"}
+{"k":"detail","agent_id":"a166095b7a3f288b6","effort":"high","at":"30Aug26-18:28:24:499488"}
+{"k":"detail","agent_id":"a6459a1df5bc475ec","effort":"high","at":"30Aug26-18:28:56:527776"}
+{"k":"detail","agent_id":"a913bdf9131d4573f","effort":"high","at":"30Aug26-18:29:18:088117"}
+{"k":"detail","agent_id":"a571195a4d2fdff5a","effort":"high","at":"30Aug26-18:49:15:836516"}
+{"k":"detail","agent_id":"ad2cacf8d9df506d0","effort":"high","at":"30Aug26-18:52:16:395390"}

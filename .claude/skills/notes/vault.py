@@ -31,6 +31,7 @@ REPO = os.path.abspath(os.path.join(HERE, "..", "..", ".."))
 VAULT = os.environ.get("VAULT_DIR") or os.path.join(REPO, "notes")
 
 FEATURES = "features"
+LEGACY = "legacy"
 SUBFOLDERS = ("adrs", "acceptanceCriteria", "todos", "promptsForClaude")
 
 # Kim's own scratch file at the vault root. Gitignored and deliberately outside
@@ -61,9 +62,7 @@ ILLEGAL = set('*"\\/<>:|?#^[]')
 TYPES = ("feature", "todo", "decision", "acceptance", "prompt", "guide",
          "reference", "index")
 STATUSES = ("open", "active", "done", "dropped", "needs-refinement")
-# The tag that opens every TODO item. Also read by
-# vault_doctor/check_notes_integrity.py, which refuses a commit over an unknown
-# one — one vocabulary, two readers.
+# The tag that opens every TODO item.
 TAGS = ("bug", "feat", "chore", "spike", "manual-test", "automated-test",
         "manual-and-automated-test")
 # A marker sits after the kind tag and says something about the item's state
@@ -107,10 +106,9 @@ def parse_item_tags(text):
 
     `[feat] [needs-refinement] refine the panel` becomes
     `("feat", ["needs-refinement"], "refine the panel")`; the kind is None when
-    the item opens with no tag at all. One definition and three readers —
-    `cmd_todo`, `cmd_check` and vault_doctor/check_notes_integrity.py — so a
-    second tag cannot mean one thing to the renderer and another to the
-    guardrail."""
+    the item opens with no tag at all. One definition, read by both `cmd_todo`
+    and `cmd_check`, so a second tag cannot mean one thing to the renderer and
+    another to the lint."""
     kind, markers = None, []
     hit = TAG.match(text)
     if hit:
@@ -200,14 +198,14 @@ class Note:
 def load(vault=None):
     """Every note under `vault`, defaulting to this repo's own.
 
-    The directory is a parameter and not only the module global because
-    `vault_doctor/check_notes_integrity.py` reuses this loader over a vault of
-    its own — the throwaway ones its tests build under `tmp_path`. See
-    notes/features/vaultDoctor/adrs/checkReusesVaultPy.md."""
+    `LEGACY` is skipped whole, the way `PRIVATE` is: it holds notes kept as a
+    record of dropped work, so nothing in it routes, lints or resolves a link.
+    The directory is a parameter so a caller can load a vault of its own."""
     vault = vault or VAULT
     notes = []
     for root, dirs, files in os.walk(vault):
-        dirs[:] = [d for d in dirs if not d.startswith(".")]
+        dirs[:] = [d for d in dirs
+                   if not d.startswith(".") and d != LEGACY]
         for f in sorted(files):
             if f.endswith(".md") and os.path.relpath(
                     os.path.join(root, f), vault) not in PRIVATE:
@@ -351,8 +349,7 @@ def cmd_check(notes):
             warns.append("duplicate note name %r: %s — wikilinks to it are ambiguous"
                          % (name, "; ".join(paths)))
     # Every TODO item opens with one tag, and the tag is what lets the item be
-    # judged without opening the feature it belongs to. `check` warns; the
-    # guardrail refuses a commit over the same thing — see notesStandards.md.
+    # judged without opening the feature it belongs to — see notesStandards.md.
     for n in notes:
         if not n.name.lower().endswith("todo"):
             continue

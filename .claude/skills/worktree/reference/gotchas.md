@@ -19,17 +19,6 @@ Read on a surprise or a refused command, not as a matter of course.
    worktree-isolated session `git -C` is not an escape hatch either: it is
    refused, which is why Finish step 7 exits the worktree instead.
 
-6. **The commit guardrail checks the main checkout, not the worktree.**
-   `commit_guard_hook.py` resolves its own repo root from
-   `${CLAUDE_PROJECT_DIR:-.}`, and that does not follow `EnterWorktree` — a
-   `git commit` run from inside a worktree still gets `check_notes_integrity.py`
-   run against the **main checkout's** `notes/`, not the worktree's. So a fix
-   made only in the worktree cannot unblock a commit if the main checkout's
-   vault is itself unsound; the main checkout has to be sound too. Confirmed by
-   fixing a broken link and two bad tags in a worktree, rerunning `vault.py
-   check` there clean, and still being refused with the same, now-stale
-   findings — they matched the main checkout's unfixed copies exactly.
-
 Two more, worth knowing rather than acting on:
 
 - **A branch can only be checked out in one place.** If `$PARENT` is itself checked

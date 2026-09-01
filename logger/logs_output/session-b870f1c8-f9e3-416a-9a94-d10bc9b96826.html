@@ -1,0 +1,452 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="refresh" content="5">
+<title>Reads and skills — session b870f1c8-f9e3-416a-9a94-d10bc9b96826</title>
+<style>
+  body { font: 14px/1.5 system-ui, sans-serif; margin: 2rem; }
+  h1 { font-size: 1.1rem; font-weight: 600; }
+  h1 code { font-weight: 400; }
+  table { border-collapse: collapse; margin-top: 1rem; }
+  th, td { padding: .35rem .75rem; text-align: left;
+           border-bottom: 1px solid #ddd; vertical-align: top; }
+  th { font-weight: 600; }
+  td.n { text-align: right; font-variant-numeric: tabular-nums; }
+  td.n small { color: #666; font-size: .85em; }
+  td.s { white-space: nowrap; color: #8a6d00; }
+  code { font-family: ui-monospace, monospace; }
+  .note { color: #a33; font-size: .85em; display: block; }
+  .name { color: #555; font-size: .9em; display: block; }
+  h2 { font-size: 1rem; font-weight: 600; margin-top: 2rem; }
+  p.lede { color: #555; max-width: 46rem; margin: .5rem 0 0; }
+  tr.who th { padding-top: 1rem; font-weight: 600; }
+  tr.who th code { font-weight: 400; }
+  td.w { white-space: nowrap; color: #555; }
+  td.w.part { color: #a33; }
+  td.f { max-width: 40rem; word-break: break-all; }
+  .depth1 { padding-left: 1.5rem; }
+  .depth2 { padding-left: 3rem; }
+  .depth3 { padding-left: 4.5rem; }
+  tr:target { background: #fdf3c8; }
+  @media (prefers-color-scheme: dark) {
+    body { background: #16181d; color: #e6e6e6; }
+    th, td { border-bottom-color: #333; }
+    td.n small { color: #999; }
+    .note { color: #e88; }
+    .name { color: #999; }
+    p.lede { color: #aaa; }
+    td.w { color: #999; }
+    td.w.part { color: #e88; }
+    td.s { color: #d7b400; }
+    tr:target { background: #4a4020; }
+  }
+</style>
+</head>
+<body>
+<h1>Reads and skills for session <code>b870f1c8-f9e3-416a-9a94-d10bc9b96826</code></h1>
+<table>
+  <thead>
+    <tr><th>agent</th><th>what</th><th>parent</th><th>skills</th>
+        <th>files</th><th>model</th><th>tokens</th><th>context</th></tr>
+  </thead>
+  <tbody>
+    <tr id="session">
+      <td class="depth0"><code>b870f1c8-f9e3-416a-9a94-d10bc9b96826</code><span class="name">unmeasuredReadsBug</span><span class="note">36 of 51 reads were not measured</span></td>
+      <td>session</td>
+      <td><code>—</code></td>
+      <td class="s"><code>i-have-adhd</code><br><code>todo</code><br><code>worktree</code><br><code>notes</code></td>
+      <td class="n"><a href="#reads-main">51</a></td>
+      <td><code>claude-opus-5</code></td>
+      <td class="n">50,445 <small>opus</small></td>
+      <td class="n">215,699</td>
+    </tr>
+    <tr id="total">
+      <td class="depth0"><code>—</code><span class="note">36 of 51 reads were not measured</span></td>
+      <td>whole session</td>
+      <td><code>—</code></td>
+      <td class="s"><code>i-have-adhd</code><br><code>todo</code><br><code>worktree</code><br><code>notes</code></td>
+      <td class="n"><a href="#reads">51</a></td>
+      <td>—</td>
+      <td class="n">50,445 <small>opus</small></td>
+      <td class="n">—</td>
+    </tr>
+  </tbody>
+</table>
+<h2 id="reads">Every read</h2>
+<p class="lede">One row per read, grouped by the agent that made it and in the
+order it happened. The <code>read</code> column says how to take the figure
+beside it: <code>whole file</code> is that file's whole estimate; a window —
+<code>lines 40-99</code>, <code>matching lines only</code> — means less than
+that reached the context and the figure is an upper bound rather than what was
+spent; and <code>output only</code> means the call named no file, so the figure
+is what it printed, which is exactly what reached the context.</p>
+<table>
+  <thead>
+    <tr><th>time</th><th>tool</th><th>file</th><th>read</th><th>tokens</th></tr>
+  </thead>
+  <tbody>
+    <tr class="who" id="reads-main">
+      <th colspan="5"><code>---MAIN AGENT---</code><span class="name">unmeasuredReadsBug</span></th>
+    </tr>
+    <tr>
+      <td class="w">01:07:50</td>
+      <td>Bash</td>
+      <td class="f"><code>notes/features/logger/loggerTODO.md</code></td>
+      <td class="w part">matching lines only</td>
+      <td class="n">1,777</td>
+    </tr>
+    <tr>
+      <td class="w">01:07:57</td>
+      <td>Bash</td>
+      <td class="f"><code>claude_hook.py</code></td>
+      <td class="w">whole file</td>
+      <td class="n">8,696</td>
+    </tr>
+    <tr>
+      <td class="w">01:08:01</td>
+      <td>Bash</td>
+      <td class="f">—</td>
+      <td class="w">whole file</td>
+      <td class="n">null</td>
+    </tr>
+    <tr>
+      <td class="w">01:08:05</td>
+      <td>Bash</td>
+      <td class="f">—</td>
+      <td class="w">whole file</td>
+      <td class="n">null</td>
+    </tr>
+    <tr>
+      <td class="w">01:08:20</td>
+      <td>Bash</td>
+      <td class="f">—</td>
+      <td class="w">whole file</td>
+      <td class="n">null</td>
+    </tr>
+    <tr>
+      <td class="w">01:08:24</td>
+      <td>Bash</td>
+      <td class="f">—</td>
+      <td class="w">whole file</td>
+      <td class="n">null</td>
+    </tr>
+    <tr>
+      <td class="w">01:08:28</td>
+      <td>Bash</td>
+      <td class="f">—</td>
+      <td class="w">whole file</td>
+      <td class="n">null</td>
+    </tr>
+    <tr>
+      <td class="w">01:08:48</td>
+      <td>Bash</td>
+      <td class="f">—</td>
+      <td class="w">whole file</td>
+      <td class="n">null</td>
+    </tr>
+    <tr>
+      <td class="w">01:08:51</td>
+      <td>Bash</td>
+      <td class="f">—</td>
+      <td class="w">whole file</td>
+      <td class="n">null</td>
+    </tr>
+    <tr>
+      <td class="w">01:08:54</td>
+      <td>Bash</td>
+      <td class="f">—</td>
+      <td class="w">whole file</td>
+      <td class="n">null</td>
+    </tr>
+    <tr>
+      <td class="w">01:09:01</td>
+      <td>Bash</td>
+      <td class="f">—</td>
+      <td class="w">whole file</td>
+      <td class="n">null</td>
+    </tr>
+    <tr>
+      <td class="w">01:09:04</td>
+      <td>Bash</td>
+      <td class="f">—</td>
+      <td class="w">whole file</td>
+      <td class="n">null</td>
+    </tr>
+    <tr>
+      <td class="w">01:09:40</td>
+      <td>Bash</td>
+      <td class="f">—</td>
+      <td class="w">whole file</td>
+      <td class="n">null</td>
+    </tr>
+    <tr>
+      <td class="w">01:09:44</td>
+      <td>Bash</td>
+      <td class="f">—</td>
+      <td class="w">whole file</td>
+      <td class="n">null</td>
+    </tr>
+    <tr>
+      <td class="w">01:09:47</td>
+      <td>Bash</td>
+      <td class="f">—</td>
+      <td class="w">whole file</td>
+      <td class="n">null</td>
+    </tr>
+    <tr>
+      <td class="w">01:10:06</td>
+      <td>Bash</td>
+      <td class="f">—</td>
+      <td class="w">whole file</td>
+      <td class="n">null</td>
+    </tr>
+    <tr>
+      <td class="w">01:10:09</td>
+      <td>Bash</td>
+      <td class="f">—</td>
+      <td class="w">whole file</td>
+      <td class="n">null</td>
+    </tr>
+    <tr>
+      <td class="w">01:10:14</td>
+      <td>Bash</td>
+      <td class="f">—</td>
+      <td class="w">whole file</td>
+      <td class="n">null</td>
+    </tr>
+    <tr>
+      <td class="w">01:11:20</td>
+      <td>Bash</td>
+      <td class="f">—</td>
+      <td class="w">whole file</td>
+      <td class="n">null</td>
+    </tr>
+    <tr>
+      <td class="w">01:12:57</td>
+      <td>Bash</td>
+      <td class="f">—</td>
+      <td class="w">whole file</td>
+      <td class="n">null</td>
+    </tr>
+    <tr>
+      <td class="w">01:13:23</td>
+      <td>Bash</td>
+      <td class="f">—</td>
+      <td class="w">whole file</td>
+      <td class="n">null</td>
+    </tr>
+    <tr>
+      <td class="w">01:14:02</td>
+      <td>Bash</td>
+      <td class="f">—</td>
+      <td class="w">whole file</td>
+      <td class="n">null</td>
+    </tr>
+    <tr>
+      <td class="w">01:14:06</td>
+      <td>Bash</td>
+      <td class="f">—</td>
+      <td class="w">whole file</td>
+      <td class="n">null</td>
+    </tr>
+    <tr>
+      <td class="w">01:14:19</td>
+      <td>Bash</td>
+      <td class="f">—</td>
+      <td class="w">whole file</td>
+      <td class="n">null</td>
+    </tr>
+    <tr>
+      <td class="w">01:14:23</td>
+      <td>Bash</td>
+      <td class="f">—</td>
+      <td class="w">whole file</td>
+      <td class="n">null</td>
+    </tr>
+    <tr>
+      <td class="w">01:15:12</td>
+      <td>Bash</td>
+      <td class="f">—</td>
+      <td class="w">whole file</td>
+      <td class="n">null</td>
+    </tr>
+    <tr>
+      <td class="w">01:15:41</td>
+      <td>Read</td>
+      <td class="f"><code>/home/kim/dev/claude_harness/.claude/worktrees/logger-unmeasured-reads/logger/session_page_format_test.py</code></td>
+      <td class="w part">lines 70-97</td>
+      <td class="n">2,719</td>
+    </tr>
+    <tr>
+      <td class="w">01:16:05</td>
+      <td>Bash</td>
+      <td class="f">—</td>
+      <td class="w">whole file</td>
+      <td class="n">null</td>
+    </tr>
+    <tr>
+      <td class="w">01:16:16</td>
+      <td>Bash</td>
+      <td class="f"><code>/home/kim/dev/claude_harness/.claude/worktrees/logger-unmeasured-reads/.claude/skills/notes/reference/writing-notes.md</code></td>
+      <td class="w part">lines 1-200</td>
+      <td class="n">1,504</td>
+    </tr>
+    <tr>
+      <td class="w">01:16:19</td>
+      <td>Bash</td>
+      <td class="f"><code>/home/kim/dev/claude_harness/.claude/worktrees/logger-unmeasured-reads/notes/notesManagement/notesStandards.md</code></td>
+      <td class="w part">lines 1-140</td>
+      <td class="n">5,273</td>
+    </tr>
+    <tr>
+      <td class="w">01:16:22</td>
+      <td>Bash</td>
+      <td class="f"><code>/home/kim/dev/claude_harness/.claude/worktrees/logger-unmeasured-reads/notes/notesManagement/notesStandards.md</code></td>
+      <td class="w part">lines 140-230</td>
+      <td class="n">5,273</td>
+    </tr>
+    <tr>
+      <td class="w">01:17:18</td>
+      <td>Bash</td>
+      <td class="f"><code>/home/kim/dev/claude_harness/.claude/worktrees/logger-unmeasured-reads/notes/dataTypes.md</code></td>
+      <td class="w part">matching lines only</td>
+      <td class="n">6,003</td>
+    </tr>
+    <tr>
+      <td class="w">01:17:23</td>
+      <td>Bash</td>
+      <td class="f"><code>/home/kim/dev/claude_harness/.claude/worktrees/logger-unmeasured-reads/notes/dataTypes.md</code></td>
+      <td class="w part">matching lines only</td>
+      <td class="n">6,003</td>
+    </tr>
+    <tr>
+      <td class="w">01:17:44</td>
+      <td>Bash</td>
+      <td class="f"><code>/home/kim/dev/claude_harness/.claude/worktrees/logger-unmeasured-reads/notes/features/telemetry/telemetry.md</code></td>
+      <td class="w part">matching lines only</td>
+      <td class="n">2,545</td>
+    </tr>
+    <tr>
+      <td class="w">01:17:46</td>
+      <td>Bash</td>
+      <td class="f"><code>/home/kim/dev/claude_harness/.claude/worktrees/logger-unmeasured-reads/notes/features/telemetry/telemetry.md</code></td>
+      <td class="w part">lines 94-126</td>
+      <td class="n">2,545</td>
+    </tr>
+    <tr>
+      <td class="w">01:18:05</td>
+      <td>Bash</td>
+      <td class="f"><code>notes/features/logger/loggerTODO.md</code></td>
+      <td class="w part">lines 22-28</td>
+      <td class="n">1,810</td>
+    </tr>
+    <tr>
+      <td class="w">01:18:13</td>
+      <td>Bash</td>
+      <td class="f">—</td>
+      <td class="w">whole file</td>
+      <td class="n">null</td>
+    </tr>
+    <tr>
+      <td class="w">01:18:41</td>
+      <td>Bash</td>
+      <td class="f">—</td>
+      <td class="w">whole file</td>
+      <td class="n">null</td>
+    </tr>
+    <tr>
+      <td class="w">01:18:45</td>
+      <td>Bash</td>
+      <td class="f">—</td>
+      <td class="w">whole file</td>
+      <td class="n">null</td>
+    </tr>
+    <tr>
+      <td class="w">01:19:37</td>
+      <td>Bash</td>
+      <td class="f">—</td>
+      <td class="w">whole file</td>
+      <td class="n">null</td>
+    </tr>
+    <tr>
+      <td class="w">01:19:54</td>
+      <td>Bash</td>
+      <td class="f">—</td>
+      <td class="w">whole file</td>
+      <td class="n">null</td>
+    </tr>
+    <tr>
+      <td class="w">01:21:14</td>
+      <td>Bash</td>
+      <td class="f"><code>/home/kim/dev/claude_harness/.claude/worktrees/logger-unmeasured-reads/.claude/skills/worktree/reference/finish.md</code></td>
+      <td class="w">whole file</td>
+      <td class="n">2,485</td>
+    </tr>
+    <tr>
+      <td class="w">01:21:54</td>
+      <td>Bash</td>
+      <td class="f">—</td>
+      <td class="w">whole file</td>
+      <td class="n">null</td>
+    </tr>
+    <tr>
+      <td class="w">01:21:56</td>
+      <td>Bash</td>
+      <td class="f"><code>notes/features/logger/loggerTODO.md</code></td>
+      <td class="w part">lines 18-50</td>
+      <td class="n">1,470</td>
+    </tr>
+    <tr>
+      <td class="w">01:22:11</td>
+      <td>Bash</td>
+      <td class="f"><code>notes/features/logger/loggerTODO.md</code></td>
+      <td class="w part">matching lines only</td>
+      <td class="n">1,171</td>
+    </tr>
+    <tr>
+      <td class="w">01:22:13</td>
+      <td>Bash</td>
+      <td class="f"><code>notes/features/logger/loggerTODO.md</code></td>
+      <td class="w part">lines 20-42</td>
+      <td class="n">1,171</td>
+    </tr>
+    <tr>
+      <td class="w">01:22:20</td>
+      <td>Bash</td>
+      <td class="f">—</td>
+      <td class="w">whole file</td>
+      <td class="n">null</td>
+    </tr>
+    <tr>
+      <td class="w">01:22:24</td>
+      <td>Bash</td>
+      <td class="f">—</td>
+      <td class="w">whole file</td>
+      <td class="n">null</td>
+    </tr>
+    <tr>
+      <td class="w">01:22:34</td>
+      <td>Bash</td>
+      <td class="f">—</td>
+      <td class="w">whole file</td>
+      <td class="n">null</td>
+    </tr>
+    <tr>
+      <td class="w">01:22:45</td>
+      <td>Bash</td>
+      <td class="f">—</td>
+      <td class="w">whole file</td>
+      <td class="n">null</td>
+    </tr>
+    <tr>
+      <td class="w">01:22:49</td>
+      <td>Bash</td>
+      <td class="f">—</td>
+      <td class="w">whole file</td>
+      <td class="n">null</td>
+    </tr>
+  </tbody>
+</table>
+</body>
+</html>

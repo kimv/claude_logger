@@ -1,6 +1,6 @@
 ---
 type: todo
-description: What a whole-codebase review found — the shell chains that walk straight past the commit guardrail, two paths where the store writes rows no reader can ever see, and the bash heuristic that logs a delete as a file read, each with its line and how it was reproduced.
+description: What a whole-codebase review found — two paths where the store writes rows no reader can ever see, the bash heuristic that logs a delete as a file read, and the wrong values that reach a line, a page or a frame, each with its line and how it was reproduced.
 feature: architecture
 status: open
 kind: bug
@@ -12,98 +12,15 @@ audience: claude
 Every Python file outside the test suites was read by eleven independent
 passes, plus a sweep for what they missed. Almost everything below was
 reproduced by executing it, and the few that were not — a two-process race, a
-column added in the wrong place — say so where they appear. All four unit
-suites pass and `vault.py check` exits zero, so none of this is visible from a
+column added in the wrong place — say so where they appear. The unit suites
+pass and `vault.py check` exits zero, so none of this is visible from a
 green build, which is the point [[suggestionNotLint]] makes about standards
 nobody checks, applied to behaviour nobody tested.
 
 Ranked by what it costs when it fires. Each item names the line, then the input
 that breaks it.
 
-## 1. The guardrail does not guard
-
-Four of these let a bad commit through and say nothing. The fifth refuses a
-good one, over text the vault's own standards tell you to write.
-
-**`guardrail/git_commands.py:95` — a shell operator with no space around it
-hides the command after it.** `_tokenize` calls plain `shlex.split`, which only
-splits on whitespace, so `;` glues onto the word beside it:
-
-```
-git add .;git commit -m x   ->  ['git','add','.;git','commit','-m','x']
-```
-
-`_is_git('.;git')` is False, so no `git` is ever found and the call is allowed.
-Reproduced: `cd notes;git commit -m x`, `git push&`, `(git commit -m x)`,
-`sh -c 'git commit -m x'` and `bash -c "git push --force"` all return `None`
-from `guarded_subcommand`. The spaced forms (`&& git commit`) are caught, and
-so are `env git`, `git -C .` and `git --git-dir=`, so the guard is right about
-everything except the cheapest way to write the bypass.
-
-`_SEPARATORS` at line 67 is dead code for the same reason — `shlex.split` never
-emits `;` as a token, so the loop that tests for it at line 129 never fires.
-
-**The fix already exists one module over.** `logger/hook/bash_read.py:144`
-passes `punctuation_chars=True` and its docstring says exactly why — "what puts
-a semicolon or a pipe in a token of its own instead of gluing it to the word
-beside it". With it, `cd notes;git commit` tokenises to
-`['cd','notes',';','git','commit']` and the guard sees it.
-
-[[guardedGitCommands]] lists three blind spots — an alias, a runtime-built
-command, a heredoc — and none of these. It sits in `adrs/`, so by
-[[adrTrimReport]] rule 5 it is claiming a mechanism the code does not have.
-
-**`guardrail/attempts.py:69` — `record_failure` is the one function in the
-module that can raise, and it raises on the refusal path.** `failures()` and
-`clear()` both catch; `record_failure` has no `try`. `os.makedirs` with
-`exist_ok=True` still raises when the path exists as a *file*, and
-`guardrail/attempts` is gitignored, so `touch guardrail/attempts` leaves no
-trace. The exception escapes `handle()` at `commit_guard_hook.py:176`, hits the
-blanket `except Exception` in `main()`, and exits `_PASS_EXIT_CODE` — **the
-commit runs, over a check that just failed**. The module docstring says
-"Nothing here may raise into the hook".
-
-`logger/log_store_test.py:265` tests this exact scenario for the store — a
-plain file standing where a directory has to go — and asserts it returns False
-rather than raising. `guardrail/` has no unit tests at all.
-
-**`guardrail/commit_guard_hook.py:163` — a payload with no `session_id` skips
-the check entirely.** The `if session_id is None: return _ALLOW` guard sits
-*above* `guarded_subcommand` and `_run_check`, so a `git commit` on a payload
-missing that one field is allowed with the vault never inspected and no
-`GUARDRAIL_VIOLATION` row written — the bypass leaves nothing in the log.
-Verified by handing `handle()` a session-less payload with
-`check_script='/nonexistent'`: it returns `_ALLOW`, so the check was never
-reached. Only the failure counter needs a session id; the check does not. The
-module docstring justifies failing open for an unparseable payload, a broken
-import and a hung check, all of which are caught in `main()`. This is a fourth
-path, and nothing says why it is there.
-
-**`tools/kgit.py:49` — a check that fails silently reads as a pass.** On a
-non-zero exit with nothing on either stream, `vault_doctor_problems` returns
-`""`, `if problems:` is False, and kgit stages and commits. An OOM kill
-(returncode -9) or a bare `sys.exit(1)` does it. `commit_guard_hook` covers the
-same case with `_NO_OUTPUT = "The check exited {code} without saying why."`;
-kgit has no equivalent, and `tools/kgit_test.py` only covers exit-0 and
-non-zero-with-output.
-
-**`vault_doctor/check_notes_integrity.py:225` — a fenced code sample refuses
-every commit.** `_item_tags` scans `n.body` raw, where `links_resolve` at line
-161 goes through `vault.strip_noncontent`. So a ```` ```markdown ```` block in a
-TODO note showing an example item is parsed as a real item:
-
-```
-notes/features/demo/demoTODO.md: this TODO item opens with no tag:
-'no tag at all'.
-```
-
-Exit 1, the Bash call is refused, and a second attempt stops the session — over
-text that [[notesStandards]] itself tells you to write ("Show literal Obsidian
-syntax inside code fences"). The test suite mirrors the gap:
-`G_a_broken_link_sits_inside_a_code_fence` exists for the link rule and there is
-no fence case for the tag rule.
-
-## 2. Rows are written that no reader can ever see
+## 1. Rows are written that no reader can ever see
 
 Both of these keep writing successfully while every read comes back empty, and
 neither reports anything.
@@ -166,7 +83,7 @@ the missing column, `_insert` returns False — and every caller of `Logger.log`
 discards its return value. Two lists that must agree by hand, in the one module
 whose docstring says "nothing ever states an order twice".
 
-## 3. The bash read heuristic logs writes as reads
+## 2. The bash read heuristic logs writes as reads
 
 `logger/hook/bash_read.py` decides whether a Bash call was a read. The comment
 over `READ_LIKE_COMMANDS` says the set holds "the **first word** of a command",
@@ -189,7 +106,7 @@ write as a read would be worse than missing a read". Reproduced with
 The first three put a `file_reads` row and a token estimate against a call that
 read nothing, which is [[telemetry]]'s numbers being wrong rather than absent.
 
-## 4. Wrong values on a line, a page or a frame
+## 3. Wrong values on a line, a page or a frame
 
 - **`logger/hook/skill_command.py:111`** interpolates the typed name into a
   glob unescaped. Typing `/*` resolves to skill `*` and writes a
@@ -254,14 +171,9 @@ read nothing, which is [[telemetry]]'s numbers being wrong rather than absent.
   empty string — a value the module's own SQL filters for with
   `agent_id <> ''` — renders as a zero-width field with no red marker and the
   whole line misaligns.
-- **`vault_doctor/token_estimate.py:39`** merges folder and note entries into
-  one dict keyed by stem, so a note sharing its name with a sibling folder
-  deletes that folder's whole subtree from the estimate. A directory named
-  `*.md` crashes the walk outright.
 - **`.claude/skills/notes/vault.py:301`** iterates a `set` of illegal
   characters, whose order is salted per process, so `check` prints its errors in
-  a different order every run. `check_notes_integrity.py:182` writes the same
-  expression with `sorted()` — one of the two copies got the fix.
+  a different order every run.
   Line 407's `lstrip("# ")` strips a character *set*, so the heading
   `## #tag section` becomes the section name `tag section`.
   Line 426 resolves a TODO item's links with an ad-hoc regex that accepts an
@@ -274,7 +186,7 @@ read nothing, which is [[telemetry]]'s numbers being wrong rather than absent.
   so the rule looks enforced and is not — one note written in an editor set to
   spaces is all it takes.
 
-## 5. What the vault says that the code does not
+## 4. What the vault says that the code does not
 
 [[notesStandards]] makes the note authoritative, so each of these is the code
 being right and a note being wrong — or two notes disagreeing.
@@ -294,9 +206,7 @@ being right and a note being wrong — or two notes disagreeing.
 - [[unknownLogValues]] says a null `session_id` prints as `sion`. It prints as
   `noSession` in full — `_session_id` does not box, though the comment above
   `MISSING_SESSION_ID` says both markers are boxed.
-- [[projectOverview]] says the logger suite is 322 tests. It is 472. (Its
-  count of twelve e2e sessions is right — the seventh scenario drives the hook
-  directly and starts none.)
+- [[projectOverview]] says the logger suite is 322 tests. It is 472.
 - [[codeStandards]] says `session_panel_format.py` is "939 lines and 275 of
   code". It is 993 and 284. Both numbers are the shape [[adrTrimReport]] rule 4
   calls a future lie, in the two notes read most often.
@@ -307,7 +217,7 @@ being right and a note being wrong — or two notes disagreeing.
   is a silent one … That is what this module exists to make impossible."
   `session_page_test.py:104` pins the broken URL.
 
-## 6. Cheaper for nothing
+## 5. Cheaper for nothing
 
 Measured against the live database (9,853 `logs` rows, 5,308 `file_reads`).
 
@@ -335,7 +245,7 @@ Measured against the live database (9,853 `logs` rows, 5,308 `file_reads`).
   `session_id`. `TableSchema` takes a single `(name, column)` pair, so a
   composite index is not even expressible.
 
-## 7. Standards drift
+## 6. Standards drift
 
 [[codeStandards]] exempts `logger/` and `logger/hook/` while
 [[loggerRefactorPlan]] runs. Nothing outside them has that amnesty.
@@ -343,10 +253,6 @@ Measured against the live database (9,853 `logs` rows, 5,308 `file_reads`).
 - `.claude/skills/notes/vault.py` — `cmd_check` is 89 code lines with no
   docstring, `cmd_todo` 51, `main` 38. None is an argparse builder. The file is
   442 code lines against the 200 at which rule 4 says to stop and ask.
-- `vault_doctor/check_notes_integrity.py:169` (`standards`, 26 lines) and
-  `guardrail/commit_guard_hook.py:150` (`handle`, 24 lines) are over the cap
-  with docstring first lines that describe the job rather than state a reason.
-  `session_tree.py:258` shows the conforming form.
 - `logger/table_schema.py:78` holds `INSERT`, `CREATE TABLE` and
   `CREATE INDEX` strings. Rule 5 names `log_store.py` and `file_read_store.py`
   "and nowhere else", and `table_schema.py` was added the day after the rule was
@@ -355,24 +261,12 @@ Measured against the live database (9,853 `logs` rows, 5,308 `file_reads`).
 - `.claude/skills/notes/vault.py:165` carries a same-line `#` comment
   documenting an internal tuple shape, which is not the external-fact exception.
 
-## 8. The same rule, written more than once
+## 7. The same rule, written more than once
 
-- **Three copies of "a session id reduced to a safe filename"** —
-  `page_anchors.safe_name` (replaces with `-`), `guardrail/attempts.py:47`
-  (`_`), `logger/hook/lineage_store.py:57` (`_`, spelled as a literal set).
-  Same character class, two replacements, all three fed by an untrusted payload.
-- **`vault_doctor/check_notes_integrity.py` re-implements twelve of
-  `vault.cmd_check`'s predicates.** [[checkReusesVaultPy]] says sharing the
-  vocabularies means "the two cannot drift apart on what a broken link is" —
-  only the vocabularies and the parser are shared, the rule bodies are not, and
-  they have drifted. A valueless `type:` parses to `[]`, so line 188's
-  truthiness guard short-circuits and the guardrail passes a note `check` warns
-  about.
-- **`tools/kgit.py:43` and `commit_guard_hook._run_check`** are the same eight
-  lines, down to the stream-joining expression. They already differ on the
-  timeout — the hook passes 60 seconds and kgit passes none, so a hung check
-  refuses one caller and wedges the other. `check_notes_integrity.check(repo)`
-  already returns the problems as a list.
+- **Two copies of "a session id reduced to a safe filename"** —
+  `page_anchors.safe_name` (replaces with `-`) and
+  `logger/hook/lineage_store.py:57` (`_`, spelled as a literal set). Same
+  character class, two replacements, both fed by an untrusted payload.
 - **`logger/file_read_store.py:189`** hand-lists nine columns that must match
   the `AgentRead` namedtuple positionally, where `_SELECT_SINCE` fifty lines
   above derives its list from `SCHEMA.selection` — the exact failure
@@ -381,7 +275,7 @@ Measured against the live database (9,853 `logs` rows, 5,308 `file_reads`).
   the line above one that correctly imports its sibling marker from
   `log_values`.
 
-## 9. Two tests that no longer test anything
+## 8. Two tests that no longer test anything
 
 - **`logger/session_page_test.py:183`** — every test in the file writes its
   page to the same path (`page_path` names it from the database's *directory*
@@ -397,13 +291,8 @@ Measured against the live database (9,853 `logs` rows, 5,308 `file_reads`).
   `shutil.rmtree`. One abandoned `/tmp` directory per suite run; this machine
   is holding 61.
 
-## 10. Smaller, still real
+## 9. Smaller, still real
 
-- **`tools/kgit.py:64`** — `git("add", ".")` takes no `cwd=repo`, though line
-  57 resolves `repo` and line 47 passes it to the check. Run from `sub/`, it
-  stages only `sub/`, commits `Updated [sub/sub_file.txt]` and leaves the rest
-  of the working tree behind — against a docstring promising "the whole working
-  tree" from "anywhere inside a git repository".
 - **`logger/time_utils.py:44`** — `datetime.now().isoformat()` is naive local
   time, and the docstring says "It sorts as text". Across a DST fall-back it
   does not: an hour of rows sorts before rows written earlier, so
@@ -419,11 +308,9 @@ Measured against the live database (9,853 `logs` rows, 5,308 `file_reads`).
   a slip; it is worth revisiting, because it makes the one drift
   `table_schema.py` exists to prevent look exactly like a database that is not
   there yet.
-- Dead parameters: `_log_violation`'s `session_id`
-  (`guardrail/commit_guard_hook.py:226`), `_feature_shape`'s `v`
-  (`vault_doctor/check_notes_integrity.py:204`), `_add_skills`'s `marks`
-  (`logger/session_panel_format.py:506`), and
-  `live_lineage_check.UNKNOWN_PARENT`, referenced nowhere in the repo.
+- Dead parameters: `_add_skills`'s `marks`
+  (`logger/session_panel_format.py:506`) and `live_lineage_check.UNKNOWN_PARENT`,
+  referenced nowhere in the repo.
 
 ## What this says
 
@@ -437,27 +324,15 @@ Three patterns account for most of it.
 
 2. **Swallowing everything hides the bug that matters.** The hook rule —
    nothing may disrupt a session — is right, and it has been applied to code
-   that is not a hook. A tailer that prints nothing for ever, a guardrail that
-   allows a commit, a hook that loads no rulesets, and a row dropped by the
-   migration retry all look identical to "nothing happened". The refusal path
-   is the one that must never fail open, and it is the one with no `try`; the
-   recovery path is the one whose failure must be visible, and it is behind the
-   broadest `except` in the repo.
+   that is not a hook. A tailer that prints nothing for ever, a hook that loads
+   no rulesets, and a row dropped by the migration retry all look identical to
+   "nothing happened". The recovery path is the one whose failure must be
+   visible, and it is behind the broadest `except` in the repo.
 
 3. **A docstring stating a fact about another module goes stale silently.**
    `_name` believing `agent_claims` collapsed a marker, `log_format` claiming
-   the store keeps full-length messages, `attempts` claiming nothing there can
-   raise, `lineage_fold` claiming one fold — four cases where the prose was
-   right when written and the code moved. [[adrTrimReport]] rule 5 is the same
+   the store keeps full-length messages, and `lineage_fold` claiming one fold —
+   three cases where the prose was right when written and the code moved. [[adrTrimReport]] rule 5 is the same
    test, applied to notes; it wants applying to docstrings.
-
-`guardrail/` has no unit tests. It is the only part of the harness that can
-refuse Kim's commit and stop a session, and its whole coverage is three e2e
-scenarios that spend real tokens. All four of its bypasses are pure functions
-of a string or a dict — a `guarded_subcommand` table and one session-less
-payload would have caught them in a second and cost nothing to run. That is
-worth weighing against [[e2eOverUnit]], which argues against unit tests for the
-harness on the grounds that only a real session proves the wiring; none of
-these four is about wiring.
 
 Part of [[architecture]]. Raised by [[architectureTODO]].

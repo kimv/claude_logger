@@ -1,6 +1,6 @@
 ---
 type: decision
-description: Why every scenario ends with a `Test:` line, which suites the name is resolved against, and what becomes of a scenario with no resolvable test.
+description: Why every scenario ends with a `Test:` line, which suite the name is resolved against, and what becomes of a scenario with no test named yet.
 feature: architecture
 status: active
 audience: claude
@@ -9,46 +9,37 @@ audience: claude
 # A scenario names its test
 
 Each scenario ends with a `Test:` line naming the test function that proves it,
-and that name is resolved **only against `tests/` and `vault_doctor/`**. A
-scenario with no resolvable test is suggested `[automated-test]` work, not an
-error.
+and that name points **only into `panel/`**. A scenario with no test named yet
+is suggested `[automated-test]` work, not an error.
 
-```markdown
+````markdown
 **3 — Another subagent spawned it**
 Given subagent `A` called the `Agent` tool
 When a line is written for subagent `B`, which started from that call
 Then `parentAgentId` is `A`'s agent id, at any depth.
 Test: `G_a_subagent_spawned_another_W_a_line_is_written_T_the_parent_is_the_spawner`
-```
+````
 
-`check` greps `tests/*_test.py` and `vault_doctor/*_test.py` for
-`def <name>(`. Unresolved is a suggestion, never an error.
+## Why one tree and not any suite holding the name
 
-## Why not any suite that happens to hold the name
+`panel/` is the whole of the code, and `panel/pytest.ini` fixes the shape a test
+name takes — `python_files = *_test.py`, `python_functions = G_*` — so a
+scenario name and a test name are written in the same words and a reader can
+grep one from the other. Naming a function anywhere else would trace a scenario
+to something the project does not run.
 
-[[e2eOverUnit]] is the binding decision: new behaviour is covered by
-[[testing]]'s suite, not by adding a unit test file. If a scenario could point
-at `logger/hook/*_test.py`, the convention would trace a suite the project has
-decided to stop growing, and new work would have nowhere to point.
+**The cost, stated rather than hidden:** a scenario written under
+[[acceptanceCriteriaFolder]] starts with no `Test:` line at all. That backlog is
+the work list, and it is the price of writing the scenario before the test.
 
-`vault_doctor/` is in the set because [[e2eOverUnit]] carries an exception for
-`vault_doctor/check_notes_integrity.py`, whose rules are predicates over a
-folder of notes rather than behaviour only a session can show. The set grows
-only when that decision grows, never on its own.
+## Nothing resolves the name for you
 
-The two other unit suites, `logger/*_test.py` and `logger/hook/*_test.py`, stay
-out of it: they are coverage the project has decided not to grow, and pointing
-a scenario at one would trace work to a suite nothing new is written in.
-
-**The cost, stated rather than hidden:** almost every scenario written under
-[[acceptanceCriteriaFolder]] starts unproven, and each prints an
-`[automated-test]` suggestion. That backlog is not a fault in the check — it is
-the work list, and it is the price of e2e-only traceability. If it turns out to
-be unusable, the thing to reopen is the e2e-only choice, not the check.
+No check greps for the function, so a `Test:` line is a claim a reader verifies
+rather than a fact a tool asserts — the same shape as [[suggestionNotLint]].
 
 ## What it does not prove
 
 That the test asserts the scenario. A `Test:` line proves a function of that
-name exists in `tests/`, nothing more. Semantic coverage stays a human read.
+name exists, nothing more. Semantic coverage stays a human read.
 
 Part of [[architecture]].

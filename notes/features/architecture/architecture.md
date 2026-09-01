@@ -22,7 +22,7 @@ built.
   name the code and the vault must agree on, and it is the authority
 - [[acceptanceCriteriaFolder]] — the fourth subfolder, and why
   a bug's scenarios have to outlive the bug
-- [[scenarioNamesTest]] — given-when-then traces to `tests/`, and an
+- [[scenarioNamesTest]] — given-when-then traces to `panel/`, and an
   untraced scenario becomes suggested work
 - [[suggestionNotLint]] — why the code standards are a rule Claude reads
   rather than a linter, and why the 15-line cap has a written escape

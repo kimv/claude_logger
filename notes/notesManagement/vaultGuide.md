@@ -17,14 +17,13 @@ How to get around your own notes. Conventions are in [[notesStandards]].
 - `vault.py refine` — what you wrote down but never thought through: items
   marked `[needs-refinement]` and notes whose `status:` says the same.
 - [[TODO]] — items no single feature owns. Feature-scoped work lives in that
-  feature's own file: [[agentIdsTODO]] · [[architectureTODO]] ·
-  [[guardrailTODO]] · [[hookTODO]] · [[loggerTODO]] · [[skillsTODO]] ·
-  [[telemetryTODO]] · [[testingTODO]] · [[vaultDoctorTODO]]. Claude keeps them
+  feature's own file: [[agentIdsTODO]] · [[architectureTODO]] · [[hookTODO]] ·
+  [[loggerTODO]] · [[skillsTODO]] · [[telemetryTODO]]. Claude keeps them
   current — see [[notesStandards]] → Writing rules.
 - [[projectOverview]] — what the code does, where it lives, how to run it.
 - Every item points at a feature entry note — [[logger]], [[hook]],
-  [[agentIds]], [[skills]], [[guardrail]], [[testing]], [[architecture]],
-  [[telemetry]], [[vaultDoctor]] — which links into its own folders.
+  [[agentIds]], [[skills]], [[architecture]], [[telemetry]] — which links into
+  its own folders.
 
 The path to any detail: **TODO → feature → note**, following the glossed links
 as far as they go.
@@ -60,9 +59,8 @@ The first four sit under `features/<feature>/`.
    section there carries an `Answers live in:` line, often pointing at another
    feature.
 
-Breaking one of the four rules in [[vaultDoctor]] — no TODO note in the feature
-folder, no frontmatter, a dead link, a filename or `type` off standard — gets
-Claude's next commit refused; `vault.py check` says the same without it.
+`vault.py check` reports the breakages that matter — no frontmatter, a dead
+link, a filename or `type` off standard — and Claude runs it after every edit.
 
 ## Asking me to do it instead
 Say "add a note about X" or "what's open on the logger" and I use the `notes`

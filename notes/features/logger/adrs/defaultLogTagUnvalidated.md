@@ -23,12 +23,11 @@ it degrades the way every other unranked tag does: stored as written, printed as
 written, never filtered away. Refusing it would make the config stricter than
 the column it fills.
 
-**Raising here takes down a session.** `LogsConfig()` is constructed inside all
-three hooks that log — `logger/hook/claude_hook.py`,
-`guardrail/commit_guard_hook.py` and
-`.claude/hooks/adhd-mode-session-start.py`. The last swallows every exception
-and would turn a config typo into silence; the guardrail would turn it into a
-refused commit. A hook may not disrupt a
+**Raising here takes down a session.** `LogsConfig()` is constructed inside both
+hooks that log — `logger/hook/claude_hook.py` and
+`.claude/hooks/adhd-mode-session-start.py`. Both swallow every exception, so a
+config typo would arrive as silence rather than as a message. A hook may not
+disrupt a
 session over a value the rest of the system handles gracefully, which is the
 same rule behind the `except Exception` in `resolve_parent_agent_id` —
 [[unknownLogValues]].

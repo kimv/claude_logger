@@ -28,7 +28,7 @@ them get this wrong":
   to read, then in a command Claude had to remember to run, and was only ever
   obeyed once something ran it without being asked. A rule aimed at Claude has
   to sit where Claude actually reads, and be enforced by something Claude does
-  not have to invoke — which is what the [[guardrail]] is for now.
+  not have to invoke.
 - The reasoning behind that rule belongs in a note, because a skill that
   explains itself at length is a skill nobody finishes reading.
 - Anything a skill restates from a note must say which note is authoritative,
@@ -53,9 +53,9 @@ flat, while the `notes` skill had since gained an exception for the note behind
 a finished bug. Two skills, opposite instructions, and neither named a note as
 the authority. Fixed by pointing that step at [[notesStandards]].
 
-That rule has since been retired along with the hooks that enforced it — see
-[[guardrail]] for what the feature does now — but the finding stands on its
-own, and it is the failure mode to watch for: a skill restating a rule without
+That rule has since been retired along with the hooks that enforced it, but the
+finding stands on its own, and it is the failure mode to watch for: a skill
+restating a rule without
 naming its source ages into a contradiction silently, because nothing checks
 it.
 

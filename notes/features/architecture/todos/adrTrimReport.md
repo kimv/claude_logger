@@ -46,9 +46,8 @@ first version said*, *has since been retired*, *what happened to*.
 
 Caught the whole `## What made this necessary` section in [[noteWins]], the
 story of which scenarios were numbered in what order in
-[[acceptanceCriteriaFolder]], and a `### vault_doctor/ was added to the set`
-section in [[scenarioNamesTest]] that narrated a rule changing instead of
-stating the rule.
+[[acceptanceCriteriaFolder]], and a section in [[scenarioNamesTest]] that
+narrated a rule changing instead of stating the rule.
 
 **Sharpened, because one place costs more than the rest:** history in
 `description:` is the worst case. `map` prints that line on every read, so a
@@ -72,8 +71,8 @@ and [[acceptanceCriteriaFolder]] ("`SUBFOLDERS` **gains** `acceptanceCriteria`")
 not the count.
 
 Caught two in [[scenarioNamesTest]]: "the names already exist, 240 of them" and
-"`tests/` holds exactly one `def G_` function today". Both were load-bearing for
-no argument — the sentences make the same point without them, and neither number
+a count of the `def G_` functions the suite held that day. Both were
+load-bearing for no argument — the sentences make the same point without them, and neither number
 survives contact with the next test written.
 
 ## 5. An ADR may not claim a mechanism exists until the code does
@@ -95,24 +94,17 @@ spec as a decision is how a vault starts lying to its own tooling.
 
 ## What is left to trim, ranked
 
-1. **[[scenarioNamesTest]] has the same disease as the note just deleted.** It
-   says `check` greps `tests/*_test.py` and `vault_doctor/*_test.py` for
-   `def <name>(`. No such code exists in `vault.py`, so the whole `Test:` line
-   convention is unenforced. Rule 5 — decide whether to build it or demote the
-   note.
-2. **`features/telemetry/adrs/` is the largest concentration left** — ten ADRs,
+1. **`features/telemetry/adrs/` is the largest concentration left** — ten ADRs,
    about 1,020 lines, three of them over 150. `oneTreePerSession.md:50` carries
    a "used to be a filter applied on every poll" (rule 2). Nothing there has
    been audited against rules 1 to 5.
-3. **History in `description:`, two known cases** —
+2. **History in `description:`, two known cases** —
    `skills/adrs/oneWorktreeOneCommit.md:3` ("replacing the one-to-five range it
    allowed before") and `logger/adrs/tableNotLogFile.md:3` ("and what that
    changed"). Rule 2, sharpened.
-4. **`skills/adrs/skillVsNote.md`** — a `## Duplication that had already
+3. **`skills/adrs/skillVsNote.md`** — a `## Duplication that had already
    drifted` section, and "that rule has since been retired along with the hooks
    that enforced it" at line 56. Rule 2.
-5. **`guardrail/adrs/tellOnceThenStop.md:53`** — "The first version said so."
-   Rule 2, one sentence.
 
 ## What should become a standard
 

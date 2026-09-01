@@ -32,10 +32,6 @@ settings but missing from disk would be logged as loaded when nothing was
 loaded. So the row is written where the fact is known: by the loader, for each
 skill whose ruleset it actually put into the context.
 
-That is the same shape [[guardrail]]'s `commit_guard_hook.py` already uses to
-write `Guardrail Violation` rows from outside `logger/hook/`, and for the same
-reason.
-
 ## The subtitle is what tells the road apart
 
 The message is the skill's name, spelled the way the loader was asked for it,

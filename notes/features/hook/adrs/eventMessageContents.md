@@ -52,8 +52,7 @@ the base fields every hook gets, plus `tool_name`, `tool_input` and an optional
 shown, so it only ever marks a call no rule, mode or sandbox already allowed.
 That is what makes it a request rather than a use, and why logging every
 permission a session relies on is still separate work in [[loggerTODO]]. The
-same fact makes it **unreachable from `claude -p`** — see
-[[e2eBlindSpots]].
+same fact makes it **unreachable from `claude -p`**.
 
 ## `File Read`
 

@@ -10,10 +10,10 @@ status: active
 The Claude Code skills this project ships, in `.claude/skills/`, plus the
 SessionStart hook that loads a plugin skill without Kim invoking it.
 
-- `greeting` — replies `hello` to a greeting, and nothing else. It exists so
-  [[testing]] can assert that a skill the model chose for itself is logged, so
-  it is kept as small as a skill can be: its description is context every
-  session in this repo pays for.
+- `greeting` — replies `hello` to a greeting, and nothing else. It exists so a
+  skill the model chose for itself can be seen arriving as a row, so it is kept
+  as small as a skill can be: its description is context every session in this
+  repo pays for.
 - `notes` — drives this vault; `SKILL.md`, `vault.py`, and a `reference/` folder
   for writing notes and for troubleshooting. Conventions live in
   [[notesStandards]].

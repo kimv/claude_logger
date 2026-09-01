@@ -35,9 +35,7 @@ rendering decision on the way out. Column by column they are in [[dataTypes]].
 Nothing here prints to a hook's stdout, because Claude Code feeds that back
 into the model's context: the hook writes rows and echoes nothing.
 
-This is the `v2` branch. It carries the panel and nothing else; the notes under
-[[logger]], [[guardrail]], [[testing]] and [[vaultDoctor]] describe code that
-is not on it.
+This is the `v2` branch: the panel and nothing else.
 
 ## Where things are
 
@@ -45,43 +43,43 @@ A lookup table, not a reading list — find the one file the task needs and open
 that one. What is *inside* them — the columns, the markers, the environment
 variables — is [[dataTypes]].
 
-| Path | Holds |
-| --- | --- |
-| `panel/values.py` | The stored vocabulary every column shares — the `UNKNOWN_*` markers, the unresolved-parent set, `MAIN_AGENT_ID`. |
-| `panel/clock.py` | `now_iso()`, the UTC stamp both tables store, and `footer_clock()`, a stored stamp read back as local `ddMMMYY-hh:mm`. |
-| `panel/config.py` | Where the database and the lineage sidecars live, and the two environment variables that move them. |
-| `panel/placement.py` | The one lineage rule the hook and the tree share: which id is the main thread, which parent value cannot be hung under anything. |
-| `panel/model_family.py` | Which figure family a model id bills as, the family word the panel prints, and `tokens(chars, family)`. |
-| `panel/claims.py` | Which of an agent's disagreeing rows wins — one precedence rule over both tables — and the folded read totals. |
-| `panel/cost.py` | Each agent's billed figure and the per-family sums the footer prints. |
-| `panel/tree.py` | The tree behind the panel: settled rows in, agents arranged. Where an orphan hangs and why. |
-| `panel/ansi.py` | The six terminal colours and `paint()`. |
-| `panel/panel_format.py` | What one frame looks like — box drawing, the three right-aligned columns, colour, what gets cut when the pane is narrow. |
-| `panel/poll.py` | The database half of a tick: which sessions to draw, and `SessionPoll`, every list one session's tree needs, read on one connection. |
-| `panel/panel.py` | The terminal driver: the pane, the redraw decision, the frame and the command line — [[panelOwnsPane]], [[panelInTerminator]]. |
-| `panel/repository/sqlite.py` | The one `sqlite3` import: WAL for the writer, read-only for the panel, and the one place a declared schema is applied. |
-| `panel/repository/schema.py` | `TableSchema` — a table's columns stated once, and the CREATE, INSERT, SELECT and row type generated from them. |
-| `panel/repository/event_repository.py` | The `events` table: `append`, and every question the panel asks of it, each answered as a named tuple. |
-| `panel/repository/file_read_repository.py` | The `file_reads` table: `append`, the per-agent totals, and which sessions read recently. |
-| `panel/hook/claude_hook.py` | The single entry point every registered hook runs, and `log_skill` for the skill loader hook. |
-| `panel/hook/identity.py` | `Identity` — the seven identity columns of a row, settled once. |
-| `panel/hook/effort.py` | What effort an agent ran at: payload, then record, then this event's own silence. |
-| `panel/hook/spawns.py` | Which event reveals which lineage edge, and the records that write it down. |
-| `panel/hook/lineage_repository.py` | The append-only lineage file, one per session, read back folded — [[agentIds]]. |
-| `panel/hook/lineage_record.py` | The words one lineage record is written in, and the shapes it reads back as. |
-| `panel/hook/lineage_fold.py` | Which of an agent's lineage records wins, and what the survivors say. |
-| `panel/hook/transcript.py` | The main thread's model and effort, both names and the context figure, read off the tail of the transcript. |
-| `panel/hook/payload.py` | `HookPayload` — the dict Claude Code writes to stdin, named once and read without ever raising. |
-| `panel/hook/file_read.py` | Which file a finished call read, how many characters it was, and the `file_reads` row saying so. |
-| `panel/hook/bash_read.py` | What a shell command read, in command order — syntax only, never the disk. |
-| `panel/hook/read_window.py` | `ReadWindow`: how a partial read is named, in the words `read_range` stores. |
-| `panel/hook/tool_output.py` | What a finished tool call handed back, flattened to one string. |
-| `panel/hook/skill_command.py` | Whether a typed prompt is a skill's slash command, and what that skill is called. |
-| `panel/**/*_test.py` | Tests, next to the code they cover. |
-| `.claude/settings.json` | Which Claude Code hooks call `claude_hook.py`. |
-| `.claude/hooks/adhd-mode-session-start.py` | Loads skills into every session, and writes each one's skill row through `claude_hook.log_skill`. |
-| `.claude/skills/` | Skills. `notes/SKILL.md` and `notes/vault.py` drive this vault. |
-| `notes/` | This vault. The product owner: [[notesStandards]]. |
+| Path                                       | Holds                                                                                                                                |
+| ------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------ |
+| `panel/values.py`                          | The stored vocabulary every column shares — the `UNKNOWN_*` markers, the unresolved-parent set, `MAIN_AGENT_ID`.                     |
+| `panel/clock.py`                           | `now_iso()`, the UTC stamp both tables store, and `footer_clock()`, a stored stamp read back as local `ddMMMYY-hh:mm`.               |
+| `panel/config.py`                          | Where the database and the lineage sidecars live, and the two environment variables that move them.                                  |
+| `panel/placement.py`                       | The one lineage rule the hook and the tree share: which id is the main thread, which parent value cannot be hung under anything.     |
+| `panel/model_family.py`                    | Which figure family a model id bills as, the family word the panel prints, and `tokens(chars, family)`.                              |
+| `panel/claims.py`                          | Which of an agent's disagreeing rows wins — one precedence rule over both tables — and the folded read totals.                       |
+| `panel/cost.py`                            | Each agent's billed figure and the per-family sums the footer prints.                                                                |
+| `panel/tree.py`                            | The tree behind the panel: settled rows in, agents arranged. Where an orphan hangs and why.                                          |
+| `panel/ansi.py`                            | The six terminal colours and `paint()`.                                                                                              |
+| `panel/panel_format.py`                    | What one frame looks like — box drawing, the three right-aligned columns, colour, what gets cut when the pane is narrow.             |
+| `panel/poll.py`                            | The database half of a tick: which sessions to draw, and `SessionPoll`, every list one session's tree needs, read on one connection. |
+| `panel/panel.py`                           | The terminal driver: the pane, the redraw decision, the frame and the command line — [[panelOwnsPane]], [[panelInTerminator]].       |
+| `panel/repository/sqlite.py`               | The one `sqlite3` import: WAL for the writer, read-only for the panel, and the one place a declared schema is applied.               |
+| `panel/repository/schema.py`               | `TableSchema` — a table's columns stated once, and the CREATE, INSERT, SELECT and row type generated from them.                      |
+| `panel/repository/event_repository.py`     | The `events` table: `append`, and every question the panel asks of it, each answered as a named tuple.                               |
+| `panel/repository/file_read_repository.py` | The `file_reads` table: `append`, the per-agent totals, and which sessions read recently.                                            |
+| `panel/hook/claude_hook.py`                | The single entry point every registered hook runs, and `log_skill` for the skill loader hook.                                        |
+| `panel/hook/identity.py`                   | `Identity` — the seven identity columns of a row, settled once.                                                                      |
+| `panel/hook/effort.py`                     | What effort an agent ran at: payload, then record, then this event's own silence.                                                    |
+| `panel/hook/spawns.py`                     | Which event reveals which lineage edge, and the records that write it down.                                                          |
+| `panel/hook/lineage_repository.py`         | The append-only lineage file, one per session, read back folded — [[agentIds]].                                                      |
+| `panel/hook/lineage_record.py`             | The words one lineage record is written in, and the shapes it reads back as.                                                         |
+| `panel/hook/lineage_fold.py`               | Which of an agent's lineage records wins, and what the survivors say.                                                                |
+| `panel/hook/transcript.py`                 | The main thread's model and effort, both names and the context figure, read off the tail of the transcript.                          |
+| `panel/hook/payload.py`                    | `HookPayload` — the dict Claude Code writes to stdin, named once and read without ever raising.                                      |
+| `panel/hook/file_read.py`                  | Which file a finished call read, how many characters it was, and the `file_reads` row saying so.                                     |
+| `panel/hook/bash_read.py`                  | What a shell command read, in command order — syntax only, never the disk.                                                           |
+| `panel/hook/read_window.py`                | `ReadWindow`: how a partial read is named, in the words `read_range` stores.                                                         |
+| `panel/hook/tool_output.py`                | What a finished tool call handed back, flattened to one string.                                                                      |
+| `panel/hook/skill_command.py`              | Whether a typed prompt is a skill's slash command, and what that skill is called.                                                    |
+| `panel/**/*_test.py`                       | Tests, next to the code they cover.                                                                                                  |
+| `.claude/settings.json`                    | Which Claude Code hooks call `claude_hook.py`.                                                                                       |
+| `.claude/hooks/adhd-mode-session-start.py` | Loads skills into every session, and writes each one's skill row through `claude_hook.log_skill`.                                    |
+| `.claude/skills/`                          | Skills. `notes/SKILL.md` and `notes/vault.py` drive this vault.                                                                      |
+| `notes/`                                   | This vault. The product owner: [[notesStandards]].                                                                                   |
 
 Written output is gitignored: `panel/db/panel.db` (plus the `-wal` and `-shm`
 files SQLite keeps beside it) and `panel/lineage/<session id>.jsonl` for the
@@ -139,5 +137,5 @@ than mocking storage.
 [[TODO]] holds only what belongs to no single feature; everything else lives in
 that feature's own `<feature>TODO.md`, and `vault.py todo` reads them together.
 The features on this branch are [[telemetry]] — the panel and the `file_reads`
-table — [[hook]], [[agentIds]], [[skills]] and [[architecture]], how the vault
-itself is shaped.
+table — [[hook]], [[agentIds]], [[logger]], [[skills]] and [[architecture]],
+how the vault itself is shaped.

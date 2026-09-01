@@ -219,9 +219,9 @@ naming code that is gone, is drift.
 | `skills` | `.claude/skills/` |
 | `architecture` | `.claude/skills/notes/vault.py` — the checks these decisions specify |
 
-`guardrail`, `vaultDoctor` and `testing` own no code on `v2`. `skills` and
-`architecture` both reach into `.claude/skills/`: `skills` owns what a skill is
-for, `architecture` owns what `vault.py` checks. See [[skillVsNote]].
+`skills` and `architecture` both reach into `.claude/skills/`: `skills` owns
+what a skill is for, `architecture` owns what `vault.py` checks. See
+[[skillVsNote]].
 
 ## Environment and config
 

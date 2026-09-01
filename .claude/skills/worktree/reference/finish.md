@@ -139,11 +139,9 @@ documents that bug, that note goes with it. The rules are
 `notes/notesManagement/notesStandards.md` → Writing rules; the `notes` skill is
 how you apply them.
 
-Step 7's merge is one of the six commands the guardrail guards, so a failing
-`vault_doctor/check_notes_integrity.py` refuses it and hands you what it
-reported. It enforces four rules: a TODO note in every feature
-folder, frontmatter on every note, every wikilink resolving, and the filename
-and vocabulary standards. See `notes/features/guardrail/guardrail.md`.
+Step 7's merge lands the vault as it stands, so run
+`python3 .claude/skills/notes/vault.py check` before it: a broken wikilink or a
+missing frontmatter block is cheaper to fix here than after the merge.
 
 ## 9. Remove the worktree, keep the branch
 

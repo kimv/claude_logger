@@ -58,5 +58,4 @@ file currently carries a fence. Stripping the whole body would close it, but it
 would also blank the backticks out of every printed title, so it needs its own
 decision.
 
-See [[skills]] for what these commands are for, and [[vaultDoctor]] for the
-check that turns a broken link into a refused commit.
+See [[skills]] for what these commands are for.

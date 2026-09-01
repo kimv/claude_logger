@@ -30,6 +30,6 @@ Answers live in: [[skills]]
 	- [ ] [feat] add arguments+hint to the frontmatter: feature, todo item(s) or section
 
 # Bugs
-Answers live in: [[skills]] · [[vaultDoctor]] · [[notesStandards]]
+Answers live in: [[skills]] · [[notesStandards]]
 - [ ] [bug] `vault.py todo` resolves wikilinks without stripping inline code, unlike `check` — a backticked `[[name]]` passes `check` and prints `?? UNRESOLVED` — [[todoLinksInCode]]
-- [ ] [bug] `/todo`'s phase 5 moves an item byte-for-byte, with no answer for a wikilink the work itself deleted — the move leaves a broken link and the commit is refused — [[moveKeepsDeadLink]]
+- [ ] [bug] `/todo`'s phase 5 moves an item byte-for-byte, with no answer for a wikilink the work itself deleted — the move leaves a broken link behind — [[moveKeepsDeadLink]]

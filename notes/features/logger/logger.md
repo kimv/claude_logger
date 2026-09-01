@@ -38,8 +38,5 @@ as three lines — [[projectOverview]] has the shape. Code lives in `logger/`.
 - [[pythonLogger]] — the prompt this logger was built from, kept as a record
 - [[agentIdsLogging]] — the prompt the three id columns were added from
 
-No new unit tests get added to `logger/*_test.py` — see
-[[e2eOverUnit]]. New coverage goes into [[testing]]'s e2e suite.
-
 ## Open work
 See [[loggerTODO]].

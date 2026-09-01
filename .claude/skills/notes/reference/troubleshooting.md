@@ -30,4 +30,3 @@ exists, rather than naming a step to take.
 | `missing entry note` | A feature folder has no entry note. The expected name is the folder's own name — `features/agentIds/` holds `agentIds.md`. Create it with `type: feature` and link its notes from there. |
 | `unknown subfolder` | Only `adrs`, `acceptanceCriteria`, `todos`, `promptsForClaude` are allowed under a feature. Move the note, or add the folder to `SUBFOLDERS` in `vault.py` and to `notesStandards.md`. |
 | `vault not found` | Run from the repo root, or set `VAULT_DIR=/path/to/notes`. |
-| `Guardrail: the notes integrity check failed` on a git command | `vault_doctor/check_notes_integrity.py` exited non-zero, so `commit`/`merge`/`rebase`/`cherry-pick`/`revert`/`push` did not run. The message lists what it reported — fix those, then run the command again. A second failure in a row stops the session. |

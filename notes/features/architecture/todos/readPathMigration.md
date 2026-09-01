@@ -8,7 +8,7 @@ kind: bug
 
 # Read path migration
 
-Refines the second finding in [[codeReviewReport#2. Rows are written that no reader can ever see]]. Both halves of that finding are wrong, and the fix it implies was settled against in [[readInOwnTable]]. What is left is smaller and is about what a reader *says*, not about when the schema is migrated.
+Refines the second finding in [[codeReviewReport#1. Rows are written that no reader can ever see]]. Both halves of that finding are wrong, and the fix it implies was settled against in [[readInOwnTable]]. What is left is smaller and is about what a reader *says*, not about when the schema is migrated.
 
 ## The window closes on the first write
 

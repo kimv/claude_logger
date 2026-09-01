@@ -35,8 +35,8 @@ Each is prefixed `python3 .claude/skills/notes/vault.py`.
 | `check` | Did I break anything — exit 1 on errors |
 | `refine` | What is waiting on me — TODO items marked `[needs-refinement]`, and notes whose `status:` says the same |
 
-**Filter `todo` rather than reading all of it.** The whole backlog is ~55 items
-across ten files; a scoped task needs one or two of them, and the rest is
+**Filter `todo` rather than reading all of it.** The whole backlog is ~70 items
+across eight files; a scoped task needs one or two of them, and the rest is
 distraction that measurably degrades the answer.
 
 | Flag | Example |
@@ -86,9 +86,9 @@ authoritative; that skill routes to them rather than restating them.
 
 1. Read `notes/notesManagement/notesStandards.md` — authoritative — **and**
    `reference/writing-notes.md` next to this file, which carries the frontmatter
-   and `description:` rules, the four most-violated conventions, the guardrail,
-   and the gotchas that break an edit before it lands. Every time, before any
-   vault write.
+   and `description:` rules, the four most-violated conventions, and the
+   gotchas that break an edit before it lands. Every time, before any vault
+   write.
 2. Make the edit. Absolute paths; every filename is camelCase with no spaces.
 3. Run `python3 .claude/skills/notes/vault.py check` — it takes well under a
    second, so there is no reason to skip it. Non-zero exit means **not

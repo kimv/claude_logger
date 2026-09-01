@@ -14,12 +14,12 @@ The `tag` column holds one of four levels, defined in `logger/log_levels.py` as
 | --- | --- | --- |
 | `DEBUG` | The harness recording something because it can, not because anyone asked | `File Read` |
 | `INFO` | The shape of a session: opened, spawned, finished, ended. The default from `logs.config` | every other event |
-| `WARN` | Worth a person's attention; nothing stopped | `Guardrail Violation`, when a command is refused |
-| `ERROR` | The session did not carry on | `Guardrail Violation`, when the second failure stops the session |
+| `WARN` | Worth a person's attention; nothing stopped | nothing on `v2` |
+| `ERROR` | The session did not carry on | nothing on `v2` |
 
-The same title takes both levels, which is the point: `log_tail.py --level warn`
-is every guardrail refusal, and `--level error` is only the sessions that were
-handed back to Kim.
+The top two are defined and unwritten. They stay in the scale so a writer that
+needs one has it to reach for, rather than the scale being widened after the
+fact and every stored row meaning something slightly different.
 
 ## The scale is severity, and it is a floor
 

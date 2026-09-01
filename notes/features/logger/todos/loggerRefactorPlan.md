@@ -13,10 +13,10 @@ Nineteen steps that bring `logger/` and `logger/hook/` up to [[codeStandards]].
 Tests are out of scope — `*_test.py` files move and split with the module they
 cover and nothing more.
 
-Each step lands alone with both suites green, so each is one checklist item in
-[[loggerRefactorTODO]] and one worktree. The two suites that verify every step
-unless it says otherwise are the unit run from `logger/` and the real-session
-run from `tests/` — [[projectOverview]] has the commands.
+Each step lands alone with the suite green, so each is one checklist item in
+[[loggerRefactorTODO]] and one worktree. The suite that verifies every step
+unless it says otherwise is the unit run from `logger/` — [[projectOverview]]
+has the commands.
 
 Waves are ordered by dependency, not by value. Do not start a wave before the
 one above it.
@@ -37,17 +37,14 @@ sites run to a couple of dozen files, one of which — `hook/live_lineage_check.
 — reaches a marker by attribute rather than by import and so is invisible to an
 import grep. **The trap:** `.claude/hooks/adhd-mode-session-start.py` imports
 lazily inside a function, has no test file, and swallows every exception, so a
-miss there fails silently at hook-fire time. `guardrail/commit_guard_hook.py`
-imports at module level and `tests/notes_integrity_guard_test.py` runs it as a
-subprocess, so a miss there fails loudly. Grep for each of the nine names by
-text rather than trusting the suites. Do not leave a re-export behind "for now"; that is the thing being
+miss there fails silently at hook-fire time. Grep for each of the nine names by
+text rather than trusting the suite. Do not leave a re-export behind "for now"; that is the thing being
 repaired. See [[unknownLogValues]].
 
 **3. `logger/logs_config.py` — `LogsConfig` leaves `logger.py`.** Six of the
 eleven modules importing `logger` want only `LogsConfig` and never `Logger`, and
 most of those never write a row. The two environment variable names become
-public — `tests/claude_runner.py` and `hook/live_lineage_check.py` re-spell the
-literals today. **The trap:** `base_dir` is the module's own directory, so the
+public — `hook/live_lineage_check.py` re-spells the literals today. **The trap:** `base_dir` is the module's own directory, so the
 new file must stay inside `logger/` or both roots silently relocate. **Record a
 judgement:** `default_log_tag` in `logs.config` must agree with
 `log_levels.LogLevel.INFO` and nothing enforces it — either validate it or write
@@ -150,9 +147,7 @@ current code interleaves parsing with disk resolution. The split must invert it
 — the parser yields candidates in command order and offers a range lookup;
 `file_read` keeps the on-disk test and picks. Done carelessly, an early
 `head -5` in a pipeline starts answering for a `cat` further along. Build
-`ReadWindow` while in there. Needs step 9. **Note but do not act:**
-`guardrail/git_commands.py` has its own tokeniser; sharing it would change
-guardrail behaviour and is a decision on its own merits.
+`ReadWindow` while in there. Needs step 9.
 
 **15. `lineage_record.py` and `lineage_fold.py`, and a question-shaped
 `lineage_store`.** The pure precedence logic leaves the I/O module, *and* the
@@ -185,9 +180,8 @@ sites assemble this bundle today, and a fourth passes three of its columns to
 exception, so a mistake there is silent. It is also **not a pure move** — the
 three sites disagree about the name columns, and nobody chose that: one writes the nameless
 marker, one writes the raw name, one sends neither column. Unifying them means
-deciding, one commit each, not as a side effect. Verify by firing the guardrail
-and the session-start hook by hand and reading the rows back from the test
-database. See [[sessionAgentNameColumns]].
+deciding, one commit each, not as a side effect. Verify by firing the
+session-start hook by hand and reading the rows back from the test database. See [[sessionAgentNameColumns]].
 
 **19. Write-side records and a declarative `TableSchema`.** The column list is
 written five times along the chain from `Logger.log` to the `INSERT`, and
@@ -225,7 +219,7 @@ and one connection per tick — that last one is a correctness question about a
 docstring claim that is not quite true, not a refactor.
 
 The `read_cost.py` adapter was offered its trigger in step 14 and declined it.
-It is not free: `estimate_tokens` reaches `vault_doctor` through the `sys.path`
+It is not free: `estimate_tokens` reaches its constants through the `sys.path`
 bootstrap `file_read` runs at import, so a module of its own either carries a
 second copy of that bootstrap or works only when something else has imported
 `file_read` first. That is the packaging decision this same list rejects a

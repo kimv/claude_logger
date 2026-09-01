@@ -74,9 +74,9 @@ between two rows that both name one the later wins.
 `model_family.of` answers with SONNET, OPUS, or UNKNOWN — the last for a NULL
 or an `UNKNOWN_MODEL` marker, the two halves of the distinction in
 [[unknownLogValues]]. Everything that is not opus is SONNET, which is a
-statement about the estimate and not about the model: `token_estimate` has one
-figure for every tokenizer that is not opus's, so haiku, sonnet and fable read
-the same column. `model_family.name` is the separate answer that goes on the
+statement about the estimate and not about the model: there is one figure for
+every tokenizer that is not opus's, so haiku, sonnet and fable read the same
+column. `model_family.name` is the separate answer that goes on the
 line.
 
 UNKNOWN prints the sonnet figure under a `sonnet?`, the red `?` this log

@@ -9,7 +9,7 @@ audience: claude
 
 # A flag's value is taken as a file
 
-Refines the fourth item under [[codeReviewReport#3. The bash read heuristic logs writes as reads]], which reasoned it from the source. It has been run against the real `bash_read` and `file_read` modules, against GNU grep 3.11, GNU sed 4.9, mawk 1.3.4 and util-linux hexdump, and against the live `logger/logs_output/app.db`.
+Refines the fourth item under [[codeReviewReport#2. The bash read heuristic logs writes as reads]], which reasoned it from the source. It has been run against the real `bash_read` and `file_read` modules, against GNU grep 3.11, GNU sed 4.9, mawk 1.3.4 and util-linux hexdump, and against the live `logger/logs_output/app.db`.
 
 The finding holds, and it is worse in one direction and better in another. Worse: the pattern file is not an *extra* row beside the real read, it is the *only* row, because `file_read._bash_read` takes the first candidate that is on disk and stops — so the file the command actually searched is never recorded at all. Better: nothing in `app.db` is wrong because of this yet. In 7010 recorded Bash commands the flag was never used.
 

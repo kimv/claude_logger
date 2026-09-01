@@ -12,7 +12,7 @@ Titles only, each tagged `[bug]` `[feat]` `[chore]` `[spike]` `[manual-test]`
 note. See [[TODO]] for vault-wide and cross-feature items.
 
 ## Bugs
-Answers live in: [[hook]] · [[skills]] · [[eventMessageContents]] · [[dataTypes]] · [[sessionPicksOwnSkill]] — none of it is in [[logger]]
+Answers live in: [[hook]] · [[skills]] · [[eventMessageContents]] · [[dataTypes]] — none of it is in [[logger]]
 - [ ] [bug] name sometimes doesn't appear in session logger
 	- [ ] [feat] If session has no name yet use the prompt that was given to it as a placeholder. Trim the tail
 - [ ] [feat] refine the output when clicking session details -> prototype with me
@@ -25,14 +25,14 @@ Answers live in: [[codeStandards]] · [[suggestionNotLint]] · [[storesAreReposi
 - [ ] [manual-and-automated-test] Logger refactor — waves A through D, nineteen steps, checklist in [[loggerRefactorTODO]]
 
 ## Features
-Answers live in: [[eventMessageContents]] · [[e2eBlindSpots]] for why a driven session never sees a permission prompt · [[dataTypes]] · [[logLevels]]
+Answers live in: [[eventMessageContents]] · [[dataTypes]] · [[logLevels]]
 - [ ] [feat] Log permission used (even if not requested, ex: when already approved)
 - [ ] [feat] Log permission denied
 
 # Session panel
 - [ ] [feat] more stuff when clicking the session id
 	- [ ] [feat] breakdown of which files were read by each agent
-	- [ ] [feat] token cost breakdown per feature ->agentIds, architecture, guardrail, etc
+	- [ ] [feat] token cost breakdown per feature ->agentIds, architecture, telemetry, etc
 	- [ ] [feat] token cost breakdown per note type -> todos, main note, ...
 - [ ] [feat] max subagents displayed -> scale back to fit window better; subagents with biggest context are shown first; always show number of subagents, total file reads for subagents, and total token usage by subagents for each session
 - [ ] [bug] all subagents show up as sonnet? double check
