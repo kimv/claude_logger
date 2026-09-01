@@ -76,5 +76,3 @@ by hand any more.
 - [[orphanAgentPlacement]] — where the panel hangs an agent it cannot place,
   and the four other cases that reach the same code
 - [[unknownLogValues]] — what each parent marker means, cause by cause
-- [[loggerRefactorPlan]] — step 13, which asked for this decision rather than
-  letting the move make it silently
