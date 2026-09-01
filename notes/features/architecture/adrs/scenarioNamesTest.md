@@ -8,25 +8,26 @@ audience: claude
 
 # A scenario names its test
 
-Each scenario ends with a `Test:` line naming the test function that proves it,
-and that name points **only into `panel/`**. A scenario with no test named yet
-is suggested `[automated-test]` work, not an error.
+A scenario that has a test names it in a `Test:` line, and that name points
+**only into `panel/`**. A scenario with no test named yet is suggested
+`[automated-test]` work, not an error, so most scenarios carry no such line.
 
 ````markdown
-**3 — Another subagent spawned it**
-Given subagent `A` called the `Agent` tool
-When a line is written for subagent `B`, which started from that call
-Then `parentAgentId` is `A`'s agent id, at any depth.
-Test: `G_a_subagent_spawned_another_W_a_line_is_written_T_the_parent_is_the_spawner`
+**2 — The main thread spawned it**
+Given the main thread called the `Agent` tool
+And the subagent it spawned has started
+When any line is written for that subagent
+Then `parentAgentId` is the main agent's id.
+Test: `G_pending_spawn_W_handle_subagent_start_T_claim_lands_on_own_row`
 ````
 
 ## Why one tree and not any suite holding the name
 
 `panel/` is the whole of the code, and `panel/pytest.ini` fixes the shape a test
-name takes — `python_files = *_test.py`, `python_functions = G_*` — so a
-scenario name and a test name are written in the same words and a reader can
-grep one from the other. Naming a function anywhere else would trace a scenario
-to something the project does not run.
+name takes — `python_files = *_test.py`, `python_functions = G_*` — so a test
+name is a given-when-then read in the same order as the scenario, and one name
+greps straight to the other. Naming a function anywhere else would trace a
+scenario to something the project does not run.
 
 **The cost, stated rather than hidden:** a scenario written under
 [[acceptanceCriteriaFolder]] starts with no `Test:` line at all. That backlog is

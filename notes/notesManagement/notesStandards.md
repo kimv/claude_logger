@@ -105,7 +105,7 @@ depends on what is inside it.
   feature is known, `map --feature <slug>` describes every leaf under it for
   less than the entry note costs to read.
 - **Filter `todo`** — `--feature`, `--tag`, `--section`, `--open`/`--done`
-  combine freely. A scoped task needs one section of one of eight files; the rest
+  combine freely. A scoped task needs one section of one of seven files; the rest
   measurably degrades the answer.
 - **A big reference note is entered by search, not read** — `find "Skill
   Triggered"` returns the row in [[dataTypes]] with its line number.
@@ -273,11 +273,12 @@ Features and bugs are specified by numbered given-when-then scenarios in
 ```markdown
 ## Scenarios
 
-**3 — Another subagent spawned it**
-Given subagent `A` called the `Agent` tool
-When a line is written for subagent `B`, which started from that call
-Then `parentAgentId` is `A`'s agent id, at any depth.
-Test: `G_a_subagent_spawned_another_W_a_line_is_written_T_the_parent_is_the_spawner`
+**2 — The main thread spawned it**
+Given the main thread called the `Agent` tool
+And the subagent it spawned has started
+When any line is written for that subagent
+Then `parentAgentId` is the main agent's id.
+Test: `G_pending_spawn_W_handle_subagent_start_T_claim_lands_on_own_row`
 ```
 
 - **Numbers are append-only** — never reused or renumbered, so `N` is stable to

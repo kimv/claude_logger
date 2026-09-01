@@ -36,7 +36,7 @@ Each is prefixed `python3 .claude/skills/notes/vault.py`.
 | `refine` | What is waiting on me — TODO items marked `[needs-refinement]`, and notes whose `status:` says the same |
 
 **Filter `todo` rather than reading all of it.** The whole backlog is ~70 items
-across eight files; a scoped task needs one or two of them, and the rest is
+across seven files; a scoped task needs one or two of them, and the rest is
 distraction that measurably degrades the answer.
 
 | Flag | Example |

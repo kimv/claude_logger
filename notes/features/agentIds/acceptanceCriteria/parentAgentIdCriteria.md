@@ -1,6 +1,6 @@
 ---
 type: acceptance
-description: The seventeen numbered given-when-then scenarios the `parentAgentId` fix had to satisfy, each naming the test that proves it. The worked example of the scenario format.
+description: The seventeen numbered given-when-then scenarios the `parentAgentId` fix had to satisfy, and which of them a test in `panel/` proves so far. The worked example of the scenario format.
 feature: agentIds
 status: active
 audience: kim
@@ -10,14 +10,12 @@ audience: kim
 
 The scenarios the `parentAgentId` fix had to satisfy, and does. Design:
 [[parentLineage]].
-One test per scenario in `logger/hook/agent_ids_test.py`,
-`logger/hook/lineage_store_test.py` and `logger/hook/claude_hook_test.py`;
-scenarios 1–4, 6, 7 and 14 also run against real sessions from
-`logger/hook/live_lineage_check.py`.
-
-Scenarios 3 and 5 name a `Test:` line; the rest do not yet. Every other
-scenario is proven by the unit suites listed above, and by [[scenarioNamesTest]]
-each of those reads as unproven — suggested work rather than an error.
+Scenario 2 names a `Test:` line; the rest do not yet. The lineage code they
+specify lives in `panel/hook/spawns.py` and `panel/hook/lineage_fold.py`, and
+`panel/hook/spawns_test.py`, `panel/hook/lineage_fold_test.py` and
+`panel/hook/claude_hook_test.py` cover parts of several scenarios without a
+name pinned to any one of them. By [[scenarioNamesTest]] every unnamed scenario
+reads as suggested `[automated-test]` work rather than an error.
 
 ## Premises
 
@@ -65,12 +63,12 @@ And the subagent it spawned has started
 When any line is written for that subagent
 Then `parentAgentId` is the main agent's id, `---MAIN AGENT---` per
 [[markingMainAgent]].
+Test: `G_pending_spawn_W_handle_subagent_start_T_claim_lands_on_own_row`
 
 **3 — Another subagent spawned it**
 Given subagent `A` called the `Agent` tool
 When a line is written for subagent `B`, which started from that call
 Then `parentAgentId` is `A`'s agent id, at any depth.
-Test: `G_a_subagent_spawned_another_W_a_line_is_written_T_the_parent_is_the_spawner`
 
 **4 — The start line already knows**
 Given a subagent's spawn was observed
@@ -81,9 +79,6 @@ Then that line carries the resolved parent, not a marker.
 Given a subagent logged a resolved parent at `SubagentStart`
 When it later triggers a skill, and when `SubagentStop` fires
 Then every one of those lines carries the same parent.
-Test: `G_a_subagent_spawned_another_W_a_line_is_written_T_the_parent_is_the_spawner`
-*The spawn and the stop are covered; the skill in the middle is still only
-unit-proven.*
 
 **6 — Several spawned in one turn**
 Given the main thread called the `Agent` tool three times in one turn
@@ -175,8 +170,8 @@ than two days ago.*
 
 **13 — A green suite must mean a resolved parent**
 Given the test suite passes
-Then at least one test asserted a real agent id as a parent, end to end from a
-spawn to a later line.
+Then at least one test asserted a real agent id as a parent, from the spawn
+that revealed it to a row written later.
 *A suite that asserts only the unknown markers passes while resolving no
 parent at all, which is how this scenario came to be written down.*
 
