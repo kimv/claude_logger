@@ -1,0 +1,222 @@
+"""The live panel: take the pane, poll once a second, repaint one frame in
+place, give the pane back.
+
+The pane, the one-write frame and the plain mode follow
+notes/features/telemetry/adrs/panelOwnsPane.md; which sessions are drawn
+follows oneTreePerSession.md. Asking the database is panel/poll.py's job
+and drawing a frame is panel/panel_format.py's.
+"""
+
+import argparse
+import os
+import shutil
+import signal
+import sys
+import time
+
+_REPO_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+if _REPO_ROOT not in sys.path:
+    sys.path.insert(0, _REPO_ROOT)
+
+from panel import config, panel_format, poll, tree
+
+_DEFAULT_INTERVAL_SECONDS = 1.0
+_DEFAULT_WINDOW_MINUTES = 1.0
+
+_ENTER_ALT_SCREEN = "\033[?1049h"
+_LEAVE_ALT_SCREEN = "\033[?1049l"
+_HIDE_CURSOR = "\033[?25l"
+_SHOW_CURSOR = "\033[?25h"
+_HOME = "\033[H"
+_ERASE_LINE = "\033[K"
+_ERASE_BELOW = "\033[J"
+_BEGIN_SYNC = "\033[?2026h"
+_END_SYNC = "\033[?2026l"
+
+_FALLBACK_SIZE = (80, 24)
+_BOX_DRAWING_PROBE = "├─└│…·"
+
+_NOTHING_YET = "Nothing has been recorded for session {} yet."
+_NOTHING_ACTIVE = "No session has logged anything in the last {}."
+_WATCHING = "Watching for one that does."
+
+
+def render(polls, size, window_minutes=_DEFAULT_WINDOW_MINUTES,
+           unicode_safe=True, decorated=True):
+    """One frame's lines from one tick's polls; no sessions at all, reachable
+    only with none named, prints why the frame is empty instead."""
+    if not polls:
+        return _idle_lines(window_minutes, size)
+    trees = [tree.build(session_id, session_poll)
+             for session_id, session_poll in polls]
+    return panel_format.frames(trees, size[0], size[1],
+                               unicode_safe=unicode_safe, decorated=decorated)
+
+
+def _idle_lines(window_minutes, size):
+    """The two lines a no-session panel shows while every session is quiet."""
+    return [line[:size[0]] for line in
+            (_NOTHING_ACTIVE.format(_minutes(window_minutes)), _WATCHING)]
+
+
+def _minutes(window_minutes):
+    """The window as a sentence reads it: minute, 15 minutes, 2.5 minutes."""
+    if window_minutes == 1:
+        return "minute"
+    return "{:g} minutes".format(window_minutes)
+
+
+def paint_frame(lines):
+    """One frame's bytes: home, each line drawn over what was there and its
+    tail erased, then everything below erased, all inside one write."""
+    body = "".join(line + _ERASE_LINE + "\r\n" for line in lines[:-1])
+    last = lines[-1] + _ERASE_LINE if lines else ""
+    return _BEGIN_SYNC + _HOME + body + last + _ERASE_BELOW + _END_SYNC
+
+
+def follow(db_path, session_id, window_minutes=_DEFAULT_WINDOW_MINUTES,
+           interval=_DEFAULT_INTERVAL_SECONDS, out=None, shown=None,
+           decorated=True):
+    """Poll until interrupted, writing a frame only when the polls or the
+    pane's size differ from the last tick's: painted in place on a screen,
+    or plain with a blank line between frames for output that is not one."""
+    out = sys.stdout if out is None else out
+    unicode_safe = _can_encode_box_drawing(out)
+    last = None
+    while True:
+        polls = poll.poll_all(db_path, session_id, window_minutes, shown)
+        size = _terminal_size()
+        if (polls, size) != last:
+            lines = render(polls, size, window_minutes, unicode_safe, decorated)
+            out.write(paint_frame(lines) if decorated else plain_frame(lines))
+            out.flush()
+            last = (polls, size)
+        time.sleep(interval)
+
+
+def plain_frame(lines):
+    """One frame for a pipe: the lines, then a blank one, no escapes."""
+    return "".join(line + "\n" for line in lines) + "\n"
+
+
+def _terminal_size():
+    """The pane's size now, asked each tick; a zero answer, which a fresh
+    pseudo-terminal gives, falls back the same as a failed ioctl."""
+    size = shutil.get_terminal_size(fallback=_FALLBACK_SIZE)
+    columns = size.columns if size.columns > 0 else _FALLBACK_SIZE[0]
+    lines = size.lines if size.lines > 0 else _FALLBACK_SIZE[1]
+    return (columns, lines)
+
+
+def _can_encode_box_drawing(out):
+    """Whether this stream can write the tree connectors, asked once."""
+    try:
+        _BOX_DRAWING_PROBE.encode(out.encoding or "utf-8")
+        return True
+    except Exception:
+        return False
+
+
+def _on_terminate(signum, frame):
+    """SIGTERM as an exception, so the teardown in `run` still happens."""
+    raise SystemExit(0)
+
+
+def run(db_path, session_id, window_minutes, interval, out=None):
+    """Take the pane, poll until interrupted, give the pane back, then print
+    the last frame plainly on the normal screen."""
+    out = sys.stdout if out is None else out
+    shown = poll.ShownSessions()
+    out.write(_ENTER_ALT_SCREEN + _HIDE_CURSOR)
+    out.flush()
+    try:
+        follow(db_path, session_id, window_minutes, interval, out, shown)
+    except KeyboardInterrupt:
+        pass
+    finally:
+        out.write(_SHOW_CURSOR + _LEAVE_ALT_SCREEN)
+        out.flush()
+        _print_last_frame(db_path, session_id, window_minutes, out, shown)
+
+
+def _print_last_frame(db_path, session_id, window_minutes, out, shown=None):
+    """One plain frame on the way out, so the pane keeps the final numbers."""
+    try:
+        polls = poll.poll_all(db_path, session_id, window_minutes, shown)
+        if not any(any(session_poll) for _, session_poll in polls):
+            print(_nothing_drawn(session_id, window_minutes), file=out)
+            return
+        for line in render(polls, _terminal_size(), window_minutes,
+                           unicode_safe=_can_encode_box_drawing(out),
+                           decorated=out.isatty()):
+            print(line, file=out)
+    except Exception:
+        return
+
+
+def _nothing_drawn(session_id, window_minutes):
+    """Why there is no frame: the named session is empty, or none was active."""
+    if session_id is None:
+        return _NOTHING_ACTIVE.format(_minutes(window_minutes))
+    return _NOTHING_YET.format(session_id)
+
+
+def parse_arguments(argv=None):
+    parser = argparse.ArgumentParser(
+        description="Watch what each session's agents have read, as a live "
+                    "panel. With no session named, every one that logged "
+                    "something in the last --window minutes is drawn, a "
+                    "tree each, and stays drawn until the panel stops.")
+    parser.add_argument(
+        "session_id", nargs="?", default=None,
+        help="the Claude Code session to draw; with none named, every session "
+             "that logged in the last --window minutes is drawn, one tree "
+             "each, because a single tree of all of them would not be a tree")
+    parser.add_argument(
+        "--db", default=config.db_path(), metavar="PATH",
+        help="the panel database to watch (default: %(default)s)")
+    parser.add_argument(
+        "--interval", type=float, default=_DEFAULT_INTERVAL_SECONDS,
+        help="seconds between polls (default: %(default)s)")
+    parser.add_argument(
+        "--window", type=float, default=_DEFAULT_WINDOW_MINUTES,
+        metavar="MINUTES",
+        help="how recently a session must have logged something to join the "
+             "frame when no session is named; one already drawn stays drawn "
+             "until the panel stops, and this is ignored when a session is "
+             "named (default: %(default)s)")
+    return _checked(parser, parser.parse_args(argv))
+
+
+def _checked(parser, arguments):
+    """The parsed arguments, or the parser's own exit for a window of nothing,
+    which would draw nothing whatever is running."""
+    if arguments.window <= 0:
+        parser.error("--window must be greater than zero")
+    return arguments
+
+
+def main(argv=None):
+    arguments = parse_arguments(argv)
+    signal.signal(signal.SIGTERM, _on_terminate)
+    if not sys.stdout.isatty():
+        _run_plainly(arguments)
+        return
+    run(arguments.db, arguments.session_id, arguments.window,
+        arguments.interval)
+
+
+def _run_plainly(arguments):
+    """The not-a-terminal path: no pane to take, so nothing to give back;
+    a closed pipe is swallowed at the fd level so shutdown stays quiet."""
+    try:
+        follow(arguments.db, arguments.session_id, arguments.window,
+               arguments.interval, shown=poll.ShownSessions(), decorated=False)
+    except KeyboardInterrupt:
+        pass
+    except BrokenPipeError:
+        os.dup2(os.open(os.devnull, os.O_WRONLY), sys.stdout.fileno())
+
+
+if __name__ == "__main__":
+    main()

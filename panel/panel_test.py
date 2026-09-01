@@ -1,0 +1,368 @@
+"""Tests for panel.panel: what a tick is drawn as, the bytes a frame is
+written in, when the loop repaints, the pane's teardown, the plain mode and
+the command line. The database half is poll_test.py's."""
+
+import io
+import os
+import select
+import subprocess
+import sys
+import time
+from collections import namedtuple
+from datetime import datetime, timedelta, timezone
+
+import pytest
+
+from panel import config, panel, poll
+from panel.repository import event_repository, file_read_repository
+from panel.values import MAIN_AGENT_ID
+
+NOW = datetime(2026, 8, 30, 14, 7, 3, 482516, tzinfo=timezone.utc)
+ROOMY = (110, 40)
+SESSION = "sess-0001"
+CHILD = "agent-kid1"
+ESCAPE = "\033"
+_SCRIPT = os.path.join(os.path.dirname(os.path.abspath(panel.__file__)),
+                       "panel.py")
+
+FakeSize = namedtuple("FakeSize", "columns lines")
+
+
+def minutes_ago(count):
+    return (NOW - timedelta(minutes=count)).isoformat()
+
+
+def read(db_path, session_id, when, agent_id=MAIN_AGENT_ID, parent=None,
+         chars=400):
+    assert file_read_repository.append(db_path, file_read_repository.Entry(
+        at=minutes_ago(when), session_id=session_id, agent_id=agent_id,
+        parent_agent_id=parent, tool_name="Read", file_path="some.py",
+        chars=chars))
+
+
+def ran(db_path, session_id, when, model, agent_id=MAIN_AGENT_ID,
+        parent=None):
+    assert event_repository.append(db_path, event_repository.Entry(
+        at=minutes_ago(when), session_id=session_id, agent_id=agent_id,
+        parent_agent_id=parent, model=model))
+
+
+def seeded(tmp_path):
+    """A database holding one session: a sonnet main thread that read 4,000
+    chars and one opus child that read 800."""
+    db_path = str(tmp_path / "panel.db")
+    read(db_path, SESSION, 2, chars=4000)
+    ran(db_path, SESSION, 2, "claude-sonnet-4-5")
+    read(db_path, SESSION, 1, agent_id=CHILD, parent=MAIN_AGENT_ID, chars=800)
+    ran(db_path, SESSION, 1, "claude-opus-4-1", agent_id=CHILD,
+        parent=MAIN_AGENT_ID)
+    return db_path
+
+
+def two_sessions(tmp_path):
+    db_path = str(tmp_path / "panel.db")
+    read(db_path, "aaaa1111", 5)
+    read(db_path, "bbbb2222", 1)
+    return db_path
+
+
+def plain_frame(db_path, session_id, window=15.0, size=ROOMY):
+    polls = poll.poll_all(db_path, session_id, window, now=NOW)
+    return panel.render(polls, size, window, decorated=False)
+
+
+def script(monkeypatch, ticks):
+    """poll_all answering each tick in turn, an exception class raised in
+    place, and Ctrl-C once the script runs out; sleep costs nothing."""
+    remaining = list(ticks)
+
+    def fake(db_path, session_id, window_minutes, shown=None, now=None):
+        if not remaining:
+            raise KeyboardInterrupt
+        tick = remaining.pop(0)
+        if isinstance(tick, type) and issubclass(tick, BaseException):
+            raise tick
+        return tick
+
+    monkeypatch.setattr(panel.poll, "poll_all", fake)
+    monkeypatch.setattr(panel.time, "sleep", lambda seconds: None)
+
+
+def in_order(text, *marks):
+    positions = [text.index(mark) for mark in marks]
+    return positions == sorted(positions) and len(set(positions)) == len(marks)
+
+
+def G_two_active_sessions_W_render_T_each_has_a_root_line_and_a_blank_between(
+        tmp_path):
+    lines = plain_frame(two_sessions(tmp_path), None)
+    roots = [index for index, line in enumerate(lines)
+             if line.startswith("session ")]
+    assert lines[roots[0]].startswith("session 1111")
+    assert lines[roots[1]].startswith("session 2222")
+    assert lines[roots[1] - 1] == ""
+    assert lines[-1].startswith("2 sessions · 2 agents · 2 files")
+
+
+def G_one_session_named_W_render_T_the_footer_carries_no_session_count(
+        tmp_path):
+    footer = plain_frame(two_sessions(tmp_path), "aaaa1111")[-1]
+    assert "session" not in footer
+    assert footer.startswith("1 agent · 1 files")
+
+
+def G_nothing_active_W_render_T_the_idle_lines_name_the_window(tmp_path):
+    db_path = str(tmp_path / "panel.db")
+    read(db_path, "long_gone", 200)
+    assert plain_frame(db_path, None) == [
+        "No session has logged anything in the last 15 minutes.",
+        "Watching for one that does."]
+
+
+@pytest.mark.parametrize("window, phrase", (
+    (1.0, "in the last minute."),
+    (2.5, "in the last 2.5 minutes."),
+    (60.0, "in the last 60 minutes."),
+))
+def G_a_window_W_idle_lines_T_the_minutes_read_as_a_sentence(window, phrase):
+    lines = panel.render((), ROOMY, window)
+    assert lines[0].endswith(phrase)
+    assert lines[1] == "Watching for one that does."
+
+
+def G_a_narrow_pane_W_idle_lines_T_cut_to_its_width():
+    assert panel.render((), (20, 5), 1.0) == ["No session has logge",
+                                              "Watching for one tha"]
+
+
+def G_two_lines_W_paint_frame_T_sync_home_line_erase_line_erase_below_unsync():
+    painted = panel.paint_frame(["first", "second"])
+    assert painted == ("\033[?2026h\033[H"
+                       "first\033[K\r\n"
+                       "second\033[K"
+                       "\033[J\033[?2026l")
+    assert "\033[2J" not in painted and "\033[3J" not in painted
+
+
+def G_no_lines_W_paint_frame_T_home_and_erase_below_still_sent():
+    assert panel.paint_frame([]) == "\033[?2026h\033[H\033[J\033[?2026l"
+
+
+def G_one_tick_W_follow_T_the_stream_holds_exactly_one_painted_frame(
+        tmp_path, monkeypatch):
+    db_path = seeded(tmp_path)
+    polls = poll.poll_all(db_path, SESSION, 15.0)
+    script(monkeypatch, [polls])
+    monkeypatch.setattr(panel, "_terminal_size", lambda: ROOMY)
+    out = io.StringIO()
+    with pytest.raises(KeyboardInterrupt):
+        panel.follow(db_path, SESSION, 15.0, 0, out)
+    lines = panel.render(polls, ROOMY, 15.0)
+    written = out.getvalue()
+    assert written == panel.paint_frame(lines)
+    assert in_order(written, "\033[?2026h", "\033[H", lines[0], "\033[K\r\n",
+                    lines[-1], "\033[J", "\033[?2026l")
+    assert "session 0001" in written and "kid1" in written
+
+
+def G_unchanged_polls_and_size_W_follow_ticks_T_no_repaint_until_one_moves(
+        tmp_path, monkeypatch):
+    db_path = seeded(tmp_path)
+    polls = poll.poll_all(db_path, SESSION, 15.0)
+    read(db_path, SESSION, 0, chars=100)
+    changed = poll.poll_all(db_path, SESSION, 15.0)
+    script(monkeypatch, [polls, polls, polls, changed, changed])
+    sizes = [ROOMY, ROOMY, (100, 30), (100, 30), (100, 30)]
+    monkeypatch.setattr(panel, "_terminal_size", lambda: sizes.pop(0))
+    out = io.StringIO()
+    with pytest.raises(KeyboardInterrupt):
+        panel.follow(db_path, SESSION, 15.0, 0, out)
+    assert out.getvalue().count("\033[?2026h") == 3
+
+
+def G_a_run_interrupted_W_run_T_alt_screen_then_teardown_then_a_plain_frame(
+        tmp_path, monkeypatch):
+    db_path = seeded(tmp_path)
+    polls = poll.poll_all(db_path, SESSION, 15.0)
+    script(monkeypatch, [polls, KeyboardInterrupt, polls])
+    monkeypatch.setattr(panel, "_terminal_size", lambda: ROOMY)
+    out = io.StringIO()
+    panel.run(db_path, SESSION, 15.0, 0, out)
+    written = out.getvalue()
+    assert in_order(written, "\033[?1049h", "\033[?25l", "\033[?2026h",
+                    "\033[?2026l", "\033[?25h", "\033[?1049l")
+    after = written[written.index("\033[?1049l") + len("\033[?1049l"):]
+    assert ESCAPE not in after
+    assert after.splitlines()[0].startswith("session 0001")
+    assert after.splitlines()[-1].startswith("2 agents · 2 files")
+
+
+def G_a_sigterm_W_run_T_the_teardown_still_happens(tmp_path, monkeypatch):
+    db_path = seeded(tmp_path)
+    polls = poll.poll_all(db_path, SESSION, 15.0)
+    script(monkeypatch, [polls, SystemExit, polls])
+    monkeypatch.setattr(panel, "_terminal_size", lambda: ROOMY)
+    out = io.StringIO()
+    with pytest.raises(SystemExit):
+        panel.run(db_path, SESSION, 15.0, 0, out)
+    written = out.getvalue()
+    assert in_order(written, "\033[?25h", "\033[?1049l")
+    after = written[written.index("\033[?1049l") + len("\033[?1049l"):]
+    assert after.startswith("session 0001")
+
+
+def G_a_signal_W_on_terminate_T_system_exit_zero():
+    with pytest.raises(SystemExit) as raised:
+        panel._on_terminate(15, None)
+    assert raised.value.code == 0
+
+
+def G_two_differing_ticks_W_follow_undecorated_T_two_frames_no_escapes_blank_between(
+        tmp_path, monkeypatch):
+    db_path = seeded(tmp_path)
+    polls = poll.poll_all(db_path, SESSION, 15.0)
+    read(db_path, SESSION, 0, chars=100)
+    changed = poll.poll_all(db_path, SESSION, 15.0)
+    script(monkeypatch, [polls, polls, changed])
+    monkeypatch.setattr(panel, "_terminal_size", lambda: ROOMY)
+    out = io.StringIO()
+    with pytest.raises(KeyboardInterrupt):
+        panel.follow(db_path, SESSION, 15.0, 0, out, decorated=False)
+    written = out.getvalue()
+    assert ESCAPE not in written
+    first = panel.render(polls, ROOMY, 15.0, decorated=False)
+    second = panel.render(changed, ROOMY, 15.0, decorated=False)
+    assert written == "\n".join(first + [""] + second + ["", ""])
+
+
+def G_a_named_session_with_no_rows_W_last_frame_T_it_says_nothing_recorded(
+        tmp_path):
+    out = io.StringIO()
+    panel._print_last_frame(str(tmp_path / "panel.db"), "abc123", 1.0, out)
+    assert out.getvalue() == (
+        "Nothing has been recorded for session abc123 yet.\n")
+
+
+def G_no_session_named_and_none_active_W_last_frame_T_it_names_the_window(
+        tmp_path):
+    out = io.StringIO()
+    panel._print_last_frame(str(tmp_path / "panel.db"), None, 2.5, out)
+    assert out.getvalue() == (
+        "No session has logged anything in the last 2.5 minutes.\n")
+
+
+def G_a_shown_record_W_last_frame_T_the_quiet_session_is_still_printed(
+        tmp_path):
+    db_path = two_sessions(tmp_path)
+    shown = poll.ShownSessions()
+    shown.update(["aaaa1111", "bbbb2222"])
+    out = io.StringIO()
+    panel._print_last_frame(db_path, None, 15.0, out, shown)
+    assert "session 1111" in out.getvalue()
+    assert "session 2222" in out.getvalue()
+
+
+def G_a_terminal_answering_zero_W_terminal_size_T_the_fallback(monkeypatch):
+    monkeypatch.setattr(panel.shutil, "get_terminal_size",
+                        lambda fallback: FakeSize(0, 0))
+    assert panel._terminal_size() == (80, 24)
+
+
+def G_a_terminal_answering_W_terminal_size_T_its_answer(monkeypatch):
+    monkeypatch.setattr(panel.shutil, "get_terminal_size",
+                        lambda fallback: FakeSize(132, 43))
+    assert panel._terminal_size() == (132, 43)
+
+
+def G_an_ascii_stream_W_box_drawing_probe_T_false_and_utf8_true():
+    assert panel._can_encode_box_drawing(io.TextIOWrapper(
+        io.BytesIO(), encoding="ascii")) is False
+    assert panel._can_encode_box_drawing(io.TextIOWrapper(
+        io.BytesIO(), encoding="utf-8")) is True
+    assert panel._can_encode_box_drawing(io.StringIO()) is True
+
+
+def G_an_ascii_stream_W_follow_undecorated_T_the_tree_is_drawn_in_ascii_marks(
+        tmp_path, monkeypatch):
+    db_path = seeded(tmp_path)
+    script(monkeypatch, [poll.poll_all(db_path, SESSION, 15.0)])
+    monkeypatch.setattr(panel, "_terminal_size", lambda: ROOMY)
+    out = io.TextIOWrapper(io.BytesIO(), encoding="ascii")
+    with pytest.raises(KeyboardInterrupt):
+        panel.follow(db_path, SESSION, 15.0, 0, out, decorated=False)
+    out.seek(0)
+    written = out.read()
+    assert "\\- kid1" in written
+    assert "|" in written.splitlines()[-2]
+
+
+def G_no_arguments_W_parse_arguments_T_the_defaults(monkeypatch):
+    monkeypatch.delenv(config.LOGS_ROOT_ENV, raising=False)
+    arguments = panel.parse_arguments([])
+    assert arguments.session_id is None
+    assert arguments.window == 1.0
+    assert arguments.interval == 1.0
+    assert arguments.db == config.db_path()
+
+
+def G_every_argument_given_W_parse_arguments_T_each_is_kept():
+    arguments = panel.parse_arguments(
+        ["abc123", "--window", "45", "--interval", "0.5", "--db", "x.db"])
+    assert arguments.session_id == "abc123"
+    assert arguments.window == 45.0
+    assert arguments.interval == 0.5
+    assert arguments.db == "x.db"
+
+
+@pytest.mark.parametrize("window", ("0", "-1"))
+def G_a_window_of_nothing_or_less_W_parse_arguments_T_refused(window):
+    with pytest.raises(SystemExit):
+        panel.parse_arguments(["--window", window])
+
+
+def G_a_seeded_database_W_the_script_runs_into_a_pipe_T_a_plain_frame_shows_the_tree(
+        tmp_path):
+    db_path = seeded(tmp_path)
+    lines = _first_piped_frame(
+        [sys.executable, _SCRIPT, SESSION, "--db", db_path,
+         "--interval", "0.05"])
+    assert lines[0].startswith("session 0001")
+    assert "1 files" in lines[0] and "1,000 sonnet" in lines[0]
+    assert lines[1].startswith("└─ kid1")
+    assert "1 files" in lines[1] and "270 opus" in lines[1]
+    assert lines[2] == ""
+    assert lines[3].startswith("2 agents · 2 files · 1,000 sonnet · 270 opus")
+    assert all(ESCAPE not in line for line in lines)
+
+
+def _first_piped_frame(command, deadline_seconds=20.0):
+    """The lines of the first frame a non-tty run prints, read up to the
+    footer, the process terminated afterwards."""
+    environment = dict(os.environ, PYTHONIOENCODING="utf-8")
+    process = subprocess.Popen(command, stdout=subprocess.PIPE,
+                               stderr=subprocess.PIPE, bufsize=0,
+                               env=environment)
+    try:
+        lines = _lines_until_footer(process.stdout, deadline_seconds)
+    finally:
+        process.terminate()
+        _, errors = process.communicate(timeout=10)
+    assert errors == b""
+    return lines
+
+
+def _lines_until_footer(stream, deadline_seconds):
+    """Lines read while data keeps arriving, up to the footer, the line
+    that opens with a count."""
+    lines = []
+    deadline = time.monotonic() + deadline_seconds
+    while time.monotonic() < deadline:
+        ready, _, _ = select.select([stream], [], [],
+                                    deadline - time.monotonic())
+        line = stream.readline() if ready else b""
+        if not line:
+            break
+        lines.append(line.decode("utf-8").rstrip("\n"))
+        if lines[-1][:1].isdigit():
+            break
+    return lines
