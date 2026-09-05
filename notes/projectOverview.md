@@ -53,6 +53,7 @@ variables — is [[dataTypes]].
 | `panel/claims.py`                          | Which of an agent's disagreeing rows wins — one precedence rule over both tables — and the folded read totals.                       |
 | `panel/cost.py`                            | Each agent's billed figure and the per-family sums the footer prints.                                                                |
 | `panel/tree.py`                            | The tree behind the panel: settled rows in, agents arranged. Where an orphan hangs and why.                                          |
+| `panel/top_agents.py`                      | Which agents a session tree draws when it holds more than five, and how many it left out.                                            |
 | `panel/ansi.py`                            | The six terminal colours and `paint()`.                                                                                              |
 | `panel/panel_format.py`                    | What one frame looks like — box drawing, the three right-aligned columns, colour, what gets cut when the pane is narrow.             |
 | `panel/poll.py`                            | The database half of a tick: which sessions to draw, and `SessionPoll`, every list one session's tree needs, read on one connection. |

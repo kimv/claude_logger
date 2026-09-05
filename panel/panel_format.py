@@ -9,7 +9,7 @@ and contextMeasuredReadsEstimated.md; stacking in oneTreePerSession.md.
 
 from collections import namedtuple
 
-from panel import clock, cost, model_family
+from panel import clock, cost, model_family, top_agents
 from panel.ansi import (DARK_BROWN, DARK_GREEN, GRAY, GREEN, PAINTED, PLAIN,
                         RED, YELLOW)
 from panel.tree import flatten
@@ -18,6 +18,7 @@ from panel.values import UNKNOWN_AGENT_NAME, UNKNOWN_EFFORT
 Cell = namedtuple("Cell", "plain painted")
 Label = namedtuple("Label", "identity trailing color")
 SkillLine = namedtuple("SkillLine", "label")
+MoreLine = namedtuple("MoreLine", "count")
 Figure = namedtuple("Figure", "cell unit")
 
 PAIR_SEPARATOR = "/"
@@ -114,7 +115,7 @@ def _rows(tree, marks, style):
              _numbers(tree.main, tree.main_model, tree.main_effort,
                       tree.main_context, style))]
     _add_skills(rows, tree.main_skills, _SKILL_INDENT, style)
-    flattened = flatten(tree)
+    flattened, dropped = top_agents.drawn(flatten(tree))
     for index, (_, node) in enumerate(flattened):
         rows.append((_agent_label(node, _prefix(flattened, index, marks),
                                   marks, style),
@@ -122,6 +123,8 @@ def _rows(tree, marks, style):
                               node.context, style)))
         _add_skills(rows, node.skills,
                     _skill_prefix(flattened, index, marks), style)
+    if dropped:
+        rows.append(MoreLine(dropped))
     return rows
 
 
@@ -289,12 +292,22 @@ def _drawn(row, label_width, columns, units, width, marks, style):
         return ""
     if isinstance(row, SkillLine):
         return _fit_label(row.label, width, marks, style).painted.rstrip()
+    if isinstance(row, MoreLine):
+        return _more_line(row.count, marks, style)
     return _line(row, label_width, columns, units, marks, style)
 
 
 def _is_agent(row):
     """Whether this row carries figures, and so sets widths and is counted."""
-    return row is not _SEPARATOR and not isinstance(row, SkillLine)
+    return row is not _SEPARATOR and not isinstance(row,
+                                                    (SkillLine, MoreLine))
+
+
+def _more_line(count, marks, style):
+    """The grey line standing in for agents no line was drawn for, whether the
+    tree left them out or the pane did."""
+    text = marks.ellipsis + " " + _MORE.format(count, _plural(count))
+    return style.paint(text, GRAY)
 
 
 def _line(row, label_width, columns, units, marks, style):
@@ -371,21 +384,33 @@ def _token_fields(totals):
 
 
 def _fit_height(lines, rows, footer, height, marks, style):
-    """The frame cut to `height` keeping the footer, a grey `… N more agents`
-    counting agent rows alone, and no separator left dangling by the cut."""
+    """The frame cut to `height` keeping the footer and one `… N more agents`
+    at the foot, counting every agent no line was left for."""
     room = height - _BLANK_AND_FOOTER
     if room < 1:
         return [footer][:max(height, 0)]
     if len(lines) <= room:
         return lines + ["", footer]
-    dropped = sum(1 for row in rows[room - 1:] if _is_agent(row))
-    more = _MORE.format(dropped, _plural(dropped))
-    return (_without_trailing_blank(lines[:room - 1])
-            + [style.paint(marks.ellipsis + " " + more, GRAY), "", footer])
+    kept = _kept(rows, room - 1)
+    dropped = sum(_dropped_by(row) for row in rows[kept:])
+    return lines[:kept] + [_more_line(dropped, marks, style), "", footer]
 
 
-def _without_trailing_blank(lines):
-    return lines[:-1] if lines and not lines[-1] else lines
+def _kept(rows, room):
+    """How many rows survive the cut: neither a separator nor a count of
+    agents left dangling at the foot, since the cut's own line absorbs it."""
+    while room and (rows[room - 1] is _SEPARATOR
+                    or isinstance(rows[room - 1], MoreLine)):
+        room -= 1
+    return room
+
+
+def _dropped_by(row):
+    """How many agents a cut row stands for: itself, or all of those a tree
+    had already left out."""
+    if isinstance(row, MoreLine):
+        return row.count
+    return 1 if _is_agent(row) else 0
 
 
 def _plural(count):

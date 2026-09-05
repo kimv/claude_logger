@@ -12,6 +12,8 @@ Titles only, each tagged `[bug]` `[feat]` `[chore]` `[spike]` `[manual-test]`
 note. See [[TODO]] for vault-wide and cross-feature items.
 
 ## To test
+Answers live in: [[telemetry]] · [[dearestAgentsWhenOverCap]]
+- [ ] [manual-test] the panel draws only the five dearest agents of a session and counts the rest
 
 ## Features
 Answers live in: [[telemetry]] · [[dataTypes]]

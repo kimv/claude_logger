@@ -79,6 +79,20 @@ def three_agents_with_skills(names=()):
                  names=names)
 
 
+def over_the_cap(session_id="aaaa1111", count=8, first_id=1, skills=()):
+    """A session whose main thread spawned `count` children, each dearer than
+    the one before, so the cheapest are the ones the panel leaves out."""
+    kids = ["kid{}".format(index) for index in range(count)]
+    return built(session_id,
+                 [totals(MAIN_AGENT_ID, first_id)]
+                 + [totals(agent_id, first_id + index + 1,
+                           chars=400 * (index + 1), parent=MAIN_AGENT_ID)
+                    for index, agent_id in enumerate(kids)],
+                 skills=skills,
+                 models=[ran(agent_id, "sonnet")
+                         for agent_id in [MAIN_AGENT_ID] + kids])
+
+
 def every_decoration():
     """One session using every mark a frame can paint: `+`, red `?`, two
     families, an effort, both names, a skills line and a measured context."""
@@ -198,6 +212,47 @@ def G_a_pane_with_no_room_above_the_footer_W_a_frame_is_drawn_T_the_footer_alone
     assert lines_for(trees, size=(110, 2)) == [lines_for(trees)[-1]]
     assert lines_for(trees, size=(110, 1)) == [lines_for(trees)[-1]]
     assert lines_for(trees, size=(110, 0)) == []
+
+
+def G_more_agents_than_the_panel_draws_W_a_frame_is_drawn_T_the_dearest_five():
+    lines = lines_for([over_the_cap()])
+    assert [line.split()[1] for line in lines[1:6]] \
+        == ["kid7", "kid6", "kid5", "kid4", "kid3"]
+    assert [line.split()[0] for line in lines[1:6]] == ["\u251c\u2500"] * 4 + ["\u2514\u2500"]
+    assert lines[6] == "\u2026 3 more agents"
+
+
+def G_one_agent_over_the_cap_W_a_frame_is_drawn_T_the_count_is_singular():
+    assert lines_for([over_the_cap(count=6)])[6] == "\u2026 1 more agent"
+
+
+def G_a_skills_line_on_an_agent_left_out_W_a_frame_is_drawn_T_neither_is_drawn():
+    lines = lines_for([over_the_cap(skills=[triggered("kid0", "notes")])])
+    assert "notes" not in "\n".join(lines)
+    assert lines[6] == "\u2026 3 more agents"
+
+
+def G_two_sessions_over_the_cap_W_a_frame_is_drawn_T_each_carries_its_own_count():
+    lines = lines_for([over_the_cap(),
+                       over_the_cap("bbbb2222", count=7, first_id=20)])
+    assert lines[6] == "\u2026 3 more agents"
+    assert lines[7] == ""
+    assert lines[14] == "\u2026 2 more agents"
+
+
+def G_a_tree_over_the_cap_in_a_short_pane_W_a_frame_is_drawn_T_one_count_covers_both():
+    lines = lines_for([over_the_cap()], size=(110, 6))
+    assert lines[-3] == "\u2026 6 more agents"
+    assert len(lines) == 6
+
+
+def G_a_tree_over_the_cap_W_the_footer_is_drawn_T_it_still_counts_every_agent():
+    assert lines_for([over_the_cap()])[-1].startswith("9 agents \u00b7 ")
+
+
+def G_a_tree_cut_where_box_drawing_cannot_encode_W_a_frame_is_drawn_T_ascii_marks():
+    assert lines_for([over_the_cap()], unicode_safe=False)[6] \
+        == "... 3 more agents"
 
 
 def G_no_sessions_at_all_W_a_frame_is_drawn_T_it_is_a_footer_and_nothing_raises():
