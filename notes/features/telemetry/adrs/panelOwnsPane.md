@@ -69,8 +69,7 @@ answer is `reset`.
 `shutil.get_terminal_size()` at the top of every tick, rather than a `SIGWINCH`
 handler. A signal handler can fire in the middle of the one write a frame is
 made of, and a size one second stale is well inside what a person dragging a
-window edge notices — the same argument [[tableNotLogFile]]'s
-tailer already makes about new rows.
+window edge notices.
 
 ## Not a terminal, not a panel
 

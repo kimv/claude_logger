@@ -37,9 +37,6 @@ the agent that spawned it at any depth.
 ## Related
 - [[unknownLogValues]] — every reason `parentAgentId` resolves to one of its
   three unknown markers, and why a root's `null` is not one of them.
-- [[spawnClaimMispairing]] (architecture) — open bug; a `SubagentStart`
-  claim can take the wrong pending spawn, so two same-type children log
-  each other's model and name with no unconfirmed marker.
 
 ## Open work
 See [[agentIdsTODO]].

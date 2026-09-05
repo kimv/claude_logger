@@ -59,8 +59,8 @@ means a row from before the column existed, or one written by hand. That is why
 this sat undecided: the disagreement was real and almost never visible.
 
 It is still worth settling rather than deleting. Old rows are the reason the
-table is a table — [[tableNotLogFile]] — and a question a person can ask about
-last month has to get one answer.
+table is a table, and a question a person can ask about last month has to get
+one answer.
 
 ## Where the rule lives
 

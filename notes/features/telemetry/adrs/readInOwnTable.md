@@ -31,7 +31,7 @@ the bulk of the table, and they are all DEBUG. It was rejected because the log
 line does a job the measurement cannot: it puts the read *in order*, between
 the skill that triggered it and the subagent that spawned next, at the right
 indent for its depth. `--level info` already drops them for a reader who does
-not want them ([[logLevels]]), and dropping a row is cheaper than losing the
+not want them, and dropping a row is cheaper than losing the
 ability to see one in place.
 
 ## A second table, in the same database
@@ -41,7 +41,7 @@ so a read traces to the exact agent that made it without a lookup — the same
 two ids that make [[agentIds]] worth having.
 
 It is a table rather than a database of its own for the reason `logs` is a
-table rather than a file ([[tableNotLogFile]]): one file, one
+table rather than a file: one file, one
 WAL, one set of concurrency settings, and a question that can join the two if
 it ever needs to. `sqlite_store.py` holds the connection handling both share.
 
@@ -59,7 +59,7 @@ same `agent_ids.resolve_parent_agent_id`.
 
 Databases already existed without it, so it is migrated rather than refused:
 `_LATER_COLUMNS` and an `ALTER`, the same treatment `logs` gives `model` and
-`effort` ([[modelEffortColumns]]). One consequence is worth knowing,
+`effort`. One consequence is worth knowing,
 because it looks like a bug. Until a hook writes once, every read of the table
 fails on the missing column and comes back as no rows — so a panel opened on an
 old database before any session has run since shows an empty session rather

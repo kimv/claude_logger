@@ -46,11 +46,10 @@ skills is fifteen rows out of the join. Every `SUM` and `COUNT` in
 would have to be aggregated in subqueries first and joined after — which is
 two queries with a join written around them, and no simpler than two queries.
 
-**The tables are owned by two features.** `logs` belongs to [[logger]] and
-`file_reads` to [[telemetry]], which is the whole reason
-[[readInOwnTable]] separated them. A statement naming
-both would have to live in one of the two stores and reach into the other's
-table. Two statements each stay where their table is declared.
+**The tables answer to different features.** `file_reads` is [[telemetry]]'s
+and `logs` is not, which is the whole reason [[readInOwnTable]] separated them.
+A statement naming both would have to live in one of the two stores and reach
+into the other's table. Two statements each stay where their table is declared.
 
 **Folding is where the judgements already are.** Arranging these agents takes
 rules that SQL cannot express — which parent claim wins, where an unresolvable
@@ -70,7 +69,7 @@ cannot drift from them.
 Every later thing the panel wanted off `logs` was another query on the same
 terms, and there are five of them now beside the one over `file_reads`: the
 skills, the model each agent ran ([[costedByModelRan]]),
-what each is called ([[sessionAgentNameColumns]]), how full its
+what each is called (`session_name` and `agent_name`), how full its
 context was ([[contextMeasuredReadsEstimated]]), and which
 agents exist at all with the parent each claimed
 ([[orphanAgentPlacement]]). A join was rejected once for the

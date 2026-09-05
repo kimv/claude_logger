@@ -51,17 +51,14 @@ behind it. Colours are separate: [[titleColoursByEvent]], which also holds
 the rule to ask Kim for a colour whenever a new `ClaudeEvent` is added.
 
 Every row also carries a `model` and an `effort` **column**, describing the
-agent in its own `agent_id` column and nothing else — see
-[[modelEffortColumns]]. A subagent's come from the lineage map, since
-no payload of its own names them
-([[modelEffortFromSpawn]]); the main thread's effort is on its
-own payload and its model off its transcript
-([[mainThreadReadsTranscript]]). A model that takes no effort
+agent in its own `agent_id` column and nothing else. A subagent's come from the
+lineage map, since no payload of its own names them
+([[modelEffortFromSpawn]]); the main thread's effort is on its own payload and
+its model off its transcript ([[mainThreadReadsTranscript]]). A model that takes no effort
 parameter reads `none`, which is an answer and not a gap.
 
 Two more columns say the session and that same agent in words rather than in
-ids — `session_name` and `agent_name`, whose shape is
-[[sessionAgentNameColumns]]. Neither name is on a payload in a form
+ids — `session_name` and `agent_name`. Neither name is on a payload in a form
 worth trusting, so both are read from the transcript and the lineage map:
 [[namesNotOnPayload]] is the measured evidence and the fallback
 order.

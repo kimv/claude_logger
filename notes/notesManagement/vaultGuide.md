@@ -11,19 +11,19 @@ How to get around your own notes. Conventions are in [[notesStandards]].
 
 ## Start here
 - `vault.py todo` — every open item in one list. Narrow it with
-  `--feature logger`, `--tag bug`, `--section "to test"`, `--open`.
+  `--feature telemetry`, `--tag bug`, `--section "to test"`, `--open`.
 - `vault.py map` — every note with a one-line description. The fastest answer to
   "which note was that in". Both live in `.claude/skills/notes/`.
 - `vault.py refine` — what you wrote down but never thought through: items
   marked `[needs-refinement]` and notes whose `status:` says the same.
 - [[TODO]] — items no single feature owns. Feature-scoped work lives in that
   feature's own file: [[agentIdsTODO]] · [[architectureTODO]] · [[hookTODO]] ·
-  [[loggerTODO]] · [[skillsTODO]] · [[telemetryTODO]]. Claude keeps them
+  [[skillsTODO]] · [[telemetryTODO]]. Claude keeps them
   current — see [[notesStandards]] → Writing rules.
 - [[projectOverview]] — what the code does, where it lives, how to run it.
-- Every item points at a feature entry note — [[logger]], [[hook]],
-  [[agentIds]], [[skills]], [[architecture]], [[telemetry]] — which links into
-  its own folders.
+- Every item points at a feature entry note — [[hook]], [[agentIds]],
+  [[skills]], [[architecture]], [[telemetry]] — which links into its own
+  folders.
 
 The path to any detail: **TODO → feature → note**, following the glossed links
 as far as they go.

@@ -7,9 +7,9 @@ status: active
 
 # Neither name is on the payload
 
-The `session_name` and `agent_name` columns [[sessionAgentNameColumns]]
-adds are filled from the transcript and the lineage map rather than from the
-event that triggered the row, because no payload carries either name in a form
+The `session_name` and `agent_name` columns are filled from the transcript and
+the lineage map rather than from the event that triggered the row, because no
+payload carries either name in a form
 this project can rely on.
 
 Measured against Claude Code 2.1.251 by reading its hook input schema out of

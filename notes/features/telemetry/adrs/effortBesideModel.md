@@ -7,8 +7,8 @@ status: active
 
 # Effort is written beside the model it ran at
 
-[[modelEffortColumns]] put `model` and `effort` on every row of `logs`, and the
-log line has printed the pair as `<model>/<effort>` since. The panel printed
+`model` and `effort` sit on every row of `logs`, and the log line has printed
+the pair as `<model>/<effort>` since. The panel printed
 only the model, and the click-through page only the model. Both now carry the
 effort as well.
 
@@ -74,6 +74,5 @@ The misalignment predates the effort; four characters of variance between
 
 ## Related
 - [[costedByModelRan]] — the model half of this unit word, and why it names a model rather than the estimate column
-- [[modelEffortColumns]] — why both columns are on every row rather than on the subagent ones
 - [[modelEffortFromSpawn]] — where a subagent's effort comes from, and why it arrives late
 - [[unknownLogValues]] — the three way distinction the two absences belong to

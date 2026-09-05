@@ -1,6 +1,6 @@
 ---
 type: index
-description: Cross-feature open work that belongs to no single feature, plus the index of the six per-feature TODO files. `vault.py todo` reads all of them together, so prefer the command over opening this.
+description: Cross-feature open work that belongs to no single feature, plus the index of the five per-feature TODO files. `vault.py todo` reads all of them together, so prefer the command over opening this.
 status: active
 ---
 
@@ -13,7 +13,7 @@ item is tagged `[bug]`, `[feat]`, `[chore]`, `[spike]`, `[manual-test]`,
 `[automated-test]` or `[manual-and-automated-test]`.
 
 Feature TODO files: [[agentIdsTODO]] · [[architectureTODO]] · [[hookTODO]] ·
-[[loggerTODO]] · [[skillsTODO]] · [[telemetryTODO]]
+[[skillsTODO]] · [[telemetryTODO]]
 
 ## Bugs
 

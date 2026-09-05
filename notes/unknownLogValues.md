@@ -35,7 +35,7 @@ mistake this section exists to prevent.
 | --- | --- |
 | NULL in `parent_agent_id`, on the main thread's row | A genuine root: the main thread has no parent. Stored as SQL null, not as a marker. |
 | `none` in `effort` | Observed, and there is none — the agent's model takes no effort parameter. Stored as `NO_EFFORT`, and the panel prints it. |
-| NULL in `agent_name` | The agent has no name. The main thread of an ordinary session is the case: nothing in Claude Code names it unless the session was started with `--agent` — see [[sessionAgentNameColumns]]. |
+| NULL in `agent_name` | The agent has no name. The main thread of an ordinary session is the case: nothing in Claude Code names it unless the session was started with `--agent`. |
 | NULL in `context_tokens` | Nothing has measured that agent's context yet. An integer column takes no marker; the panel prints `null` — [[contextMeasuredReadsEstimated]]. |
 | NULL in `file_reads.chars` | The read was not measured: the panel counts it in `+` and prints `null` when no read of that agent was. Never a zero — an empty output is a real `0`. |
 | NULL in `parent_agent_id`, on a subagent's row | A fault, not a fact: the hook writes a marker for every parent it cannot resolve, so a subagent row with a null parent came from something else writing the table. The panel draws it under the session with a red `?` all the same — [[orphanAgentPlacement]]. |
@@ -115,7 +115,7 @@ hook may not disrupt a session.
 
 Stored in the `model` column of any row. The column always describes the agent
 in the `agent_id` column, so the cause depends on whether that is a subagent or
-the main thread — see [[modelEffortColumns]].
+the main thread.
 
 For a subagent, read back out of the lineage map:
 
@@ -235,9 +235,5 @@ loaded — [[loaderLogsSkill]].
 
 - [[dataTypes]] — the marker names as one table
 - [[hook]] — what writes these rows, and what each one carries
-- [[modelEffortColumns]] — why model and effort live in columns rather
-  than in a message, and which agent they describe
-- [[sessionAgentNameColumns]] — why the two name columns exist, and
-  why a nameless main thread is NULL rather than a marker
 - [[namesNotOnPayload]] — what a payload actually says about
   either name, and where each is read from instead

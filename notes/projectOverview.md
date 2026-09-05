@@ -24,13 +24,12 @@ whole product.
 
 Two tables hold everything. `events` is one row per hook event: the agent that
 fired it, its parent, the model and effort it ran as, the skill it reached for,
-and how full its context was — the ids are [[agentIds]], the model and effort
-[[modelEffortColumns]], the names [[sessionAgentNameColumns]]. `file_reads` is
-one row per file read, naming the file and the characters read, from which the
-panel derives a token figure per model family — [[readInOwnTable]] says why
-the two are apart. Nothing formats anything on the way in: the tables store
-facts, one column per field ([[tableNotLogFile]]), and the panel makes every
-rendering decision on the way out. Column by column they are in [[dataTypes]].
+and how full its context was — the ids are [[agentIds]]. `file_reads` is one
+row per file read, naming the file and the characters read, from which the
+panel derives a token figure per model family — [[readInOwnTable]] says why the
+two are apart. Nothing formats anything on the way in: the tables store facts,
+one column per field, and the panel makes every rendering decision on the way
+out. Column by column they are in [[dataTypes]].
 
 Nothing here prints to a hook's stdout, because Claude Code feeds that back
 into the model's context: the hook writes rows and echoes nothing.

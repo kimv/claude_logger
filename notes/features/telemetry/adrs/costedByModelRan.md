@@ -58,10 +58,9 @@ which sides it is summing.
 ## Where the model comes from
 
 `logs.model`, folded onto the reads on `agent_id` — a third query beside the
-skills, and the same shape and the same argument as
-[[foldInPython]]. It is available at
-all because [[modelEffortColumns]] put it on every row rather than
-only on the subagent ones.
+skills, and the same shape and the same argument as [[foldInPython]]. It is
+available at all because `model` is on every row rather than only on the
+subagent ones.
 
 Folding happens in `agent_claims.py`, next to the other judgements about what
 an agent's rows claimed. An agent whose rows disagree — a NULL written before

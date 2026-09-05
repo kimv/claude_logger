@@ -51,7 +51,7 @@ the base fields every hook gets, plus `tool_name`, `tool_input` and an optional
 `PermissionRequest` fires immediately **before** the permission prompt is
 shown, so it only ever marks a call no rule, mode or sandbox already allowed.
 That is what makes it a request rather than a use, and why logging every
-permission a session relies on is still separate work in [[loggerTODO]]. The
+permission a session relies on is still separate work. The
 same fact makes it **unreachable from `claude -p`**.
 
 ## `File Read`
@@ -72,5 +72,4 @@ reached into, and it sits before the path because `log_format` cuts a message
 to 50 characters from the end.
 
 `File Read` is also the one event logged at `DEBUG` rather than the `INFO`
-default, which is what lets `log_tail.py --level info` drop it — see
-[[logLevels]].
+default, which is what lets `log_tail.py --level info` drop it.

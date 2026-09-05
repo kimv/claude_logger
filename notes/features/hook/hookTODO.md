@@ -18,6 +18,6 @@ Answers live in: [[hook]] · [[hooksAreUserWide]]
 Answers live in: [[hook]]
 
 ## Features
-Answers live in: [[hook]] · [[eventMessageContents]] — the permission-use item is [[loggerTODO]]'s
+Answers live in: [[hook]] · [[eventMessageContents]]
 
 ## Cleanup

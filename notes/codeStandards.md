@@ -57,15 +57,12 @@ nowhere else, and apart from the pragmas that connection sets, SQL strings
 appear in `panel/repository/event_repository.py` and
 `panel/repository/file_read_repository.py` and nowhere else. Every query is
 named for what it is asking, and every read hands back a named type rather than
-a cursor or a row. That boundary is what the repository layer is for —
-[[storesAreRepositories]] records it under the name the modules had before
-`v2` renamed them.
+a cursor or a row. That boundary is what the repository layer is for.
 
 ## Applying this to what is already written
 
 Everything under `panel/` was written under these rules from its first line, so
-there is no backlog to bring up to them. [[loggerRefactorPlan]] is the plan that
-did that for the `logger/` code `v2` replaced.
+there is no backlog to bring up to them.
 
 ## Related
 - [[projectOverview]] — where every code file lives, and the commands to run

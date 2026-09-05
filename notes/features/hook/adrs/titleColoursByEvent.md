@@ -15,12 +15,11 @@ Triggered` is yellow and `Permission Request` orange, at the warm end of the
 scale. `Subagent Spawned` stays
 uncoloured — it punctuates a session rather than bounding it. `File Read` takes
 no colour from its title either, and falls back to its level's: light blue, for
-`DEBUG` — see [[logLevels]].
+`DEBUG`.
 
 Both the palette and the map of event to colour live in
 `logger/log_format.py`, as `TITLE_COLORS` and `LEVEL_COLORS`. The table stores
-no formatting, so nothing about a colour is decided in the row itself — see
-[[tableNotLogFile]].
+no formatting, so nothing about a colour is decided in the row itself.
 
 **When adding a new `ClaudeEvent`**, always ask Kim whether they want a
 specific colour for its title banner, and suggest one — do not silently pick a

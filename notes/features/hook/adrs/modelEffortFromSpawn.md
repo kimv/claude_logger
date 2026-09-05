@@ -42,8 +42,7 @@ Effort does inherit between agents on the same model — a `sonnet` child of a
 `sonnet` parent reports the same level — which is exactly what makes the wrong
 version look right in testing. So the spawner's effort is never recorded *as
 the child's*. It is the spawner's own, and goes in the spawner's own row's
-effort column, which is a different claim — see
-[[modelEffortColumns]].
+effort column, which is a different claim.
 
 ## The child's own effort comes from `SubagentStop`
 
@@ -87,4 +86,4 @@ the spawner's inherited level was Kim's call.
 The two a subagent's own row asks for — its model and its effort — are that
 row's `model` and `effort` columns. `Subagent Spawned` is the exception: it
 fires inside the spawner, so its columns are the spawner's and the child's
-model stays in its message. That split is [[modelEffortColumns]].
+model stays in its message.

@@ -58,9 +58,8 @@ keep an *estimate* out of a table that holds only what the harness observed
 directly. A context size is observed directly, so the line puts it in `logs`.
 
 It is the fifth column added to that table for a fact read out of the
-transcript about the agent that wrote the row, after the two in
-[[modelEffortColumns]] and the two in
-[[sessionAgentNameColumns]], and it migrates onto an existing
+transcript about the agent that wrote the row, after `model` and `effort` and
+the two name columns, and it migrates onto an existing
 database the same way they did. It is the first of them that is not TEXT:
 `_LATER_COLUMNS` became a mapping of name to type so the column could be
 declared `INTEGER`, because SQLite would otherwise have stored a number in a
