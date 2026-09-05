@@ -12,7 +12,7 @@ Titles only, each tagged `[bug]` `[feat]` `[chore]` `[spike]` `[manual-test]`
 note. See [[TODO]] for vault-wide and cross-feature items.
 
 ## To test
-Answers live in: [[hook]] · [[hooksResolveRepoRoot]] 
+Answers live in: [[hook]] · [[hooksAreUserWide]] 
 
 ## Bugs
 Answers live in: [[hook]]

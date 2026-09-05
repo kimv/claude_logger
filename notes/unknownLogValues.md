@@ -86,7 +86,7 @@ At `SubagentStart` the child looked for an unclaimed spawn of its own
    `.jsonl` pruned after two days, a half-written tail line skipped by the
    reader, or the writing and reading hooks disagreeing about the lineage root —
    `CLAUDE_HARNESS_LINEAGE_ROOT`, or a hook that never ran at all —
-   [[hooksResolveRepoRoot]].
+   [[hooksAreUserWide]].
 
 These are not distinguished from each other in the marker: whatever the reason,
 `panel/hook/spawns.py` found no candidate to claim, so

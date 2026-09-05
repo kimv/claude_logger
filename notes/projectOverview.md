@@ -77,7 +77,7 @@ variables — is [[dataTypes]].
 | `panel/hook/tool_output.py`                | What a finished tool call handed back, flattened to one string.                                                                      |
 | `panel/hook/skill_command.py`              | Whether a typed prompt is a skill's slash command, and what that skill is called.                                                    |
 | `panel/**/*_test.py`                       | Tests, next to the code they cover.                                                                                                  |
-| `.claude/settings.json`                    | Which Claude Code hooks call `claude_hook.py`.                                                                                       |
+| `~/.claude/settings.json`                  | Which Claude Code hooks call `claude_hook.py`, machine-wide — [[hooksAreUserWide]].                                                  |
 | `.claude/hooks/adhd-mode-session-start.py` | Loads skills into every session, and writes each one's skill row through `claude_hook.log_skill`.                                    |
 | `.claude/skills/`                          | Skills. `notes/SKILL.md` and `notes/vault.py` drive this vault.                                                                      |
 | `notes/`                                   | This vault. The product owner: [[notesStandards]].                                                                                   |
@@ -90,12 +90,12 @@ stored is UTC; only the footer clock is local.
 
 ## Run it
 
-The hook runs itself — `.claude/settings.json` wires `claude_hook.py` to
+The hook runs itself — `~/.claude/settings.json` wires `claude_hook.py` to
 `SessionStart`, `Stop`, `SubagentStart`, `SubagentStop`, `UserPromptSubmit`,
 `PreToolUse` on the `Skill` and `Agent` tools and `PostToolUse` on `Agent`,
-`Read`, `Grep`, `Glob` and `Bash`. Every command resolves the repo root itself
-([[hooksResolveRepoRoot]]), so a session started inside this worktree runs this
-worktree's hook and writes this worktree's database.
+`Read`, `Grep`, `Glob` and `Bash`. That file is outside this repo and so outside
+version control, and every command names the script absolutely, so every session
+on the machine writes this checkout's database — [[hooksAreUserWide]].
 
 The panel draws every session that has written anything in the last minute,
 one tree each, or one named session for as long as it runs —

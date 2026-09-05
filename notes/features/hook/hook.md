@@ -1,14 +1,15 @@
 ---
 type: feature
-description: The Claude Code hooks that feed session events into the logger — which events are registered, when each fires, and how the wiring in `.claude/settings.json` is put together. Per-event message contracts live in their own notes.
+description: The Claude Code hooks that feed session events into the logger — which events are registered, when each fires, and how the wiring in `~/.claude/settings.json` is put together. Per-event message contracts live in their own notes.
 feature: hook
 status: active
 ---
 
 # Hook
 
-Claude Code hooks that feed session events into the [[logger]]. Code lives in
-`logger/hook/`, wiring lives in `.claude/settings.json`.
+Claude Code hooks that feed session events into the panel. Code lives in
+`panel/hook/`, wiring lives in `~/.claude/settings.json` rather than this repo
+— [[hooksAreUserWide]].
 
 Registered: `SessionStart`, `SessionEnd`, `SubagentStart`, `SubagentStop`,
 `Stop`, `PermissionRequest`, `UserPromptSubmit`, `PreToolUse` on the `Skill` and
@@ -90,7 +91,7 @@ their own feature: [[agentIds]]. Both are fixed.
   logged from `UserPromptSubmit`, and what tells it apart from `/clear`
 - [[loaderLogsSkill]] — why the third road to a `Skill
   Triggered` row is the loader hook itself, and what its subtitle is for
-- [[hooksResolveRepoRoot]] — why every registered
+- [[hooksAreUserWide]] — why every registered
   command builds its script path from `git rev-parse --show-toplevel` rather
   than trusting `CLAUDE_PROJECT_DIR`
 

@@ -46,7 +46,7 @@ project root is read from the payload's `cwd` rather than from the hook script's
 own location. A session running in a worktree has its own `.claude/skills/`, and
 `CLAUDE_PROJECT_DIR` would name the checkout the hook was configured from —
 which is the same confusion behind
-[[hooksResolveRepoRoot]].
+[[hooksAreUserWide]].
 
 ## The name is logged as it was typed
 

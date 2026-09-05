@@ -1,0 +1,57 @@
+---
+type: decision
+description: Why the panel's hook commands are registered in `~/.claude/settings.json` with an absolute path to `claude_hook.py` instead of in the project's `.claude/settings.json` behind `git rev-parse --show-toplevel`, and what that costs a worktree.
+feature: hook
+status: active
+---
+
+# The panel's hooks are registered machine-wide
+
+Every command that runs `panel/hook/claude_hook.py` lives in
+`~/.claude/settings.json`, outside this repo, and names the script outright:
+
+```
+python3 "/home/kim/dev/claude_harness/panel/hook/claude_hook.py"
+```
+
+The point is that every Claude session on the machine feeds the panel, not only
+the ones started inside this repo.
+
+## The path cannot be computed
+
+The commands used to build their path from the repo root
+(`$(git -C "${CLAUDE_PROJECT_DIR:-.}" rev-parse --show-toplevel)`), because
+`CLAUDE_PROJECT_DIR` is the directory the session started in rather than the
+root — a session started in `notes/` resolved it there and logged nothing.
+
+That prefix is exactly what a machine-wide registration cannot keep. It resolves
+against whichever project is calling, so in any other repo it names a
+`panel/hook/claude_hook.py` that does not exist, and outside a git repo the
+substitution is empty and the command becomes `python3 "/panel/hook/claude_hook.py"`.
+An absolute path answers the original bug too: it is right from any directory,
+which is all the prefix was ever for.
+
+## Only one copy may be registered
+
+Hook entries merge across user, project and local settings, and identical
+handlers are deduplicated by their command string. A project copy carrying the
+old `git rev-parse` command is therefore a *different* handler, and both would
+fire — two rows per event. The project's `.claude/settings.json` keeps no panel
+hook at all.
+
+It still registers the skill loader, which is project-scoped by design
+([[loaderLogsSkill]]) and keeps the repo-root prefix.
+
+## A worktree no longer has its own database
+
+The prefix also meant that a session started inside a worktree ran that
+worktree's hook and wrote that worktree's `panel/db/panel.db`. An absolute path
+ends that: every session on the machine writes the main checkout's database.
+That is the intended shape — one panel, one database — but it is a reversal, and
+a worktree's rows are now indistinguishable from any other session's.
+
+No configuration follows. `panel/config.py` resolves its default `db` and
+`lineage` directories against the package directory rather than the caller's
+cwd, so the roots were never a function of where the session started.
+
+Part of [[hook]].
