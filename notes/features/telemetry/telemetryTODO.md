@@ -19,3 +19,4 @@ Answers live in: [[telemetry]] · [[dearestAgentsWhenOverCap]]
 Answers live in: [[telemetry]] · [[dataTypes]]
 - [ ] [feat] keep track of how many tokens Claude uses per feature build relative to complexity of feature
 - [ ] [feat] try to keep the context under 120k -> nothing active to do for now on this except log things
+- [ ] [feat] show the project name above each session on the panel — [[projectAboveSession]]
