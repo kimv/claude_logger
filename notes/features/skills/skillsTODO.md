@@ -25,9 +25,6 @@ Answers live in: [[skills]]
 	- [ ] [spike] check online for similar skills -> compare -> review
 - [ ] [feat] clean up /crud-todo
 	- [ ] [chore] /grill-with-docs is not callable -> it's mentioned in the skill but can't be used
-	- [x] [chore] add actions (Refine, Create, Delete) as arguments+hints to the skill frontmatter 
-- [ ] [feat] clean up the /todo skill
-	- [x] [feat] add arguments+hint to the frontmatter: feature, todo item(s) or section
 
 # Bugs
 Answers live in: [[skills]] · [[notesStandards]]
