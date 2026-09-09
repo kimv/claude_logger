@@ -32,6 +32,9 @@ AgentTotals = namedtuple(
     "AgentTotals",
     "agent_id parent_agent_id files chars unmeasured first_id last_read_at")
 
+Read = namedtuple("Read", "agent_id tool_name file_path chars read_range "
+                          "estimate_of at")
+
 _SELECT_TOTALS_BY_AGENT = """
 SELECT agent_id,
        parent_agent_id,
@@ -44,6 +47,13 @@ FROM file_reads
 WHERE session_id = ? AND agent_id <> ''
 GROUP BY agent_id, parent_agent_id
 ORDER BY MIN(id)
+"""
+
+_SELECT_READS_BY_AGENT = """
+SELECT agent_id, tool_name, file_path, chars, read_range, estimate_of, at
+FROM file_reads
+WHERE session_id = ? AND agent_id <> ''
+ORDER BY id
 """
 
 _SELECT_SESSIONS_ACTIVE_SINCE = """
@@ -76,6 +86,13 @@ def totals_by_agent(connection, session_id):
     """
     return sqlite.run_read(connection, _SELECT_TOTALS_BY_AGENT,
                            (session_id,), _rows_as(AgentTotals), ())
+
+
+def reads_by_agent(connection, session_id):
+    """Every read of a session as a Read, oldest first: the rows the page
+    lists under an agent, where totals_by_agent gives only their sum."""
+    return sqlite.run_read(connection, _SELECT_READS_BY_AGENT,
+                           (session_id,), _rows_as(Read), ())
 
 
 def sessions_active_since(connection, cutoff_iso):

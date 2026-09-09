@@ -1,0 +1,234 @@
+"""The click-through page: what one session's agents read, file by file.
+
+The panel prints an id boxed to four characters; this is the page behind it,
+one section per agent naming its full id and listing every read with the part
+of the file that was asked for and what it cost. Derived entirely from one
+tick, so a count and the rows under it can never disagree;
+notes/features/telemetry/adrs/truncatedIdLinks.md.
+"""
+
+import html
+import os
+import pathlib
+from collections import namedtuple
+
+from panel import cost, model_family, tree as tree_module
+from panel.repository.file_read_repository import OUTPUT_ESTIMATE
+from panel.values import MAIN_AGENT_ID, UNKNOWN_AGENT_NAME
+
+REFRESH_SECONDS = 5
+MAIN_ANCHOR = "main"
+
+_FILE_NAME = "session-{}.html"
+_UNNAMED = "unnamed"
+
+_MISSING = "null"
+_AT_LEAST = "+"
+_WHOLE_FILE = "whole file"
+_OUTPUT_LABEL = "{} output"
+_NO_READS = "This agent logged no reads."
+
+Row = namedtuple("Row", "anchor agent_id key name context files tokens "
+                        "unmeasured")
+
+
+def path_for(directory, session_id):
+    """The page file for one session, inside `directory` whatever the id says.
+
+    The id reaches this from argv, so it is reduced to characters that cannot
+    traverse a path and the result is checked to still sit where it was meant
+    to rather than trusted to.
+    """
+    folder = pathlib.Path(directory).resolve()
+    resolved = (folder / _FILE_NAME.format(_safe_name(session_id))).resolve()
+    if resolved.parent != folder:
+        raise ValueError("session id escapes {}".format(folder))
+    return str(resolved)
+
+
+def _safe_name(session_id):
+    """A session id reduced to the characters a file name may carry."""
+    kept = "".join(character for character in session_id
+                   if character.isalnum() or character in "-_")
+    return kept or _UNNAMED
+
+
+def write(path, tree, reads=()):
+    """The page for one tick, replacing whatever was there in one step.
+
+    Written to a temporary name beside it and `os.replace`d, so a browser
+    reading it mid-write gets the old page or the new one, never half of each.
+    """
+    temporary = path + ".tmp"
+    with open(temporary, "w", encoding="utf-8") as handle:
+        handle.write(render(tree, reads))
+    os.replace(temporary, path)
+
+
+def render(tree, reads=()):
+    """The whole page as one string, for the tick `tree` and `reads` describe."""
+    grouped = reads_by_agent(reads)
+    sections = "\n".join(_section(row, grouped.get(row.key, ()))
+                         for row in rows(tree))
+    return _DOCUMENT.format(title=html.escape(_title(tree)),
+                            refresh=REFRESH_SECONDS, style=_STYLE,
+                            heading=html.escape(_title(tree)),
+                            sections=sections)
+
+
+def rows(tree):
+    """The session's own row, then one per agent in the panel's drawing order."""
+    return [_session_row(tree)] + [_agent_row(node)
+                                   for _, node in tree_module.flatten(tree)]
+
+
+def reads_by_agent(reads):
+    """{agent id: its reads, oldest first}, the flat tick list grouped once."""
+    grouped = {}
+    for read in reads:
+        grouped.setdefault(read.agent_id, []).append(read)
+    return grouped
+
+
+def anchor(agent_id):
+    """The fragment naming one agent's section; the main thread's stored id
+    carries spaces, so it gets a fixed word rather than an escaped one."""
+    if agent_id == MAIN_AGENT_ID:
+        return MAIN_ANCHOR
+    return "".join(character for character in agent_id
+                   if character.isalnum() or character in "-_")
+
+
+def _session_row(tree):
+    """The session line's own row: the main thread's numbers shown under the
+    session id, which is what the panel's `session` line shows, while its
+    reads are still stored under the main thread's own id."""
+    files, tokens, unmeasured = _figures(tree.main, tree.main_model)
+    return Row(anchor=MAIN_ANCHOR, agent_id=tree.session_id,
+               key=MAIN_AGENT_ID, name=_name(tree.session_name),
+               context=tree.main_context, files=files, tokens=tokens,
+               unmeasured=unmeasured)
+
+
+def _agent_row(node):
+    files, tokens, unmeasured = _figures(node.totals, node.model)
+    return Row(anchor=anchor(node.agent_id), agent_id=node.agent_id,
+               key=node.agent_id, name=_name(node.name), context=node.context,
+               files=files, tokens=tokens, unmeasured=unmeasured)
+
+
+def _figures(totals, model):
+    """(files read, tokens they cost, how many were never measured) for one
+    agent, each None where nothing was recorded rather than zero."""
+    figure = cost.of_agent(totals, model)
+    if figure is None:
+        return None, None, 0
+    return totals.files, figure.tokens, figure.unmeasured
+
+
+def _name(name):
+    """An agent's name, or nothing for a NULL and for the unknown marker
+    alike — the page says the name is absent by leaving it out."""
+    return "" if not name or name == UNKNOWN_AGENT_NAME else name
+
+
+def _section(row, reads):
+    """One agent: its full id and summary, then every read it made."""
+    return _SECTION.format(
+        anchor=html.escape(row.anchor), agent_id=html.escape(row.agent_id),
+        name=_name_html(row.name), context=_number(row.context),
+        files=_number(row.files),
+        tokens=_number(row.tokens, row.unmeasured),
+        reads=_reads_html(reads))
+
+
+def _name_html(name):
+    return "" if not name else _NAME.format(name=html.escape(name))
+
+
+def _reads_html(reads):
+    """The read rows for one agent, or a line saying it made none."""
+    if not reads:
+        return _EMPTY.format(message=_NO_READS)
+    return _TABLE.format(rows="\n".join(_read_row(read) for read in reads))
+
+
+def _read_row(read):
+    """One read: what was read, which part of it, and what that cost."""
+    return _READ.format(
+        file=html.escape(_read_label(read)),
+        window=html.escape(read.read_range or _WHOLE_FILE),
+        chars=_number(read.chars),
+        tokens=_number(model_family.tokens(read.chars, model_family.SONNET)))
+
+
+def _read_label(read):
+    """What a read names, or the tool whose output was measured instead when
+    it named no file; notes/features/telemetry/adrs/outputMeasuredWhenNoFile.md."""
+    if read.file_path:
+        return read.file_path
+    return _OUTPUT_LABEL.format(read.tool_name or "")
+
+
+def _number(value, unmeasured=0):
+    """A figure grouped for reading, `null` where nothing was measured and
+    `+` where some of what it covers was not."""
+    if value is None:
+        return _MISSING
+    return "{:,}".format(value) + (_AT_LEAST if unmeasured else "")
+
+
+def _title(tree):
+    name = _name(tree.session_name)
+    return "session {}{}".format(tree.session_id, " · " + name if name else "")
+
+
+_STYLE = """
+:root { color-scheme: dark light; }
+body { background: #14161a; color: #d7dbe0; margin: 0 auto; padding: 2rem;
+       max-width: 70rem; font: 14px/1.5 ui-monospace, SFMono-Regular, monospace; }
+h1 { font-size: 1.1rem; font-weight: 600; color: #7ee08a; margin: 0 0 1.5rem; }
+section { border-top: 1px solid #2a2f37; padding: 1.2rem 0; }
+h2 { font-size: 1rem; font-weight: 600; margin: 0 0 .4rem; color: #9fd6a8; }
+h2 .name { color: #8a929e; font-weight: 400; }
+.summary { color: #8a929e; margin: 0 0 .8rem; }
+.summary b { color: #d7dbe0; font-weight: 600; }
+table { border-collapse: collapse; width: 100%; }
+th, td { text-align: left; padding: .25rem .8rem .25rem 0;
+         border-bottom: 1px solid #21252c; vertical-align: top; }
+th { color: #6f7783; font-weight: 400; }
+td.figure, th.figure { text-align: right; font-variant-numeric: tabular-nums; }
+td.file { word-break: break-all; }
+.empty { color: #6f7783; }
+"""
+
+_DOCUMENT = """<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta http-equiv="refresh" content="{refresh}">
+<title>{title}</title><style>{style}</style></head>
+<body><h1>{heading}</h1>
+{sections}
+</body></html>
+"""
+
+_SECTION = """<section id="{anchor}">
+<h2>{agent_id}{name}</h2>
+<p class="summary"><b>{files}</b> files · <b>{tokens}</b> tokens ·
+<b>{context}</b> context</p>
+{reads}
+</section>"""
+
+_NAME = " <span class=\"name\">{name}</span>"
+
+_TABLE = """<table>
+<thead><tr><th>file</th><th>read</th>
+<th class="figure">chars</th><th class="figure">tokens</th></tr></thead>
+<tbody>
+{rows}
+</tbody></table>"""
+
+_READ = ("<tr><td class=\"file\">{file}</td><td>{window}</td>"
+         "<td class=\"figure\">{chars}</td>"
+         "<td class=\"figure\">{tokens}</td></tr>")
+
+_EMPTY = "<p class=\"empty\">{message}</p>"

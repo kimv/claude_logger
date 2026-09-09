@@ -12,12 +12,12 @@ Titles only, each tagged `[bug]` `[feat]` `[chore]` `[spike]` `[manual-test]`
 note. See [[TODO]] for vault-wide and cross-feature items.
 
 ## To test
-Answers live in: [[telemetry]] · [[dearestAgentsWhenOverCap]]
+Answers live in: [[telemetry]] · [[dearestAgentsWhenOverCap]] · [[truncatedIdLinks]]
 - [ ] [manual-test] the panel draws only the five dearest agents of a session and counts the rest
+- [ ] [manual-test] clicking an id on the panel opens a page of every file that agent read and what each one cost
 
 ## Features
-Answers live in: [[telemetry]] · [[dataTypes]] · [[truncatedIdLinks]]
+Answers live in: [[telemetry]] · [[dataTypes]]
 - [ ] [feat] keep track of how many tokens Claude uses per feature build relative to complexity of feature
 - [ ] [feat] try to keep the context under 120k -> nothing active to do for now on this except log things
 - [ ] [feat] show the project name above each session on the panel — [[projectAboveSession]]
-- [ ] [feat] clicking an id on the panel opens a page of every file that agent read and what each one cost — restore [[truncatedIdLinks]] on v2, starting from the written `panel/page_test.py`

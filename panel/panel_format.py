@@ -9,9 +9,9 @@ and contextMeasuredReadsEstimated.md; stacking in oneTreePerSession.md.
 
 from collections import namedtuple
 
-from panel import clock, cost, model_family, top_agents
+from panel import clock, cost, model_family, page, top_agents
 from panel.ansi import (DARK_BROWN, DARK_GREEN, GRAY, GREEN, PAINTED, PLAIN,
-                        RED, YELLOW)
+                        RED, Style, YELLOW)
 from panel.tree import flatten
 from panel.values import UNKNOWN_AGENT_NAME, UNKNOWN_EFFORT
 
@@ -68,15 +68,16 @@ def number(value, unmeasured, style=PAINTED):
     return Cell(figure + _AT_LEAST, figure + style.paint(_AT_LEAST, GRAY))
 
 
-def frames(trees, width, height, unicode_safe=True, decorated=True):
+def frames(trees, width, height, unicode_safe=True, decorated=True,
+           pages=None):
     """Several panel.tree.Trees as the lines of one frame: a tree each, a
     blank between neighbours, one footer summing all, columns measured across
     the whole frame; `unicode_safe` False draws ASCII marks, `decorated`
-    False no colour."""
+    False no colour, and `pages` maps a session id to the page its ids open."""
     trees = list(trees)
     marks = _Marks(unicode_safe)
-    style = PAINTED if decorated else PLAIN
-    rows = _stacked(trees, marks, style)
+    style = Style(decorated=decorated)
+    rows = _stacked(trees, marks, style, pages)
     label_width, columns, units = _widths(
         [row for row in rows if _is_agent(row)], width)
     lines = [_drawn(row, label_width, columns, units, width, marks, style)
@@ -97,14 +98,16 @@ class _Marks:
         self.separator = _MIDDOT if unicode_safe else _ASCII_MIDDOT
 
 
-def _stacked(trees, marks, style):
+def _stacked(trees, marks, style, pages=None):
     """Every tree's rows in order, a separator between neighbours and never
-    after the last."""
+    after the last; each tree's ids link into its own session's page."""
     stacked = []
     for tree in trees:
         if stacked:
             stacked.append(_SEPARATOR)
-        stacked.extend(_rows(tree, marks, style))
+        stacked.extend(_rows(tree, marks,
+                             style.for_page((pages or {}).get(
+                                 tree.session_id))))
     return stacked
 
 
@@ -171,7 +174,9 @@ def _session_label(tree, marks, style):
     """`session 0ccf` as the identity with the session's name trailing it, so
     a narrow pane cuts the name and never the id or its colour."""
     text = _SESSION_LABEL + last4(tree.session_id)
-    return Label(identity=Cell(text, style.paint(text, GREEN)),
+    linked = style.linked(style.paint(text, GREEN), tree.session_id,
+                          page.MAIN_ANCHOR)
+    return Label(identity=Cell(text, linked),
                  trailing=_name(tree.session_name, GREEN, marks, style),
                  color=GREEN)
 
@@ -179,7 +184,9 @@ def _session_label(tree, marks, style):
 def _agent_label(node, prefix, marks, style):
     boxed = last4(node.agent_id)
     text = prefix + boxed
-    painted = style.paint(prefix, DARK_BROWN) + style.paint(boxed, DARK_GREEN)
+    painted = style.paint(prefix, DARK_BROWN) + style.linked(
+        style.paint(boxed, DARK_GREEN), node.agent_id,
+        page.anchor(node.agent_id))
     if node.unresolved:
         text += _UNRESOLVED_MARK
         painted += style.paint(_UNRESOLVED_MARK, RED)

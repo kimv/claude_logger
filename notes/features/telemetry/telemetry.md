@@ -85,12 +85,15 @@ other units — it adds to nothing, and the footer never sums it:
 The panel owns the pane ([[panelOwnsPane]]), prints plain frames when piped,
 and has a saved Terminator layout in [[panelInTerminator]].
 
-### Not on v2
+### The page behind an id
 
-The click-through `session-<id>.html` page and the OSC 8 links that opened it
-([[truncatedIdLinks]]) were dropped in the rebuild; ids are still boxed to
-their last four characters. The `file_reads` tailer went with the other
-loggers.
+Every id on a frame is an OSC 8 link to `session-<id>.html`, written beside the
+database from the same tick that drew the frame. The page gives each agent a
+section — its full id, its summary, and one row per read naming the file, the
+part of it that was asked for and what that cost — so the four characters on
+the panel open into the list behind them ([[truncatedIdLinks]]). Terminator
+needs Ctrl+click, and `--hyperlink never` turns off the links and the page
+alike. The `file_reads` tailer went with the other loggers in the rebuild.
 
 ## What is still open
 
@@ -118,7 +121,7 @@ tree hangs on.
 - [[contextMeasuredReadsEstimated]] — where the `ctx` figure comes from, why the hook reads it rather than the panel, why it must not be compared with the token estimate beside it, and why the footer carries no total of it
 - [[partialReadsNamedNotDeducted]] — why a partial read is named in a `read_range` column rather than having its estimate scaled down, and which calls count as partial
 - [[outputMeasuredWhenNoFile]] — why a read that named no file is costed from what the call printed rather than left unmeasured, and what `estimate_of` holds
-- [[truncatedIdLinks]] — OSC 8, the local page it opened, and Terminator's Ctrl+click; `v1` only
+- [[truncatedIdLinks]] — OSC 8, the local page each id opens, why it is a file rather than a server, and Terminator's Ctrl+click
 
 ## Open work
 See [[telemetryTODO]].

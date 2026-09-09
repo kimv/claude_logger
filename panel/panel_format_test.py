@@ -719,3 +719,43 @@ def G_an_agent_known_only_from_events_W_a_frame_is_drawn_T_it_draws_null_null_un
     assert lines[1].startswith("└─ kid ")
     assert lines[1].endswith("null files    null sonnet?    null ctx")
     assert lines[-1].startswith("2 agents · 1 files")
+
+
+def linked_lines(pages, decorated=True):
+    """One session's frame with its ids pointing into `pages`."""
+    return panel_format.frames([one_agent("aaaa1111", 1)], ROOMY[0], ROOMY[1],
+                               decorated=decorated, pages=pages)
+
+
+def G_no_pages_W_a_frame_is_drawn_T_no_id_carries_a_link():
+    assert "\033]8;" not in "".join(linked_lines(None))
+
+
+def G_a_page_for_the_session_W_a_frame_is_drawn_T_the_session_id_links_to_it():
+    line = linked_lines({"aaaa1111": "/tmp/session-aaaa1111.html"})[0]
+    assert "\033]8;id=aaaa1111;file:///tmp/session-aaaa1111.html#main" in line
+
+
+def G_a_linked_id_W_the_line_is_drawn_T_the_link_is_closed_before_the_numbers():
+    line = linked_lines({"aaaa1111": "/tmp/session-aaaa1111.html"})[0]
+    assert line.index("\033]8;;") < line.index("files")
+
+
+def G_a_page_for_one_session_W_two_are_drawn_T_only_that_one_links():
+    trees = [one_agent("aaaa1111", 1), one_agent("bbbb2222", 2)]
+    lines = panel_format.frames(trees, ROOMY[0], ROOMY[1], decorated=True,
+                                pages={"aaaa1111": "/tmp/a.html"})
+    assert "\033]8;" in lines[0]
+    assert "\033]8;" not in lines[1]
+
+
+def unlinked(lines):
+    """The lines with their OSC 8 sequences taken out, which `stripped` does
+    not touch: it is the colour stripper and a link is not a colour."""
+    return [re.sub("\033\\]8;[^\033]*\033\\\\", "", line) for line in lines]
+
+
+def G_a_linked_frame_W_its_plain_text_is_read_T_the_widths_are_unchanged():
+    pages = {"aaaa1111": "/tmp/session-aaaa1111.html"}
+    assert (stripped(unlinked(linked_lines(pages)))
+            == stripped(linked_lines(None)))

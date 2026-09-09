@@ -224,9 +224,9 @@ def G_an_agent_logged_skill_context_and_a_child_W_poll_T_those_lists_carry_them(
 def G_only_read_totals_given_W_a_SessionPoll_is_made_T_the_rest_default_empty():
     tick = poll.SessionPoll(read_totals=("x",))
     assert tick.skills == tick.models == tick.efforts == ()
-    assert tick.names == tick.contexts == tick.agents == ()
+    assert tick.names == tick.contexts == tick.agents == tick.reads == ()
     assert tick._fields == ("read_totals", "skills", "models", "efforts",
-                            "names", "contexts", "agents")
+                            "names", "contexts", "agents", "reads")
 
 
 def G_sessions_seen_over_ticks_W_update_T_admitted_in_first_seen_order():

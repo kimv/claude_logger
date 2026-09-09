@@ -13,8 +13,8 @@ from panel.repository import event_repository, file_read_repository, sqlite
 
 SessionPoll = namedtuple(
     "SessionPoll",
-    "read_totals skills models efforts names contexts agents",
-    defaults=((),) * 6)
+    "read_totals skills models efforts names contexts agents reads",
+    defaults=((),) * 7)
 
 
 class ShownSessions:
@@ -54,7 +54,12 @@ def poll_all(db_path, session_id, window_minutes, shown=None, now=None):
 
 
 def poll(connection, session_id):
-    """One session's seven lists off one connection, as a SessionPoll."""
+    """One session's eight lists off one connection, as a SessionPoll.
+
+    The individual reads ride this same tick rather than being queried by the
+    page, so the page can never show a read the count above it has not caught
+    up to; notes/features/telemetry/adrs/truncatedIdLinks.md.
+    """
     return SessionPoll(
         read_totals=file_read_repository.totals_by_agent(connection,
                                                          session_id),
@@ -63,7 +68,8 @@ def poll(connection, session_id):
         efforts=event_repository.efforts_by_agent(connection, session_id),
         names=event_repository.names_by_agent(connection, session_id),
         contexts=event_repository.context_by_agent(connection, session_id),
-        agents=event_repository.agents_by_session(connection, session_id))
+        agents=event_repository.agents_by_session(connection, session_id),
+        reads=file_read_repository.reads_by_agent(connection, session_id))
 
 
 def sessions_to_draw(connection, session_id, window_minutes, shown=None,

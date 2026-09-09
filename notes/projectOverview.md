@@ -57,6 +57,8 @@ variables — is [[dataTypes]].
 | `panel/panel_format.py`                    | What one frame looks like — box drawing, the three right-aligned columns, colour, what gets cut when the pane is narrow.             |
 | `panel/poll.py`                            | The database half of a tick: which sessions to draw, and `SessionPoll`, every list one session's tree needs, read on one connection. |
 | `panel/panel.py`                           | The terminal driver: the pane, the redraw decision, the frame and the command line — [[panelOwnsPane]], [[panelInTerminator]].       |
+| `panel/page.py`                            | The click-through page an id opens: one section per agent, its full id, and every read it made with the part asked for and what it cost. |
+| `panel/hyperlink.py`                       | OSC 8 — the escape that makes an id clickable, the `file://` URI it opens, and what `--hyperlink auto\|always\|never` decides.           |
 | `panel/repository/sqlite.py`               | The one `sqlite3` import: WAL for the writer, read-only for the panel, and the one place a declared schema is applied.               |
 | `panel/repository/schema.py`               | `TableSchema` — a table's columns stated once, and the CREATE, INSERT, SELECT and row type generated from them.                      |
 | `panel/repository/event_repository.py`     | The `events` table: `append`, and every question the panel asks of it, each answered as a named tuple.                               |

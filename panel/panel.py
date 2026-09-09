@@ -18,7 +18,7 @@ _REPO_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 if _REPO_ROOT not in sys.path:
     sys.path.insert(0, _REPO_ROOT)
 
-from panel import config, panel_format, poll, tree
+from panel import config, hyperlink, page, panel_format, poll, tree
 
 _DEFAULT_INTERVAL_SECONDS = 1.0
 _DEFAULT_WINDOW_MINUTES = 1.0
@@ -42,15 +42,37 @@ _WATCHING = "Watching for one that does."
 
 
 def render(polls, size, window_minutes=_DEFAULT_WINDOW_MINUTES,
-           unicode_safe=True, decorated=True):
+           unicode_safe=True, decorated=True, page_dir=None):
     """One frame's lines from one tick's polls; no sessions at all, reachable
-    only with none named, prints why the frame is empty instead."""
+    only with none named, prints why the frame is empty instead.
+
+    `page_dir` set writes each session's click-through page from this same
+    tick and links the frame's ids into it, so a count and the rows behind it
+    can never disagree.
+    """
     if not polls:
         return _idle_lines(window_minutes, size)
     trees = [tree.build(session_id, session_poll)
              for session_id, session_poll in polls]
     return panel_format.frames(trees, size[0], size[1],
-                               unicode_safe=unicode_safe, decorated=decorated)
+                               unicode_safe=unicode_safe, decorated=decorated,
+                               pages=write_pages(page_dir, polls, trees))
+
+
+def write_pages(page_dir, polls, trees):
+    """{session id: its page} once each page is written, or None for a run
+    with no pages; a session whose page cannot be written is left unlinked."""
+    if page_dir is None:
+        return None
+    written = {}
+    for (session_id, session_poll), built in zip(polls, trees):
+        try:
+            path = page.path_for(page_dir, session_id)
+            page.write(path, built, session_poll.reads)
+            written[session_id] = path
+        except (OSError, ValueError):
+            continue
+    return written
 
 
 def _idle_lines(window_minutes, size):
@@ -76,10 +98,15 @@ def paint_frame(lines):
 
 def follow(db_path, session_id, window_minutes=_DEFAULT_WINDOW_MINUTES,
            interval=_DEFAULT_INTERVAL_SECONDS, out=None, shown=None,
-           decorated=True):
+           decorated=True, page_dir=None):
     """Poll until interrupted, writing a frame only when the polls or the
     pane's size differ from the last tick's: painted in place on a screen,
-    or plain with a blank line between frames for output that is not one."""
+    or plain with a blank line between frames for output that is not one.
+
+    The pages are rewritten on that same condition: they are derived entirely
+    from the rows, so "the rows are equal" and "the pages are identical" are
+    one statement.
+    """
     out = sys.stdout if out is None else out
     unicode_safe = _can_encode_box_drawing(out)
     last = None
@@ -87,7 +114,8 @@ def follow(db_path, session_id, window_minutes=_DEFAULT_WINDOW_MINUTES,
         polls = poll.poll_all(db_path, session_id, window_minutes, shown)
         size = _terminal_size()
         if (polls, size) != last:
-            lines = render(polls, size, window_minutes, unicode_safe, decorated)
+            lines = render(polls, size, window_minutes, unicode_safe,
+                           decorated, page_dir)
             out.write(paint_frame(lines) if decorated else plain_frame(lines))
             out.flush()
             last = (polls, size)
@@ -122,7 +150,8 @@ def _on_terminate(signum, frame):
     raise SystemExit(0)
 
 
-def run(db_path, session_id, window_minutes, interval, out=None):
+def run(db_path, session_id, window_minutes, interval, out=None,
+        page_dir=None):
     """Take the pane, poll until interrupted, give the pane back, then print
     the last frame plainly on the normal screen."""
     out = sys.stdout if out is None else out
@@ -130,7 +159,8 @@ def run(db_path, session_id, window_minutes, interval, out=None):
     out.write(_ENTER_ALT_SCREEN + _HIDE_CURSOR)
     out.flush()
     try:
-        follow(db_path, session_id, window_minutes, interval, out, shown)
+        follow(db_path, session_id, window_minutes, interval, out, shown,
+               page_dir=page_dir)
     except KeyboardInterrupt:
         pass
     finally:
@@ -162,6 +192,14 @@ def _nothing_drawn(session_id, window_minutes):
 
 
 def parse_arguments(argv=None):
+    parser = _parser()
+    return _checked(parser, parser.parse_args(argv))
+
+
+def _parser():
+    """Past the body cap because it is one add_argument per flag: the help
+    text is the panel's documentation and belongs beside the flag it explains.
+    """
     parser = argparse.ArgumentParser(
         description="Watch what each session's agents have read, as a live "
                     "panel. With no session named, every one that logged "
@@ -179,13 +217,21 @@ def parse_arguments(argv=None):
         "--interval", type=float, default=_DEFAULT_INTERVAL_SECONDS,
         help="seconds between polls (default: %(default)s)")
     parser.add_argument(
+        "--hyperlink", choices=hyperlink.CHOICES, default=hyperlink.AUTO,
+        help="whether each id is a clickable link to the page listing what "
+             "that agent read, written beside the database as "
+             "session-<id>.html; no terminal can be asked whether it "
+             "understands the escape, so `auto` links whenever the output is "
+             "a terminal and `never` turns off the links and the page alike "
+             "(default: %(default)s)")
+    parser.add_argument(
         "--window", type=float, default=_DEFAULT_WINDOW_MINUTES,
         metavar="MINUTES",
         help="how recently a session must have logged something to join the "
              "frame when no session is named; one already drawn stays drawn "
              "until the panel stops, and this is ignored when a session is "
              "named (default: %(default)s)")
-    return _checked(parser, parser.parse_args(argv))
+    return parser
 
 
 def _checked(parser, arguments):
@@ -203,7 +249,15 @@ def main(argv=None):
         _run_plainly(arguments)
         return
     run(arguments.db, arguments.session_id, arguments.window,
-        arguments.interval)
+        arguments.interval, page_dir=_page_dir(arguments, True))
+
+
+def _page_dir(arguments, is_a_terminal):
+    """Where the click-through pages go — beside the database — or None when
+    `--hyperlink` says this run writes neither the links nor the pages."""
+    if not hyperlink.wanted(arguments.hyperlink, is_a_terminal):
+        return None
+    return os.path.dirname(os.path.abspath(arguments.db))
 
 
 def _run_plainly(arguments):
@@ -211,7 +265,8 @@ def _run_plainly(arguments):
     a closed pipe is swallowed at the fd level so shutdown stays quiet."""
     try:
         follow(arguments.db, arguments.session_id, arguments.window,
-               arguments.interval, shown=poll.ShownSessions(), decorated=False)
+               arguments.interval, shown=poll.ShownSessions(), decorated=False,
+               page_dir=_page_dir(arguments, False))
     except KeyboardInterrupt:
         pass
     except BrokenPipeError:

@@ -16,7 +16,8 @@ from collections import namedtuple
 from panel import model_family, page, tree
 from panel.poll import SessionPoll as Poll
 from panel.repository.event_repository import AgentContext, AgentName
-from panel.repository.file_read_repository import AgentTotals
+from panel.repository.file_read_repository import (AgentTotals,
+                                                   OUTPUT_ESTIMATE, Read)
 from panel.values import MAIN_AGENT_ID
 
 SESSION_ID = "aaaa1111-bbbb-2222-cccc-333333333333"
@@ -76,11 +77,11 @@ def subagent_tick():
                   for agent in SUBAGENTS])
 
 
-def written(tmp_path, tick):
+def written(tmp_path, tick, reads=()):
     """The page for this tick, read back without digit grouping so an
     assertion names a value rather than the way it was printed."""
     path = tmp_path / "session.html"
-    page.write(str(path), tree.build(SESSION_ID, tick))
+    page.write(str(path), tree.build(SESSION_ID, tick), reads)
     return path.read_text(encoding="utf-8").replace(",", "")
 
 
@@ -103,3 +104,62 @@ def G_two_subagents_that_read_W_the_page_is_written_T_it_holds_both_agents_field
     for agent in SUBAGENTS:
         for field in fields_of(agent):
             assert field in text
+
+
+READS = (Read(agent_id=MAIN_AGENT_ID, tool_name="Read",
+              file_path="notes/dataTypes.md", chars=48812,
+              read_range=None, estimate_of=None, at=READ_AT),
+         Read(agent_id=MAIN_AGENT_ID, tool_name="Read",
+              file_path="panel/panel.py", chars=27604,
+              read_range="lines 1-40", estimate_of=None, at=READ_AT),
+         Read(agent_id=SUBAGENTS[0].full_id, tool_name="Bash",
+              file_path=None, chars=13188, read_range=None,
+              estimate_of=OUTPUT_ESTIMATE, at=READ_AT))
+
+
+def sonnet_tokens(chars):
+    return str(model_family.tokens(chars, model_family.SONNET))
+
+
+def G_an_agent_that_read_files_W_the_page_is_written_T_each_file_is_named(
+        tmp_path):
+    text = written(tmp_path, session_tick(), READS)
+    assert "notes/dataTypes.md" in text
+    assert "panel/panel.py" in text
+
+
+def G_an_agent_that_read_files_W_the_page_is_written_T_each_read_costs_its_own(
+        tmp_path):
+    text = written(tmp_path, session_tick(), READS)
+    for read in READS[:2]:
+        assert sonnet_tokens(read.chars) in text
+
+
+def G_a_partial_read_W_the_page_is_written_T_the_window_is_named(tmp_path):
+    text = written(tmp_path, session_tick(), READS)
+    assert "lines 1-40" in text
+
+
+def G_a_read_naming_no_file_W_the_page_is_written_T_the_tool_stands_in(
+        tmp_path):
+    text = written(tmp_path, subagent_tick(), READS)
+    assert "Bash output" in text
+
+
+def G_reads_of_two_agents_W_the_page_is_written_T_each_sits_in_its_own_section(
+        tmp_path):
+    text = written(tmp_path, subagent_tick(), READS)
+    first = text.index('id="{}"'.format(page.anchor(SUBAGENTS[0].full_id)))
+    second = text.index('id="{}"'.format(page.anchor(SUBAGENTS[1].full_id)))
+    assert first < text.index("Bash output") < second
+
+
+def G_an_agent_that_read_nothing_W_the_page_is_written_T_it_says_so(tmp_path):
+    text = written(tmp_path, session_tick())
+    assert "logged no reads" in text
+
+
+def G_a_session_id_that_would_traverse_W_a_path_is_asked_for_T_it_is_refused(
+        tmp_path):
+    inside = page.path_for(str(tmp_path), "../../etc/passwd")
+    assert inside.startswith(str(tmp_path))
