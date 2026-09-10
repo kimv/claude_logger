@@ -56,6 +56,15 @@ def G_bash_candidates_W_resolve_read_T_first_real_file_wins(tmp_path):
     assert window == "first 3 lines"
 
 
+def _read_response(content, start_line=1, total_lines=None):
+    """A Read tool response, shaped as Claude Code hands one back."""
+    lines = content.count("\n") + 1
+    return {"type": "text",
+            "file": {"filePath": "/tmp/x", "content": content,
+                     "startLine": start_line, "numLines": lines,
+                     "totalLines": total_lines or lines}}
+
+
 def G_utf8_file_W_measure_T_characters_not_bytes(tmp_path):
     path = tmp_path / "note.md"
     path.write_text("héllo", encoding="utf-8")
@@ -63,27 +72,72 @@ def G_utf8_file_W_measure_T_characters_not_bytes(tmp_path):
     assert file_read.measure(event, str(path)) == (5, None)
 
 
-def G_file_over_cap_W_measure_T_output_fallback(tmp_path, monkeypatch):
-    monkeypatch.setattr(file_read, "_MEASURABLE_BYTES_LIMIT", 4)
-    path = tmp_path / "big.txt"
+def G_a_read_of_part_of_a_file_W_measure_T_the_part_not_the_file(tmp_path):
+    path = tmp_path / "long.md"
+    path.write_text("\n".join("line {}".format(number)
+                              for number in range(1, 101)))
+    event = HookPayload(_read_payload(
+        str(path), response=_read_response("line 1\nline 2", 1, 100)))
+    chars, estimate_of = file_read.measure(event, str(path))
+    assert estimate_of is None
+    assert chars == len("1\tline 1\n2\tline 2")
+    assert chars < len(path.read_text())
+
+
+def G_a_truncated_read_W_resolve_read_T_the_window_comes_off_the_response(
+        tmp_path):
+    path = tmp_path / "long.md"
+    path.write_text("body")
+    payload = _read_payload(
+        str(path), response=_read_response("a\nb\nc", 1, 2128))
+    assert file_read.resolve_read(payload)[2] == "lines 1-3"
+
+
+def G_a_whole_file_response_W_resolve_read_T_no_window_despite_the_limit(
+        tmp_path):
+    path = tmp_path / "short.md"
+    path.write_text("body")
+    payload = _read_payload(
+        str(path), response=_read_response("a\nb\nc", 1, 3))
+    payload["tool_input"].update({"offset": 1, "limit": 2000})
+    assert file_read.resolve_read(payload)[2] is None
+
+
+def G_a_command_that_printed_W_measure_T_what_it_printed(tmp_path):
+    path = tmp_path / "note.md"
     path.write_text("hello")
     event = HookPayload(_read_payload(str(path), response="out"))
     assert file_read.measure(event, str(path)) == (
         3, file_read_repository.OUTPUT_ESTIMATE)
 
 
-def G_binary_file_W_measure_T_output_fallback(tmp_path):
+def G_a_binary_file_and_no_response_W_measure_T_unmeasured(tmp_path):
     path = tmp_path / "blob.bin"
     path.write_bytes(b"\xff\xfe\x00\xff")
-    event = HookPayload(_read_payload(str(path), response="text"))
-    assert file_read.measure(event, str(path)) == (
-        4, file_read_repository.OUTPUT_ESTIMATE)
+    event = HookPayload(_read_payload(str(path)))
+    assert file_read.measure(event, str(path)) == (None, None)
+
+
+def G_a_file_past_the_cap_and_no_response_W_measure_T_unmeasured(
+        tmp_path, monkeypatch):
+    path = tmp_path / "big.txt"
+    path.write_text("hello")
+    monkeypatch.setattr(file_read, "_MEASURABLE_BYTES_LIMIT", 4)
+    event = HookPayload(_read_payload(str(path)))
+    assert file_read.measure(event, str(path)) == (None, None)
 
 
 def G_no_file_empty_output_W_measure_T_real_zero():
     event = HookPayload(_read_payload("missing.txt", response=""))
     assert file_read.measure(event, None) == (
         0, file_read_repository.OUTPUT_ESTIMATE)
+
+
+def G_no_response_W_measure_T_the_file_is_the_fallback(tmp_path):
+    path = tmp_path / "note.md"
+    path.write_text("hello")
+    event = HookPayload(_read_payload(str(path)))
+    assert file_read.measure(event, str(path)) == (5, None)
 
 
 def G_no_file_no_response_W_measure_T_unmeasured():

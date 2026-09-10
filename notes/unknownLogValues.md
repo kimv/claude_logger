@@ -37,7 +37,7 @@ mistake this section exists to prevent.
 | `none` in `effort` | Observed, and there is none — the agent's model takes no effort parameter. Stored as `NO_EFFORT`, and the panel prints it. |
 | NULL in `agent_name` | The agent has no name. The main thread of an ordinary session is the case: nothing in Claude Code names it unless the session was started with `--agent`. |
 | NULL in `context_tokens` | Nothing has measured that agent's context yet. An integer column takes no marker; the panel prints `null` — [[contextMeasuredReadsEstimated]]. |
-| NULL in `file_reads.chars` | The read was not measured: the panel counts it in `+` and prints `null` when no read of that agent was. Never a zero — an empty output is a real `0`. |
+| NULL in `file_reads.chars` | The read was not measured: the panel counts it in `+` and prints `null` when no read of that agent was. Never a zero — an empty output is a real `0`. Rare, since the response is what is measured and almost every call returns one — [[measureWhatReachedContext]]. |
 | NULL in `parent_agent_id`, on a subagent's row | A fault, not a fact: the hook writes a marker for every parent it cannot resolve, so a subagent row with a null parent came from something else writing the table. The panel draws it under the session with a red `?` all the same — [[orphanAgentPlacement]]. |
 
 ## How the markers print

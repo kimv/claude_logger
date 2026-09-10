@@ -94,16 +94,16 @@ is a table of its own is [[readInOwnTable]].
 | `parent_agent_id` | TEXT | The spawner of that agent — the same three-way distinction `events` draws. What the panel builds its tree from |
 | `tool_name` | TEXT | `Read`, `Grep`, `Glob` or `Bash` |
 | `file_path` | TEXT | The file as the call named it, or NULL when none could be picked out |
-| `chars` | INTEGER | Characters read, capped at 8 MiB, or NULL when unmeasured |
-| `read_range` | TEXT | Which part of the file the call asked for — `lines 40-99`, `first 20 lines`, `matching lines only` — or NULL for the whole of it |
-| `estimate_of` | TEXT | What `chars` measures: NULL for the file, `output` when no file could be measured and what the call printed was measured instead |
+| `chars` | INTEGER | Characters that reached the context, or NULL when unmeasured |
+| `read_range` | TEXT | Which part of the file the row is about — `lines 40-99`, `first 20 lines`, `matching lines only` — or NULL for the whole of it. Off the response for a `Read`, off the call for the rest |
+| `estimate_of` | TEXT | Which text `chars` counted: NULL for a file's own content, `output` for what a command printed |
 
 `chars` is the one measurement; tokens are derived from it at render, per
 family, by `panel/model_family.py`'s `tokens` — [[tokensPerCharacter]]. NULL is
 "not measured", never "measured as nothing": an empty output is a real `0`.
-`estimate_of` says what was measured ([[outputMeasuredWhenNoFile]]);
-`read_range` names a partial read without scaling the figure
-([[partialReadsNamedNotDeducted]]). The main thread is identified by `agent_id`
+`chars` counts the text the call put in front of the model, not the size of
+the file it came from — [[measureWhatReachedContext]], which also says what
+`estimate_of` and `read_range` mean once the figure is no longer a bound. The main thread is identified by `agent_id`
 and never by `parent_agent_id` — [[orphanAgentPlacement]].
 
 ### `events` read shapes

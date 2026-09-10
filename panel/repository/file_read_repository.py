@@ -1,8 +1,9 @@
 """The `file_reads` table: append, per-agent totals, and activity.
 
-`chars` is a measurement — NULL is "not measured", never zero. Judgement
-between an agent's groups lives in panel/claims.py, per
-notes/features/telemetry/adrs/panelCountsEverySecond.md.
+`chars` counts what the read put into the context, per
+notes/features/telemetry/adrs/measureWhatReachedContext.md — NULL is "not
+measured", never zero. Judgement between an agent's groups lives in
+panel/claims.py, per notes/features/telemetry/adrs/panelCountsEverySecond.md.
 """
 
 from collections import namedtuple
@@ -70,9 +71,10 @@ def append(db_path, entry):
     """One Entry as a row; `at` filled by the caller from panel.clock.now_iso().
 
     Returns whether it was written. `chars` stays NULL when nothing measured;
-    `read_range` is NULL for a whole-file read
-    (notes/features/telemetry/adrs/partialReadsNamedNotDeducted.md);
-    `estimate_of` is NULL for the file, OUTPUT_ESTIMATE for the call's output.
+    `read_range` is NULL for a whole-file read; `estimate_of` is NULL when what
+    was counted is a file's own content and OUTPUT_ESTIMATE when it is what a
+    command printed
+    (notes/features/telemetry/adrs/measureWhatReachedContext.md).
     """
     return sqlite.insert(db_path, SCHEMA, tuple(entry))
 

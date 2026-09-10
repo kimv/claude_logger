@@ -140,7 +140,7 @@ They sit next to each other and measure different things.
 | | Token column | `ctx` |
 | --- | --- | --- |
 | Source | `panel/model_family.py`, characters over a constant | the API's own `usage` |
-| Covers | whole files this agent read | the entire prompt last sent |
+| Covers | everything this agent has read, added up | the entire prompt last sent |
 | Direction | only ever grows | falls when the window is compacted |
 
 An agent can show a token figure far larger than its context. That is not a

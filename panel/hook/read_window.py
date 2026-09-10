@@ -1,8 +1,9 @@
 """How a partial read is named, in the words `file_reads.read_range` stores.
 
 A ReadWindow is exactly the stored phrase, so nothing converts at a boundary.
-None is the whole file — there is no empty ReadWindow. Rationale:
-notes/features/telemetry/adrs/partialReadsNamedNotDeducted.md.
+None is the whole file — there is no empty ReadWindow. Which call names which
+window, and why a Read's comes off its response:
+notes/features/telemetry/adrs/measureWhatReachedContext.md.
 """
 
 

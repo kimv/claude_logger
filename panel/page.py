@@ -27,11 +27,13 @@ _MEASURED, _UNMEASURED = 0, 1
 _MISSING = "null"
 _AT_LEAST = "+"
 _WHOLE_FILE = "whole file"
+_OUTPUT_ONLY = "output only"
+_PRINTED = "{} \u00b7 output"
 _OUTPUT_LABEL = "{} output"
 _NO_READS = "This agent logged no reads."
 
 Row = namedtuple("Row", "anchor agent_id key name context files tokens "
-                        "unmeasured")
+                        "unmeasured family")
 
 
 def path_for(directory, session_id):
@@ -120,14 +122,16 @@ def _session_row(tree):
     return Row(anchor=MAIN_ANCHOR, agent_id=tree.session_id,
                key=MAIN_AGENT_ID, name=_name(tree.session_name),
                context=tree.main_context, files=files, tokens=tokens,
-               unmeasured=unmeasured)
+               unmeasured=unmeasured,
+               family=model_family.of(tree.main_model))
 
 
 def _agent_row(node):
     files, tokens, unmeasured = _figures(node.totals, node.model)
     return Row(anchor=anchor(node.agent_id), agent_id=node.agent_id,
                key=node.agent_id, name=_name(node.name), context=node.context,
-               files=files, tokens=tokens, unmeasured=unmeasured)
+               files=files, tokens=tokens, unmeasured=unmeasured,
+               family=model_family.of(node.model))
 
 
 def _figures(totals, model):
@@ -152,32 +156,46 @@ def _section(row, reads):
         name=_name_html(row.name), context=_number(row.context),
         files=_number(row.files),
         tokens=_number(row.tokens, row.unmeasured),
-        reads=_reads_html(reads))
+        reads=_reads_html(reads, row.family))
 
 
 def _name_html(name):
     return "" if not name else _NAME.format(name=html.escape(name))
 
 
-def _reads_html(reads):
-    """The read rows for one agent, or a line saying it made none."""
+def _reads_html(reads, family):
+    """The read rows for one agent under the sentence qualifying them, or a
+    line saying the agent made none."""
     if not reads:
         return _EMPTY.format(message=_NO_READS)
-    return _TABLE.format(rows="\n".join(_read_row(read) for read in reads))
+    rows = "\n".join(_read_row(read, family) for read in reads)
+    return _LEGEND + _TABLE.format(rows=rows)
 
 
-def _read_row(read):
-    """One read: what was read, which part of it, and what that cost."""
+def _read_row(read, family):
+    """One read: what was read, which part of it, and what that cost on the
+    family the agent's model bills, which is the family its section totals."""
     return _READ.format(
         file=html.escape(_read_label(read)),
-        window=html.escape(read.read_range or _WHOLE_FILE),
+        window=html.escape(_read_window(read)),
         chars=_number(read.chars),
-        tokens=_number(model_family.tokens(read.chars, model_family.SONNET)))
+        tokens=_number(model_family.tokens(read.chars, family)))
+
+
+def _read_window(read):
+    """Which part of the file the figure covers, marked where it counted what
+    a command printed rather than the file's own content — and standing in for
+    the part where the command named none;
+    notes/features/telemetry/adrs/measureWhatReachedContext.md."""
+    if read.estimate_of != OUTPUT_ESTIMATE:
+        return read.read_range or _WHOLE_FILE
+    return _PRINTED.format(read.read_range) if read.read_range else _OUTPUT_ONLY
 
 
 def _read_label(read):
     """What a read names, or the tool whose output was measured instead when
-    it named no file; notes/features/telemetry/adrs/outputMeasuredWhenNoFile.md."""
+    it named no file;
+    notes/features/telemetry/adrs/measureWhatReachedContext.md."""
     if read.file_path:
         return read.file_path
     return _OUTPUT_LABEL.format(read.tool_name or "")
@@ -212,6 +230,8 @@ th, td { text-align: left; padding: .25rem .8rem .25rem 0;
 th { color: #6f7783; font-weight: 400; }
 td.figure, th.figure { text-align: right; font-variant-numeric: tabular-nums; }
 td.file { word-break: break-all; }
+.legend { color: #6f7783; margin: 0 0 .5rem; }
+.legend b { color: #8a929e; font-weight: 400; }
 .empty { color: #6f7783; }
 """
 
@@ -245,3 +265,10 @@ _READ = ("<tr><td class=\"file\">{file}</td><td>{window}</td>"
          "<td class=\"figure\">{tokens}</td></tr>")
 
 _EMPTY = "<p class=\"empty\">{message}</p>"
+
+_LEGEND = ("<p class=\"legend\">A figure is what the read put into the "
+           "context, not the size of the file it came from: a row naming a "
+           "window cost that window. <b>\u00b7 output</b> marks a figure "
+           "counted from what a command printed rather than a file's own "
+           "content, and <b>output only</b> is one whose command named no "
+           "part of a file.</p>")

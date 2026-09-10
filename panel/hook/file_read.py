@@ -2,11 +2,10 @@
 
 Read, Grep and Glob name their file in a field; Bash is read the way the shell
 would run it, and each candidate is tested against the disk here because only
-the disk can tell. The cost is the file's character count — the whole file, a
-bound worth budgeting against — with the call's own output measured when no
-file could be, per notes/features/telemetry/adrs/outputMeasuredWhenNoFile.md.
-A partial read is named, never deducted, per
-notes/features/telemetry/adrs/partialReadsNamedNotDeducted.md. NULL chars is
+the disk can tell. The cost is what the call handed back — the text that
+actually reached the context, not the size of the file it came out of, per
+notes/features/telemetry/adrs/measureWhatReachedContext.md. The file on disk
+is the fallback for a call that handed nothing back. NULL chars is
 "not measured", never "measured as nothing".
 """
 
@@ -28,6 +27,11 @@ _BASH_TOOL_NAME = "Bash"
 _PATH_KEYS = ("file_path", "path")
 
 _GREP_TOOL_NAME = "Grep"
+
+_FILE = "file"
+_START_LINE = "startLine"
+_NUM_LINES = "numLines"
+_TOTAL_LINES = "totalLines"
 
 _MEASURABLE_BYTES_LIMIT = 8 * 1024 * 1024
 
@@ -82,27 +86,27 @@ def _entry(event):
 def measure(event, path_on_disk):
     """(chars, what they are of) for one finished read.
 
-    The file's characters when the call named one this could open, and the
-    call's own output when it did not — a pipeline that read no file, a
-    binary that is not text. estimate_of is None for the file, the ordinary
-    case, and OUTPUT_ESTIMATE for the output; an output of nothing is a real
-    zero. Both None only when neither could be measured.
+    What reached the context is what the call handed back, so the response is
+    the measurement and the file on disk is only the fallback for a call that
+    handed nothing back. estimate_of names which text was counted: None for a
+    file's own content, OUTPUT_ESTIMATE for what a command printed. A response
+    of nothing is a real zero; both None only when neither could be measured.
     """
-    chars = file_chars(path_on_disk)
-    if chars is not None:
-        return chars, None
-    text = tool_output.text(event.tool_response)
-    if text is None:
-        return None, None
-    return len(text), file_read_repository.OUTPUT_ESTIMATE
+    reached = tool_output.chars(event.tool_response)
+    if reached is None:
+        return file_chars(path_on_disk), None
+    if tool_output.is_file_content(event.tool_response):
+        return reached, None
+    return reached, file_read_repository.OUTPUT_ESTIMATE
 
 
 def file_chars(path_on_disk):
     """The file's character count, or None when it cannot be measured.
 
-    Past the cap the file is not opened at all: a read that size is not the
-    ordinary case, and opening it inside a hook sharing a ten second budget
-    with the session is worse than the output fallback.
+    The fallback measurement, for a call whose response said nothing. Past the
+    cap the file is not opened at all: a read that size is not the ordinary
+    case, and opening it inside a hook sharing a ten second budget with the
+    session is worse than leaving the row unmeasured.
     """
     if not path_on_disk:
         return None
@@ -158,15 +162,53 @@ def _bash_read(event):
 
 
 def _tool_range(event):
-    """The window a Read, Grep or Glob call asked for, or None for the whole.
+    """The window a Read, Grep or Glob call came back with, or None for the whole.
 
-    Read is the only one that names a window: `offset` is the first line it
-    wants and `limit` how many, either given without the other. Grep prints
-    what matched, partial for a reason no argument states, so it gets the
-    phrase; Glob reads no contents and names nothing here.
+    A response that counted its own lines settles it either way: it names what
+    was handed back, so a file Claude Code truncated of its own accord names
+    its window and a file that came back whole names none — neither of which
+    the call's arguments could say, since an offset past the end or a limit
+    longer than the file would both lie. Grep prints what matched, partial for
+    a reason no argument states, so it gets the phrase; Glob reads no contents
+    and names nothing here.
     """
     if event.tool_name == _GREP_TOOL_NAME:
         return ReadWindow.matching_lines()
+    counted = _counted_lines(event.tool_response)
+    if counted:
+        return _returned_range(*counted)
+    return _asked_range(event)
+
+
+def _counted_lines(response):
+    """(first line, lines handed back, lines in the file) off a Read response.
+
+    None when nothing counted them — a call that failed, an image, a shape
+    from another tool — which is when the request is all there is to go on.
+    """
+    block = response.get(_FILE) if isinstance(response, dict) else None
+    if not isinstance(block, dict):
+        return None
+    count = line_number(block.get(_NUM_LINES))
+    total = line_number(block.get(_TOTAL_LINES))
+    if not count or not total:
+        return None
+    return line_number(block.get(_START_LINE)) or 1, count, total
+
+
+def _returned_range(first, count, total):
+    """The lines a Read handed back, or None when they were the whole file."""
+    if count >= total:
+        return None
+    return ReadWindow.between(first, first + count - 1)
+
+
+def _asked_range(event):
+    """The window a Read call asked for, for a response that named none.
+
+    `offset` is the first line it wants and `limit` how many, either given
+    without the other.
+    """
     offset = line_number(event.offset)
     limit = line_number(event.limit)
     if offset and limit:

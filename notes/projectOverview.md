@@ -72,10 +72,10 @@ variables — is [[dataTypes]].
 | `panel/hook/lineage_fold.py`               | Which of an agent's lineage records wins, and what the survivors say.                                                                |
 | `panel/hook/transcript.py`                 | The main thread's model and effort, both names and the context figure, read off the tail of the transcript.                          |
 | `panel/hook/payload.py`                    | `HookPayload` — the dict Claude Code writes to stdin, named once and read without ever raising.                                      |
-| `panel/hook/file_read.py`                  | Which file a finished call read, how many characters it was, and the `file_reads` row saying so.                                     |
+| `panel/hook/file_read.py`                  | Which file a finished call read, how many characters of it reached the context, and the `file_reads` row saying so.                  |
 | `panel/hook/bash_read.py`                  | What a shell command read, in command order — syntax only, never the disk.                                                           |
 | `panel/hook/read_window.py`                | `ReadWindow`: how a partial read is named, in the words `read_range` stores.                                                         |
-| `panel/hook/tool_output.py`                | What a finished tool call handed back, flattened to one string.                                                                      |
+| `panel/hook/tool_output.py`                | How much of what a finished tool call handed back was actually shown to the model.                                                   |
 | `panel/hook/skill_command.py`              | Whether a typed prompt is a skill's slash command, and what that skill is called.                                                    |
 | `panel/**/*_test.py`                       | Tests, next to the code they cover.                                                                                                  |
 | `~/.claude/settings.json`                  | Which Claude Code hooks call `claude_hook.py`, machine-wide — [[hooksAreUserWide]].                                                  |

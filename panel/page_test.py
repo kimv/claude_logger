@@ -15,7 +15,8 @@ from collections import namedtuple
 
 from panel import model_family, page, tree
 from panel.poll import SessionPoll as Poll
-from panel.repository.event_repository import AgentContext, AgentName
+from panel.repository.event_repository import (AgentContext, AgentModel,
+                                               AgentName)
 from panel.repository.file_read_repository import (AgentTotals,
                                                    OUTPUT_ESTIMATE, Read)
 from panel.values import MAIN_AGENT_ID
@@ -144,6 +145,40 @@ def G_a_read_naming_no_file_W_the_page_is_written_T_the_tool_stands_in(
         tmp_path):
     text = written(tmp_path, subagent_tick(), READS)
     assert "Bash output" in text
+
+
+def G_a_read_costed_from_output_W_the_page_is_written_T_the_column_says_so(
+        tmp_path):
+    text = written(tmp_path, subagent_tick(), READS)
+    assert "output only" in text
+
+
+def G_a_command_that_read_part_of_a_file_W_the_page_is_written_T_both_are_said(
+        tmp_path):
+    windowed = READS[2]._replace(file_path="notes/dataTypes.md",
+                                 read_range="first 3 lines")
+    text = written(tmp_path, subagent_tick(), (windowed,))
+    assert "<td>first 3 lines \u00b7 output</td>" in text
+    assert "<td>output only</td>" not in text
+
+
+OPUS_MODEL = "claude-opus-5"
+
+
+def opus_tick():
+    """The session fixture running opus, which bills its reads on the family
+    its section total is already converted through."""
+    tick = session_tick()
+    return tick._replace(models=[AgentModel(agent_id=MAIN_AGENT_ID,
+                                            model=OPUS_MODEL, last_id=1)])
+
+
+def G_an_opus_agent_that_read_W_the_page_is_written_T_the_row_is_costed_opus(
+        tmp_path):
+    text = written(tmp_path, opus_tick(), READS[:1])
+    chars = READS[0].chars
+    assert str(model_family.tokens(chars, model_family.OPUS)) in text
+    assert sonnet_tokens(chars) not in text
 
 
 def G_reads_of_two_agents_W_the_page_is_written_T_each_sits_in_its_own_section(

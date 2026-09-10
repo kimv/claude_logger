@@ -23,13 +23,13 @@ The read is recognised by the hook that already sees it — [[hook]]'s
 `PostToolUse` on Read, Grep, Glob and Bash — so nothing new fires.
 `panel/hook/file_read.py` gets the file out of the call (a field for Read, Grep
 and Glob; for Bash, the first word of each simple command, in
-`panel/hook/bash_read.py`) and measures it: the file's characters, capped at
-8 MiB, or what the call printed when it named no file
-([[outputMeasuredWhenNoFile]]). A read nothing can measure records NULL rather
+`panel/hook/bash_read.py`) and measures what the call handed back: the
+characters that actually reached the context, counted per response shape, with
+the file on disk as the fallback for a call that returned nothing
+([[measureWhatReachedContext]]). A read nothing can measure records NULL rather
 than a guess. The token figure is derived at render, per model family,
-characters over a constant — a bound, not a count ([[tokensPerCharacter]]) —
-and a partial read names its window while keeping that figure
-([[partialReadsNamedNotDeducted]]).
+characters over a constant ([[tokensPerCharacter]]), and `read_range` names
+which part of the file the row is about.
 
 Every row also carries `parent_agent_id`, resolved the way the event row's is.
 That is the column the panel builds its tree from.
@@ -119,8 +119,7 @@ tree hangs on.
 - [[costedByModelRan]] — why each line shows one token figure rather than both estimates, where the model comes from, and what an agent that never said what it ran prints
 - [[effortBesideModel]] — why the panel writes the effort into that same word as `sonnet/low`, and why it is a query and a fold of its own
 - [[contextMeasuredReadsEstimated]] — where the `ctx` figure comes from, why the hook reads it rather than the panel, why it must not be compared with the token estimate beside it, and why the footer carries no total of it
-- [[partialReadsNamedNotDeducted]] — why a partial read is named in a `read_range` column rather than having its estimate scaled down, and which calls count as partial
-- [[outputMeasuredWhenNoFile]] — why a read that named no file is costed from what the call printed rather than left unmeasured, and what `estimate_of` holds
+- [[measureWhatReachedContext]] — why `chars` counts what the call handed back rather than the file it read, how each response shape is counted, and what `read_range` and `estimate_of` mean now
 - [[truncatedIdLinks]] — OSC 8, the local page each id opens, why it is a file rather than a server, and Terminator's Ctrl+click
 
 ## Open work
