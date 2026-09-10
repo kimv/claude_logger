@@ -52,7 +52,7 @@ means:
 | `UNKNOWN_MODEL` | grey `sonnet` and a red `?` in the unit word: billed at the sonnet figure and flagged as a guess ([[costedByModelRan]]) |
 | `UNKNOWN_EFFORT` | nothing — the unit word carries no `/effort`, the same as NULL ([[effortBesideModel]]) |
 | `UNKNOWN_SESSION_NAME` | nothing after the session's id |
-| `UNKNOWN_AGENT_NAME` | nothing after the agent's id, the same as a NULL name |
+| `UNKNOWN_AGENT_NAME` | nothing where the name would go, the same as a NULL name. Every row carrying it so far also carries a parent marker, so its label reads as an id and a red `?` alone — the figure columns are unaffected |
 | `UNKNOWN_SKILL_NAME` | as stored, on the yellow skills line |
 
 Grepping the table means grepping the stored form.
@@ -75,7 +75,14 @@ At `SubagentStart` the child looked for an unclaimed spawn of its own
 1. **Nothing could see the spawn.** Claude Code's own internal agents are
    started without a `PreToolUse` on the `Agent` tool that any registerable hook
    sees, so no pending spawn is ever recorded. This is the expected, permanent
-   case — see [[parentLineage]].
+   case — see [[parentLineage]]. Two shapes are nearly all of it: a
+   `workflow-subagent`, which is what a `Workflow` script's `agent()` calls
+   store as, and an agent that never announced itself at all, which reads
+   `UNKNOWN_AGENT_NAME` with it — [[unknownLogValues#UNKNOWN_AGENT_NAME]]. The
+   second never fires `SubagentStart` either, so no claim is attempted and the
+   marker lands for a reason the heading above does not name: the lineage holds
+   no edge for that agent, which `resolve_parent_agent_id` answers the same way
+   as a claim that found nothing.
 2. Every matching spawn is already claimed, or the `agent_type` on the start
    payload differs from the `subagent_type` the `Agent` call named (a call
    naming none is recorded as `general-purpose`).
@@ -207,10 +214,29 @@ name rather than an unobserved one.
 
 A subagent falls back to the `agent_type` on its own payload when the `Agent`
 call that spawned it named no name, which is almost every spawn. So this marker
-means the payload carried no `agent_type` either, which Claude Code's hook input
-schema says it always does inside a subagent: a schema change, or something
-other than Claude Code writing to the hook's stdin. It also covers anything
-raised while resolving.
+means the payload carried no `agent_type` either. Causes, most common first:
+
+1. **The agent's only observed event is a `SubagentStop` naming no type.**
+   `_record_own_effort` in `panel/hook/spawns.py` writes that stop to the
+   lineage as a `detail` record — an effort, with no spawn or edge beside it —
+   so by the time the `events` row is written the name has neither an `Agent`
+   call nor an `agent_type` to come from. A `SubagentStop` that *does* carry a
+   type is not this case: a `workflow-subagent` is named from exactly that.
+   Recognise it in the table by what the rows hold: one `events` row per agent,
+   no `file_reads`, `UNKNOWN_MODEL` (that marker's second cause above) and an
+   effort read off the stop payload, which is usually but not always the effort
+   the main thread was running at. These are agents Claude Code runs for its
+   own purposes; which ones is not observable from a hook, so the case is
+   ordinary and permanent rather than a fault, the same as
+   PARENT_CLAIM_NOT_FOUND cause 1. They are **not** the turn's
+   `stop_hook_summary` and `away_summary` records — those carry no agent id at
+   all, and their per-session counts do not match.
+2. **A `SubagentStart` payload with no `agent_type`.** Claude Code's hook input
+   schema says it always carries one, so this is a schema change, or something
+   other than Claude Code writing to the hook's stdin. Unlike cause 1 this one
+   need not come with a red `?`: the start still claims a spawn of the default
+   type, so the parent can resolve while the name does not. Never yet seen.
+3. **Anything raised** while resolving.
 
 The row where a name is *missed* rather than marked is a named subagent whose
 `PreToolUse` on `Agent` was never observed — every cause listed under
