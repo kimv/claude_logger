@@ -14,7 +14,7 @@ note. See [[TODO]] for vault-wide and cross-feature items.
 ## To test
 Answers live in: [[telemetry]] · [[dearestAgentsWhenOverCap]] · [[truncatedIdLinks]]
 - [ ] [manual-test] the panel draws only the five dearest agents of a session and counts the rest
-- [ ] [manual-test] clicking an id on the panel opens a page of every file that agent read and what each one cost
+- [ ] [manual-test] clicking an id on the panel opens a page of every file that agent read and what each one cost, dearest read first
 
 ## Features
 Answers live in: [[telemetry]] · [[dataTypes]]

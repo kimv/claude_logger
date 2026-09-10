@@ -90,10 +90,10 @@ and has a saved Terminator layout in [[panelInTerminator]].
 Every id on a frame is an OSC 8 link to `session-<id>.html`, written beside the
 database from the same tick that drew the frame. The page gives each agent a
 section — its full id, its summary, and one row per read naming the file, the
-part of it that was asked for and what that cost — so the four characters on
-the panel open into the list behind them ([[truncatedIdLinks]]). Terminator
-needs Ctrl+click, and `--hyperlink never` turns off the links and the page
-alike. The `file_reads` tailer went with the other loggers in the rebuild.
+part asked for and what that cost, dearest first — so the four characters on the
+panel open into the list behind them ([[truncatedIdLinks]]). Terminator needs
+Ctrl+click, and `--hyperlink never` turns off the links and the page alike. The
+`file_reads` tailer went with the other loggers in the rebuild.
 
 ## What is still open
 

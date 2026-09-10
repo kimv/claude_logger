@@ -1,6 +1,6 @@
 ---
 type: decision
-description: Why the session panel makes each four-character id an OSC 8 hyperlink to a local HTML page rather than a server or a printed full id, the three details that make the escape sequence actually work, and why Terminator needs Ctrl+click.
+description: Why the session panel makes each four-character id an OSC 8 hyperlink to a local HTML page rather than a server or a printed full id, the three details that make the escape sequence actually work, why the page lists an agent's reads dearest first, and why Terminator needs Ctrl+click.
 feature: telemetry
 status: active
 ---
@@ -52,6 +52,24 @@ prints, and under it one row per read naming the file, the part of it that was
 asked for and what that cost. The id's link carries the fragment naming that
 agent's section, so a four-character id on the panel opens straight into the
 list behind it.
+
+## The dearest read first, not the first read
+
+An agent's rows are sorted by what each read cost, largest at the top. The
+question the page is opened with is which reads spent the context, and a list
+in log order answers it only by being read to the end — on an agent with a
+hundred rows, that buries the answer under the cheap greps that happened to run
+early. It is the same ranking [[dearestAgentsWhenOverCap]] makes between
+agents, one level down: an unmeasured read ranks below every figure rather than
+as a zero ([[panelCountsEverySecond]]), and ties keep the order the reads were
+logged in.
+
+Ranking is on the characters, unlike the agent leaderboard, because every read
+row prints its tokens through the one sonnet constant — the model that ran is
+an agent's property, not a read's ([[costedByModelRan]]) — so the measurement
+and the printed figure rank identically. The sort lives in `panel/page.py`
+rather than in the query, because the reads ride a poll shared with the totals
+and that poll's order is what keeps `first_id` stable ([[foldInPython]]).
 
 A small HTTP server would give tidier URLs and live data, and would put a
 socket and a thread inside a script that is otherwise a poll loop — and the

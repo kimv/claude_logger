@@ -1,10 +1,10 @@
 """The click-through page: what one session's agents read, file by file.
 
 The panel prints an id boxed to four characters; this is the page behind it,
-one section per agent naming its full id and listing every read with the part
-of the file that was asked for and what it cost. Derived entirely from one
-tick, so a count and the rows under it can never disagree;
-notes/features/telemetry/adrs/truncatedIdLinks.md.
+one section per agent naming its full id and listing every read it made with
+the part of the file that was asked for and what it cost, dearest read first.
+Derived entirely from one tick, so a count and the rows under it can never
+disagree; notes/features/telemetry/adrs/truncatedIdLinks.md.
 """
 
 import html
@@ -21,6 +21,8 @@ MAIN_ANCHOR = "main"
 
 _FILE_NAME = "session-{}.html"
 _UNNAMED = "unnamed"
+
+_MEASURED, _UNMEASURED = 0, 1
 
 _MISSING = "null"
 _AT_LEAST = "+"
@@ -83,11 +85,22 @@ def rows(tree):
 
 
 def reads_by_agent(reads):
-    """{agent id: its reads, oldest first}, the flat tick list grouped once."""
+    """{agent id: its reads, dearest first}, the flat tick list grouped once."""
     grouped = {}
     for read in reads:
         grouped.setdefault(read.agent_id, []).append(read)
-    return grouped
+    return {agent_id: sorted(made, key=_by_chars)
+            for agent_id, made in grouped.items()}
+
+
+def _by_chars(read):
+    """A read's rank: the characters it cost, largest first, an unmeasured read
+    last and the order it was logged in breaking every tie. The token figure
+    the row prints is those characters through one constant, so ranking on the
+    measurement and ranking on the printed figure are the same order."""
+    if read.chars is None:
+        return (_UNMEASURED, 0)
+    return (_MEASURED, -read.chars)
 
 
 def anchor(agent_id):

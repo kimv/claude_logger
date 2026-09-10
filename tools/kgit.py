@@ -1,11 +1,13 @@
 #!/usr/bin/env python3
 """Stage everything in the working tree and commit it with the given message.
 
-Run it as ``kgit "rewrote wave script"`` from anywhere inside a git repository.
-It prints ``git status`` and waits for Enter first, so you can see what ``git
-add .`` is about to sweep up, then does what ``git add . && git commit -m
-"rewrote wave script"`` does, and exits with git's own status so a failed stage
-never reaches the commit.
+Run it as ``kgit "rewrote wave script"`` from anywhere inside a git repository,
+or as a bare ``kgit`` to be asked for the message instead. Either way it prints
+``git status`` first, so you can see what ``git add .`` is about to sweep up. A
+clean working tree stops it there; otherwise it goes on to do what
+``git add . && git commit -m "rewrote wave script"`` does, and
+exits with git's own status so a failed stage never reaches the commit. An
+empty message stops it before anything is staged.
 """
 
 from __future__ import annotations
@@ -13,7 +15,9 @@ from __future__ import annotations
 import subprocess
 import sys
 
-USAGE = 'usage: kgit "commit message"'
+USAGE = 'usage: kgit ["commit message"]'
+EMPTY = "empty commit message, nothing was staged or committed"
+MESSAGE_PROMPT = "Commit message (leave empty to abort): "
 PROMPT = "Press Enter to stage and commit, or Ctrl-C to abort: "
 
 
@@ -22,33 +26,53 @@ def git(*args: str) -> int:
     return subprocess.run(["git", *args], check=False).returncode
 
 
-def confirmed() -> bool:
-    """Wait for Enter, returning False when the user aborts instead."""
+def has_changes() -> bool:
+    """Say whether ``git add .`` would find anything to stage."""
+    porcelain = subprocess.run(
+        ["git", "status", "--porcelain"], check=False, capture_output=True, text=True
+    )
+    return bool(porcelain.stdout.strip())
+
+
+def ask(prompt: str) -> str | None:
+    """Read a line, returning None when the user aborts instead."""
     try:
-        input(PROMPT)
+        return input(prompt)
     except (EOFError, KeyboardInterrupt):
         sys.stderr.write("\naborted\n")
-        return False
-    return True
+        return None
 
 
 def main(argv: list[str]) -> int:
-    """Show the pending changes, confirm them, then stage and commit."""
+    """Show the pending changes, settle on a message, then stage and commit."""
     status = git("status")
     if status != 0:
         return status
 
-    if len(argv) != 1 or not argv[0].strip():
+    # git status has already said the tree is clean; there is nothing to add.
+    if not has_changes():
+        return 0
+
+    if len(argv) > 1:
         sys.stderr.write(USAGE + "\n")
         return 2
 
-    if not confirmed():
+    message = argv[0] if argv else ask(MESSAGE_PROMPT)
+    if message is None:
+        return 130
+    if not message.strip():
+        sys.stderr.write(EMPTY + "\n")
+        return 1
+
+    # A message typed just now is its own confirmation; one passed on the
+    # command line was written before git status was on screen.
+    if argv and ask(PROMPT) is None:
         return 130
 
     staged = git("add", ".")
     if staged != 0:
         return staged
-    return git("commit", "-m", argv[0])
+    return git("commit", "-m", message)
 
 
 if __name__ == "__main__":

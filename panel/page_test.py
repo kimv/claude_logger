@@ -154,6 +154,29 @@ def G_reads_of_two_agents_W_the_page_is_written_T_each_sits_in_its_own_section(
     assert first < text.index("Bash output") < second
 
 
+RANKED = (Read(agent_id=MAIN_AGENT_ID, tool_name="Read",
+               file_path="notes/cheapest.md", chars=1204,
+               read_range=None, estimate_of=None, at=READ_AT),
+          Read(agent_id=MAIN_AGENT_ID, tool_name="Read",
+               file_path="notes/dearest.md", chars=91773,
+               read_range=None, estimate_of=None, at=READ_AT),
+          Read(agent_id=MAIN_AGENT_ID, tool_name="Read",
+               file_path="notes/unmeasured.md", chars=None,
+               read_range=None, estimate_of=None, at=READ_AT))
+
+
+def G_a_cheap_read_logged_first_W_the_page_is_written_T_the_dearest_is_on_top(
+        tmp_path):
+    text = written(tmp_path, session_tick(), RANKED[:2])
+    assert text.index("notes/dearest.md") < text.index("notes/cheapest.md")
+
+
+def G_a_read_nothing_measured_W_the_page_is_written_T_it_ranks_under_the_rest(
+        tmp_path):
+    text = written(tmp_path, session_tick(), RANKED)
+    assert text.index("notes/cheapest.md") < text.index("notes/unmeasured.md")
+
+
 def G_an_agent_that_read_nothing_W_the_page_is_written_T_it_says_so(tmp_path):
     text = written(tmp_path, session_tick())
     assert "logged no reads" in text

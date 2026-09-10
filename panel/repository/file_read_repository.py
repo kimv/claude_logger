@@ -89,8 +89,8 @@ def totals_by_agent(connection, session_id):
 
 
 def reads_by_agent(connection, session_id):
-    """Every read of a session as a Read, oldest first: the rows the page
-    lists under an agent, where totals_by_agent gives only their sum."""
+    """Every read of a session as a Read, oldest first: the rows panel/page.py
+    ranks by cost under each agent, where totals_by_agent gives only their sum."""
     return sqlite.run_read(connection, _SELECT_READS_BY_AGENT,
                            (session_id,), _rows_as(Read), ())
 
