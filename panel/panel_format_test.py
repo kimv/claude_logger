@@ -143,7 +143,7 @@ def G_one_session_reads_far_more_than_another_W_a_frame_is_drawn_T_both_use_the_
              one_agent("bbbb2222", 2, chars=4938268)]
     lines = lines_for(trees)
     assert lines[0].index("files") == lines[2].index("files")
-    assert lines[0].index("sonnet") == lines[2].index("sonnet")
+    assert lines[0].index("ctx") == lines[2].index("ctx")
 
 
 def G_a_wide_figure_on_a_child_row_W_a_multi_session_frame_is_drawn_T_every_agent_row_shares_its_width():
@@ -153,9 +153,9 @@ def G_a_wide_figure_on_a_child_row_W_a_multi_session_frame_is_drawn_T_every_agen
                    models=[ran(MAIN_AGENT_ID, "sonnet"), ran("kid", "sonnet")]),
              one_agent("bbbb2222", 3, chars=20)]
     lines = lines_for(trees)
-    assert "1,234,567 sonnet" in lines[1]
-    assert lines[0].index("sonnet") == lines[1].index("sonnet") \
-        == lines[3].index("sonnet")
+    assert "1.2M So" in lines[1]
+    assert lines[0].index("->") == lines[1].index("->") \
+        == lines[3].index("->")
     assert lines[0].index("ctx") == lines[1].index("ctx") \
         == lines[3].index("ctx")
 
@@ -174,8 +174,8 @@ def G_three_sessions_W_a_frame_is_drawn_T_the_footer_sums_every_one_of_them():
              one_agent("bbbb2222", 2, chars=800, files=3),
              one_agent("cccc3333", 3, chars=1200, files=4)]
     footer = lines_for(trees)[-1]
-    assert "3 sessions · 3 agents · 9 files · 600 sonnet" in footer
-    assert "opus" not in footer
+    assert "3 sessions · 3 agents · 9 files · 600 So" in footer
+    assert "Op" not in footer
 
 
 def G_one_session_measured_and_one_not_W_a_frame_is_drawn_T_the_footer_says_at_least():
@@ -183,12 +183,12 @@ def G_one_session_measured_and_one_not_W_a_frame_is_drawn_T_the_footer_says_at_l
              built("bbbb2222", [totals(MAIN_AGENT_ID, 2, chars=None,
                                        unmeasured=1)],
                    models=[ran(MAIN_AGENT_ID, "sonnet", 2)])]
-    assert "100+ sonnet" in lines_for(trees)[-1]
+    assert "100+ So" in lines_for(trees)[-1]
 
 
 def G_an_agent_that_never_said_what_it_ran_W_the_footer_is_drawn_T_the_family_is_marked_there_too():
     trees = [built("aaaa1111", [totals(MAIN_AGENT_ID, 1)])]
-    assert "1 files · 100 sonnet? · " in lines_for(trees)[-1]
+    assert "1 files · 100 ?? · " in lines_for(trees)[-1]
 
 
 def G_more_sessions_than_the_pane_is_tall_W_a_frame_is_drawn_T_the_blank_lines_are_not_counted_as_agents():
@@ -269,39 +269,39 @@ def G_a_narrow_pane_and_two_sessions_W_a_frame_is_drawn_T_no_line_is_wider_than_
 
 def G_an_agent_on_opus_W_its_line_is_drawn_T_only_the_opus_estimate_is_on_it():
     line = lines_for([one_agent("aaaa1111", 1, model="opus")])[0]
-    assert "135 opus" in line
+    assert "135 Op" in line
     assert "100" not in line
-    assert "sonnet" not in line
+    assert "So" not in line
 
 
 def G_a_full_model_id_rather_than_an_alias_W_a_line_is_drawn_T_it_reads_the_same_column():
     line = lines_for([one_agent("aaaa1111", 1, model="claude-opus-5")])[0]
-    assert "135 opus" in line
+    assert "135 Op" in line
 
 
 def G_an_agent_on_haiku_W_a_line_is_drawn_T_it_is_costed_as_sonnet_and_named_haiku():
     line = lines_for([one_agent("aaaa1111", 1, model="haiku")])[0]
-    assert "100 haiku" in line
-    assert "sonnet" not in line
+    assert "100 Ha" in line
+    assert "So" not in line
     assert "135" not in line
 
 
 def G_a_model_naming_no_family_W_a_line_is_drawn_T_the_unit_is_the_column():
     line = lines_for([one_agent("aaaa1111", 1, model="<synthetic>")])[0]
-    assert "100 sonnet" in line
+    assert "100 So" in line
     assert "?" not in line
 
 
 def G_an_agent_that_never_said_what_it_ran_W_a_line_is_drawn_T_the_unit_is_marked():
     line = lines_for([built("aaaa1111", [totals(MAIN_AGENT_ID, 1)])])[0]
-    assert "100 sonnet?" in line
+    assert "100 ?? " in line
     assert "135" not in line
 
 
-def G_an_agent_that_never_said_what_it_ran_W_a_painted_line_is_drawn_T_grey_sonnet_and_a_red_mark():
+def G_an_agent_that_never_said_what_it_ran_W_a_painted_line_is_drawn_T_two_red_question_marks():
     line = lines_for([built("aaaa1111", [totals(MAIN_AGENT_ID, 1)])],
                      decorated=True)[0]
-    assert ansi.paint("sonnet", ansi.GRAY) + ansi.paint("?", ansi.RED) in line
+    assert ansi.paint("??", ansi.RED) in line
 
 
 def G_a_session_of_two_models_W_a_frame_is_drawn_T_each_line_names_its_own():
@@ -311,8 +311,8 @@ def G_a_session_of_two_models_W_a_frame_is_drawn_T_each_line_names_its_own():
                    models=[ran(MAIN_AGENT_ID, "claude-opus-5", 1),
                            ran("child", "sonnet", 2)])]
     lines = lines_for(trees)
-    assert "135 opus" in lines[0]
-    assert "200 sonnet" in lines[1]
+    assert "135 Op" in lines[0]
+    assert "200 So" in lines[1]
 
 
 def G_a_session_of_two_models_W_a_frame_is_drawn_T_the_footer_carries_one_sum_each():
@@ -322,8 +322,8 @@ def G_a_session_of_two_models_W_a_frame_is_drawn_T_the_footer_carries_one_sum_ea
                    models=[ran(MAIN_AGENT_ID, "opus", 1),
                            ran("child", "sonnet", 2)])]
     footer = lines_for(trees)[-1]
-    assert "200 sonnet" in footer
-    assert "135 opus" in footer
+    assert "200 So" in footer
+    assert "135 Op" in footer
 
 
 def G_one_family_has_an_unmeasured_read_W_the_footer_is_drawn_T_only_that_figure_says_at_least():
@@ -334,15 +334,15 @@ def G_one_family_has_an_unmeasured_read_W_the_footer_is_drawn_T_only_that_figure
                    models=[ran(MAIN_AGENT_ID, "opus", 1),
                            ran("child", "sonnet", 2)])]
     footer = lines_for(trees)[-1]
-    assert "200+ sonnet" in footer
-    assert "135 opus" in footer
+    assert "200+ So" in footer
+    assert "135 Op" in footer
 
 
 def G_a_frame_of_two_families_W_it_is_drawn_T_the_figures_still_line_up():
     trees = [one_agent("aaaa1111", 1, model="sonnet"),
              one_agent("bbbb2222", 2, model="opus")]
     lines = lines_for(trees)
-    assert lines[0].index("sonnet") == lines[2].index("opus")
+    assert lines[0].index("So") == lines[2].index("Op")
 
 
 def G_an_agent_that_read_nothing_W_its_line_is_drawn_T_both_figures_are_null():
@@ -350,7 +350,7 @@ def G_an_agent_that_read_nothing_W_its_line_is_drawn_T_both_figures_are_null():
                    models=[ran("ghost", "opus", 1)])]
     line = lines_for(trees)[1]
     assert "null files" in line
-    assert "null opus" in line
+    assert "null Op" in line
     assert line.endswith("null ctx")
 
 
@@ -364,7 +364,7 @@ def G_a_read_nobody_measured_W_a_line_is_drawn_T_a_plus_follows_the_figure():
     trees = [built("aaaa1111", [totals(MAIN_AGENT_ID, 1, files=3,
                                        unmeasured=1)],
                    models=[ran(MAIN_AGENT_ID, "sonnet")])]
-    assert "3 files    100+ sonnet" in lines_for(trees)[0]
+    assert "3 files->100+ So" in lines_for(trees)[0]
     assert ("100" + ansi.paint("+", ansi.GRAY)
             in lines_for(trees, decorated=True)[0])
 
@@ -532,7 +532,7 @@ def G_the_main_thread_was_measured_W_a_frame_is_drawn_T_the_figure_sits_after_th
                    models=[ran(MAIN_AGENT_ID, "sonnet")],
                    contexts=[measured(MAIN_AGENT_ID, 383412)])]
     assert lines_for(trees)[0].endswith(
-        "142 files    1,605,758 sonnet    383,412 ctx")
+        "142 files->1.6M So    383.4k ctx")
 
 
 def G_nothing_measured_an_agent_W_a_frame_is_drawn_T_it_prints_null_and_not_a_zero():
@@ -545,7 +545,7 @@ def G_an_agent_read_nothing_but_was_measured_W_a_frame_is_drawn_T_only_the_reads
                    models=[ran(MAIN_AGENT_ID, "sonnet")],
                    contexts=[measured("bbbb", 16284)])]
     lines = lines_for(trees)
-    assert lines[1].endswith("null files    null sonnet?    16,284 ctx")
+    assert lines[1].endswith("null files->null ??    16.3k ctx")
 
 
 def G_a_context_was_measured_W_the_footer_is_drawn_T_it_carries_no_context_total():
@@ -565,30 +565,30 @@ def G_a_pane_too_narrow_for_three_columns_W_a_frame_is_drawn_T_the_context_goes_
                                        chars=6423032)],
                    models=[ran(MAIN_AGENT_ID, "sonnet")],
                    contexts=[measured(MAIN_AGENT_ID, 383412)])]
-    keeps_tokens = lines_for(trees, size=(45, 40))[0]
+    keeps_tokens = lines_for(trees, size=(47, 40))[0]
     assert "ctx" not in keeps_tokens
-    assert keeps_tokens.endswith("142 files    1,605,758 sonnet")
-    files_only = lines_for(trees, size=(44, 40))[0]
-    assert "sonnet" not in files_only
+    assert keeps_tokens.endswith("142 files->1.6M So")
+    files_only = lines_for(trees, size=(33, 40))[0]
+    assert "So" not in files_only
     assert files_only.endswith("142 files")
 
 
 def G_an_agent_that_logged_an_effort_W_a_frame_is_drawn_T_it_follows_the_model_after_a_slash():
     trees = [one_agent("aaaa1111", 1, model="claude-opus-5", effort="xhigh")]
-    assert "opus/xhigh" in lines_for(trees)[0]
-    assert (ansi.paint("opus", ansi.GRAY) + ansi.paint("/xhigh", ansi.GRAY)
+    assert "Op/xhi" in lines_for(trees)[0]
+    assert (ansi.paint("Op", ansi.PURPLE) + ansi.paint("/xhi", ansi.GRAY)
             in lines_for(trees, decorated=True)[0])
 
 
 def G_an_agent_on_a_model_that_takes_no_effort_W_a_frame_is_drawn_T_none_is_printed_as_the_answer_it_is():
     trees = [one_agent("aaaa1111", 1, model="claude-haiku-4-5", effort="none")]
-    assert "haiku/none" in lines_for(trees)[0]
+    assert "Ha/non" in lines_for(trees)[0]
 
 
 def G_an_agent_nothing_observed_an_effort_for_W_a_frame_is_drawn_T_the_model_word_stands_alone():
     line = lines_for([one_agent("aaaa1111", 1, model="claude-sonnet-5")])[0]
-    assert "sonnet" in line
-    assert "/" not in line.split("sonnet")[1]
+    assert "So" in line
+    assert "/" not in line.split("So")[1]
 
 
 def G_an_agent_carrying_the_effort_marker_W_a_frame_is_drawn_T_the_marker_is_left_off_too():
@@ -596,22 +596,22 @@ def G_an_agent_carrying_the_effort_marker_W_a_frame_is_drawn_T_the_marker_is_lef
                        effort=UNKNOWN_EFFORT)]
     line = lines_for(trees)[0]
     assert UNKNOWN_EFFORT not in line
-    assert "sonnet" in line
+    assert "So" in line
     assert "/" not in line
 
 
 def G_an_agent_whose_model_was_never_recorded_but_whose_effort_was_W_a_frame_is_drawn_T_both_marks_survive():
     trees = [built("aaaa1111", [totals(MAIN_AGENT_ID, 1)],
                    efforts=[at(MAIN_AGENT_ID, "low")])]
-    assert "sonnet?/low" in lines_for(trees)[0]
+    assert "??/low" in lines_for(trees)[0]
 
 
 def G_two_agents_at_two_efforts_W_a_frame_is_drawn_T_the_token_column_is_wide_enough_for_the_longer():
     trees = [one_agent("aaaa1111", 1, model="claude-opus-5", effort="xhigh"),
              one_agent("bbbb2222", 2, model="claude-haiku-4-5", effort="none")]
     lines = lines_for(trees)
-    assert "opus/xhigh" in lines[0]
-    assert "haiku/none" in lines[2]
+    assert "Op/xhi" in lines[0]
+    assert "Ha/non" in lines[2]
     assert all(len(line) <= ROOMY[0] for line in lines)
 
 
@@ -625,8 +625,8 @@ def G_two_agents_whose_unit_words_differ_in_width_W_a_frame_is_drawn_T_the_colum
                    contexts=[measured(MAIN_AGENT_ID, 48210),
                              measured("bbbb", 12800, last_id=2)])]
     lines = lines_for(trees)
-    assert "opus/xhigh" in lines[0]
-    assert "haiku/none" in lines[1]
+    assert "Op/xhi" in lines[0]
+    assert "Ha/non" in lines[1]
     assert lines[0].index("ctx") == lines[1].index("ctx")
 
 
@@ -701,9 +701,9 @@ def G_a_plain_frame_W_compared_with_the_painted_one_T_only_the_escapes_differ():
 def G_a_cell_W_number_is_asked_T_the_three_shapes_a_figure_takes():
     assert panel_format.number(None, 0, ansi.PLAIN) == ("null", "null")
     assert panel_format.number(0, 0, ansi.PLAIN) == ("0", "0")
-    assert panel_format.number(1234, 2, ansi.PLAIN) == ("1,234+", "1,234+")
+    assert panel_format.number(1234, 2, ansi.PLAIN) == ("1.2k+", "1.2k+")
     assert panel_format.number(1234, 2) == (
-        "1,234+", "1,234" + ansi.paint("+", ansi.GRAY))
+        "1.2k+", "1.2k" + ansi.paint("+", ansi.GRAY))
 
 
 def G_an_id_W_last4_is_asked_T_its_tail():
@@ -717,7 +717,7 @@ def G_an_agent_known_only_from_events_W_a_frame_is_drawn_T_it_draws_null_null_un
                    agents=[AgentSeen("kid", MAIN_AGENT_ID, 1)])]
     lines = lines_for(trees)
     assert lines[1].startswith("└─ kid ")
-    assert lines[1].endswith("null files    null sonnet?    null ctx")
+    assert lines[1].endswith("null files->null ??    null ctx")
     assert lines[-1].startswith("2 agents · 1 files")
 
 

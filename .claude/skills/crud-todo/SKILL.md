@@ -16,6 +16,12 @@ argument, say in one line which of the three you took it as.
    means you are in one already — **stay**, since an invocation from inside
    `/todo` or `/worktree` is that skill doing its own vault write. Otherwise
    load `worktree` (`Skill` tool) and run its Start.
+
+   **Unless the work is already in the tree.** A feature Kim asked for
+   directly is built first and documented second, so this skill is often
+   reached with the change already sitting uncommitted on the current branch.
+   Starting a worktree then would strand it. Write the notes where the code
+   already is, say so in one line, and leave the commit to Kim.
 2. **Load `notes`** (`Skill` tool) and work under its *Write a note — 3 steps*,
    which carry `notesStandards.md` and `reference/writing-notes.md`. Nothing
    here repeats either.

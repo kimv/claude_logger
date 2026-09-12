@@ -1,6 +1,6 @@
 ---
 type: decision
-description: Why the session panel prints one token figure per agent — the sonnet_tokens or opus_tokens estimate for the model that agent actually ran — instead of both columns, where the model comes from, why the word beside an agent's figure names its model while the footer's names the estimate column, and what an agent whose model was never recorded shows.
+description: Why the session panel prints one token figure per agent — the sonnet_tokens or opus_tokens estimate for the model that agent actually ran — instead of both columns, where the model comes from, why the two coloured letters beside an agent's figure name its model while the footer's name the estimate column, and why an agent whose model was never recorded shows a red `??`.
 feature: telemetry
 status: active
 ---
@@ -29,11 +29,28 @@ the panel's own width rules already dropped it first when the pane got narrow.
 
 ## The unit word carries the model, because the panel has no header
 
-The figure is followed by `haiku`, `sonnet` or `opus`, and by the effort that
+The figure is followed by `Ha`, `So`, `Op` or `Fa`, and by the effort that
 agent ran at where one was observed — [[effortBesideModel]] is that half. A panel is redrawn in
 place and has no header row that stays put, which is why the unit words repeat
 on every line to begin with — and that is what makes a per-line model free: the
 word after the figure is already there.
+
+### Two letters and a colour of its own
+
+`panel/model_word.py` maps each family word to two letters and one of four
+colours — purple, blue, orange, pink — while every other unit on the frame
+stays grey. Two reasons the word is not spelled out.
+
+Width is the first: a unit repeated on every line is paid for on every line,
+and four characters back is four characters the label keeps
+([[shortFigures]] is the same trade on the figures).
+
+The colour is the second, and it is what makes two letters enough. A frame is
+scanned rather than read, and the question it is scanned for is *which of these
+agents is on the expensive model* — a colour answers that before any word is
+parsed, where six grey letters have to be read one line at a time. The letters
+are then what disambiguates, since no one is going to remember which colour is
+which; they are not carrying the identification alone.
 
 ### The word on a line is not the column the figure came from
 
@@ -50,10 +67,10 @@ the most that can honestly be said about it.
 
 The footer keeps the column word, and the two are meant to differ. A sum is
 over a column and has no single model to name — see the section below — so
-`531,579+ sonnet` in the footer covers the `haiku` line above it. Making the
-footer sum per model instead was considered and not taken: it would turn
-`SessionTotals`' two fixed sides into a mapping, for a footer that already says
-which sides it is summing.
+`531.6k+ So` in the footer covers the `Ha` line above it. Making the footer sum
+per model instead was considered and not taken: it would turn `SessionTotals`'
+two fixed sides into a mapping, for a footer that already says which sides it
+is summing.
 
 ## Where the model comes from
 
@@ -78,15 +95,18 @@ every tokenizer that is not opus's, so haiku, sonnet and fable read the same
 column. `model_family.name` is the separate answer that goes on the
 line.
 
-UNKNOWN prints the sonnet figure under a `sonnet?`, the red `?` this log
-already uses for a gap. The figure is real — it is what the estimate measured,
-before opus's constant — so blanking it would throw away a measurement, and
-choosing a family silently would present a guess as a fact. The mark says the
-number is the measurement and the word beside it is the column rather than a
-model — the one line where the panel still prints a column word beside an
-agent, because there is no model to print. Its
-position is what tells it from the other `?`: beside the id it marks a lineage,
-after the figure it marks a model.
+UNKNOWN prints the sonnet figure under a red `??`, two of the `?` this log
+already uses for a gap, filling the same two characters every other model word
+gets. The figure is real — it is what the estimate measured, before opus's
+constant — so blanking it would throw away a measurement, and choosing a family
+silently would present a guess as a fact.
+
+`??` says *no model was recorded* and says nothing about the column, which is
+all there is to say. A grey `sonnet` with a red `?` after it said it the other
+way round — the estimate column, where every other line said a model — and that
+was the one line on the frame answering a different question from its
+neighbours. Position is what tells the mark from the other `?`: after the id it
+marks a lineage, after the figure it marks a model.
 
 ## The footer carries one sum per family, never one over both
 
@@ -95,6 +115,11 @@ here — an opus main thread with sonnet and haiku subagents under it. So the
 footer prints a figure for each family present: one for a session that ran one
 model, two for a mixed one. They are sums over two disjoint sets of agents,
 they do not add up to anything, and they are not meant to.
+
+The footer takes the same two letters — `So`, `Op`, `??` — and none of the
+colour. It is one grey line cut to the pane on its plain text, and painting
+words inside it would mean building it twice; a sum has no model to identify at
+a glance anyway, which is what the colour on an agent's line is for.
 
 Each figure carries its own family's unmeasured count rather than the
 session's, so the `+` that means *at least this much* appears over the reads it
@@ -113,3 +138,4 @@ never asks the `logs` table anything. It is left as it is.
 - [[foldInPython]] — the fold this third query joins
 - [[tokensPerCharacter]] — where the two estimates come from, and the constant between them
 - [[unknownLogValues]] — the three way distinction the unrecorded case follows
+- [[shortFigures]] — the same width trade, made on the figure the word sits beside

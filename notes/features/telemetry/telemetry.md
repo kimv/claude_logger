@@ -47,24 +47,27 @@ python3 panel/panel.py            # or <session id> for just that one
 ```
 
 ```
-session 0ccf/notes               3 files    2,025,000 opus/xhigh     383,412 ctx
+session 0ccf/notes               3 files->2.0M Op/xhi        383.4k ctx
   notes
-├─ 3f2a/Explore                  1 files      400,000 haiku/none      40,118 ctx
-│  └─ 9b71/helper                1 files       87,500 sonnet/low       9,884 ctx
-└─ c04d ?/runner                 2 files       30,000+ sonnet/high       null ctx
+├─ 3f2a/Explore                  1 files->400.0k Ha/non       40.1k ctx
+│  └─ 9b71/helper                1 files->87.5k So/low          9.9k ctx
+└─ c04d ?/runner                 2 files->30.0k ??/hig           null ctx
      todo, notes
 
-4 agents · 7 files · 517,500+ sonnet · 2,025,000 opus · 01Sep26-10:49
+4 agents · 7 files · 517.5k+ So · 2.0M Op · 01Sep26-10:49
 ```
 
 The root line is the session, and its numbers are the main thread's own; the
 footer is every agent's summed, a different number. One token figure per line,
-not two — an agent runs one model, and the word after it names that model and
-the effort it ran at ([[effortBesideModel]]), while the footer names the family
-each sum is billed in ([[costedByModelRan]]). A red `?` is a parent that could
-not be resolved ([[orphanAgentPlacement]]), `+` is at least this much because
-some reads were not measured, and `null` is none measured — never a zero
-([[panelCountsEverySecond]]).
+not two — an agent runs one model, and the two coloured letters after it name
+that model and the effort it ran at ([[effortBesideModel]]), while the footer
+names the family each sum is billed in ([[costedByModelRan]]). Every figure is
+cut to one decimal past a thousand ([[shortFigures]]), and the `->` ties a
+token figure to the files it cost ([[tokensJoinToFiles]]). A red `?` after an
+id is a parent that could not be resolved ([[orphanAgentPlacement]]), a red
+`??` where the model word goes is an agent that never said what it ran, `+` is
+at least this much because some reads were not measured, and `null` is none
+measured — never a zero ([[panelCountsEverySecond]]).
 
 A session holding more than five agents draws its five dearest alone,
 flat under the session line and most expensive first, with a grey
@@ -87,13 +90,9 @@ and has a saved Terminator layout in [[panelInTerminator]].
 
 ### The page behind an id
 
-Every id on a frame is an OSC 8 link to `session-<id>.html`, written beside the
-database from the same tick that drew the frame. The page gives each agent a
-section — its full id, its summary, and one row per read naming the file, the
-part asked for and what that cost, dearest first — so the four characters on the
-panel open into the list behind them ([[truncatedIdLinks]]). Terminator needs
-Ctrl+click, and `--hyperlink never` turns off the links and the page alike. The
-`file_reads` tailer went with the other loggers in the rebuild.
+Every id on a frame is an OSC 8 link into `session-<id>.html`, written beside
+the database from the same tick that drew the frame: a section per agent, its
+full id, and every read it made spelled out — [[truncatedIdLinks]].
 
 ## What is still open
 
@@ -117,7 +116,9 @@ tree hangs on.
 - [[dearestAgentsWhenOverCap]] — the five-agent cap, what ranks the survivors, why they are drawn flat, and how the cap's count and the pane's become one line
 - [[oneTreePerSession]] — what the panel draws with no session id: the one minute window, why the sessions are stacked rather than merged, and why the window picks sessions and not agents
 - [[costedByModelRan]] — why each line shows one token figure rather than both estimates, where the model comes from, and what an agent that never said what it ran prints
-- [[effortBesideModel]] — why the panel writes the effort into that same word as `sonnet/low`, and why it is a query and a fold of its own
+- [[effortBesideModel]] — why the panel writes the effort into that same word as `So/low`, and why it is a query and a fold of its own
+- [[shortFigures]] — why every figure past a thousand is cut to `1.0k`, `2.0M` or `1.0B`, and what keeps the whole number
+- [[tokensJoinToFiles]] — why the `->` replaces a gutter between the files count and what they cost, and what it does to the alignment
 - [[contextMeasuredReadsEstimated]] — where the `ctx` figure comes from, why the hook reads it rather than the panel, why it must not be compared with the token estimate beside it, and why the footer carries no total of it
 - [[measureWhatReachedContext]] — why `chars` counts what the call handed back rather than the file it read, how each response shape is counted, and what `read_range` and `estimate_of` mean now
 - [[truncatedIdLinks]] — OSC 8, the local page each id opens, why it is a file rather than a server, and Terminator's Ctrl+click

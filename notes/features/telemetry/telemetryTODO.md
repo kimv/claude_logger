@@ -12,7 +12,8 @@ Titles only, each tagged `[bug]` `[feat]` `[chore]` `[spike]` `[manual-test]`
 note. See [[TODO]] for vault-wide and cross-feature items.
 
 ## To test
-Answers live in: [[telemetry]] · [[dearestAgentsWhenOverCap]] · [[truncatedIdLinks]]
+Answers live in: [[telemetry]] · [[dearestAgentsWhenOverCap]] · [[truncatedIdLinks]] · [[shortFigures]] · [[tokensJoinToFiles]]
+- [ ] [manual-test] every figure above a thousand reads as `1.0k`, `383.4k` or `2.0M`, the model is two coloured letters with a red `??` for one nothing recorded, the effort is three letters, and `->` joins the files count to what it cost
 - [ ] [manual-test] the panel draws only the five dearest agents of a session and counts the rest
 - [ ] [manual-test] clicking an id on the panel opens a page of every file that agent read and what each one cost, dearest read first
 

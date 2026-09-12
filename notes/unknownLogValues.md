@@ -1,6 +1,6 @@
 ---
 type: guide
-description: Every `UNKNOWN_*` marker an `events` or `file_reads` row can carry and the cause behind each one, covering parent agent id, model, effort, session name, agent name and skill name. Open it when the panel shows a red `?` or a grey `sonnet`, or a row holds a marker instead of a real value.
+description: Every `UNKNOWN_*` marker an `events` or `file_reads` row can carry and the cause behind each one, covering parent agent id, model, effort, session name, agent name and skill name. Open it when the panel shows a red `?` or a red `??`, or a row holds a marker instead of a real value.
 audience: claude
 status: active
 ---
@@ -49,7 +49,7 @@ means:
 | Stored | The panel shows |
 | --- | --- |
 | any of the three parent markers | the agent hangs under the session line with a red `?` after its id — which marker it was is in the table, not on the panel ([[orphanAgentPlacement]]) |
-| `UNKNOWN_MODEL` | grey `sonnet` and a red `?` in the unit word: billed at the sonnet figure and flagged as a guess ([[costedByModelRan]]) |
+| `UNKNOWN_MODEL` | a red `??` where the two-letter model word goes: billed at the sonnet figure and flagged as a guess ([[costedByModelRan]]) |
 | `UNKNOWN_EFFORT` | nothing — the unit word carries no `/effort`, the same as NULL ([[effortBesideModel]]) |
 | `UNKNOWN_SESSION_NAME` | nothing after the session's id |
 | `UNKNOWN_AGENT_NAME` | nothing where the name would go, the same as a NULL name. Every row carrying it so far also carries a parent marker, so its label reads as an id and a red `?` alone — the figure columns are unaffected |

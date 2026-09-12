@@ -49,11 +49,13 @@ variables — is [[dataTypes]].
 | `panel/config.py`                          | Where the database and the lineage sidecars live, and the two environment variables that move them.                                  |
 | `panel/placement.py`                       | The one lineage rule the hook and the tree share: which id is the main thread, which parent value cannot be hung under anything.     |
 | `panel/model_family.py`                    | Which figure family a model id bills as, the family word the panel prints, and `tokens(chars, family)`.                              |
+| `panel/model_word.py`                      | The two letters and the colour a family prints as on a frame — `Ha`, `So`, `Op`, `Fa` — and the red `??` for one nothing recorded.    |
+| `panel/short_number.py`                    | `short()`: a figure above a thousand cut to one decimal and a scale letter — `1.0k`, `383.4k`, `2.0M`, `1.0B`.                        |
 | `panel/claims.py`                          | Which of an agent's disagreeing rows wins — one precedence rule over both tables — and the folded read totals.                       |
 | `panel/cost.py`                            | Each agent's billed figure and the per-family sums the footer prints.                                                                |
 | `panel/tree.py`                            | The tree behind the panel: settled rows in, agents arranged. Where an orphan hangs and why.                                          |
 | `panel/top_agents.py`                      | Which agents a session tree draws when it holds more than five, and how many it left out.                                            |
-| `panel/ansi.py`                            | The six terminal colours and `paint()`.                                                                                              |
+| `panel/ansi.py`                            | The ten terminal colours and `paint()`.                                                                                              |
 | `panel/panel_format.py`                    | What one frame looks like — box drawing, the three right-aligned columns, colour, what gets cut when the pane is narrow.             |
 | `panel/poll.py`                            | The database half of a tick: which sessions to draw, and `SessionPoll`, every list one session's tree needs, read on one connection. |
 | `panel/panel.py`                           | The terminal driver: the pane, the redraw decision, the frame and the command line — [[panelOwnsPane]], [[panelInTerminator]].       |

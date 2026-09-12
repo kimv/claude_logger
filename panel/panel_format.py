@@ -9,9 +9,11 @@ and contextMeasuredReadsEstimated.md; stacking in oneTreePerSession.md.
 
 from collections import namedtuple
 
-from panel import clock, cost, model_family, page, top_agents
+from panel import (clock, cost, model_family, model_word, page,
+                   top_agents)
 from panel.ansi import (DARK_BROWN, DARK_GREEN, GRAY, GREEN, PAINTED, PLAIN,
                         RED, Style, YELLOW)
+from panel.short_number import short
 from panel.tree import flatten
 from panel.values import UNKNOWN_AGENT_NAME, UNKNOWN_EFFORT
 
@@ -35,7 +37,7 @@ _ASCII_MIDDOT = " | "
 _SESSION_LABEL = "session "
 _UNRESOLVED_MARK = " ?"
 _AT_LEAST = "+"
-_UNRECORDED_MARK = "?"
+_EFFORT_LETTERS = 3
 _SKILL_SEPARATOR = ", "
 _SKILL_INDENT = "  "
 _MIN_TRAILING = 4
@@ -43,7 +45,9 @@ _MIN_TRAILING = 4
 _FILES = "files"
 _CONTEXT = "ctx"
 _COLUMN_COUNT = 3
+_TOKEN_COLUMN = 1
 _GUTTER = "    "
+_FILES_JOIN = "->"
 _MIN_LABEL_WIDTH = 12
 
 _MORE = "{} more agent{}"
@@ -62,7 +66,7 @@ def number(value, unmeasured, style=PAINTED):
     never a zero, or the figure and a grey `+` when some read went unmeasured."""
     if value is None:
         return Cell(MISSING_VALUE, style.paint(MISSING_VALUE, GRAY))
-    figure = "{:,}".format(value)
+    figure = short(value)
     if not unmeasured:
         return Cell(figure, figure)
     return Cell(figure + _AT_LEAST, figure + style.paint(_AT_LEAST, GRAY))
@@ -223,7 +227,7 @@ def _numbers(totals, model, effort, context, style):
     if figure is None:
         blank = Cell(MISSING_VALUE, style.paint(MISSING_VALUE, GRAY))
         return [Figure(blank, units[0]), Figure(blank, units[1]), measured]
-    files = "{:,}".format(totals.files)
+    files = short(totals.files)
     tokens = number(figure.tokens, figure.unmeasured, style)
     return [Figure(Cell(files, files), units[0]), Figure(tokens, units[1]),
             measured]
@@ -235,23 +239,24 @@ def _unit(word, style):
 
 
 def _token_unit(model, effort, figure, style):
-    """The word after the token figure: the family the agent ran, or grey
-    sonnet with a red `?` when it never said, then the effort after it."""
-    unrecorded = (model_family.of(model) == model_family.UNKNOWN
-                  if figure is None else figure.unrecorded)
-    if unrecorded:
-        word = Cell(model_family.SONNET + _UNRECORDED_MARK,
-                    style.paint(model_family.SONNET, GRAY)
-                    + style.paint(_UNRECORDED_MARK, RED))
-    else:
-        word = _unit(model_family.name(model) if figure is None
-                     else figure.family, style)
-    return _with_effort(word, effort, style)
+    """The word after the token figure: two letters in the family's own
+    colour, or a red `??` when the agent never said what it ran, then the
+    effort after it."""
+    text, color = model_word.of(_family_word(model, figure))
+    return _with_effort(Cell(text, style.paint(text, color)), effort, style)
+
+
+def _family_word(model, figure):
+    """Which family the unit word names: the figure's own, the model's where
+    there are no totals, and UNKNOWN wherever the agent never said."""
+    if figure is None:
+        return model_family.name(model)
+    return model_family.UNKNOWN if figure.unrecorded else figure.family
 
 
 def _with_effort(word, effort, style):
-    """The unit word with grey `/effort` after it: `none` prints, a NULL and
-    UNKNOWN_EFFORT print nothing;
+    """The unit word with grey `/eff` after it, cut to three letters: `none`
+    prints, a NULL and UNKNOWN_EFFORT print nothing;
     notes/features/telemetry/adrs/effortBesideModel.md."""
     spoken = _spoken_effort(effort)
     if spoken is None:
@@ -263,7 +268,7 @@ def _with_effort(word, effort, style):
 def _spoken_effort(effort):
     if not effort or effort == UNKNOWN_EFFORT:
         return None
-    return effort
+    return effort[:_EFFORT_LETTERS]
 
 
 def _widths(rows, width):
@@ -287,9 +292,15 @@ def _widest(rows, index, part):
 
 
 def _fixed_width(columns, units):
-    """What the number columns and their units take, gutters included."""
-    return sum(size + unit + 1 + len(_GUTTER)
-               for size, unit in zip(columns, units))
+    """What the number columns and their units take, joins included."""
+    return sum(size + unit + 1 + len(_join(index))
+               for index, (size, unit) in enumerate(zip(columns, units)))
+
+
+def _join(index):
+    """What stands left of a column: the gutter, or the `->` tying the token
+    figure to the files it cost."""
+    return _FILES_JOIN if index == _TOKEN_COLUMN else _GUTTER
 
 
 def _drawn(row, label_width, columns, units, width, marks, style):
@@ -323,13 +334,21 @@ def _line(row, label_width, columns, units, marks, style):
     label, numbers = row
     fitted = _fit_label(label, label_width, marks, style)
     parts = [fitted.painted, " " * (label_width - len(fitted.plain))]
-    for size, unit, figure in zip(columns, units, numbers):
-        parts.append(_GUTTER)
-        parts.append(" " * (size - len(figure.cell.plain)))
-        parts.append(figure.cell.painted)
-        parts.append(" " + figure.unit.painted)
-        parts.append(" " * (unit - len(figure.unit.plain)))
+    for index, figure in enumerate(numbers[:len(columns)]):
+        parts.extend(_column(index, columns[index], units[index], figure))
     return "".join(parts).rstrip()
+
+
+def _column(index, size, unit, figure):
+    """One figure and its unit: right aligned after a gutter, or hung off the
+    `->` that ties the token column to the files it cost, whose slack falls
+    after the unit instead so the column right of it still lines up."""
+    slack = " " * (size - len(figure.cell.plain))
+    body = [figure.cell.painted, " ", figure.unit.painted,
+            " " * (unit - len(figure.unit.plain))]
+    if index == _TOKEN_COLUMN:
+        return [_FILES_JOIN] + body + [slack]
+    return [_GUTTER, slack] + body
 
 
 def _fit_label(label, width, marks, style):
@@ -368,10 +387,11 @@ def _footer(trees, marks, width, style):
     totals = cost.combined(tree.totals for tree in trees)
     fields = []
     if len(trees) != 1:
-        fields.append("{:,} session{}".format(len(trees), _plural(len(trees))))
+        fields.append("{} session{}".format(short(len(trees)),
+                                            _plural(len(trees))))
     fields.extend([
-        "{:,} agent{}".format(totals.agents, _plural(totals.agents)),
-        "{:,} files".format(totals.files),
+        "{} agent{}".format(short(totals.agents), _plural(totals.agents)),
+        "{} files".format(short(totals.files)),
     ])
     fields.extend(_token_fields(totals))
     if totals.last_read_at is not None:
@@ -381,12 +401,17 @@ def _footer(trees, marks, width, style):
 
 
 def _token_fields(totals):
-    """`<figure>[+] <family>[?]` per family the frame's agents used, each
-    with its own unmeasured count; nothing for a frame with no agents."""
-    return ["{} {}{}".format(number(figure.tokens, figure.unmeasured,
-                                    PLAIN).plain,
-                             figure.family,
-                             _UNRECORDED_MARK if figure.unrecorded else "")
+    """`<figure>[+] <word>` per family the frame's agents used, each with its
+    own unmeasured count; nothing for a frame with no agents.
+
+    The footer stays one grey line, so the word here carries no colour of its
+    own where an agent's line does.
+    """
+    return ["{} {}".format(number(figure.tokens, figure.unmeasured,
+                                  PLAIN).plain,
+                           model_word.of(model_family.UNKNOWN
+                                         if figure.unrecorded
+                                         else figure.family)[0])
             for figure in cost.of_session(totals)]
 
 

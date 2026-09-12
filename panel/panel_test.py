@@ -327,11 +327,11 @@ def G_a_seeded_database_W_the_script_runs_into_a_pipe_T_a_plain_frame_shows_the_
         [sys.executable, _SCRIPT, SESSION, "--db", db_path,
          "--interval", "0.05"])
     assert lines[0].startswith("session 0001")
-    assert "1 files" in lines[0] and "1,000 sonnet" in lines[0]
+    assert "1 files->1.0k So" in lines[0]
     assert lines[1].startswith("└─ kid1")
-    assert "1 files" in lines[1] and "270 opus" in lines[1]
+    assert "1 files->270 Op" in lines[1]
     assert lines[2] == ""
-    assert lines[3].startswith("2 agents · 2 files · 1,000 sonnet · 270 opus")
+    assert lines[3].startswith("2 agents · 2 files · 1.0k So · 270 Op")
     assert all(ESCAPE not in line for line in lines)
 
 

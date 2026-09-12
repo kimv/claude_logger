@@ -1,6 +1,6 @@
 ---
 type: decision
-description: Why the session panel writes an agent's effort after its model as one `sonnet/low` unit word while the click-through page gives effort a column of its own, why the effort is a query and a fold of its own rather than a widening of the models one, and why the panel drops both of the effort's absences where the page names them.
+description: Why the session panel writes an agent's effort after its model as one `So/low` unit word cut to three letters while the click-through page gives effort a column of its own, why the effort is a query and a fold of its own rather than a widening of the models one, and why the panel drops both of the effort's absences where the page names them.
 feature: telemetry
 status: active
 ---
@@ -15,16 +15,23 @@ effort as well.
 ## The panel joins the pair, the page splits it
 
 The panel has one column for it, so the effort goes inside the unit word after
-the token figure: `1,605,758 opus/xhigh`, `412,004 haiku/none`. The `/` is
-`field_display`'s `PAIR_SEPARATOR`, whose own docstring already named this pair
-— a model and the effort it ran at read as one field, which is the rule the log
-line follows.
+the token figure: `1.6M Op/xhi`, `412.0k Ha/non`. The `/` is `field_display`'s
+`PAIR_SEPARATOR`, whose own docstring already named this pair — a model and the
+effort it ran at read as one field, which is the rule the log line follows.
 
 The page has a table, so `model` and `effort` are two columns. Same two facts,
 and the split is what lets the page say something the panel cannot; see below.
 
 `none` is not a gap in either. It is a model observed to take no effort
 parameter, which on a live panel is worth as much as a level is.
+
+### Three letters is the whole of it
+
+The panel writes the first three and no more: `non`, `low`, `med`, `hig`,
+`xhi`. The five levels are a closed set and already part from each other inside
+three letters, so nothing is ambiguous and the word stops competing for width
+with the model beside it, which is itself two letters ([[costedByModelRan]]).
+The page spells them out.
 
 ## The two absences part company
 
@@ -38,9 +45,9 @@ the unit column would spend width saying that a word the frame does not need is
 missing — and the panel's gaps are its figures, where a `null` stands for a
 measurement that has not happened yet.
 
-**The page writes both out**, because it has the column to do it in and already
-spells `UNKNOWN_MODEL` out the same way. That trade is the reason the page
-exists at all.
+**The page writes both out** in full, uncut, because it has the column to do it
+in and already spells `UNKNOWN_MODEL` out the same way. That trade is the
+reason the page exists at all.
 
 ## Its own query and its own fold
 
@@ -64,15 +71,14 @@ not, so `none` beats a later silence the way a named model does.
 
 The token unit was never padded to its column's width, on the reasoning that a
 unit is the last thing on a line. It is not: the `ctx` column follows it, and an
-unpadded `opus/xhigh` pushed that figure nine characters right of where
-`sonnet` left it. The width was already reserved — `_fixed_width` counts the
-widest unit — so `_line` pads every unit but the trailing one, and a column
-meant to be read down the frame stops stepping in and out.
-
-The misalignment predates the effort; four characters of variance between
-`opus` and `sonnet?` were survivable and nine were not.
+unpadded `Op/xhi` pushes that figure right of where a bare `So` leaves it. The
+width was already reserved — `_fixed_width` counts the widest unit — so `_line`
+pads every unit but the trailing one, and a column meant to be read down the
+frame stops stepping in and out. [[tokensJoinToFiles]] is the other half of
+that alignment: the token figure's own slack falls after this padding.
 
 ## Related
 - [[costedByModelRan]] — the model half of this unit word, and why it names a model rather than the estimate column
 - [[modelEffortFromSpawn]] — where a subagent's effort comes from, and why it arrives late
 - [[unknownLogValues]] — the three way distinction the two absences belong to
+- [[tokensJoinToFiles]] — why the figure this word follows is left-aligned, and where the column's slack goes
