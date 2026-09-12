@@ -21,6 +21,7 @@ EMPTY = "empty commit message, nothing was staged or committed"
 MESSAGE_PROMPT = "Commit message (leave empty to abort): "
 PROMPT = "Press Enter to stage and commit, or Ctrl-C to abort: "
 GREEN = "\033[32m"
+YELLOW = "\033[33m"
 RESET = "\033[0m"
 
 
@@ -47,14 +48,20 @@ def colour_wanted() -> bool:
     )
 
 
+def paint(text: str, colour: str) -> str:
+    """Wrap text in a colour, or hand it back bare on a terminal that wants none."""
+    return colour + text + RESET if colour_wanted() else text
+
+
 def ask(prompt: str, colour: str = "") -> str | None:
     """Read a line, returning None when the user aborts instead.
 
     ``colour`` sets an escape sequence over what the user types rather than
-    over the prompt, so it is written out after the prompt and undone whether
-    the line is answered or aborted. The prompt is written here instead of
-    being handed to ``input`` so that readline never has to measure a prompt
-    with invisible characters in it.
+    over the prompt, which carries whatever colour ``paint`` already gave it.
+    It is written out after the prompt and undone whether the line is answered
+    or aborted. The prompt is written here instead of being handed to ``input``
+    so that readline never has to measure a prompt with invisible characters
+    in it.
     """
     if colour and colour_wanted():
         sys.stdout.write(prompt + colour)
@@ -88,7 +95,7 @@ def main(argv: list[str]) -> int:
         sys.stderr.write(USAGE + "\n")
         return 2
 
-    message = argv[0] if argv else ask(MESSAGE_PROMPT, GREEN)
+    message = argv[0] if argv else ask(paint(MESSAGE_PROMPT, YELLOW), GREEN)
     if message is None:
         return 130
     if not message.strip():
