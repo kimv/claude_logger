@@ -203,7 +203,10 @@ under `## To test` is misfiled, and verifying it would confirm work nobody built
    which finding it belongs to and where the reproduction is written down;
    lifting it out flattens it to depth 0, strands it from that parent, and
    leaves the parent reading as unstarted while several of its children are
-   done. Everything from here to the end of this step is about a top-level item. The one edit allowed is the tag: `[feat]`/`[bug]`/`[chore]` becomes
+   done. **Unless the parent finished in this same invocation** — then nothing is
+   stranded, so the pair moves together, the child still indented under its
+   parent, and both are retagged: a `[bug]` left standing in `## To test` reads
+   as misfiled to the next run of phase 3. Everything from here to the end of this step is about a top-level item. The one edit allowed is the tag: `[feat]`/`[bug]`/`[chore]` becomes
    `[manual-test]`, `[automated-test]` or `[manual-and-automated-test]` by how it
    will be verified. If the file has no `## To test`, create it above the section
    the item came from, with an `Answers live in:` line under the heading. Some
@@ -214,6 +217,10 @@ under `## To test` is misfiled, and verifying it would confirm work nobody built
    From `## Bugs` with a `todos/` note
    documenting that bug, that note goes in the same change — never an
    `acceptanceCriteria/` note, whose regression scenario outlives the bug.
+   **Byte-for-byte covers the wording, not a link to a note you are deleting.**
+   An item carrying `— [[thatNote]]` gets the link re-pointed to whatever
+   replaced it, usually the ADR the work settled, in the same change; leaving it
+   is a broken wikilink `check` errors on.
    `notes/notesManagement/notesStandards.md` → Writing rules, → Every TODO item is
    tagged, → Scenarios.
 

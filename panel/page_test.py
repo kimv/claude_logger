@@ -78,11 +78,11 @@ def subagent_tick():
                   for agent in SUBAGENTS])
 
 
-def written(tmp_path, tick, reads=()):
+def written(tmp_path, tick, reads=(), kept_from=None):
     """The page for this tick, read back without digit grouping so an
     assertion names a value rather than the way it was printed."""
     path = tmp_path / "session.html"
-    page.write(str(path), tree.build(SESSION_ID, tick), reads)
+    page.write(str(path), tree.build(SESSION_ID, tick), reads, kept_from)
     return path.read_text(encoding="utf-8").replace(",", "")
 
 
@@ -210,6 +210,24 @@ def G_a_read_nothing_measured_W_the_page_is_written_T_it_ranks_under_the_rest(
         tmp_path):
     text = written(tmp_path, session_tick(), RANKED)
     assert text.index("notes/cheapest.md") < text.index("notes/unmeasured.md")
+
+
+def G_a_read_the_compaction_dropped_W_the_page_is_written_T_the_row_says_so(
+        tmp_path):
+    later = READS[1]._replace(at="2026-08-30T15:00:00+00:00")
+    text = written(tmp_path, session_tick(), (READS[0], later),
+                   kept_from="2026-08-30T14:30:00+00:00")
+    assert "notes/dataTypes.md" in text
+    assert "whole file · dropped" in text
+    assert "lines 1-40 · dropped" not in text
+    assert "last compaction threw away" in text
+
+
+def G_a_session_that_never_compacted_W_the_page_is_written_T_nothing_dropped(
+        tmp_path):
+    text = written(tmp_path, session_tick(), READS)
+    assert "· dropped" not in text
+    assert "last compaction threw away" not in text
 
 
 def G_an_agent_that_read_nothing_W_the_page_is_written_T_it_says_so(tmp_path):

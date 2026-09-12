@@ -6,7 +6,8 @@ first, so the row about to be written can use it, then the event is routed. A
 row is identity plus an optional skill plus ctx — ctx on every row is what
 keeps the panel live, per
 notes/features/telemetry/adrs/contextMeasuredReadsEstimated.md. A finished
-read writes a `file_reads` row too; a finished Agent call writes nothing,
+read writes a `file_reads` row too, and a session row says why the session
+started, which is what marks a compaction; a finished Agent call writes nothing,
 existing only to confirm the edge its child had to claim. Claude Code feeds a
 hook's stdout back into the model's context, so stdout stays empty: a failure
 is one stderr line, and the exit is always 0.
@@ -147,8 +148,17 @@ def _append_event(payload, skill):
     return event_repository.append(config.db_path(), event_repository.Entry(
         at=clock.now_iso(),
         skill=skill,
+        start_source=_start_source(payload, skill),
         context_tokens=resolve_context_tokens(payload, settled.agent_id),
         **settled.columns))
+
+
+def _start_source(payload, skill):
+    """Why the session started, on the session's own row and never on the
+    skill rows the loader writes beside it: a compaction is one boundary
+    rather than one per skill re-injected at it
+    (notes/features/telemetry/adrs/cutAtTheCompaction.md)."""
+    return None if skill else HookPayload(payload).source
 
 
 def log_skill(payload, skill_name):

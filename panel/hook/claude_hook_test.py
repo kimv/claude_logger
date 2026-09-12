@@ -150,6 +150,27 @@ def G_session_payload_W_log_skill_T_one_skill_row(tmp_path, monkeypatch):
     assert rows == [(MAIN_AGENT_ID, "i-have-adhd")]
 
 
+def G_a_session_start_W_handle_T_the_row_names_why_it_started(tmp_path,
+                                                              monkeypatch):
+    _point_env(monkeypatch, tmp_path)
+    claude_hook.handle({"hook_event_name": "SessionStart",
+                        "session_id": "s1", "source": "compact"})
+    claude_hook.handle({"hook_event_name": "Stop", "session_id": "s1"})
+    assert _rows(tmp_path, "SELECT start_source FROM events ORDER BY id") == [
+        ("compact",), (None,)]
+
+
+def G_the_loader_logs_a_skill_W_log_skill_T_the_row_names_no_source(
+        tmp_path, monkeypatch):
+    _point_env(monkeypatch, tmp_path)
+    assert claude_hook.log_skill({"hook_event_name": "SessionStart",
+                                  "session_id": "s1", "source": "compact"},
+                                 "i-have-adhd") is True
+    assert _rows(tmp_path,
+                 "SELECT skill, start_source FROM events") == [
+        ("i-have-adhd", None)]
+
+
 def G_no_session_W_log_skill_T_false_nothing_written(tmp_path, monkeypatch):
     _point_env(monkeypatch, tmp_path)
     assert claude_hook.log_skill({}, "i-have-adhd") is False

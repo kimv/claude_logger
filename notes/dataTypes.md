@@ -74,10 +74,14 @@ not stored: a row says who was heard from and what it cost, not what happened.
 | `effort` | TEXT | The effort it ran at: a level, `none`, or `UNKNOWN_EFFORT` |
 | `skill` | TEXT | The skill this event reached for, on a skill row; NULL on every other row |
 | `context_tokens` | INTEGER | How full that agent's context was when the row was written. NULL when nothing measured it |
+| `start_source` | TEXT | Why the session started, off the `SessionStart` payload's `source` field: `startup`, `resume`, `clear`, `compact`, `fork` or `rewind`. NULL on every other row, and on the skill rows the loader writes beside it |
 
 `context_tokens` has no marker: every integer a reader might use for "nothing
 observed" is one an agent could genuinely be at, so an unmeasured row is NULL —
-[[contextMeasuredReadsEstimated]].
+[[contextMeasuredReadsEstimated]]. `start_source` is the one thing a row says
+about *what happened* rather than who was heard from, and it is there because a
+`compact` row is the only record of a boundary the panel can cut at —
+[[cutAtTheCompaction]].
 
 ### `file_reads` table columns
 
@@ -115,7 +119,7 @@ GROUP BY takes it. Which value wins when an agent's rows disagree is
 
 | Shape | Fields | Query |
 | --- | --- | --- |
-| `AgentSkill` | `agent_id`, `skill` | `skills_by_agent` — one per distinct skill, in first-use order |
+| `AgentSkill` | `agent_id`, `skill` | `skills_by_agent` — one per distinct skill, in first-use order, cut at `kept_from` |
 | `AgentModel` | `agent_id`, `model`, `last_id` | `models_by_agent` — one per distinct model |
 | `AgentEffort` | `agent_id`, `effort`, `last_id` | `efforts_by_agent` — one per distinct effort |
 | `AgentName` | `agent_id`, `agent_name`, `session_name`, `last_id` | `names_by_agent` — one per distinct pair |
@@ -127,12 +131,18 @@ one name, so two values are one row being wrong rather than two facts, and the
 later row saw more. `sessions_active_since(connection, cutoff_iso)` returns the
 session ids whose newest row is at or after the cutoff, in first-seen order;
 `file_read_repository` answers the same question over its own table.
+`compaction_boundary(connection, session_id)` returns the `at` of that
+session's newest `start_source = 'compact'` row, or None, and is what
+`skills_by_agent`'s and `totals_by_agent`'s optional `kept_from` is given —
+[[cutAtTheCompaction]].
 
 ### `file_reads` read shapes
 
 `Entry` is one row, column by column above, and is what the hook appends.
 `AgentTotals` is what the panel polls — one per distinct (`agent_id`,
-`parent_agent_id`) pair, in the order each pair was first seen:
+`parent_agent_id`) pair, in the order each pair was first seen, over the reads
+made at or after `totals_by_agent`'s optional `kept_from`
+([[cutAtTheCompaction]]):
 
 | Field | Holds |
 | --- | --- |

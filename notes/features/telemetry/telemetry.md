@@ -75,15 +75,14 @@ flat under the session line and most expensive first, with a grey
 keeps counting and summing every agent, drawn or not.
 
 The yellow line under an agent names the skills it reached for, oldest first, a
-repeated skill named once. They come from the skill rows in `events`, folded
-onto the reads by `agent_id` rather than joined — [[foldInPython]], which also
-covers the narrow-pane cut and which loaded skills the panel can and cannot
-see.
+repeated skill named once. They come from the skill rows in `events`, folded onto
+the reads by `agent_id` rather than joined — [[foldInPython]], which also covers
+the narrow-pane cut and which loaded skills the panel can and cannot see.
 
-The third column, `ctx`, is the one figure here that is recorded rather than
-estimated, the only one that falls on a compaction, and not the token column in
-other units — it adds to nothing, and the footer never sums it:
-[[contextMeasuredReadsEstimated]].
+The third column, `ctx`, is recorded rather than estimated and is not the token
+column in other units — it adds to nothing, and the footer never sums it
+([[contextMeasuredReadsEstimated]]). A frame shows what its session still holds,
+so a compaction cuts the skills and the token figure too — [[cutAtTheCompaction]].
 
 The panel owns the pane ([[panelOwnsPane]]), prints plain frames when piped,
 and has a saved Terminator layout in [[panelInTerminator]].
@@ -122,6 +121,7 @@ tree hangs on.
 - [[contextMeasuredReadsEstimated]] — where the `ctx` figure comes from, why the hook reads it rather than the panel, why it must not be compared with the token estimate beside it, and why the footer carries no total of it
 - [[measureWhatReachedContext]] — why `chars` counts what the call handed back rather than the file it read, how each response shape is counted, and what `read_range` and `estimate_of` mean now
 - [[truncatedIdLinks]] — OSC 8, the local page each id opens, why it is a file rather than a server, and Terminator's Ctrl+click
+- [[cutAtTheCompaction]] — why the skills and the token figure are cut at a session's last compaction, where the boundary is stored, why the agent rows are not cut, and why the page still lists the dropped reads
 
 ## Open work
 See [[telemetryTODO]].

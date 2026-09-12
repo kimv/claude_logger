@@ -21,8 +21,11 @@ SCHEMA = TableSchema(
              ("model", "TEXT"),
              ("effort", "TEXT"),
              ("skill", "TEXT"),
-             ("context_tokens", "INTEGER")),
+             ("context_tokens", "INTEGER"),
+             ("start_source", "TEXT")),
     index=("events_by_session", "session_id"))
+
+COMPACT_SOURCE = "compact"
 
 Entry = SCHEMA.row("Entry")
 
@@ -37,9 +40,15 @@ _SELECT_SKILLS_BY_AGENT = """
 SELECT agent_id,
        skill
 FROM events
-WHERE session_id = ? AND agent_id <> '' AND skill IS NOT NULL
+WHERE session_id = ? AND agent_id <> '' AND skill IS NOT NULL AND at >= ?
 GROUP BY agent_id, skill
 ORDER BY MIN(id)
+"""
+
+_SELECT_COMPACTION_BOUNDARY = """
+SELECT MAX(at)
+FROM events
+WHERE session_id = ? AND start_source = ?
 """
 
 _SELECT_MODELS_BY_AGENT = """
@@ -116,10 +125,20 @@ def append(db_path, entry):
     return sqlite.insert(db_path, SCHEMA, tuple(entry))
 
 
-def skills_by_agent(connection, session_id):
-    """Each skill an agent reached for, once, in first-use order."""
+def skills_by_agent(connection, session_id, kept_from=None):
+    """Each skill an agent reached for, once, in first-use order; only those
+    named at or after `kept_from`, which the loader's own fresh row restores
+    (notes/features/telemetry/adrs/cutAtTheCompaction.md)."""
     return sqlite.run_read(connection, _SELECT_SKILLS_BY_AGENT,
-                           (session_id,), _rows_as(AgentSkill), ())
+                           (session_id, kept_from or ""),
+                           _rows_as(AgentSkill), ())
+
+
+def compaction_boundary(connection, session_id):
+    """When this session last compacted, as the stamp its rows store, or None
+    for a session that never has."""
+    return sqlite.run_read(connection, _SELECT_COMPACTION_BOUNDARY,
+                           (session_id, COMPACT_SOURCE), _one_value, None)
 
 
 def models_by_agent(connection, session_id):
@@ -173,3 +192,9 @@ def _rows_as(record):
 
 def _first_values(rows):
     return tuple(row[0] for row in rows)
+
+
+def _one_value(rows):
+    """The single cell an aggregate selects, or None when it aggregated
+    nothing — MAX over no rows is a row holding NULL, not no row."""
+    return rows[0][0] if rows else None

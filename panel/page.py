@@ -29,6 +29,7 @@ _AT_LEAST = "+"
 _WHOLE_FILE = "whole file"
 _OUTPUT_ONLY = "output only"
 _PRINTED = "{} \u00b7 output"
+_DROPPED = "{} \u00b7 dropped"
 _OUTPUT_LABEL = "{} output"
 _NO_READS = "This agent logged no reads."
 
@@ -57,7 +58,7 @@ def _safe_name(session_id):
     return kept or _UNNAMED
 
 
-def write(path, tree, reads=()):
+def write(path, tree, reads=(), kept_from=None):
     """The page for one tick, replacing whatever was there in one step.
 
     Written to a temporary name beside it and `os.replace`d, so a browser
@@ -65,14 +66,21 @@ def write(path, tree, reads=()):
     """
     temporary = path + ".tmp"
     with open(temporary, "w", encoding="utf-8") as handle:
-        handle.write(render(tree, reads))
+        handle.write(render(tree, reads, kept_from))
     os.replace(temporary, path)
 
 
-def render(tree, reads=()):
-    """The whole page as one string, for the tick `tree` and `reads` describe."""
+def render(tree, reads=(), kept_from=None):
+    """The whole page as one string, for the tick `tree` and `reads` describe.
+
+    Every read the session ever made is listed, those the compaction at
+    `kept_from` dropped among them, marked rather than left out: the summary
+    above them counts what survived, and this page is where what a session
+    actually spent is still written down
+    (notes/features/telemetry/adrs/cutAtTheCompaction.md).
+    """
     grouped = reads_by_agent(reads)
-    sections = "\n".join(_section(row, grouped.get(row.key, ()))
+    sections = "\n".join(_section(row, grouped.get(row.key, ()), kept_from)
                          for row in rows(tree))
     return _DOCUMENT.format(title=html.escape(_title(tree)),
                             refresh=REFRESH_SECONDS, style=_STYLE,
@@ -149,37 +157,58 @@ def _name(name):
     return "" if not name or name == UNKNOWN_AGENT_NAME else name
 
 
-def _section(row, reads):
+def _section(row, reads, kept_from=None):
     """One agent: its full id and summary, then every read it made."""
     return _SECTION.format(
         anchor=html.escape(row.anchor), agent_id=html.escape(row.agent_id),
         name=_name_html(row.name), context=_number(row.context),
         files=_number(row.files),
         tokens=_number(row.tokens, row.unmeasured),
-        reads=_reads_html(reads, row.family))
+        reads=_reads_html(reads, row.family, kept_from))
 
 
 def _name_html(name):
     return "" if not name else _NAME.format(name=html.escape(name))
 
 
-def _reads_html(reads, family):
-    """The read rows for one agent under the sentence qualifying them, or a
+def _reads_html(reads, family, kept_from=None):
+    """The read rows for one agent under the sentences qualifying them, or a
     line saying the agent made none."""
     if not reads:
         return _EMPTY.format(message=_NO_READS)
-    rows = "\n".join(_read_row(read, family) for read in reads)
-    return _LEGEND + _TABLE.format(rows=rows)
+    rows = "\n".join(_read_row(read, family, kept_from) for read in reads)
+    return _LEGEND + _dropped_legend(kept_from) + _TABLE.format(rows=rows)
 
 
-def _read_row(read, family):
+def _dropped_legend(kept_from):
+    """The sentence explaining the dropped rows, on a compacted session only."""
+    return "" if kept_from is None else _DROPPED_LEGEND
+
+
+def _read_row(read, family, kept_from=None):
     """One read: what was read, which part of it, and what that cost on the
     family the agent's model bills, which is the family its section totals."""
+    dropped = _was_dropped(read, kept_from)
     return _READ.format(
+        row_class=_DROPPED_CLASS if dropped else "",
         file=html.escape(_read_label(read)),
-        window=html.escape(_read_window(read)),
+        window=html.escape(_window_label(read, dropped)),
         chars=_number(read.chars),
         tokens=_number(model_family.tokens(read.chars, family)))
+
+
+def _was_dropped(read, kept_from):
+    """Whether the session's last compaction took this read out of the
+    context the summary above it counts."""
+    return (kept_from is not None and read.at is not None
+            and read.at < kept_from)
+
+
+def _window_label(read, dropped):
+    """Which part of the file the figure covers, said in words when the
+    compaction dropped it, so the page states it rather than only dimming it."""
+    window = _read_window(read)
+    return _DROPPED.format(window) if dropped else window
 
 
 def _read_window(read):
@@ -232,6 +261,7 @@ td.figure, th.figure { text-align: right; font-variant-numeric: tabular-nums; }
 td.file { word-break: break-all; }
 .legend { color: #6f7783; margin: 0 0 .5rem; }
 .legend b { color: #8a929e; font-weight: 400; }
+tr.dropped td { color: #5b626c; }
 .empty { color: #6f7783; }
 """
 
@@ -260,9 +290,18 @@ _TABLE = """<table>
 {rows}
 </tbody></table>"""
 
-_READ = ("<tr><td class=\"file\">{file}</td><td>{window}</td>"
+_READ = ("<tr{row_class}><td class=\"file\">{file}</td><td>{window}</td>"
          "<td class=\"figure\">{chars}</td>"
          "<td class=\"figure\">{tokens}</td></tr>")
+
+_DROPPED_CLASS = " class=\"dropped\""
+
+_DROPPED_LEGEND = ("<p class=\"legend\">A row marked <b>· dropped</b> is "
+                   "a read this session's last compaction threw away: it is "
+                   "no longer in the context, so the summary above does not "
+                   "count it, and it is still listed because this page is "
+                   "where what the session actually spent is written "
+                   "down.</p>")
 
 _EMPTY = "<p class=\"empty\">{message}</p>"
 

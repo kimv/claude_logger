@@ -12,6 +12,7 @@ _AGENT_TYPE = "agent_type"
 _TRANSCRIPT_PATH = "transcript_path"
 _CWD = "cwd"
 _PROMPT = "prompt"
+_SOURCE = "source"
 
 _TOOL_NAME = "tool_name"
 _TOOL_USE_ID = "tool_use_id"
@@ -78,6 +79,12 @@ class HookPayload:
     def prompt(self):
         """What was typed, on UserPromptSubmit and nowhere else."""
         return self.fields.get(_PROMPT)
+
+    @property
+    def source(self):
+        """Why the session started, on SessionStart and nowhere else —
+        `startup`, `resume`, `clear`, `compact`, `fork` or `rewind`."""
+        return self.fields.get(_SOURCE)
 
     @property
     def tool_name(self):

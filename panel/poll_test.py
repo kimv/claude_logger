@@ -221,12 +221,41 @@ def G_an_agent_logged_skill_context_and_a_child_W_poll_T_those_lists_carry_them(
     assert [row.agent_id for row in tick.agents] == [MAIN_AGENT_ID, "kid"]
 
 
+def G_a_compacted_session_W_poll_T_frame_cut_at_the_boundary_reads_whole(
+        tmp_path):
+    db_path = fresh(tmp_path)
+    logged(db_path, "s1", 30, skill="unslop")
+    read(db_path, "s1", 30, chars=900)
+    logged(db_path, "s1", 10, start_source="compact")
+    logged(db_path, "s1", 10, skill="notes")
+    read(db_path, "s1", 5, chars=100)
+    tick = poll.poll_all(db_path, "s1", 60.0, now=NOW)[0][1]
+    assert tick.kept_from == minutes_ago(10)
+    assert [row.skill for row in tick.skills] == ["notes"]
+    assert [(row.files, row.chars) for row in tick.read_totals] == [(1, 100)]
+    assert len(tick.reads) == 2
+
+
+def G_a_session_that_never_compacted_W_poll_T_nothing_is_cut(tmp_path):
+    db_path = fresh(tmp_path)
+    logged(db_path, "s1", 30, start_source="startup", skill=None)
+    logged(db_path, "s1", 30, skill="unslop")
+    read(db_path, "s1", 30, chars=900)
+    read(db_path, "s1", 5, chars=100)
+    tick = poll.poll_all(db_path, "s1", 60.0, now=NOW)[0][1]
+    assert tick.kept_from is None
+    assert [row.skill for row in tick.skills] == ["unslop"]
+    assert [(row.files, row.chars) for row in tick.read_totals] == [(2, 1000)]
+
+
 def G_only_read_totals_given_W_a_SessionPoll_is_made_T_the_rest_default_empty():
     tick = poll.SessionPoll(read_totals=("x",))
     assert tick.skills == tick.models == tick.efforts == ()
     assert tick.names == tick.contexts == tick.agents == tick.reads == ()
+    assert tick.kept_from is None
     assert tick._fields == ("read_totals", "skills", "models", "efforts",
-                            "names", "contexts", "agents", "reads")
+                            "names", "contexts", "agents", "reads",
+                            "kept_from")
 
 
 def G_sessions_seen_over_ticks_W_update_T_admitted_in_first_seen_order():

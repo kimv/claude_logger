@@ -13,8 +13,8 @@ from panel.repository import event_repository, file_read_repository, sqlite
 
 SessionPoll = namedtuple(
     "SessionPoll",
-    "read_totals skills models efforts names contexts agents reads",
-    defaults=((),) * 7)
+    "read_totals skills models efforts names contexts agents reads kept_from",
+    defaults=((),) * 7 + (None,))
 
 
 class ShownSessions:
@@ -56,14 +56,21 @@ def poll_all(db_path, session_id, window_minutes, shown=None, now=None):
 def poll(connection, session_id):
     """One session's eight lists off one connection, as a SessionPoll.
 
-    The individual reads ride this same tick rather than being queried by the
-    page, so the page can never show a read the count above it has not caught
-    up to; notes/features/telemetry/adrs/truncatedIdLinks.md.
+    The skills and the read totals are cut at the session's last compaction,
+    so the frame shows what the session still holds rather than everything it
+    ever held; notes/features/telemetry/adrs/cutAtTheCompaction.md. The
+    individual reads ride this same tick rather than being queried by the
+    page, uncut so the page keeps the record of what was dropped;
+    notes/features/telemetry/adrs/truncatedIdLinks.md.
     """
+    kept_from = event_repository.compaction_boundary(connection, session_id)
     return SessionPoll(
+        kept_from=kept_from,
         read_totals=file_read_repository.totals_by_agent(connection,
-                                                         session_id),
-        skills=event_repository.skills_by_agent(connection, session_id),
+                                                         session_id,
+                                                         kept_from),
+        skills=event_repository.skills_by_agent(connection, session_id,
+                                                kept_from),
         models=event_repository.models_by_agent(connection, session_id),
         efforts=event_repository.efforts_by_agent(connection, session_id),
         names=event_repository.names_by_agent(connection, session_id),

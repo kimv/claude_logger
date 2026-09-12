@@ -132,6 +132,38 @@ def G_sliding_window_W_sessions_active_since_T_order_stable_quiet_dropped(tmp_pa
     assert later == ("s-old",)
 
 
+def G_no_compaction_W_compaction_boundary_T_none(tmp_path):
+    db = tmp_path / "panel.db"
+    _append(db, at=_T1, start_source="startup")
+    _append(db, at=_T2, session_id="s2", start_source="compact")
+    assert _read(db, event_repository.compaction_boundary, "s1") is None
+
+
+def G_two_compactions_W_compaction_boundary_T_the_newer_stamp(tmp_path):
+    db = tmp_path / "panel.db"
+    _append(db, at=_T1, start_source="startup")
+    _append(db, at=_T2, start_source="compact")
+    _append(db, at=_T4, start_source="compact")
+    _append(db, at=_T3, start_source="clear")
+    assert _read(db, event_repository.compaction_boundary, "s1") == _T4
+
+
+def G_a_boundary_W_skills_by_agent_T_only_those_named_at_or_after_it(tmp_path):
+    db = tmp_path / "panel.db"
+    _append(db, at=_T1, skill="unslop")
+    _append(db, at=_T1, skill="notes")
+    _append(db, at=_T3, skill="notes")
+    _append(db, at=_T4, skill="todo")
+    connection = sqlite.read_connection(str(db))
+    try:
+        kept = event_repository.skills_by_agent(connection, "s1", _T3)
+        assert kept == (event_repository.AgentSkill("a1", "notes"),
+                        event_repository.AgentSkill("a1", "todo"))
+        assert len(event_repository.skills_by_agent(connection, "s1")) == 3
+    finally:
+        connection.close()
+
+
 def G_database_without_events_table_W_every_read_T_fallback_empty(tmp_path):
     db = tmp_path / "panel.db"
     other = schema.TableSchema(
@@ -145,3 +177,4 @@ def G_database_without_events_table_W_every_read_T_fallback_empty(tmp_path):
                   event_repository.agents_by_session):
         assert _read(db, query, "s1") == ()
     assert _read(db, event_repository.sessions_active_since, _T1) == ()
+    assert _read(db, event_repository.compaction_boundary, "s1") is None

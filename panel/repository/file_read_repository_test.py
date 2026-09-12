@@ -93,6 +93,22 @@ def G_sliding_window_W_sessions_active_since_T_order_stable_quiet_dropped(tmp_pa
     assert later == ("s-old",)
 
 
+def G_a_boundary_W_totals_by_agent_T_only_reads_at_or_after_it(tmp_path):
+    db = tmp_path / "panel.db"
+    _append(db, at=_T1, chars=1000)
+    _append(db, at=_T2, chars=200)
+    _append(db, at=_T3, chars=30)
+    _append(db, at=_T4, chars=4)
+    connection = sqlite.read_connection(str(db))
+    try:
+        kept = file_read_repository.totals_by_agent(connection, "s1", _T3)
+        assert (kept[0].files, kept[0].chars) == (2, 34)
+        whole = file_read_repository.totals_by_agent(connection, "s1")
+        assert (whole[0].files, whole[0].chars) == (4, 1234)
+    finally:
+        connection.close()
+
+
 def G_database_without_file_reads_table_W_every_read_T_fallback_empty(tmp_path):
     db = tmp_path / "panel.db"
     other = schema.TableSchema(

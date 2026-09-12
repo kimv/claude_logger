@@ -45,7 +45,7 @@ SELECT agent_id,
        MIN(id),
        MAX(at)
 FROM file_reads
-WHERE session_id = ? AND agent_id <> ''
+WHERE session_id = ? AND agent_id <> '' AND at >= ?
 GROUP BY agent_id, parent_agent_id
 ORDER BY MIN(id)
 """
@@ -79,15 +79,18 @@ def append(db_path, entry):
     return sqlite.insert(db_path, SCHEMA, tuple(entry))
 
 
-def totals_by_agent(connection, session_id):
+def totals_by_agent(connection, session_id, kept_from=None):
     """One AgentTotals per (agent, claimed parent), oldest group first.
 
-    SUM(chars) skips NULLs and over nothing but NULLs stays None — unmeasured
-    reads are counted, never billed as zero. Groups are settled in
-    panel/claims.py.
+    Only reads made at or after `kept_from`, so a compaction takes what it
+    dropped off the figure
+    (notes/features/telemetry/adrs/cutAtTheCompaction.md). SUM(chars) skips
+    NULLs and over nothing but NULLs stays None — unmeasured reads are
+    counted, never billed as zero. Groups are settled in panel/claims.py.
     """
     return sqlite.run_read(connection, _SELECT_TOTALS_BY_AGENT,
-                           (session_id,), _rows_as(AgentTotals), ())
+                           (session_id, kept_from or ""),
+                           _rows_as(AgentTotals), ())
 
 
 def reads_by_agent(connection, session_id):
