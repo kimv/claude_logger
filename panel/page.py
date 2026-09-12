@@ -176,19 +176,21 @@ def _reads_html(reads, family, kept_from=None):
     line saying the agent made none."""
     if not reads:
         return _EMPTY.format(message=_NO_READS)
-    rows = "\n".join(_read_row(read, family, kept_from) for read in reads)
-    return _LEGEND + _dropped_legend(kept_from) + _TABLE.format(rows=rows)
+    flags = tuple(_was_dropped(read, kept_from) for read in reads)
+    rows = "\n".join(_read_row(read, family, dropped)
+                     for read, dropped in zip(reads, flags))
+    return _LEGEND + _dropped_legend(any(flags)) + _TABLE.format(rows=rows)
 
 
-def _dropped_legend(kept_from):
-    """The sentence explaining the dropped rows, on a compacted session only."""
-    return "" if kept_from is None else _DROPPED_LEGEND
+def _dropped_legend(any_dropped):
+    """The sentence explaining the dropped rows, on a section holding some:
+    the cut is the session's, but the sentence is about this one table."""
+    return _DROPPED_LEGEND if any_dropped else ""
 
 
-def _read_row(read, family, kept_from=None):
+def _read_row(read, family, dropped=False):
     """One read: what was read, which part of it, and what that cost on the
     family the agent's model bills, which is the family its section totals."""
-    dropped = _was_dropped(read, kept_from)
     return _READ.format(
         row_class=_DROPPED_CLASS if dropped else "",
         file=html.escape(_read_label(read)),

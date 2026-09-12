@@ -230,6 +230,24 @@ def G_a_session_that_never_compacted_W_the_page_is_written_T_nothing_dropped(
     assert "last compaction threw away" not in text
 
 
+ACROSS_THE_BOUNDARY = (
+    Read(agent_id=SUBAGENTS[0].full_id, tool_name="Read",
+         file_path="notes/gone.md", chars=31775, read_range=None,
+         estimate_of=None, at="2026-08-30T14:00:00+00:00"),
+    Read(agent_id=SUBAGENTS[1].full_id, tool_name="Read",
+         file_path="notes/held.md", chars=52993, read_range=None,
+         estimate_of=None, at="2026-08-30T16:00:00+00:00"))
+
+
+def G_one_agent_kept_every_read_W_a_compacted_page_T_only_the_other_is_warned(
+        tmp_path):
+    text = written(tmp_path, subagent_tick(), ACROSS_THE_BOUNDARY,
+                   kept_from="2026-08-30T15:00:00+00:00")
+    assert "notes/gone.md" in text and "notes/held.md" in text
+    assert text.count("whole file \u00b7 dropped") == 1
+    assert text.count("last compaction threw away") == 1
+
+
 def G_an_agent_that_read_nothing_W_the_page_is_written_T_it_says_so(tmp_path):
     text = written(tmp_path, session_tick())
     assert "logged no reads" in text

@@ -74,3 +74,11 @@ Test: `G_a_session_that_never_compacted_W_the_page_is_written_T_nothing_dropped`
 Given an agent whose last row predates the boundary
 When the panel polls that session
 Then that agent is still drawn, with its skills and read figures cut.
+
+**11 — Only a section holding a dropped read is warned about one**
+Given a compacted session and an agent whose every read postdates the boundary
+When its section of the page is written
+Then no row of that section is marked `· dropped` and the sentence explaining
+the marker is absent from it, though a sibling section that did lose a read
+still carries both.
+Test: `G_one_agent_kept_every_read_W_a_compacted_page_T_only_the_other_is_warned`
