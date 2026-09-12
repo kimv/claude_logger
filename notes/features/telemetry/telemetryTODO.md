@@ -19,6 +19,9 @@ Answers live in: [[telemetry]] · [[dearestAgentsWhenOverCap]] · [[truncatedIdL
 
 ## Features
 Answers live in: [[telemetry]] · [[dataTypes]]
+- [ ] [bug] after a chat compacts the frame still shows the files and skills the session lost — [[showOnlyWhatSurvived]]
+	- [ ] [bug] the files and token figures count the reads the compaction dropped — [[readsOutliveCompaction]]
+- [ ] [feat] log what an mcp tool call costs the context — [[mcpContextCost]]
 - [ ] [feat] keep track of how many tokens Claude uses per feature build relative to complexity of feature
 - [ ] [feat] try to keep the context under 120k -> nothing active to do for now on this except log things
 - [ ] [feat] show the project name above each session on the panel — [[projectAboveSession]]

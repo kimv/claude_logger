@@ -26,7 +26,9 @@ argument, say in one line which of the three you took it as.
    which carry `notesStandards.md` and `reference/writing-notes.md`. Nothing
    here repeats either.
 3. **Stop at a clean `git status --short`** — no rebase, no merge, no
-   `ExitWorktree`. Finish is Kim's, in the `worktree` skill.
+   `ExitWorktree`. Finish is Kim's, in the `worktree` skill. The
+   already-in-the-tree case above never reaches one: the commit is Kim's
+   there too, so stop with the vault write uncommitted and name the files.
 
 ## Create
 
@@ -58,6 +60,12 @@ write down only what Kim gave you · investigate it in the code · search online
 Clear `[needs-refinement]` from the item and `status: needs-refinement`
 from the note once it is answered.
 
+**Move the item when the refine shows it belongs to another feature.** An item
+is filed from a one-line hunch, and the investigation is the first thing that
+knows which feature owns it. Move the line to that feature's TODO file, write
+the note under its `todos/`, and say so in one line — leaving it where it was
+files the answer where nobody looking for it will be.
+
 **Split a new note out when the one it has is shared.** An item whose only note
 is a report covering many findings —
 `notes/features/architecture/todos/codeReviewReport.md` is the case — gets its
@@ -71,7 +79,11 @@ say the command and wait, because Claude cannot invoke it. The command is
 `/grill-me-with-docs` resolves to neither.
 
 A `[spike]` item is refined by running the spike, and always produces a new
-`todos/` note — the deliverable `/todo` already gives one.
+`todos/` note — the deliverable `/todo` already gives one. Answering it
+drops the `[spike]` tag: the question is settled, so what is left is the
+`[feat]`, `[bug]` or `[chore]` the note now describes, linking it. An item
+tagged only `[spike]` and answered is done, and moves to `## To test`
+only if the spike built something to test.
 
 ## Delete
 

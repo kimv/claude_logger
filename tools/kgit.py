@@ -12,6 +12,7 @@ empty message stops it before anything is staged.
 
 from __future__ import annotations
 
+import os
 import subprocess
 import sys
 
@@ -19,6 +20,8 @@ USAGE = 'usage: kgit ["commit message"]'
 EMPTY = "empty commit message, nothing was staged or committed"
 MESSAGE_PROMPT = "Commit message (leave empty to abort): "
 PROMPT = "Press Enter to stage and commit, or Ctrl-C to abort: "
+GREEN = "\033[32m"
+RESET = "\033[0m"
 
 
 def git(*args: str) -> int:
@@ -34,13 +37,41 @@ def has_changes() -> bool:
     return bool(porcelain.stdout.strip())
 
 
-def ask(prompt: str) -> str | None:
-    """Read a line, returning None when the user aborts instead."""
+def colour_wanted() -> bool:
+    """Say whether escape sequences belong on this terminal."""
+    return (
+        sys.stdin.isatty()
+        and sys.stdout.isatty()
+        and not os.environ.get("NO_COLOR")
+        and os.environ.get("TERM") != "dumb"
+    )
+
+
+def ask(prompt: str, colour: str = "") -> str | None:
+    """Read a line, returning None when the user aborts instead.
+
+    ``colour`` sets an escape sequence over what the user types rather than
+    over the prompt, so it is written out after the prompt and undone whether
+    the line is answered or aborted. The prompt is written here instead of
+    being handed to ``input`` so that readline never has to measure a prompt
+    with invisible characters in it.
+    """
+    if colour and colour_wanted():
+        sys.stdout.write(prompt + colour)
+        sys.stdout.flush()
+        prompt = ""
+    else:
+        colour = ""
+
     try:
         return input(prompt)
     except (EOFError, KeyboardInterrupt):
         sys.stderr.write("\naborted\n")
         return None
+    finally:
+        if colour:
+            sys.stdout.write(RESET)
+            sys.stdout.flush()
 
 
 def main(argv: list[str]) -> int:
@@ -57,7 +88,7 @@ def main(argv: list[str]) -> int:
         sys.stderr.write(USAGE + "\n")
         return 2
 
-    message = argv[0] if argv else ask(MESSAGE_PROMPT)
+    message = argv[0] if argv else ask(MESSAGE_PROMPT, GREEN)
     if message is None:
         return 130
     if not message.strip():

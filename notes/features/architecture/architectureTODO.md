@@ -16,7 +16,6 @@ Answers live in: [[architecture]] · [[notesStandards]]
 
 ## todo
 Answers live in: [[architecture]] ·  · [[notesStandards]]
-- [ ] [bug][spike] !!!!!!!!!!!! a lot of things don't survive when the agent compacts itself or when it is compacted by the user 
 - [ ] [spike] what's with the path features in skills? Check online docs,  and show a list of pros and cons for whether they should be added to this specific project. 
 - [ ] [chore] adr cleanup everywhere -> enforce standards to make adrs smaller
 - [ ] [spike] instructions on how to search online in notes? -> replace and remove the quality research memory 
