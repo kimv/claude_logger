@@ -22,12 +22,14 @@ its agent tree — who spawned whom, how full each agent's context is, and what
 its file reads cost in tokens. That panel is [[telemetry]]'s, and it is the
 whole product.
 
-Two tables hold everything. `events` is one row per hook event: the agent that
+Three tables hold everything. `events` is one row per hook event: the agent that
 fired it, its parent, the model and effort it ran as, the skill it reached for,
 and how full its context was — the ids are [[agentIds]]. `file_reads` is one
 row per file read, naming the file and the characters read, from which the
 panel derives a token figure per model family — [[readInOwnTable]] says why the
-two are apart. Nothing formats anything on the way in: the tables store facts,
+two are apart. `usage_limits` is one row per subscription limit window Claude
+Code's status line reports, which the frame's top row draws —
+[[usageFromStatusLine]]. Nothing formats anything on the way in: the tables store facts,
 one column per field, and the panel makes every rendering decision on the way
 out. Column by column they are in [[dataTypes]].
 
@@ -45,7 +47,7 @@ variables — is [[dataTypes]].
 | Path                                       | Holds                                                                                                                                |
 | ------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------ |
 | `panel/values.py`                          | The stored vocabulary every column shares — the `UNKNOWN_*` markers, the unresolved-parent set, `MAIN_AGENT_ID`.                     |
-| `panel/clock.py`                           | `now_iso()`, the UTC stamp both tables store, and `footer_clock()`, a stored stamp read back as local `ddMMMYY-hh:mm`.               |
+| `panel/clock.py`                           | `now_iso()`, the UTC stamp every table stores, `footer_clock()`, a stored stamp read back as local `ddMMMYY-hh:mm`, and `reset_clock()`, a limit's reset as local `Ddd hh:mm`.               |
 | `panel/config.py`                          | Where the database and the lineage sidecars live, and the two environment variables that move them.                                  |
 | `panel/placement.py`                       | The one lineage rule the hook and the tree share: which id is the main thread, which parent value cannot be hung under anything.     |
 | `panel/model_family.py`                    | Which figure family a model id bills as, the family word the panel prints, and `tokens(chars, family)`.                              |
@@ -55,9 +57,10 @@ variables — is [[dataTypes]].
 | `panel/cost.py`                            | Each agent's billed figure and the per-family sums the footer prints.                                                                |
 | `panel/tree.py`                            | The tree behind the panel: settled rows in, agents arranged. Where an orphan hangs and why.                                          |
 | `panel/top_agents.py`                      | Which agents a session tree draws when it holds more than five, and how many it left out.                                            |
+| `panel/usage_row.py`                       | The frame's top row: each subscription limit's percentage and when it resets, and which reading of a window wins. |
 | `panel/ansi.py`                            | The ten terminal colours and `paint()`.                                                                                              |
 | `panel/panel_format.py`                    | What one frame looks like — box drawing, the three right-aligned columns, colour, what gets cut when the pane is narrow.             |
-| `panel/poll.py`                            | The database half of a tick: which sessions to draw, and `SessionPoll`, every list one session's tree needs, read on one connection. |
+| `panel/poll.py`                            | The database half of a tick: which sessions to draw, `SessionPoll`, every list one session's tree needs, read on one connection, and `usage_readings`, the usage limits still live. |
 | `panel/panel.py`                           | The terminal driver: the pane, the redraw decision, the frame and the command line — [[panelOwnsPane]], [[panelInTerminator]].       |
 | `panel/page.py`                            | The click-through page an id opens: one section per agent, its full id, and every read it made with the part asked for and what it cost. |
 | `panel/hyperlink.py`                       | OSC 8 — the escape that makes an id clickable, the `file://` URI it opens, and what `--hyperlink auto\|always\|never` decides.           |
@@ -65,6 +68,8 @@ variables — is [[dataTypes]].
 | `panel/repository/schema.py`               | `TableSchema` — a table's columns stated once, and the CREATE, INSERT, SELECT and row type generated from them.                      |
 | `panel/repository/event_repository.py`     | The `events` table: `append`, and every question the panel asks of it, each answered as a named tuple.                               |
 | `panel/repository/file_read_repository.py` | The `file_reads` table: `append`, the per-agent totals, and which sessions read recently.                                            |
+| `panel/repository/usage_limit_repository.py` | The `usage_limits` table: `append`, and the readings whose reset is still ahead. |
+| `panel/hook/status_line.py`                | The status line command: every `rate_limits` window of its payload as a `usage_limits` row, and nothing printed. |
 | `panel/hook/claude_hook.py`                | The single entry point every registered hook runs, and `log_skill` for the skill loader hook.                                        |
 | `panel/hook/identity.py`                   | `Identity` — the seven identity columns of a row, settled once.                                                                      |
 | `panel/hook/effort.py`                     | What effort an agent ran at: payload, then record, then this event's own silence.                                                    |
@@ -80,7 +85,7 @@ variables — is [[dataTypes]].
 | `panel/hook/tool_output.py`                | How much of what a finished tool call handed back was actually shown to the model.                                                   |
 | `panel/hook/skill_command.py`              | Whether a typed prompt is a skill's slash command, and what that skill is called.                                                    |
 | `panel/**/*_test.py`                       | Tests, next to the code they cover.                                                                                                  |
-| `~/.claude/settings.json`                  | Which Claude Code hooks call `claude_hook.py`, machine-wide — [[hooksAreUserWide]].                                                  |
+| `~/.claude/settings.json`                  | Which Claude Code hooks call `claude_hook.py`, and the status line command `status_line.py`, machine-wide — [[hooksAreUserWide]].                                                  |
 | `.claude/hooks/adhd-mode-session-start.py` | Loads skills into every session, and writes each one's skill row through `claude_hook.log_skill`.                                    |
 | `.claude/skills/`                          | Skills. `notes/SKILL.md` and `notes/vault.py` drive this vault.                                                                      |
 | `notes/`                                   | This vault. The product owner: [[notesStandards]].                                                                                   |
@@ -99,6 +104,10 @@ The hook runs itself — `~/.claude/settings.json` wires `claude_hook.py` to
 `Read`, `Grep`, `Glob` and `Bash`. That file is outside this repo and so outside
 version control, and every command names the script absolutely, so every session
 on the machine writes this checkout's database — [[hooksAreUserWide]].
+
+The usage row on top of the frame needs one more entry in that file, the
+status line command; [[usageFromStatusLine]] has the JSON. Until it is there,
+every slot of the row prints `null`.
 
 The panel draws every session that has written anything in the last minute,
 one tree each, or one named session for as long as it runs —

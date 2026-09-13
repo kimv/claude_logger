@@ -1,11 +1,13 @@
 ---
 type: guide
-description: The single authority for every name the code and the vault share — the `events` and `file_reads` table columns, the named tuples each reads back as, and the stored `UNKNOWN_*` markers. Open it before renaming a column, adding a query, or changing a marker.
+description: The single authority for every name the code and the vault share — the `events`, `file_reads` and `usage_limits` table columns, the named tuples each reads back as, and the stored `UNKNOWN_*` markers. Open it before renaming a column, adding a query, or changing a marker.
 audience: claude
 status: active
 mirrors:
   - panel/repository/event_repository.py
   - panel/repository/file_read_repository.py
+  - panel/repository/usage_limit_repository.py
+  - panel/hook/status_line.py
   - panel/values.py
   - panel/config.py
   - panel/hook/claude_hook.py
@@ -38,6 +40,8 @@ all. Jump to the section you need.
 | The panel's tables → `file_reads` table columns | Every column of the `file_reads` table, its SQL type and what it holds |
 | The panel's tables → `events` read shapes | The six named tuples an `events` query reads back as, and the query behind each |
 | The panel's tables → `file_reads` read shapes | `Entry` and `AgentTotals` |
+| The panel's tables → `usage_limits` table columns | Every column of the `usage_limits` table, its SQL type and what it holds |
+| The panel's tables → `usage_limits` read shapes | `Entry` and `LimitReading` |
 | The panel's tables → Stored markers | Every `UNKNOWN_*` and marker constant, its stored value, and where it is defined |
 | The vault's own vocabulary | `type`, `status`, `kind` and the other frontmatter values, and the TODO tags |
 | Code to feature | Which code file belongs to which feature note |
@@ -45,15 +49,18 @@ all. Jump to the section you need.
 
 ## The panel's tables
 
-Both tables are declared in `panel/repository/`, one `TableSchema` each, with
-the CREATE, the INSERT, the SELECT and the row type generated from it — so a
-column's name, type and position are stated once in the code, and the tables
-below are the only other place they appear. Both live in `panel/db/panel.db`,
-go through `panel/repository/sqlite.py`, and are never joined: the panel folds
-them in Python on `agent_id` ([[foldInPython]]). Rows are never deleted. Only
-`at`, `session_id` and `agent_id` are NOT NULL — a row that cannot name its
-session and agent has nowhere to go on the panel. There is no migration path:
-a database that predates a column is replaced, not altered.
+All three tables are declared in `panel/repository/`, one `TableSchema` each,
+with the CREATE, the INSERT, the SELECT and the row type generated from it — so
+a column's name, type and position are stated once in the code, and the tables
+below are the only other place they appear. All three live in
+`panel/db/panel.db`, go through `panel/repository/sqlite.py`, and are never
+joined: the panel folds `events` and `file_reads` in Python on `agent_id`
+([[foldInPython]]), and `usage_limits` names no agent at all. Rows are never
+deleted. In `events` and `file_reads` only `at`, `session_id` and `agent_id`
+are NOT NULL — a row that cannot name its session and agent has nowhere to go
+on the panel; a `usage_limits` row needs no session, only the four columns a
+reading cannot be drawn without. There is no migration path: a database that
+predates a column is replaced, not altered.
 
 ### `events` table columns
 
@@ -153,6 +160,31 @@ made at or after `totals_by_agent`'s optional `kept_from`
 | `first_id` | The earliest row's id — what orders siblings |
 | `last_read_at` | The newest row's `at` — what the footer clock shows |
 
+### `usage_limits` table columns
+
+Declared in `panel/repository/usage_limit_repository.py`. One row per limit
+window a status line payload names, written by `panel/hook/status_line.py`;
+why the status line and nothing else is [[usageFromStatusLine]].
+
+| Column | SQL | Holds |
+| --- | --- | --- |
+| `id` | INTEGER PRIMARY KEY AUTOINCREMENT | Row order |
+| `at` | TEXT NOT NULL | UTC ISO stamp from `panel/clock.py`, when the status line ran |
+| `session_id` | TEXT | The session whose status line reported the window |
+| `limit_window` | TEXT NOT NULL | The `rate_limits` key the payload named the window under — `five_hour`, `seven_day`, `spend_limit` |
+| `used_percentage` | REAL NOT NULL | How much of the window is used, 0 to 100 |
+| `resets_at` | INTEGER NOT NULL | When the window resets, in the epoch seconds the payload gave — the one stamp not stored as ISO text |
+
+### `usage_limits` read shapes
+
+`Entry` is one row, column by column above, and is what the status line
+appends. `LimitReading` — `limit_window`, `used_percentage`, `resets_at` — is
+what `live_readings(connection, now_epoch)` reads back: one per window and
+reset still ahead of `now_epoch`, carrying the highest percentage reported
+under it. `panel/usage_row.py` keeps each window's latest reset and maps
+`five_hour`, `seven_day` and `seven_day_fable` onto the `session`, `week` and
+`Fable` slots.
+
 ### Stored markers
 
 The stored value and where it is defined. Every *reason* each one appears is
@@ -222,7 +254,7 @@ naming code that is gone, is drift.
 
 | Feature | Code |
 | --- | --- |
-| `telemetry` | `panel/panel.py`, `poll.py`, `tree.py`, `claims.py`, `cost.py`, `model_family.py`, `panel_format.py`, `ansi.py`, `placement.py`, `panel/repository/file_read_repository.py`, `panel/hook/file_read.py`, `bash_read.py`, `read_window.py` |
+| `telemetry` | `panel/panel.py`, `poll.py`, `tree.py`, `claims.py`, `cost.py`, `model_family.py`, `panel_format.py`, `ansi.py`, `placement.py`, `panel/repository/file_read_repository.py`, `panel/hook/file_read.py`, `bash_read.py`, `read_window.py`, `status_line.py`, `panel/usage_row.py`, `panel/repository/usage_limit_repository.py` |
 | `logger` | `panel/repository/sqlite.py`, `schema.py`, `event_repository.py`, `panel/values.py`, `panel/clock.py`, `panel/config.py` — the `events` table and the storage under both tables. The log line and its tailers that note describes are not on `v2` |
 | `hook` | `panel/hook/claude_hook.py`, `transcript.py`, `payload.py`, `tool_output.py`, `skill_command.py`, `.claude/hooks/adhd-mode-session-start.py` |
 | `agentIds` | `panel/hook/identity.py`, `spawns.py`, `effort.py`, `lineage_repository.py`, `lineage_record.py`, `lineage_fold.py` |

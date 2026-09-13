@@ -1,15 +1,18 @@
-"""One tick of the panel: which sessions to draw, and what each one holds.
+"""One tick of the panel: which sessions to draw, what each one holds, and the
+usage limits drawn above them all.
 
-Nothing here touches a terminal. Every query of a tick rides one read-only
-connection that the tick opens and closes; a caller wanting a tick's numbers
-without a screen calls poll_all and formats them itself.
+Nothing here touches a terminal. Every session query of a tick rides one
+read-only connection that the tick opens and closes, and the usage readings
+one of their own; a caller wanting a tick's numbers without a screen calls
+poll_all and usage_readings and formats them itself.
 """
 
 from collections import namedtuple
 from datetime import datetime, timedelta
 
 from panel import clock
-from panel.repository import event_repository, file_read_repository, sqlite
+from panel.repository import (event_repository, file_read_repository, sqlite,
+                              usage_limit_repository)
 
 SessionPoll = namedtuple(
     "SessionPoll",
@@ -79,6 +82,20 @@ def poll(connection, session_id):
         reads=file_read_repository.reads_by_agent(connection, session_id))
 
 
+def usage_readings(db_path, now=None):
+    """Every usage limit reading whose reset is still ahead, as a comparable
+    tuple, on a connection opened and closed here: no reading shares a row
+    with any session, so nothing is gained riding theirs; `now` is an aware
+    datetime for tests."""
+    connection = sqlite.read_connection(db_path)
+    try:
+        return usage_limit_repository.live_readings(
+            connection, int(_now(now).timestamp()))
+    finally:
+        if connection is not None:
+            connection.close()
+
+
 def sessions_to_draw(connection, session_id, window_minutes, shown=None,
                      now=None):
     """The sessions one tick covers, in drawing order: a named session alone
@@ -110,5 +127,10 @@ def window_start(window_minutes, now=None):
     """The window's opening moment as the tables store it: UTC-aware ISO
     from the same clock that stamps every row, which is what makes the
     text comparison in SQL hold; `now` is an aware datetime for tests."""
-    moment = datetime.fromisoformat(clock.now_iso()) if now is None else now
-    return (moment - timedelta(minutes=window_minutes)).isoformat()
+    return (_now(now) - timedelta(minutes=window_minutes)).isoformat()
+
+
+def _now(now=None):
+    """`now` as given, or the clock that stamps every row as an aware
+    datetime."""
+    return datetime.fromisoformat(clock.now_iso()) if now is None else now

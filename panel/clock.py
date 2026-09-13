@@ -1,6 +1,8 @@
-"""UTC-aware ISO timestamps in, the footer's local 13-char clock out.
+"""UTC-aware ISO timestamps in, the panel's local clocks out: the footer's 13
+characters, and when a usage limit resets.
 
-Month names are hardcoded because strftime's %b is locale dependent.
+Month and weekday names are hardcoded because strftime's %b and %a are locale
+dependent.
 """
 
 from datetime import datetime, timezone
@@ -9,6 +11,7 @@ _MONTHS = (
     "Jan", "Feb", "Mar", "Apr", "May", "Jun",
     "Jul", "Aug", "Sep", "Oct", "Nov", "Dec",
 )
+_WEEKDAYS = ("Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun")
 
 
 def now_iso():
@@ -28,3 +31,11 @@ def footer_clock(stored_iso):
     return "{:02d}{}{:02d}-{:02d}:{:02d}".format(
         moment.day, _MONTHS[moment.month - 1], moment.year % 100,
         moment.hour, moment.minute)
+
+
+def reset_clock(epoch_seconds):
+    """A limit's reset, stored as epoch seconds, as local `Ddd hh:mm`: every
+    window the panel shows resets within a week, which a weekday names."""
+    moment = datetime.fromtimestamp(epoch_seconds, timezone.utc).astimezone()
+    return "{} {:02d}:{:02d}".format(_WEEKDAYS[moment.weekday()],
+                                     moment.hour, moment.minute)

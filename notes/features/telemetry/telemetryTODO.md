@@ -12,15 +12,17 @@ Titles only, each tagged `[bug]` `[feat]` `[chore]` `[spike]` `[manual-test]`
 note. See [[TODO]] for vault-wide and cross-feature items.
 
 ## To test
-Answers live in: [[telemetry]] · [[dearestAgentsWhenOverCap]] · [[truncatedIdLinks]] · [[shortFigures]] · [[tokensJoinToFiles]] · [[cutAtTheCompaction]]
+Answers live in: [[telemetry]] · [[dearestAgentsWhenOverCap]] · [[truncatedIdLinks]] · [[shortFigures]] · [[tokensJoinToFiles]] · [[cutAtTheCompaction]] · [[usageFromStatusLine]]
 - [ ] [manual-test] every figure above a thousand reads as `1.0k`, `383.4k` or `2.0M`, the model is two coloured letters with a red `??` for one nothing recorded, the effort is three letters, and `->` joins the files count to what it cost
 - [ ] [manual-test] the panel draws only the five dearest agents of a session and counts the rest
 - [ ] [manual-test] clicking an id on the panel opens a page of every file that agent read and what each one cost, dearest read first
 - [ ] [manual-test] after a chat compacts the frame still shows the files and skills the session lost — [[cutAtTheCompaction]]
 	- [ ] [manual-test] the files and token figures count the reads the compaction dropped — [[cutAtTheCompaction]]
+- [ ] [manual-test] once the status line is registered, the panel's top row shows `session`, `week` and `Fable` usage with when each resets, and a window past its reset shows `null` — [[usageFromStatusLine]]
 
 ## Features
-Answers live in: [[telemetry]] · [[dataTypes]]
+Answers live in: [[telemetry]] · [[dataTypes]] · [[usageFromStatusLine]]
+- [ ] [feat] give the usage row's Fable slot a real source, since the status line documents no per-model window — [[usageFromStatusLine]]
 - [ ] [feat] log what an mcp tool call costs the context — [[mcpContextCost]]
 - [ ] [feat] keep track of how many tokens Claude uses per feature build relative to complexity of feature
 - [ ] [feat] try to keep the context under 120k -> nothing active to do for now on this except log things

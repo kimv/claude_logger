@@ -63,3 +63,13 @@ def G_any_parsed_timestamp_W_footer_clock_T_thirteen_characters():
 
 def G_unparsable_value_W_footer_clock_T_returned_as_stored():
     assert clock.footer_clock("not a time") == "not a time"
+
+
+def G_a_thursday_morning_reset_W_reset_clock_in_paris_summer_T_local_weekday_and_time():
+    shown = _in_tz("Europe/Paris", lambda: clock.reset_clock(1_789_628_400))
+    assert shown == "Thu 09:00"
+
+
+def G_a_reset_past_local_midnight_W_reset_clock_T_the_local_weekday():
+    shown = _in_tz("Europe/Paris", lambda: clock.reset_clock(1_789_687_800))
+    assert shown == "Fri 01:30"

@@ -1,6 +1,6 @@
 ---
 type: feature
-description: How much context and how many tokens a session actually costs. `panel/` is the whole of it — one `file_reads` row per read measured in characters, an `events.context_tokens` column read off the transcript, and `panel/panel.py`'s self-updating agent tree drawing lineage, context and read cost per agent. The OTEL route to a per-turn cost is still open.
+description: How much context and how many tokens a session actually costs. `panel/` is the whole of it — one `file_reads` row per read measured in characters, an `events.context_tokens` column read off the transcript, a `usage_limits` row per subscription limit the status line reports, and `panel/panel.py`'s self-updating agent tree drawing lineage, context and read cost per agent under a row of those limits. The OTEL route to a per-turn cost is still open.
 feature: telemetry
 status: active
 ---
@@ -8,9 +8,9 @@ status: active
 # Telemetry
 
 How much context and how many tokens a session actually costs. On `v2` this is
-the product: the `panel/` package is [[hook]] scripts feeding two tables and one
-panel reading them back — [[projectOverview]] has the file map, [[dataTypes]]
-the columns.
+the product: the `panel/` package is [[hook]] scripts and a status line command
+feeding three tables and one panel reading them back — [[projectOverview]] has
+the file map, [[dataTypes]] the columns.
 
 ## What is built: the file read log
 
@@ -21,15 +21,12 @@ a second table and not more columns on the event row is [[readInOwnTable]].
 
 The read is recognised by the hook that already sees it — [[hook]]'s
 `PostToolUse` on Read, Grep, Glob and Bash — so nothing new fires.
-`panel/hook/file_read.py` gets the file out of the call (a field for Read, Grep
-and Glob; for Bash, the first word of each simple command, in
-`panel/hook/bash_read.py`) and measures what the call handed back: the
-characters that actually reached the context, counted per response shape, with
-the file on disk as the fallback for a call that returned nothing
-([[measureWhatReachedContext]]). A read nothing can measure records NULL rather
-than a guess. The token figure is derived at render, per model family,
-characters over a constant ([[tokensPerCharacter]]), and `read_range` names
-which part of the file the row is about.
+`panel/hook/file_read.py` gets the file out of the call and measures what the
+call handed back: the characters that actually reached the context, counted per
+response shape, with the file on disk as the fallback for a call that returned
+nothing ([[measureWhatReachedContext]]). The token figure is derived at render,
+per model family, characters over a constant ([[tokensPerCharacter]]), and
+`read_range` names which part of the file the row is about.
 
 Every row also carries `parent_agent_id`, resolved the way the event row's is.
 That is the column the panel builds its tree from.
@@ -47,6 +44,7 @@ python3 panel/panel.py            # or <session id> for just that one
 ```
 
 ```
+session 23% ↻Sun 14:00 · week 41% ↻Thu 09:00 · Fable null
 session 0ccf/notes               3 files->2.0M Op/xhi        383.4k ctx
   notes
 ├─ 3f2a/Explore                  1 files->400.0k Ha/non       40.1k ctx
@@ -67,7 +65,8 @@ token figure to the files it cost ([[tokensJoinToFiles]]). A red `?` after an
 id is a parent that could not be resolved ([[orphanAgentPlacement]]), a red
 `??` where the model word goes is an agent that never said what it ran, `+` is
 at least this much because some reads were not measured, and `null` is none
-measured — never a zero ([[panelCountsEverySecond]]).
+measured — never a zero ([[panelCountsEverySecond]]). The top line is the
+subscription's usage and when each window resets — [[usageFromStatusLine]].
 
 A session holding more than five agents draws its five dearest alone,
 flat under the session line and most expensive first, with a grey
@@ -122,6 +121,7 @@ tree hangs on.
 - [[measureWhatReachedContext]] — why `chars` counts what the call handed back rather than the file it read, how each response shape is counted, and what `read_range` and `estimate_of` mean now
 - [[truncatedIdLinks]] — OSC 8, the local page each id opens, why it is a file rather than a server, and Terminator's Ctrl+click
 - [[cutAtTheCompaction]] — why the skills and the token figure are cut at a session's last compaction, where the boundary is stored, why the agent rows are not cut, and why the page still lists the dropped reads
+- [[usageFromStatusLine]] — the top usage row: why Claude Code's status line feeds it, which reading of a window wins across sessions, why a spent window prints `null`, and why the Fable slot has no source yet
 
 ## Open work
 See [[telemetryTODO]].

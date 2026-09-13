@@ -33,6 +33,8 @@ _ELLIPSIS = "…"
 _ASCII_ELLIPSIS = "..."
 _MIDDOT = " · "
 _ASCII_MIDDOT = " | "
+_RESETS = "↻"
+_ASCII_RESETS = "@"
 
 _SESSION_LABEL = "session "
 _UNRESOLVED_MARK = " ?"
@@ -79,7 +81,7 @@ def frames(trees, width, height, unicode_safe=True, decorated=True,
     the whole frame; `unicode_safe` False draws ASCII marks, `decorated`
     False no colour, and `pages` maps a session id to the page its ids open."""
     trees = list(trees)
-    marks = _Marks(unicode_safe)
+    marks = Marks(unicode_safe)
     style = Style(decorated=decorated)
     rows = _stacked(trees, marks, style, pages)
     label_width, columns, units = _widths(
@@ -90,7 +92,7 @@ def frames(trees, width, height, unicode_safe=True, decorated=True,
     return _fit_height(lines, rows, footer, height, marks, style)
 
 
-class _Marks:
+class Marks:
     """The characters a frame is drawn from, in whichever set will encode."""
 
     def __init__(self, unicode_safe):
@@ -100,6 +102,7 @@ class _Marks:
         self.blank = _BLANK
         self.ellipsis = _ELLIPSIS if unicode_safe else _ASCII_ELLIPSIS
         self.separator = _MIDDOT if unicode_safe else _ASCII_MIDDOT
+        self.resets = _RESETS if unicode_safe else _ASCII_RESETS
 
 
 def _stacked(trees, marks, style, pages=None):
@@ -204,7 +207,7 @@ def _name(name, color, marks, style):
     for UNKNOWN_AGENT_NAME alike, with no marker where the name would go."""
     if not name or name == UNKNOWN_AGENT_NAME:
         return Cell("", "")
-    cut = _fit(Cell(name, name), NAME_LIMIT, marks).plain
+    cut = fit(Cell(name, name), NAME_LIMIT, marks).plain
     text = PAIR_SEPARATOR + cut
     return Cell(text, style.paint(PAIR_SEPARATOR, DARK_BROWN)
                 + style.paint(cut, color))
@@ -362,14 +365,14 @@ def _fit_label(label, width, marks, style):
     room = width - len(label.identity.plain)
     floor = _MIN_TRAILING + len(marks.ellipsis)
     if not label.trailing.plain or room < floor:
-        return _fit(label.identity, width, marks)
-    cut = _fit(Cell(label.trailing.plain, label.trailing.plain),
+        return fit(label.identity, width, marks)
+    cut = fit(Cell(label.trailing.plain, label.trailing.plain),
                room, marks).plain
     return Cell(label.identity.plain + cut,
                 label.identity.painted + style.paint(cut, label.color))
 
 
-def _fit(cell, width, marks):
+def fit(cell, width, marks):
     """A cell cut to `width` on its plain text; a cut cell comes back
     undecorated, since a cut escape sequence corrupts the pane."""
     if len(cell.plain) <= width:
@@ -397,7 +400,7 @@ def _footer(trees, marks, width, style):
     if totals.last_read_at is not None:
         fields.append(clock.footer_clock(totals.last_read_at))
     text = marks.separator.join(fields)
-    return style.paint(_fit(Cell(text, text), width, marks).plain, GRAY)
+    return style.paint(fit(Cell(text, text), width, marks).plain, GRAY)
 
 
 def _token_fields(totals):

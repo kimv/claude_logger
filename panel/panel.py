@@ -18,7 +18,8 @@ _REPO_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 if _REPO_ROOT not in sys.path:
     sys.path.insert(0, _REPO_ROOT)
 
-from panel import config, hyperlink, page, panel_format, poll, tree
+from panel import (config, hyperlink, page, panel_format, poll, tree,
+                   usage_row)
 
 _DEFAULT_INTERVAL_SECONDS = 1.0
 _DEFAULT_WINDOW_MINUTES = 1.0
@@ -34,7 +35,7 @@ _BEGIN_SYNC = "\033[?2026h"
 _END_SYNC = "\033[?2026l"
 
 _FALLBACK_SIZE = (80, 24)
-_BOX_DRAWING_PROBE = "├─└│…·"
+_BOX_DRAWING_PROBE = "├─└│…·↻"
 
 _NOTHING_YET = "Nothing has been recorded for session {} yet."
 _NOTHING_ACTIVE = "No session has logged anything in the last {}."
@@ -42,14 +43,25 @@ _WATCHING = "Watching for one that does."
 
 
 def render(polls, size, window_minutes=_DEFAULT_WINDOW_MINUTES,
-           unicode_safe=True, decorated=True, page_dir=None):
-    """One frame's lines from one tick's polls; no sessions at all, reachable
-    only with none named, prints why the frame is empty instead.
+           unicode_safe=True, decorated=True, page_dir=None, usage=None):
+    """One frame's lines from one tick's polls, under the usage row whenever
+    the tick's `usage` readings are given, the rest fitted to what is left.
 
     `page_dir` set writes each session's click-through page from this same
     tick and links the frame's ids into it, so a count and the rows behind it
     can never disagree.
     """
+    if usage is None:
+        return _body(polls, size, window_minutes, unicode_safe, decorated,
+                     page_dir)
+    top = usage_row.line(usage, size[0], unicode_safe, decorated)
+    return [top] + _body(polls, (size[0], size[1] - 1), window_minutes,
+                         unicode_safe, decorated, page_dir)
+
+
+def _body(polls, size, window_minutes, unicode_safe, decorated, page_dir):
+    """The frame under the usage row: every session's tree, or, with no
+    sessions at all, reachable only with none named, why there are none."""
     if not polls:
         return _idle_lines(window_minutes, size)
     trees = [tree.build(session_id, session_poll)
@@ -100,26 +112,29 @@ def paint_frame(lines):
 def follow(db_path, session_id, window_minutes=_DEFAULT_WINDOW_MINUTES,
            interval=_DEFAULT_INTERVAL_SECONDS, out=None, shown=None,
            decorated=True, page_dir=None):
-    """Poll until interrupted, writing a frame only when the polls or the
-    pane's size differ from the last tick's: painted in place on a screen,
-    or plain with a blank line between frames for output that is not one.
+    """Poll until interrupted, writing a frame only when the polls, the usage
+    readings or the pane's size differ from the last tick's: painted in place
+    on a screen, or plain with a blank line between frames for output that is
+    not one.
 
     The pages are rewritten on that same condition: they are derived entirely
     from the rows, so "the rows are equal" and "the pages are identical" are
-    one statement.
+    one statement. A usage window whose reset passes drops out of the
+    readings, so that repaints too.
     """
     out = sys.stdout if out is None else out
     unicode_safe = _can_encode_box_drawing(out)
     last = None
     while True:
-        polls = poll.poll_all(db_path, session_id, window_minutes, shown)
-        size = _terminal_size()
-        if (polls, size) != last:
+        tick = (poll.poll_all(db_path, session_id, window_minutes, shown),
+                poll.usage_readings(db_path), _terminal_size())
+        if tick != last:
+            polls, usage, size = tick
             lines = render(polls, size, window_minutes, unicode_safe,
-                           decorated, page_dir)
+                           decorated, page_dir, usage)
             out.write(paint_frame(lines) if decorated else plain_frame(lines))
             out.flush()
-            last = (polls, size)
+            last = tick
         time.sleep(interval)
 
 
@@ -179,7 +194,8 @@ def _print_last_frame(db_path, session_id, window_minutes, out, shown=None):
             return
         for line in render(polls, _terminal_size(), window_minutes,
                            unicode_safe=_can_encode_box_drawing(out),
-                           decorated=out.isatty()):
+                           decorated=out.isatty(),
+                           usage=poll.usage_readings(db_path)):
             print(line, file=out)
     except Exception:
         return

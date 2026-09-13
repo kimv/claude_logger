@@ -7,7 +7,9 @@ from datetime import datetime, timedelta, timezone
 import pytest
 
 from panel import poll
-from panel.repository import event_repository, file_read_repository, sqlite
+from panel.repository import (event_repository, file_read_repository, sqlite,
+                              usage_limit_repository)
+from panel.repository.usage_limit_repository import LimitReading
 from panel.values import MAIN_AGENT_ID
 
 NOW = datetime(2026, 8, 30, 14, 7, 3, 482516, tzinfo=timezone.utc)
@@ -289,3 +291,23 @@ def G_a_shown_record_kept_W_sessions_to_draw_across_ticks_T_quiet_one_stays(
     assert wide == ["early", "late"]
     assert narrow == ["late", "early"]
     assert filtered == ["late"]
+
+
+def limit(db_path, window, used, resets_at):
+    assert usage_limit_repository.append(db_path, usage_limit_repository.Entry(
+        at=NOW.isoformat(), session_id="s1", limit_window=window,
+        used_percentage=used, resets_at=resets_at))
+
+
+def G_a_live_and_a_spent_reading_W_usage_readings_T_only_the_live_one(
+        tmp_path):
+    db_path = fresh(tmp_path)
+    now = int(NOW.timestamp())
+    limit(db_path, "five_hour", 80.0, now - 1)
+    limit(db_path, "five_hour", 3.0, now + 18_000)
+    assert poll.usage_readings(db_path, now=NOW) == (
+        LimitReading("five_hour", 3.0, now + 18_000),)
+
+
+def G_no_database_yet_W_usage_readings_T_empty(tmp_path):
+    assert poll.usage_readings(fresh(tmp_path), now=NOW) == ()
