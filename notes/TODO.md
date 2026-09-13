@@ -20,7 +20,8 @@ Feature TODO files: [[agentIdsTODO]] · [[architectureTODO]] · [[hookTODO]] ·
 ## To test
 
 ## Features
-Answers live in: [[projectOverview]]
+Answers live in: [[projectOverview]] · [[hook]] · [[skills]]
+- [ ] [feat] make the repo a Claude Code plugin with a private GitHub marketplace — [[pluginPackaging]]
 
 ---
 What this project is: [[projectOverview]] · Conventions: [[notesStandards]] ·
