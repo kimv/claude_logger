@@ -11,7 +11,7 @@ import os
 _PROJECT_SKILL = os.path.join("{}", ".claude", "skills", "{}", "SKILL.md")
 _PERSONAL_SKILL = os.path.expanduser("~/.claude/skills/{}/SKILL.md")
 _PLUGIN_SKILL_GLOB = os.path.expanduser(
-    "~/.claude/plugins/cache/*/*/*/skills/{}/SKILL.md")
+    "~/.claude/plugins/cache/*/*/*/skills/**/{}/SKILL.md")
 
 _COMMAND_PREFIX = "/"
 _SCOPE_SEPARATOR = ":"
@@ -62,8 +62,9 @@ def _bare_name(name):
 def _skill_exists(bare_name, project_dir):
     """Whether any of the three places Claude Code looks holds this skill.
 
-    The plugin cache nests marketplace, plugin and version unevenly, so the
-    depth is matched by glob. The name reaches that glob through glob.escape,
+    The plugin cache nests marketplace, plugin and version unevenly, and a
+    plugin may file a skill under a category directory of its own, so the
+    depth is matched by a recursive glob. The name reaches it through glob.escape,
     since it is a word off a typed prompt and `/*` would otherwise match the
     first plugin skill on disk. A name holding a path separator is refused
     without touching the disk at all.
@@ -72,9 +73,25 @@ def _skill_exists(bare_name, project_dir):
         return False
     if any(separator in bare_name for separator in _PATH_SEPARATORS):
         return False
-    if project_dir and os.path.isfile(
-            _PROJECT_SKILL.format(project_dir, bare_name)):
+    if _in_a_project(bare_name, project_dir):
         return True
     if os.path.isfile(_PERSONAL_SKILL.format(bare_name)):
         return True
-    return bool(glob.glob(_PLUGIN_SKILL_GLOB.format(glob.escape(bare_name))))
+    return bool(glob.glob(_PLUGIN_SKILL_GLOB.format(glob.escape(bare_name)),
+                          recursive=True))
+
+
+def _in_a_project(bare_name, project_dir):
+    """Whether the session's directory or any above it holds this skill: the
+    payload names where the session is working, which need not be the root
+    its `.claude` sits in."""
+    if not project_dir:
+        return False
+    directory = os.path.abspath(project_dir)
+    while True:
+        if os.path.isfile(_PROJECT_SKILL.format(directory, bare_name)):
+            return True
+        parent = os.path.dirname(directory)
+        if parent == directory:
+            return False
+        directory = parent

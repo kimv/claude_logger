@@ -165,3 +165,19 @@ def G_main_thread_of_agent_session_W_of_T_transcript_agent_name(tmp_path):
         {"hook_event_name": "SessionStart", "session_id": "s1",
          "transcript_path": transcript_path}, str(tmp_path / "lineage"))
     assert settled.agent_name == "runner"
+
+
+def G_a_subagent_no_spawn_named_a_model_for_W_of_T_its_own_transcript_answers(
+        tmp_path):
+    session = _transcript(tmp_path, [_assistant("claude-opus-5")])
+    own = tmp_path / "session" / "subagents" / "workflows" / "run1"
+    own.mkdir(parents=True)
+    kid = _assistant("claude-haiku-4-5")
+    kid["isSidechain"] = True
+    _transcript(own, [kid], name="agent-kid.jsonl")
+    settled = identity.Identity.of(
+        {"hook_event_name": "PostToolUse", "session_id": "s1",
+         "agent_id": "kid", "agent_type": "workflow-subagent",
+         "transcript_path": session}, str(tmp_path / "lineage"))
+    assert settled.model == "claude-haiku-4-5"
+    assert settled.parent_agent_id == PARENT_CLAIM_NOT_FOUND

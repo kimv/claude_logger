@@ -19,8 +19,9 @@ the token figure: `1.6M Op/xhi`, `412.0k Ha/non`. The `/` is `field_display`'s
 `PAIR_SEPARATOR`, whose own docstring already named this pair — a model and the
 effort it ran at read as one field, which is the rule the log line follows.
 
-The page has a table, so `model` and `effort` are two columns. Same two facts,
-and the split is what lets the page say something the panel cannot; see below.
+The page has the room, so each section's summary names `model` and `effort`
+apart. Same two facts, and the split is what lets the page say something the
+panel cannot; see below.
 
 `none` is not a gap in either. It is a model observed to take no effort
 parameter, which on a live panel is worth as much as a level is.
@@ -45,7 +46,7 @@ the unit column would spend width saying that a word the frame does not need is
 missing — and the panel's gaps are its figures, where a `null` stands for a
 measurement that has not happened yet.
 
-**The page writes both out** in full, uncut, because it has the column to do it
+**The page writes both out** in full, uncut, because it has the room to do it
 in and already spells `UNKNOWN_MODEL` out the same way. That trade is the
 reason the page exists at all.
 

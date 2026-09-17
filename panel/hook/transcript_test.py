@@ -183,3 +183,54 @@ def G_file_longer_than_tail_W_resolve_T_partial_first_line_survives(tmp_path):
     _write(path, filler + [_assistant("m-tail")])
     assert path.stat().st_size > 262144
     assert transcript.resolve(str(path)).model == "m-tail"
+
+
+def G_one_record_longer_than_the_tail_W_every_reader_T_the_turn_before_it_answers(
+        tmp_path):
+    path = tmp_path / "t.jsonl"
+    _write(path, [_assistant("m-before", _usage(1, 2, 3)),
+                  {"type": "user", "pad": "x" * 300000},
+                  {"type": "ai-title", "aiTitle": "named"}])
+    assert transcript.resolve(str(path)).model == "m-before"
+    assert transcript.resolve_context(str(path)) == 6
+
+
+def G_a_long_transcript_with_no_turn_W_resolve_T_none_and_the_read_is_capped(
+        tmp_path):
+    path = tmp_path / "t.jsonl"
+    _write(path, [_assistant("m-too-far-back")]
+           + [{"type": "filler", "pad": "x" * 100000} for _ in range(90)])
+    assert path.stat().st_size > 8 * 1024 * 1024
+    assert transcript.resolve(str(path)).model is None
+
+
+def G_a_synthetic_notice_after_a_turn_W_every_reader_T_the_real_turn_answers(
+        tmp_path):
+    path = tmp_path / "t.jsonl"
+    _write(path, [_assistant("claude-opus-5", _usage(100, 200, 300)),
+                  _assistant("<synthetic>", _usage(0, 0, 0))])
+    assert transcript.resolve(str(path)).model == "claude-opus-5"
+    assert transcript.resolve_context(str(path)) == 600
+
+
+def G_a_record_holding_a_raw_line_separator_W_resolve_T_it_is_read_whole(
+        tmp_path):
+    path = tmp_path / "t.jsonl"
+    newest = _assistant("m-newest")
+    newest["note"] = "one\u2028two\u0085three"
+    path.write_text(json.dumps(_assistant("m-older")) + "\n"
+                    + json.dumps(newest, ensure_ascii=False) + "\n",
+                    encoding="utf-8")
+    assert transcript.resolve(str(path)).model == "m-newest"
+
+
+def G_a_subagents_own_transcript_W_resolve_subagent_T_its_sidechain_turn_answers(
+        tmp_path):
+    session = tmp_path / "s.jsonl"
+    _write(session, [_assistant("m-main")])
+    own = tmp_path / "s" / "subagents" / "agent-kid.jsonl"
+    own.parent.mkdir(parents=True)
+    _write(own, [_assistant("m-kid", sidechain=True, effort="low")])
+    turn = transcript.resolve_subagent(str(session), "kid")
+    assert (turn.model, turn.effort) == ("m-kid", "low")
+    assert transcript.resolve_subagent(str(session), "nobody").model is None

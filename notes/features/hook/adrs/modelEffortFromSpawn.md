@@ -74,6 +74,15 @@ foreground one falls back to the alias.
 This is the same claim-then-confirm shape as the parent, and for the same
 reason.
 
+## An agent with no spawn reads its own transcript
+
+A `Workflow` script's agents are started with no `Agent` call any hook sees, so
+the lineage never holds a model for them. Every subagent with a transcript
+writes `message.model` on its own assistant records, so `identity` falls back
+to `transcript.resolve_subagent` — the same file `context_tokens` already comes
+from — whenever the lineage names none. The lineage still wins where it
+answers: `resolvedModel` keeps a `[1m]` suffix the transcript drops.
+
 ## Unobserved fields are named, not guessed
 
 `UNKNOWN_MODEL` and `UNKNOWN_EFFORT`, on the same argument as

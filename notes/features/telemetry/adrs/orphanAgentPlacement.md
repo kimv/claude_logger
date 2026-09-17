@@ -91,6 +91,16 @@ one. What the rule cost was the whole first stretch of every agent's life:
 until it read a file it was not on the tree, which is exactly the stretch a
 person watching a session start is watching.
 
+**One `logs`-only agent gets no line: the one whose every column is a gap.**
+An unplaceable parent, no name, no model, no context and no skill is the single
+typeless `SubagentStop` Claude Code fires for each agent it runs for its own
+purposes — [[unknownLogValues#UNKNOWN_AGENT_NAME]]. One fires about every
+fifteen seconds while a background subagent runs, so a session of three agents
+drew twenty lines, seventeen of them `null` and `?` throughout. A real agent's
+first row is a `SubagentStart` carrying its type, so it is named from its first
+second and keeps its line. `tree._says_nothing` is the test; an agent another
+one names as its parent is still synthesised, as the section above says.
+
 The parent is settled the way the model and the name are, by
 [[foldInPython]]'s fold: a row naming
 a real parent beats one carrying a marker however late the marker arrived, and

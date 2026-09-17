@@ -15,11 +15,12 @@ from collections import namedtuple
 
 from panel import model_family, page, tree
 from panel.poll import SessionPoll as Poll
-from panel.repository.event_repository import (AgentContext, AgentModel,
-                                               AgentName)
+from panel.repository.event_repository import (AgentContext, AgentEffort,
+                                               AgentModel, AgentName)
 from panel.repository.file_read_repository import (AgentTotals,
                                                    OUTPUT_ESTIMATE, Read)
-from panel.values import MAIN_AGENT_ID
+from panel.values import (MAIN_AGENT_ID, PARENT_CLAIM_NOT_FOUND,
+                          UNKNOWN_MODEL)
 
 SESSION_ID = "aaaa1111-bbbb-2222-cccc-333333333333"
 READ_AT = "2026-08-30T14:07:03.482516+00:00"
@@ -257,3 +258,44 @@ def G_a_session_id_that_would_traverse_W_a_path_is_asked_for_T_it_is_refused(
         tmp_path):
     inside = page.path_for(str(tmp_path), "../../etc/passwd")
     assert inside.startswith(str(tmp_path))
+
+
+def G_a_page_W_it_is_rendered_T_it_reloads_by_script_and_never_by_meta_refresh():
+    rendered = page.render(tree.build(SESSION_ID, Poll(())))
+    assert "location.reload()" in rendered
+    assert "{}000".format(page.REFRESH_SECONDS) in rendered
+    assert "http-equiv" not in rendered
+
+
+def G_a_page_W_it_is_written_T_no_temporary_file_is_left_beside_it(tmp_path):
+    path = page.path_for(str(tmp_path), SESSION_ID)
+    page.write(path, tree.build(SESSION_ID, Poll(())))
+    assert [entry.name for entry in tmp_path.iterdir()] \
+        == ["session-{}.html".format(SESSION_ID)]
+
+
+def G_another_panels_temporary_file_W_a_page_is_written_T_it_is_left_alone(
+        tmp_path):
+    path = page.path_for(str(tmp_path), SESSION_ID)
+    theirs = tmp_path / (path.rsplit("/", 1)[1] + ".tmp")
+    theirs.write_text("half a page")
+    page.write(path, tree.build(SESSION_ID, Poll(())))
+    assert theirs.read_text() == "half a page"
+
+
+def G_an_agent_whose_parent_was_never_resolved_W_the_page_is_written_T_model_effort_and_cause_are_spelled_out(
+        tmp_path):
+    first = SUBAGENTS[0]
+    tick = Poll(read_totals=[totals(first.full_id, PARENT_CLAIM_NOT_FOUND,
+                                    first, 1)],
+                models=[AgentModel(first.full_id, UNKNOWN_MODEL, 1)],
+                efforts=[AgentEffort(first.full_id, "xhigh", 1)])
+    text = written(tmp_path, tick)
+    assert "model <b>UNKNOWN_MODEL</b>" in text
+    assert "effort <b>xhigh</b>" in text
+    assert "<b>{}</b>".format(PARENT_CLAIM_NOT_FOUND) in text
+
+
+def G_an_agent_hanging_where_its_rows_said_W_the_page_is_written_T_no_placement_sentence(
+        tmp_path):
+    assert "red <b>?</b>" not in written(tmp_path, subagent_tick())

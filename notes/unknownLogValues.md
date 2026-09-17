@@ -52,7 +52,7 @@ means:
 | `UNKNOWN_MODEL` | a red `??` where the two-letter model word goes: billed at the sonnet figure and flagged as a guess ([[costedByModelRan]]) |
 | `UNKNOWN_EFFORT` | nothing — the unit word carries no `/effort`, the same as NULL ([[effortBesideModel]]) |
 | `UNKNOWN_SESSION_NAME` | nothing after the session's id |
-| `UNKNOWN_AGENT_NAME` | nothing where the name would go, the same as a NULL name. Every row carrying it so far also carries a parent marker, so its label reads as an id and a red `?` alone — the figure columns are unaffected |
+| `UNKNOWN_AGENT_NAME` | nothing where the name would go, the same as a NULL name. An agent whose every column is a gap — this marker, a parent marker, `UNKNOWN_MODEL`, no context, no skill, no read — gets no line at all ([[orphanAgentPlacement]]) |
 | `UNKNOWN_SKILL_NAME` | as stored, on the yellow skills line |
 
 Grepping the table means grepping the stored form.
@@ -130,9 +130,11 @@ For a subagent, read back out of the lineage map:
    authority and arrives with `PostToolUse`; for a foreground spawn that is
    after the child has started, and the spawn record has a model only if the
    call named one. A background spawn is usually answered first.
-2. **The agent has no edge in the map** — every cause under the parent markers
-   above. An agent known only from its own `detail` record has an effort but no
-   model.
+2. **The agent has no edge in the map, and no transcript of its own names a
+   model** — every cause under the parent markers above. An edge with no model
+   falls back to the newest assistant record of the subagent's own transcript,
+   which is what names a `workflow-subagent`'s model; an agent Claude Code runs
+   for its own purposes has no transcript, so it has an effort and no model.
 3. **The model was dropped to fit the byte cap.** `model` is the first field
    `lineage_repository` drops when a record would exceed 1024 bytes.
 4. **The tool result carried no `resolvedModel`**, or a non-dict
@@ -151,7 +153,10 @@ For the main thread, read off the transcript at `transcript_path` —
    lands a moment after the hook fires, so the first skill or `Agent` row of a
    fresh session has nothing to read. Every row after it resolves.
 8. **No `transcript_path` on the payload**, no file at it, or nothing in the
-   tail that parses as an assistant record.
+   tail that parses as an assistant record. The tail doubles from 256 KiB to
+   8 MiB while it holds none, so one oversized tool result no longer causes
+   this; a `<synthetic>` record — Claude Code's own usage-limit or API-error
+   notice — is never read as a model or a context.
 9. **The transcript format changed.** The path is documented; what is inside it
    is not. A record whose model no longer sits at `message.model`, or is no
    longer a string, answers nothing rather than raising.
@@ -228,7 +233,8 @@ means the payload carried no `agent_type` either. Causes, most common first:
    the main thread was running at. These are agents Claude Code runs for its
    own purposes; which ones is not observable from a hook, so the case is
    ordinary and permanent rather than a fault, the same as
-   PARENT_CLAIM_NOT_FOUND cause 1. They are **not** the turn's
+   PARENT_CLAIM_NOT_FOUND cause 1. The panel draws no line for one and the
+   footer does not count it — [[orphanAgentPlacement]]. They are **not** the turn's
    `stop_hook_summary` and `away_summary` records — those carry no agent id at
    all, and their per-session counts do not match.
 2. **A `SubagentStart` payload with no `agent_type`.** Claude Code's hook input

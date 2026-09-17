@@ -156,3 +156,20 @@ def G_wal_database_W_second_writer_T_wal_survives_without_second_switch(tmp_path
     assert str(mode).lower() == "wal"
     assert statements
     assert all("journal_mode=WAL" not in statement for statement in statements)
+
+
+def G_a_row_written_mid_tick_W_a_held_snapshot_reads_again_T_it_still_sees_the_first_moment(
+        tmp_path):
+    db_path = str(tmp_path / "panel.db")
+    assert sqlite.insert(db_path, SCHEMA, ("t1", "event"))
+    connection = sqlite.read_connection(db_path)
+    sqlite.hold_snapshot(connection)
+    before = connection.execute("SELECT COUNT(*) FROM things").fetchone()[0]
+    assert sqlite.insert(db_path, SCHEMA, ("t2", "event"))
+    after = connection.execute("SELECT COUNT(*) FROM things").fetchone()[0]
+    connection.close()
+    assert (before, after) == (1, 1)
+
+
+def G_no_connection_W_a_snapshot_is_held_T_nothing_raises():
+    sqlite.hold_snapshot(None)

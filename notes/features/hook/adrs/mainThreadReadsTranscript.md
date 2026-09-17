@@ -59,9 +59,17 @@ event.
 
 ### Read fresh, not cached
 
-Only the tail of the file is read, so the cost does not grow with a long
-session, and reading it on every line is what makes a `/model` or `/effort`
-mid-session show up in the log. A value cached at session start would go
+Only the tail of the file is read — the last 256 KiB — so the cost does not
+grow with a long session, and reading it on every line is what makes a `/model`
+or `/effort` mid-session show up in the log. The window doubles, up to 8 MiB,
+only while it holds no assistant record: one tool result longer than the window
+— a screenshot runs past a megabyte — otherwise left every reader answering
+nothing for a session that had a model.
+
+A record whose model is `<synthetic>` is Claude Code's own notice, a usage limit
+or an API error, with a usage block of zeros. It is passed over like a
+sidechain, or the session line would read a red `??` and `0 ctx` until the next
+real turn. A value cached at session start would go
 quietly stale, which is worse than a read that costs a seek.
 
 ### Sidechains are skipped

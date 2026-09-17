@@ -44,6 +44,10 @@ hyperlink and never around it.
 **Both sequences end with ST**, not BEL, which is what the specification asks
 for.
 
+**Only `[A-Za-z0-9_-]` of an id reaches `id=`, and the fragment is
+percent-encoded.** A session id comes from argv, and a `;` or `:` in it splits
+the escape's parameters while an ESC ends it early.
+
 ## A local file, not a server and not a printed id
 
 The link opens an HTML page written beside the database, one per session,
@@ -65,9 +69,9 @@ as a zero ([[panelCountsEverySecond]]), and ties keep the order the reads were
 logged in.
 
 Ranking is on the characters, unlike the agent leaderboard, because every read
-row prints its tokens through the one sonnet constant — the model that ran is
-an agent's property, not a read's ([[costedByModelRan]]) — so the measurement
-and the printed figure rank identically. The sort lives in `panel/page.py`
+row of one agent prints its tokens through that agent's one family constant —
+the model that ran is an agent's property, not a read's ([[costedByModelRan]])
+— so the measurement and the printed figure rank identically. The sort lives in `panel/page.py`
 rather than in the query, because the reads ride a poll shared with the totals
 and that poll's order is what keeps `first_id` stable ([[foldInPython]]).
 
@@ -78,9 +82,9 @@ need no file at all, but Firefox refuses to navigate to one from the command
 line. A `file://` URL is what `xdg-open` hands to the browser, and it keeps
 working after the panel is gone.
 
-Simply printing the full id instead was the other option, and it is what
-`--hyperlink never` does. It costs 36 columns on every line of a panel whose
-whole point is that the numbers line up.
+Simply printing the full id instead was the other option. It costs 36 columns
+on every line of a panel whose whole point is that the numbers line up, so
+`--hyperlink never` prints the same four characters, unlinked.
 
 The page is rewritten only when the aggregate rows change. It is derived
 entirely from those rows, so "the rows are equal" and "the page is identical"
@@ -89,9 +93,18 @@ individual reads ride on the same poll for exactly that reason: a page that
 queried for its own list could show a read the count above it had not caught up
 to, and `render` would no longer be a function of its arguments. It is
 written to a temporary name and `os.replace`d, so a browser reading it mid-write
-gets the old page or the new one. It carries a five-second meta refresh, so a
-tab left open follows the session rather than freezing at the moment it was
-clicked.
+gets the old page or the new one; the temporary name carries the process id, so
+two panels on one database never write through each other's file. It reloads
+itself every five seconds from a script, so a tab left open follows the session
+rather than freezing at the moment it was clicked. A meta refresh cannot do
+that: every link opens the page at a `#fragment`, and Chromium treats a refresh
+to the same URL with a fragment as a jump to the anchor, never a reload.
+
+The frame the panel prints on its way out keeps its links, since the pages
+outlive the panel. Each section's summary spells out what the frame abbreviates
+— the model and the effort as stored, markers included, and for a red `?` the
+parent value the rows hold, which names the cause
+([[orphanAgentPlacement]], [[effortBesideModel]]).
 
 The file is named after the session id, which came from argv, so the name is
 reduced to characters that cannot traverse a path and the resolved path is

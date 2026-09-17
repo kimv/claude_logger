@@ -20,13 +20,21 @@ READ_LIKE_COMMANDS = frozenset({
 })
 
 _COMMAND_SEPARATORS = frozenset({
-    "|", "||", "&", "&&", ";", ";;", "(", ")", "<", ">", ">>", "<<",
+    "|", "||", "&", "&&", ";", ";;", "(", ")", "<", ">", ">>", "<<", "<<<",
 })
-_REDIRECTIONS = frozenset({"<", ">", ">>", "<<"})
+_REDIRECTIONS = frozenset({"<", ">", ">>", "<<", "<<<"})
 _CONTROL_OPERATORS = _COMMAND_SEPARATORS - _REDIRECTIONS
 
 _ROUGH_TOKEN_SPLIT = re.compile(r"[\s|;&()<>]+")
 _ASSIGNMENT = re.compile(r"^[A-Za-z_][A-Za-z0-9_]*=")
+_KEYWORDS = frozenset({"if", "then", "elif", "else", "do", "while", "until",
+                       "!", "{", "time"})
+
+_NEWLINE = "\n"
+_LINE_END = ";"
+_PUNCTUATION = "();<>|&" + _NEWLINE
+_WHITESPACE = " \t\r"
+_HEREDOC = re.compile(r"(?<!<)<<(?!<)-?\s*(['\"]?)([A-Za-z_][A-Za-z0-9_]*)\1")
 
 _HEAD_WORDS = frozenset({"head"})
 _TAIL_WORDS = frozenset({"tail"})
@@ -35,6 +43,8 @@ _GREP_WORDS = frozenset({"grep", "egrep", "fgrep", "rg", "ag"})
 _DEFAULT_HEAD_TAIL_LINES = 10
 
 _COUNT_FLAG = "-n"
+_BYTES_FLAG = "-c"
+_FROM_LINE = re.compile(r"^\+(\d+)$")
 _SHORT_COUNT = re.compile(r"^-(\d+)$")
 _SED_RANGE = re.compile(r"^(\d+)(?:,(\d+))?p$")
 
@@ -77,9 +87,9 @@ class BashRead:
         if name in _GREP_WORDS:
             return ReadWindow.matching_lines()
         if name in _HEAD_WORDS:
-            return ReadWindow.first_lines(_line_count(span))
+            return _head_window(span)
         if name in _TAIL_WORDS:
-            return ReadWindow.last_lines(_line_count(span))
+            return _tail_window(span)
         if name in _SED_WORDS:
             return _sed_range(span)
         return None
@@ -125,18 +135,45 @@ def _tokens(command):
     """A shell command split the way a shell would split it.
 
     punctuation_chars puts a pipe or a semicolon in a token of its own, which
-    is what makes a separator recognisable. A command the lexer refuses — an
-    unbalanced quote is the usual cause — falls back to a regex split rather
-    than to nothing.
+    is what makes a separator recognisable, and a newline outside quotes is
+    one too: it ends a command the way a semicolon does. A command the lexer
+    refuses — an unbalanced quote is the usual cause — falls back to a regex
+    split rather than to nothing.
     """
     if not isinstance(command, str) or not command:
         return []
+    command = _without_heredoc_bodies(command)
     try:
-        lexer = shlex.shlex(command, posix=True, punctuation_chars=True)
+        lexer = shlex.shlex(command, posix=True,
+                            punctuation_chars=_PUNCTUATION)
+        lexer.whitespace = _WHITESPACE
         lexer.whitespace_split = True
-        return list(lexer)
+        return [_line_end_as_separator(token) for token in lexer]
     except Exception:
         return [token for token in _ROUGH_TOKEN_SPLIT.split(command) if token]
+
+
+def _without_heredoc_bodies(command):
+    """The command without the lines a heredoc feeds to its command: they are
+    that command's input, never commands, and a quote inside one would
+    otherwise unbalance the whole line for the lexer."""
+    kept, waiting = [], []
+    for line in command.split(_NEWLINE):
+        if waiting:
+            if line.strip() == waiting[0]:
+                waiting.pop(0)
+            continue
+        kept.append(line)
+        waiting.extend(match.group(2) for match in _HEREDOC.finditer(line))
+    return _NEWLINE.join(kept)
+
+
+def _line_end_as_separator(token):
+    """A run of punctuation holding a newline as the operator beside it, or a
+    semicolon when the newline stood alone; every other token as it is."""
+    if _NEWLINE not in token or token.strip(_PUNCTUATION):
+        return token
+    return token.replace(_NEWLINE, "") or _LINE_END
 
 
 def _command_words(tokens):
@@ -167,14 +204,15 @@ def _simple_commands(tokens):
 def _word_index(tokens, start, stop):
     """The command word within one simple command's span, or None.
 
-    A redirection and its target, and a leading NAME=value assignment, sit
-    before the word without being it.
+    A redirection and its target, a leading NAME=value assignment and a
+    shell keyword — the `do` of a loop, the `then` of a test — sit before the
+    word without being it.
     """
     index = start
     while index < stop:
         if tokens[index] in _REDIRECTIONS:
             index += 2
-        elif _ASSIGNMENT.match(tokens[index]):
+        elif _ASSIGNMENT.match(tokens[index]) or tokens[index] in _KEYWORDS:
             index += 1
         else:
             return index
@@ -203,6 +241,44 @@ def _is_in_place(token):
         if letter in _ARGUMENT_TAKING_LETTERS:
             return False
     return False
+
+
+def _head_window(span):
+    """What a head asked for: `-c` counts bytes, anything else lines."""
+    count = _byte_count(span)
+    if count:
+        return ReadWindow.first_bytes(count)
+    return ReadWindow.first_lines(_line_count(span))
+
+
+def _tail_window(span):
+    """What a tail asked for: `-c` counts bytes, `-n +5` starts at line five
+    and runs to the end, anything else is the last lines."""
+    count = _byte_count(span)
+    if count:
+        return ReadWindow.last_bytes(count)
+    first = _from_line(span)
+    if first:
+        return ReadWindow.onwards(first)
+    return ReadWindow.last_lines(_line_count(span))
+
+
+def _byte_count(span):
+    """The count after a `-c`, or None when the command counted lines."""
+    for position, token in enumerate(span):
+        if token == _BYTES_FLAG:
+            return line_number(_next_token(span, position))
+    return None
+
+
+def _from_line(span):
+    """The line a `tail -n +N` starts at, or None for a tail counting back."""
+    for position, token in enumerate(span):
+        if token == _COUNT_FLAG:
+            match = _FROM_LINE.match(_next_token(span, position) or "")
+            if match:
+                return line_number(match.group(1))
+    return None
 
 
 def _line_count(span):

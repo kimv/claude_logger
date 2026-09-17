@@ -182,11 +182,14 @@ def run(db_path, session_id, window_minutes, interval, out=None,
     finally:
         out.write(_SHOW_CURSOR + _LEAVE_ALT_SCREEN)
         out.flush()
-        _print_last_frame(db_path, session_id, window_minutes, out, shown)
+        _print_last_frame(db_path, session_id, window_minutes, out, shown,
+                          page_dir)
 
 
-def _print_last_frame(db_path, session_id, window_minutes, out, shown=None):
-    """One plain frame on the way out, so the pane keeps the final numbers."""
+def _print_last_frame(db_path, session_id, window_minutes, out, shown=None,
+                      page_dir=None):
+    """One frame on the way out, so the pane keeps the final numbers, its ids
+    still linked into the pages that outlive the panel."""
     try:
         polls = poll.poll_all(db_path, session_id, window_minutes, shown)
         if not any(any(session_poll) for _, session_poll in polls):
@@ -194,7 +197,7 @@ def _print_last_frame(db_path, session_id, window_minutes, out, shown=None):
             return
         for line in render(polls, _terminal_size(), window_minutes,
                            unicode_safe=_can_encode_box_drawing(out),
-                           decorated=out.isatty(),
+                           decorated=out.isatty(), page_dir=page_dir,
                            usage=poll.usage_readings(db_path)):
             print(line, file=out)
     except Exception:
@@ -253,9 +256,12 @@ def _parser():
 
 def _checked(parser, arguments):
     """The parsed arguments, or the parser's own exit for a window of nothing,
-    which would draw nothing whatever is running."""
+    which would draw nothing whatever is running, and for an interval of
+    nothing, which would poll without ever sleeping."""
     if arguments.window <= 0:
         parser.error("--window must be greater than zero")
+    if arguments.interval <= 0:
+        parser.error("--interval must be greater than zero")
     return arguments
 
 

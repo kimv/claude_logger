@@ -89,7 +89,7 @@ def frames(trees, width, height, unicode_safe=True, decorated=True,
     lines = [_drawn(row, label_width, columns, units, width, marks, style)
              for row in rows]
     footer = _footer(trees, marks, width, style)
-    return _fit_height(lines, rows, footer, height, marks, style)
+    return _fit_height(lines, rows, footer, (width, height), marks, style)
 
 
 class Marks:
@@ -314,7 +314,7 @@ def _drawn(row, label_width, columns, units, width, marks, style):
     if isinstance(row, SkillLine):
         return _fit_label(row.label, width, marks, style).painted.rstrip()
     if isinstance(row, MoreLine):
-        return _more_line(row.count, marks, style)
+        return _more_line(row.count, width, marks, style)
     return _line(row, label_width, columns, units, marks, style)
 
 
@@ -324,11 +324,11 @@ def _is_agent(row):
                                                     (SkillLine, MoreLine))
 
 
-def _more_line(count, marks, style):
+def _more_line(count, width, marks, style):
     """The grey line standing in for agents no line was drawn for, whether the
-    tree left them out or the pane did."""
+    tree left them out or the pane did, cut to the pane like every other."""
     text = marks.ellipsis + " " + _MORE.format(count, _plural(count))
-    return style.paint(text, GRAY)
+    return style.paint(fit(Cell(text, text), width, marks).plain, GRAY)
 
 
 def _line(row, label_width, columns, units, marks, style):
@@ -418,9 +418,10 @@ def _token_fields(totals):
             for figure in cost.of_session(totals)]
 
 
-def _fit_height(lines, rows, footer, height, marks, style):
-    """The frame cut to `height` keeping the footer and one `… N more agents`
-    at the foot, counting every agent no line was left for."""
+def _fit_height(lines, rows, footer, size, marks, style):
+    """The frame cut to the height of `size` keeping the footer and one
+    `… N more agents` at the foot, counting every agent no line was left for."""
+    width, height = size
     room = height - _BLANK_AND_FOOTER
     if room < 1:
         return [footer][:max(height, 0)]
@@ -428,7 +429,8 @@ def _fit_height(lines, rows, footer, height, marks, style):
         return lines + ["", footer]
     kept = _kept(rows, room - 1)
     dropped = sum(_dropped_by(row) for row in rows[kept:])
-    return lines[:kept] + [_more_line(dropped, marks, style), "", footer]
+    return lines[:kept] + [_more_line(dropped, width, marks, style), "",
+                           footer]
 
 
 def _kept(rows, room):

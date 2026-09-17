@@ -34,7 +34,7 @@ _OUTPUT_LABEL = "{} output"
 _NO_READS = "This agent logged no reads."
 
 Row = namedtuple("Row", "anchor agent_id key name context files tokens "
-                        "unmeasured family")
+                        "unmeasured family model effort placement")
 
 
 def path_for(directory, session_id):
@@ -62,9 +62,11 @@ def write(path, tree, reads=(), kept_from=None):
     """The page for one tick, replacing whatever was there in one step.
 
     Written to a temporary name beside it and `os.replace`d, so a browser
-    reading it mid-write gets the old page or the new one, never half of each.
+    reading it mid-write gets the old page or the new one, never half of each;
+    the name carries this process's id, so two panels watching one database
+    never write through each other's file.
     """
-    temporary = path + ".tmp"
+    temporary = "{}.{}.tmp".format(path, os.getpid())
     with open(temporary, "w", encoding="utf-8") as handle:
         handle.write(render(tree, reads, kept_from))
     os.replace(temporary, path)
@@ -131,7 +133,8 @@ def _session_row(tree):
                key=MAIN_AGENT_ID, name=_name(tree.session_name),
                context=tree.main_context, files=files, tokens=tokens,
                unmeasured=unmeasured,
-               family=model_family.of(tree.main_model))
+               family=model_family.of(tree.main_model),
+               model=tree.main_model, effort=tree.main_effort, placement="")
 
 
 def _agent_row(node):
@@ -139,7 +142,25 @@ def _agent_row(node):
     return Row(anchor=anchor(node.agent_id), agent_id=node.agent_id,
                key=node.agent_id, name=_name(node.name), context=node.context,
                files=files, tokens=tokens, unmeasured=unmeasured,
-               family=model_family.of(node.model))
+               family=model_family.of(node.model), model=node.model,
+               effort=node.effort, placement=_placement(node))
+
+
+def _placement(node):
+    """The sentence behind a red `?`: the parent value the rows stored, which
+    names the cause the frame only marks
+    (notes/features/telemetry/adrs/orphanAgentPlacement.md); nothing for an
+    agent that hangs where its rows said."""
+    if not node.unresolved:
+        return ""
+    return _PLACEMENT.format(
+        parent=html.escape(_stored(node.claimed_parent)))
+
+
+def _stored(value):
+    """A column's value as the table holds it, markers spelled out in full
+    and a NULL as `null`."""
+    return _MISSING if value is None else str(value)
 
 
 def _figures(totals, model):
@@ -164,6 +185,8 @@ def _section(row, reads, kept_from=None):
         name=_name_html(row.name), context=_number(row.context),
         files=_number(row.files),
         tokens=_number(row.tokens, row.unmeasured),
+        model=html.escape(_stored(row.model)),
+        effort=html.escape(_stored(row.effort)), placement=row.placement,
         reads=_reads_html(reads, row.family, kept_from))
 
 
@@ -269,7 +292,7 @@ tr.dropped td { color: #5b626c; }
 
 _DOCUMENT = """<!doctype html>
 <html lang="en"><head><meta charset="utf-8">
-<meta http-equiv="refresh" content="{refresh}">
+<script>setTimeout(function () {{ location.reload(); }}, {refresh}000);</script>
 <title>{title}</title><style>{style}</style></head>
 <body><h1>{heading}</h1>
 {sections}
@@ -279,11 +302,15 @@ _DOCUMENT = """<!doctype html>
 _SECTION = """<section id="{anchor}">
 <h2>{agent_id}{name}</h2>
 <p class="summary"><b>{files}</b> files · <b>{tokens}</b> tokens ·
-<b>{context}</b> context</p>
-{reads}
+<b>{context}</b> context · model <b>{model}</b> · effort <b>{effort}</b></p>
+{placement}{reads}
 </section>"""
 
 _NAME = " <span class=\"name\">{name}</span>"
+
+_PLACEMENT = ("<p class=\"legend\">Drawn under the session with a red "
+              "<b>?</b>: no parent could be placed for it, and its rows store "
+              "the parent as <b>{parent}</b>.</p>\n")
 
 _TABLE = """<table>
 <thead><tr><th>file</th><th>read</th>

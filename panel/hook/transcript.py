@@ -1,6 +1,7 @@
-"""What the transcript says: main-thread model and effort, session and agent
-names, context sums, subagent transcript paths. Every reader answers None
-rather than raising. Why the transcript, and why a bounded tail, per
+"""What the transcript says: main-thread and subagent model and effort,
+session and agent names, context sums, subagent transcript paths. Every reader
+answers None rather than raising. Why the transcript, and why a bounded tail
+that grows only while it holds no turn, per
 notes/features/hook/adrs/mainThreadReadsTranscript.md.
 """
 
@@ -14,6 +15,7 @@ Turn = namedtuple("Turn", "model effort")
 Names = namedtuple("Names", "session agent")
 
 _TAIL_BYTES = 262144
+_MAX_TAIL_BYTES = 8 * 1024 * 1024
 
 _MAX_RECORDS_SCANNED = 400
 
@@ -22,6 +24,7 @@ _ASSISTANT_TYPE = "assistant"
 _SIDECHAIN_KEY = "isSidechain"
 _MESSAGE_KEY = "message"
 _MODEL_KEY = "model"
+_SYNTHETIC_MODEL = "<synthetic>"
 _EFFORT_KEY = "effort"
 
 _CUSTOM_TITLE_TYPE = "custom-title"
@@ -58,12 +61,33 @@ def resolve(transcript_path):
     carries none.
     """
     try:
-        for record in reversed(_tail_records(transcript_path)):
-            turn = _turn_of(record)
-            if turn.model:
-                return turn
+        return _last_turn(_tail_records(transcript_path), main_thread=True)
     except Exception:
         return _NOTHING
+
+
+def resolve_subagent(transcript_path, agent_id):
+    """What this subagent last wrote as, off its own transcript. Always a Turn.
+
+    The answer for an agent no spawn named a model for: a workflow's agents
+    and every other the lineage holds no `resolvedModel` of. Sidechain records
+    are kept, as in `resolve_subagent_context`.
+    """
+    try:
+        path = subagent_transcript_path(transcript_path, agent_id)
+        if path is None:
+            return _NOTHING
+        return _last_turn(_tail_records(path), main_thread=False)
+    except Exception:
+        return _NOTHING
+
+
+def _last_turn(records, main_thread):
+    """The newest record that names a model, as a Turn, or two Nones."""
+    for record in reversed(records):
+        turn = _turn_of(record, main_thread)
+        if turn.model:
+            return turn
     return _NOTHING
 
 
@@ -161,12 +185,8 @@ def _usage_of(record, main_thread):
     `main_thread` is the whole difference between the two readers: the
     session's transcript skips sidechain records, a subagent's own keeps them.
     """
-    if record.get(_TYPE_KEY) != _ASSISTANT_TYPE:
-        return None
-    if main_thread and record.get(_SIDECHAIN_KEY):
-        return None
-    message = record.get(_MESSAGE_KEY)
-    if not isinstance(message, dict):
+    message = _spoken_message(record, main_thread)
+    if message is None:
         return None
     usage = message.get(_USAGE_KEY)
     return usage if isinstance(usage, dict) else None
@@ -214,17 +234,40 @@ def _tail_records(transcript_path):
         memoised = _TAIL_MEMO.get((transcript_path, size))
         if memoised is not None:
             return memoised
-        transcript.seek(max(0, size - _TAIL_BYTES))
-        chunk = transcript.read()
-    records = _parse_records(_tail_lines(chunk, size))
+        records = _grown_tail(transcript, size)
     _TAIL_MEMO[(transcript_path, size)] = records
     return records
 
 
-def _tail_lines(chunk, size):
-    """The chunk's last lines, the first dropped when it is a partial one."""
-    lines = chunk.decode("utf-8", "replace").splitlines()
-    if size > _TAIL_BYTES and lines:
+def _grown_tail(transcript, size):
+    """The tail's records, the window doubled while it holds no turn.
+
+    One tool result longer than the window would otherwise leave a tail with
+    no assistant record in it, and every reader answering None for a session
+    that has a model; the cap bounds what a transcript with no turn costs.
+    """
+    window = _TAIL_BYTES
+    while True:
+        transcript.seek(max(0, size - window))
+        records = _parse_records(_tail_lines(transcript.read(), size, window))
+        if window >= min(size, _MAX_TAIL_BYTES) or _holds_a_turn(records):
+            return records
+        window *= 2
+
+
+def _holds_a_turn(records):
+    return any(_spoken_message(record, main_thread=False) is not None
+               for record in records)
+
+
+def _tail_lines(chunk, size, window):
+    """The chunk's last lines, the first dropped when it is a partial one.
+
+    Split on the newline alone: a record may carry a raw U+2028 or U+0085,
+    which `splitlines` would break it in two at.
+    """
+    lines = chunk.decode("utf-8", "replace").split("\n")
+    if size > window and lines:
         lines = lines[1:]
     return lines[-_MAX_RECORDS_SCANNED:]
 
@@ -242,20 +285,32 @@ def _parse_records(lines):
     return records
 
 
-def _turn_of(record):
-    """What an assistant record was written as, or two Nones for any other.
-
-    A sidechain record answers for another agent and is passed over here.
-    """
-    if record.get(_TYPE_KEY) != _ASSISTANT_TYPE:
-        return _NOTHING
-    if record.get(_SIDECHAIN_KEY):
-        return _NOTHING
-    message = record.get(_MESSAGE_KEY)
-    if not isinstance(message, dict):
+def _turn_of(record, main_thread=True):
+    """What an assistant record was written as, or two Nones for any other."""
+    message = _spoken_message(record, main_thread)
+    if message is None:
         return _NOTHING
     return Turn(model=_text(message.get(_MODEL_KEY)),
                 effort=_text(record.get(_EFFORT_KEY)))
+
+
+def _spoken_message(record, main_thread):
+    """The message of a record a model wrote, or None for any other.
+
+    A sidechain record in the session's file answers for another agent, and a
+    `<synthetic>` one is Claude Code's own notice — a usage limit, an API
+    error — carrying no model and a usage of zeros, so neither answers.
+    """
+    if record.get(_TYPE_KEY) != _ASSISTANT_TYPE:
+        return None
+    if main_thread and record.get(_SIDECHAIN_KEY):
+        return None
+    message = record.get(_MESSAGE_KEY)
+    if not isinstance(message, dict):
+        return None
+    if message.get(_MODEL_KEY) == _SYNTHETIC_MODEL:
+        return None
+    return message
 
 
 def _text(value):

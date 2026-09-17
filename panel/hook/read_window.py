@@ -36,6 +36,16 @@ class ReadWindow(str):
         return cls("last {} lines".format(count))
 
     @classmethod
+    def first_bytes(cls, count):
+        """The `count` bytes at the top, which no line count names."""
+        return cls("first {} bytes".format(count))
+
+    @classmethod
+    def last_bytes(cls, count):
+        """The `count` bytes at the bottom."""
+        return cls("last {} bytes".format(count))
+
+    @classmethod
     def matching_lines(cls):
         """Whatever matched, which no line number names."""
         return cls("matching lines only")

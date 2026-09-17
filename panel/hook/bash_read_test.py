@@ -173,3 +173,44 @@ def G_a_bare_cat_W_the_window_is_asked_T_it_is_the_whole_file():
 
 def G_a_window_W_it_is_phrased_T_it_is_a_read_window():
     assert isinstance(BashRead("head f").window(0), ReadWindow)
+
+
+def G_a_read_on_the_second_line_W_judged_T_the_newline_ends_the_first_command():
+    assert _arguments("cd .\ncat notes.txt") == ["notes.txt"]
+
+
+def G_a_newline_inside_quotes_W_candidates_are_asked_T_it_splits_nothing():
+    assert _arguments("echo 'one\ncat two.txt'\nwc three.txt") \
+        == ["three.txt"]
+
+
+def G_a_pipe_carried_over_a_line_W_candidates_are_asked_T_both_sides_are_commands():
+    assert _arguments("cat one.txt |\ngrep alpha two.txt") \
+        == ["one.txt", "alpha", "two.txt"]
+
+
+def G_a_heredoc_before_a_read_W_candidates_are_asked_T_the_body_offers_nothing():
+    command = ("python3 - <<'EOF'\ncat it's.txt\nprint(1)\nEOF\n"
+               "grep -n alpha notes.txt")
+    assert _arguments(command) == ["alpha", "notes.txt"]
+
+
+def G_a_herestring_W_candidates_are_asked_T_it_is_not_a_heredoc():
+    assert _arguments("cat <<< word\nwc notes.txt") == ["notes.txt"]
+
+
+def G_a_read_inside_a_loop_W_judged_T_the_keyword_is_not_the_command():
+    assert _arguments("for f in a b; do cat notes.txt; done") == ["notes.txt"]
+    assert _arguments("if true; then head notes.txt; fi") == ["notes.txt"]
+
+
+def G_a_tail_from_a_line_W_the_window_is_asked_T_it_runs_from_that_line():
+    assert BashRead("tail -n +5 notes.txt").window(0) \
+        == ReadWindow.onwards(5)
+
+
+def G_a_head_or_tail_counting_bytes_W_the_window_is_asked_T_it_names_bytes():
+    assert BashRead("head -c 600 notes.txt").window(0) \
+        == ReadWindow.first_bytes(600)
+    assert BashRead("tail -c 600 notes.txt").window(0) \
+        == ReadWindow.last_bytes(600)

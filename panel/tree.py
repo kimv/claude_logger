@@ -10,19 +10,19 @@ notes/features/telemetry/adrs/foldInPython.md. No I/O and no formatting.
 import math
 from collections import namedtuple
 
-from panel import claims, cost, placement
-from panel.values import MAIN_AGENT_ID
+from panel import claims, cost, model_family, placement
+from panel.values import MAIN_AGENT_ID, UNKNOWN_AGENT_NAME
 
 _UNORDERED = math.inf
 
 Node = namedtuple("Node", "agent_id totals children unresolved synthetic "
-                          "skills model effort name context")
+                          "skills model effort name context claimed_parent")
 
 Tree = namedtuple("Tree",
                   "session_id main children totals main_skills main_model "
                   "main_effort session_name main_context")
 
-_Placed = namedtuple("_Placed", "folded children unresolved facts")
+_Placed = namedtuple("_Placed", "folded children unresolved facts parents")
 
 
 def build(session_id, poll):
@@ -57,7 +57,7 @@ def _attach(folded, facts):
     Placement is one pass over the merged claims, `children` seeded from all
     of them first so a parent met after its child is never rooted twice.
     """
-    parent_of = _claimed_parents(folded, facts.parents)
+    parent_of = _claimed_parents(folded, facts)
     children = {agent_id: [] for agent_id in parent_of}
     roots, unresolved = [], set()
     for agent_id, claimed in parent_of.items():
@@ -70,19 +70,37 @@ def _attach(folded, facts):
             _ensure(children, parent_id, roots)
             children[parent_id].append(agent_id)
     _ensure_skill_only(children, facts.skills, roots)
-    return _nodes_for(roots, _Placed(folded, children, unresolved, facts))
+    return _nodes_for(roots, _Placed(folded, children, unresolved, facts,
+                                     parent_of))
 
 
-def _claimed_parents(folded, logged):
+def _claimed_parents(folded, facts):
     """{agent id: the parent it claimed}, reads first and `events` for the
     rest, so adding the second source can add an agent but never move one;
-    insertion order is the tiebreak _order cannot make."""
+    insertion order is the tiebreak _order cannot make. An agent `events`
+    says nothing about is left out."""
     parent_of = {agent_id: row.parent_agent_id
                  for agent_id, row in folded.items()}
-    for agent_id, parent_agent_id in logged.items():
-        if agent_id != MAIN_AGENT_ID and agent_id not in parent_of:
+    for agent_id, parent_agent_id in facts.parents.items():
+        if (agent_id != MAIN_AGENT_ID and agent_id not in parent_of
+                and not _says_nothing(agent_id, facts)):
             parent_of[agent_id] = parent_agent_id
     return parent_of
+
+
+def _says_nothing(agent_id, facts):
+    """Whether every column of an agent known from `events` alone is a gap:
+    no parent, name, model, context or skill. That is the one typeless stop
+    Claude Code fires for each agent it runs for its own purposes, and a line
+    of nothing but `null` and `?` for each would bury the agents that ran;
+    notes/features/telemetry/adrs/orphanAgentPlacement.md."""
+    return (placement.is_unplaceable(facts.parents.get(agent_id))
+            and claims.named_or_none(facts.names.get(agent_id),
+                                     UNKNOWN_AGENT_NAME) is None
+            and model_family.of(facts.models.get(agent_id))
+            == model_family.UNKNOWN
+            and agent_id not in facts.contexts
+            and agent_id not in facts.skills)
 
 
 def _place(agent_id, claimed, parent_of):
@@ -152,7 +170,8 @@ def _node_for(agent_id, placed):
         model=facts.models.get(agent_id),
         effort=facts.efforts.get(agent_id),
         name=facts.names.get(agent_id),
-        context=facts.contexts.get(agent_id))
+        context=facts.contexts.get(agent_id),
+        claimed_parent=placed.parents.get(agent_id))
 
 
 def _ordered(agent_ids, folded, children):

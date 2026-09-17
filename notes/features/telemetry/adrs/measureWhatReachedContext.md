@@ -70,13 +70,17 @@ call, because nothing comes back that could say otherwise:
 | `Read`, any window or none | the lines the response says came back, NULL when they were all of them |
 | `Grep`, and `grep`/`rg`/`ag` in Bash | `matching lines only` |
 | Bash `head` / `tail`, counted or bare | `first 20 lines`, `last 10 lines` |
+| Bash `tail -n +5` | `from line 5` |
+| Bash `head -c 600` / `tail -c 600` | `first 600 bytes`, `last 600 bytes` |
 | Bash `sed -n '1,50p'` | `lines 1-50` |
 | Everything else | NULL — the whole file |
 
 A bare `head` gets `first 10 lines` because ten is what the command does when
 given no count; a bare `sed` gets NULL because it streams the whole file past.
 A grep names no range and is partial for a reason no argument states, so it gets
-the phrase instead of numbers. The window is read in the same pass that finds
+the phrase instead of numbers. A newline outside quotes ends a command as a semicolon does, a heredoc's body
+is its command's input and never a command, and a `do` or `then` is not the
+command word after it. The window is read in the same pass that finds
 the path — one Bash line can hold two read-like words, and the count on a `head`
 that named nothing on disk is not the window of the `sed` further along that did.
 

@@ -27,7 +27,9 @@ on disk nor stable between versions.
 So the name is looked up, and a slash command counts as a skill only when a
 `SKILL.md` for it is found in one of the three places Claude Code loads skills
 from: the session's own `.claude/skills/`, the personal `~/.claude/skills/`, and
-the plugin cache under `~/.claude/plugins/cache/`.
+the plugin cache under `~/.claude/plugins/cache/`, at any depth under a
+plugin's `skills/` since a plugin may file a skill under a category directory
+(`skills/engineering/code-review/SKILL.md`).
 
 That is deliberately narrow, for the same reason `file_read.is_read_like_bash`
 is — see [[eventMessageContents]]. A skill this misses is one line
@@ -42,8 +44,9 @@ reaches for one through the `Skill` tool; only typing them goes unlogged.
 ## The project directory comes off the payload
 
 The skills searched are the ones the session could actually invoke, so the
-project root is read from the payload's `cwd` rather than from the hook script's
-own location. A session running in a worktree has its own `.claude/skills/`, and
+project root is found from the payload's `cwd` rather than from the hook script's
+own location: that directory and each one above it is tried, since a session
+working in `panel/` still invokes the skills of the root above it. A session running in a worktree has its own `.claude/skills/`, and
 `CLAUDE_PROJECT_DIR` would name the checkout the hook was configured from —
 which is the same confusion behind
 [[hooksAreUserWide]].

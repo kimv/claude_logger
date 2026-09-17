@@ -46,3 +46,15 @@ def G_each_choice_W_wanted_is_asked_T_auto_alone_follows_the_terminal():
     assert hyperlink.wanted(hyperlink.NEVER, True) is False
     assert hyperlink.wanted(hyperlink.AUTO, True) is True
     assert hyperlink.wanted(hyperlink.AUTO, False) is False
+
+
+def G_an_id_carrying_the_escapes_own_syntax_W_it_is_wrapped_T_only_the_safe_characters_ride():
+    wrapped = hyperlink.wrap("0b69", URI, "proj;v2:\033\\x")
+    assert wrapped.startswith("\033]8;id=projv2x;" + URI + _ST)
+    assert wrapped.count(_ST) == 2
+
+
+def G_a_non_ascii_anchor_W_a_uri_is_asked_for_T_the_fragment_is_percent_encoded():
+    uri = hyperlink.uri_for("panel/db/panel.db", "ag\u00e9nt1")
+    assert uri.endswith("#ag%C3%A9nt1")
+    assert uri.isascii()

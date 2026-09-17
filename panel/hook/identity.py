@@ -114,8 +114,8 @@ def resolve_details(payload, lineage_root_path):
     Always a lineage_record.Details, any field None when nothing observed it,
     and every failure reading as unobserved. A subagent answers from the
     lineage map — an unpaired edge reads neither model nor name, never a
-    sibling's — and the main thread from its transcript and this very
-    payload. The name falls back to the payload's own agent type either way.
+    sibling's — then for the model from its own transcript, and the main
+    thread from its transcript and this very payload. The name falls back to the payload's own agent type either way.
     """
     try:
         event = HookPayload(payload)
@@ -124,11 +124,18 @@ def resolve_details(payload, lineage_root_path):
         known = lineage_repository.read(
             lineage_root_path, event.session_id).details_of(event.agent_id)
         return lineage_record.Details(
-            model=known.model,
+            model=known.model or _own_transcript_model(event),
             effort=effort.settled(event, known.effort),
             name=known.name or event.agent_type)
     except Exception:
         return lineage_record.NOTHING_KNOWN
+
+
+def _own_transcript_model(event):
+    """The model a subagent's own transcript names, for one whose spawn the
+    lineage holds no `resolvedModel` of — a workflow's agents above all."""
+    return transcript.resolve_subagent(event.transcript_path,
+                                       event.agent_id).model
 
 
 def _main_thread_details(event):

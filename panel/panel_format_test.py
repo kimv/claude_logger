@@ -246,6 +246,14 @@ def G_a_tree_over_the_cap_in_a_short_pane_W_a_frame_is_drawn_T_one_count_covers_
     assert len(lines) == 6
 
 
+def G_a_pane_narrower_than_the_count_W_a_frame_is_drawn_T_both_counts_are_cut_to_it():
+    capped = lines_for([over_the_cap()], size=(10, 40))
+    cut = lines_for([over_the_cap()], size=(10, 6))
+    assert capped[6] == "… 3 more …"
+    assert cut[-3] == "… 6 more …"
+    assert all(len(line) <= 10 for line in capped + cut)
+
+
 def G_a_tree_over_the_cap_W_the_footer_is_drawn_T_it_still_counts_every_agent():
     assert lines_for([over_the_cap()])[-1].startswith("9 agents \u00b7 ")
 

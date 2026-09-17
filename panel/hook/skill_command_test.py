@@ -39,7 +39,8 @@ def locations(tmp_path, monkeypatch):
         os.path.join(str(personal), "{}", "SKILL.md"))
     monkeypatch.setattr(
         skill_command, "_PLUGIN_SKILL_GLOB",
-        os.path.join(str(plugins), "*", "*", "*", "skills", "{}", "SKILL.md"))
+        os.path.join(str(plugins), "*", "*", "*", "skills", "**", "{}",
+                     "SKILL.md"))
     return tmp_path
 
 
@@ -111,3 +112,19 @@ def G_a_bare_slash_is_typed_W_it_is_resolved_T_it_is_not_a_skill(locations):
 
 def G_the_prompt_is_not_a_string_W_it_is_resolved_T_it_is_not_a_skill(locations):
     assert skill_command.resolve(None) is None
+
+
+def G_a_plugin_files_the_skill_under_a_category_W_its_name_is_typed_T_it_resolves(
+        locations):
+    _write_skill(str(locations / "plugins" / "market" / "mattpocock-skills"
+                     / "1.0.0" / "skills" / "engineering" / "code-review"))
+    typed = "mattpocock-skills:code-review"
+    assert skill_command.resolve("/" + typed) == typed
+
+
+def G_a_session_working_below_the_project_root_W_a_project_skill_is_typed_T_it_resolves(
+        locations, project_dir):
+    below = os.path.join(project_dir, "panel", "hook")
+    os.makedirs(below)
+    assert skill_command.resolve("/" + PROJECT_SKILL, below) == PROJECT_SKILL
+    assert skill_command.resolve("/nosuchskill", below) is None

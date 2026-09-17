@@ -199,6 +199,20 @@ def G_a_run_interrupted_W_run_T_alt_screen_then_teardown_then_a_plain_frame(
     assert after.splitlines()[-1].startswith("2 agents · 2 files")
 
 
+def G_a_linked_run_interrupted_W_run_T_the_last_frame_keeps_its_links(
+        tmp_path, monkeypatch):
+    db_path = seeded(tmp_path)
+    polls = poll.poll_all(db_path, SESSION, 15.0)
+    script(monkeypatch, [polls, KeyboardInterrupt, polls])
+    monkeypatch.setattr(panel, "_terminal_size", lambda: ROOMY)
+    out = io.StringIO()
+    out.isatty = lambda: True
+    panel.run(db_path, SESSION, 15.0, 0, out, page_dir=str(tmp_path))
+    written = out.getvalue()
+    after = written[written.index("\033[?1049l") + len("\033[?1049l"):]
+    assert "\033]8;id={};file://".format(SESSION) in after
+
+
 def G_a_sigterm_W_run_T_the_teardown_still_happens(tmp_path, monkeypatch):
     db_path = seeded(tmp_path)
     polls = poll.poll_all(db_path, SESSION, 15.0)
@@ -320,6 +334,12 @@ def G_every_argument_given_W_parse_arguments_T_each_is_kept():
 def G_a_window_of_nothing_or_less_W_parse_arguments_T_refused(window):
     with pytest.raises(SystemExit):
         panel.parse_arguments(["--window", window])
+
+
+@pytest.mark.parametrize("interval", ("0", "-1"))
+def G_an_interval_of_nothing_or_less_W_parse_arguments_T_refused(interval):
+    with pytest.raises(SystemExit):
+        panel.parse_arguments(["--interval", interval])
 
 
 def G_usage_readings_W_render_T_the_usage_row_over_a_frame_one_line_shorter(

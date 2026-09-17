@@ -265,3 +265,33 @@ def G_empty_tick_W_build_T_empty_tree():
     assert shape.totals.agents == 0
     assert shape.main_skills == ()
     assert shape.session_name is None
+
+
+def G_agent_whose_only_row_is_a_typeless_stop_W_build_T_it_gets_no_line_and_is_not_counted():
+    marker = UNRESOLVED_PARENT_MARKERS[1]
+    shape = built(read_totals=[group(MAIN_AGENT_ID, None)],
+                  agents=[AgentSeen("ghost", marker, 1)],
+                  models=[AgentModel("ghost", "UNKNOWN_MODEL", 1)],
+                  names=[AgentName("ghost", "UNKNOWN_AGENT_NAME", None, 1)],
+                  efforts=[AgentEffort("ghost", "xhigh", 1)])
+    assert shape.children == []
+    assert shape.totals.agents == 1
+
+
+def G_unplaced_events_only_agent_that_said_one_thing_W_build_T_it_keeps_its_line():
+    marker = UNRESOLVED_PARENT_MARKERS[1]
+    seen = [AgentSeen(agent_id, marker, 1)
+            for agent_id in ("named", "modelled", "measured")]
+    shape = built(agents=seen,
+                  names=[AgentName("named", "workflow-subagent", None, 1)],
+                  models=[AgentModel("modelled", "claude-opus-5", 1)],
+                  contexts=[AgentContext("measured", 900, 1)])
+    assert ids(shape.children) == ["named", "modelled", "measured"]
+
+
+def G_silent_agent_another_names_as_its_parent_W_build_T_it_is_still_synthesised():
+    marker = UNRESOLVED_PARENT_MARKERS[1]
+    shape = built(read_totals=[group("kid", "ghost")],
+                  agents=[AgentSeen("ghost", marker, 1)])
+    assert ids(shape.children) == ["ghost"]
+    assert ids(shape.children[0].children) == ["kid"]

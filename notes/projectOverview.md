@@ -60,7 +60,7 @@ variables — is [[dataTypes]].
 | `panel/usage_row.py`                       | The frame's top row: each subscription limit's percentage and when it resets, and which reading of a window wins. |
 | `panel/ansi.py`                            | The ten terminal colours and `paint()`.                                                                                              |
 | `panel/panel_format.py`                    | What one frame looks like — box drawing, the three right-aligned columns, colour, what gets cut when the pane is narrow.             |
-| `panel/poll.py`                            | The database half of a tick: which sessions to draw, `SessionPoll`, every list one session's tree needs, read on one connection, and `usage_readings`, the usage limits still live. |
+| `panel/poll.py`                            | The database half of a tick: which sessions to draw, `SessionPoll`, every list one session's tree needs, read on one connection as one snapshot, and `usage_readings`, the usage limits still live. |
 | `panel/panel.py`                           | The terminal driver: the pane, the redraw decision, the frame and the command line — [[panelOwnsPane]], [[panelInTerminator]].       |
 | `panel/page.py`                            | The click-through page an id opens: one section per agent, its full id, and every read it made with the part asked for and what it cost. |
 | `panel/hyperlink.py`                       | OSC 8 — the escape that makes an id clickable, the `file://` URI it opens, and what `--hyperlink auto\|always\|never` decides.           |
@@ -77,7 +77,7 @@ variables — is [[dataTypes]].
 | `panel/hook/lineage_repository.py`         | The append-only lineage file, one per session, read back folded — [[agentIds]].                                                      |
 | `panel/hook/lineage_record.py`             | The words one lineage record is written in, and the shapes it reads back as.                                                         |
 | `panel/hook/lineage_fold.py`               | Which of an agent's lineage records wins, and what the survivors say.                                                                |
-| `panel/hook/transcript.py`                 | The main thread's model and effort, both names and the context figure, read off the tail of the transcript.                          |
+| `panel/hook/transcript.py`                 | The main thread's model and effort, a subagent's model off its own transcript, both names and the context figure, read off the tail of the transcript. |
 | `panel/hook/payload.py`                    | `HookPayload` — the dict Claude Code writes to stdin, named once and read without ever raising.                                      |
 | `panel/hook/file_read.py`                  | Which file a finished call read, how many characters of it reached the context, and the `file_reads` row saying so.                  |
 | `panel/hook/bash_read.py`                  | What a shell command read, in command order — syntax only, never the disk.                                                           |

@@ -43,9 +43,11 @@ class ShownSessions:
 
 def poll_all(db_path, session_id, window_minutes, shown=None, now=None):
     """One tick as a comparable tuple of (session id, SessionPoll) pairs in
-    drawing order, every query on one connection opened and closed here;
+    drawing order, every query on one connection and one snapshot of it,
+    opened and closed here;
     notes/features/telemetry/adrs/panelCountsEverySecond.md."""
     connection = sqlite.read_connection(db_path)
+    sqlite.hold_snapshot(connection)
     try:
         drawn = sessions_to_draw(connection, session_id, window_minutes,
                                  shown, now)

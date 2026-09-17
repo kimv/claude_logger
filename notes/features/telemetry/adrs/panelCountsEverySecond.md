@@ -25,6 +25,14 @@ numbers forever, with no error and no way to notice from the outside. It also
 starves checkpointing, so the `-wal` file grows without bound. A connection
 that lives for one query cannot have that bug.
 
+One tick asks several questions of that connection, and Python opens no
+transaction for a `SELECT`, so each one used to read its own moment: a hook
+writing between two of them gave a frame whose agent rows and read totals
+disagreed for a second. `sqlite.hold_snapshot` begins one read transaction
+right after the connection opens, which pins every query of the tick to the
+same end mark. It ends when the connection closes, a second later at most, so
+it is not the long-lived transaction warned about above.
+
 ## `PRAGMA data_version` is right in general and wrong here
 
 It is SQLite's own answer to this exact question — its documentation names

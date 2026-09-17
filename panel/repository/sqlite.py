@@ -92,6 +92,17 @@ def read_connection(db_path):
         return None
 
 
+def hold_snapshot(connection):
+    """Every read on `connection` from here to its close sees one moment of
+    the database: sqlite3 opens no transaction for a SELECT, so without this
+    a row written between two queries of a tick is in one and not the other.
+    A None connection, or a database that refuses, reads as it did before."""
+    try:
+        connection.execute("BEGIN")
+    except Exception:
+        return
+
+
 def _uri_path(db_path):
     """Absolute, with % escaped before ? and # so it cannot eat their escapes."""
     absolute = os.path.abspath(db_path)
