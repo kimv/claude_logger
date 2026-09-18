@@ -22,6 +22,7 @@ Label = namedtuple("Label", "identity trailing color")
 SkillLine = namedtuple("SkillLine", "label")
 MoreLine = namedtuple("MoreLine", "count")
 Figure = namedtuple("Figure", "cell unit")
+Column = namedtuple("Column", "index size unit")
 
 PAIR_SEPARATOR = "/"
 MISSING_VALUE = "null"
@@ -46,8 +47,8 @@ _MIN_TRAILING = 4
 
 _FILES = "files"
 _CONTEXT = "ctx"
-_COLUMN_COUNT = 3
 _TOKEN_COLUMN = 1
+_COLUMN_SETS = ((0, 1, 2), (2,), ())
 _GUTTER = "    "
 _FILES_JOIN = "->"
 _MIN_LABEL_WIDTH = 12
@@ -84,9 +85,9 @@ def frames(trees, width, height, unicode_safe=True, decorated=True,
     marks = Marks(unicode_safe)
     style = Style(decorated=decorated)
     rows = _stacked(trees, marks, style, pages)
-    label_width, columns, units = _widths(
+    label_width, columns = _widths(
         [row for row in rows if _is_agent(row)], width)
-    lines = [_drawn(row, label_width, columns, units, width, marks, style)
+    lines = [_drawn(row, label_width, columns, width, marks, style)
              for row in rows]
     footer = _footer(trees, marks, width, style)
     return _fit_height(lines, rows, footer, (width, height), marks, style)
@@ -275,29 +276,32 @@ def _spoken_effort(effort):
 
 
 def _widths(rows, width):
-    """(label width, [figure widths], [unit widths]) inside `width`: each
-    column as wide as its widest cell over every agent row of the frame,
-    whole columns dropped from the right while the label floor would not fit,
-    the floor itself capped by the pane."""
-    columns = [_widest(rows, index, lambda figure: figure.cell)
-               for index in range(_COLUMN_COUNT)]
-    units = [_widest(rows, index, lambda figure: figure.unit)
-             for index in range(_COLUMN_COUNT)]
-    while columns and _fixed_width(columns, units) + _MIN_LABEL_WIDTH > width:
-        columns.pop()
-        units.pop()
-    room = width - _fixed_width(columns, units)
-    return (min(width, max(_MIN_LABEL_WIDTH, room)), columns, units)
+    """(label width, [Column]) inside `width`: the first of _COLUMN_SETS that
+    fits beside the label floor, so a narrow pane keeps `ctx` and drops the
+    files and tokens; notes/features/telemetry/adrs/contextOutlastsReads.md."""
+    for kept in _COLUMN_SETS:
+        columns = [_measured(rows, index) for index in kept]
+        if _fixed_width(columns) + _MIN_LABEL_WIDTH <= width:
+            break
+    room = width - _fixed_width(columns)
+    return (min(width, max(_MIN_LABEL_WIDTH, room)), columns)
+
+
+def _measured(rows, index):
+    """One Column as wide as its widest figure and unit over every agent row
+    of the frame."""
+    return Column(index, _widest(rows, index, lambda figure: figure.cell),
+                  _widest(rows, index, lambda figure: figure.unit))
 
 
 def _widest(rows, index, part):
     return max((len(part(row[1][index]).plain) for row in rows), default=0)
 
 
-def _fixed_width(columns, units):
+def _fixed_width(columns):
     """What the number columns and their units take, joins included."""
-    return sum(size + unit + 1 + len(_join(index))
-               for index, (size, unit) in enumerate(zip(columns, units)))
+    return sum(column.size + column.unit + 1 + len(_join(column.index))
+               for column in columns)
 
 
 def _join(index):
@@ -306,7 +310,7 @@ def _join(index):
     return _FILES_JOIN if index == _TOKEN_COLUMN else _GUTTER
 
 
-def _drawn(row, label_width, columns, units, width, marks, style):
+def _drawn(row, label_width, columns, width, marks, style):
     """One row as its line: a gap, a skills line cut to the whole frame's
     width since nothing sits right of it, or an agent's."""
     if row is _SEPARATOR:
@@ -315,7 +319,7 @@ def _drawn(row, label_width, columns, units, width, marks, style):
         return _fit_label(row.label, width, marks, style).painted.rstrip()
     if isinstance(row, MoreLine):
         return _more_line(row.count, width, marks, style)
-    return _line(row, label_width, columns, units, marks, style)
+    return _line(row, label_width, columns, marks, style)
 
 
 def _is_agent(row):
@@ -331,25 +335,25 @@ def _more_line(count, width, marks, style):
     return style.paint(fit(Cell(text, text), width, marks).plain, GRAY)
 
 
-def _line(row, label_width, columns, units, marks, style):
+def _line(row, label_width, columns, marks, style):
     """An agent's line: the fitted label, then each figure right-aligned with
     its unit padded to the column's widest, the trailing run stripped."""
     label, numbers = row
     fitted = _fit_label(label, label_width, marks, style)
     parts = [fitted.painted, " " * (label_width - len(fitted.plain))]
-    for index, figure in enumerate(numbers[:len(columns)]):
-        parts.extend(_column(index, columns[index], units[index], figure))
+    for column in columns:
+        parts.extend(_column(column, numbers[column.index]))
     return "".join(parts).rstrip()
 
 
-def _column(index, size, unit, figure):
+def _column(column, figure):
     """One figure and its unit: right aligned after a gutter, or hung off the
     `->` that ties the token column to the files it cost, whose slack falls
     after the unit instead so the column right of it still lines up."""
-    slack = " " * (size - len(figure.cell.plain))
+    slack = " " * (column.size - len(figure.cell.plain))
     body = [figure.cell.painted, " ", figure.unit.painted,
-            " " * (unit - len(figure.unit.plain))]
-    if index == _TOKEN_COLUMN:
+            " " * (column.unit - len(figure.unit.plain))]
+    if column.index == _TOKEN_COLUMN:
         return [_FILES_JOIN] + body + [slack]
     return [_GUTTER, slack] + body
 

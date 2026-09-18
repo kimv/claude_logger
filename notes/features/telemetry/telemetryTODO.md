@@ -12,7 +12,7 @@ Titles only, each tagged `[bug]` `[feat]` `[chore]` `[spike]` `[manual-test]`
 note. See [[TODO]] for vault-wide and cross-feature items.
 
 ## To test
-Answers live in: [[telemetry]] · [[dearestAgentsWhenOverCap]] · [[truncatedIdLinks]] · [[shortFigures]] · [[tokensJoinToFiles]] · [[cutAtTheCompaction]] · [[usageFromStatusLine]] · [[orphanAgentPlacement]] · [[modelEffortFromSpawn]]
+Answers live in: [[telemetry]] · [[dearestAgentsWhenOverCap]] · [[truncatedIdLinks]] · [[shortFigures]] · [[tokensJoinToFiles]] · [[cutAtTheCompaction]] · [[usageFromStatusLine]] · [[orphanAgentPlacement]] · [[modelEffortFromSpawn]] · [[contextOutlastsReads]]
 - [ ] [manual-test] every figure above a thousand reads as `1.0k`, `383.4k` or `2.0M`, the model is two coloured letters with a red `??` for one nothing recorded, the effort is three letters, and `->` joins the files count to what it cost
 - [ ] [manual-test] the panel draws only the five dearest agents of a session and counts the rest
 - [ ] [manual-test] clicking an id on the panel opens a page of every file that agent read and what each one cost, dearest read first
@@ -23,6 +23,7 @@ Answers live in: [[telemetry]] · [[dearestAgentsWhenOverCap]] · [[truncatedIdL
 - [ ] [manual-test] a `Workflow` agent's line shows its model letters instead of a red `??` — [[modelEffortFromSpawn]]
 - [ ] [manual-test] once the status line is registered, the panel's top row shows `session`, `week` and `Fable` usage with when each resets, and a window past its reset shows `null` — [[usageFromStatusLine]]
 - [ ] [manual-test] give the usage row's Fable slot a real source, since the status line documents no per-model window — [[usageFromStatusLine]]
+- [ ] [manual-test] a panel pane narrowed below about 50 columns shows each line's `ctx` alone, without the files count or token figure — [[contextOutlastsReads]]
 
 ## Features
 Answers live in: [[telemetry]] · [[dataTypes]] · [[usageFromStatusLine]] · [[cutAtTheCompaction]]

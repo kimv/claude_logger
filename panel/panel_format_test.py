@@ -506,8 +506,8 @@ def G_a_named_session_that_does_not_fit_W_the_line_is_drawn_T_the_name_is_cut_an
                    models=[ran(MAIN_AGENT_ID, "sonnet", 1)],
                    names=[called(MAIN_AGENT_ID,
                                  session_name="logger session 3")])]
-    plain = lines_for(trees, size=(30, 20))[0]
-    painted = lines_for(trees, size=(30, 20), decorated=True)[0]
+    plain = lines_for(trees, size=(31, 20))[0]
+    painted = lines_for(trees, size=(31, 20), decorated=True)[0]
     assert plain.startswith("session 1111/logge…")
     assert painted.startswith(ansi.paint("session 1111", ansi.GREEN)
                               + ansi.paint("/logge…", ansi.GREEN))
@@ -568,17 +568,18 @@ def G_a_context_was_measured_W_the_footer_is_drawn_T_it_carries_no_context_total
     assert "102,000" not in footer
 
 
-def G_a_pane_too_narrow_for_three_columns_W_a_frame_is_drawn_T_the_context_goes_first():
+def G_a_pane_too_narrow_for_three_columns_W_a_frame_is_drawn_T_only_the_context_stays():
     trees = [built("aaaa1111", [totals(MAIN_AGENT_ID, 1, files=142,
                                        chars=6423032)],
                    models=[ran(MAIN_AGENT_ID, "sonnet")],
                    contexts=[measured(MAIN_AGENT_ID, 383412)])]
-    keeps_tokens = lines_for(trees, size=(47, 40))[0]
-    assert "ctx" not in keeps_tokens
-    assert keeps_tokens.endswith("142 files->1.6M So")
-    files_only = lines_for(trees, size=(33, 40))[0]
-    assert "So" not in files_only
-    assert files_only.endswith("142 files")
+    assert lines_for(trees, size=(48, 40))[0].endswith(
+        "142 files->1.6M So    383.4k ctx")
+    context_only = lines_for(trees, size=(47, 40))[0]
+    assert "files" not in context_only
+    assert "So" not in context_only
+    assert context_only.endswith("session 1111" + " " * 25 + "383.4k ctx")
+    assert lines_for(trees, size=(25, 40))[0] == "session 1111"
 
 
 def G_an_agent_that_logged_an_effort_W_a_frame_is_drawn_T_it_follows_the_model_after_a_slash():
@@ -647,8 +648,8 @@ def G_a_pane_narrower_than_the_label_floor_W_a_frame_is_drawn_T_nothing_is_wider
 
 def G_a_label_that_fits_the_floor_W_the_pane_has_room_for_no_columns_T_the_floor_holds():
     trees = [one_agent("aaaa1111", 1)]
-    assert lines_for(trees, size=(23, 40))[0] == "session 1111    1 files"
-    assert lines_for(trees, size=(22, 40))[0] == "session 1111"
+    assert lines_for(trees, size=(24, 40))[0] == "session 1111    null ctx"
+    assert lines_for(trees, size=(23, 40))[0] == "session 1111"
 
 
 def G_an_eighty_column_pane_W_the_footer_is_drawn_T_the_clock_is_not_what_is_cut():

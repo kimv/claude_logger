@@ -78,10 +78,10 @@ repeated skill named once. They come from the skill rows in `events`, folded ont
 the reads by `agent_id` rather than joined — [[foldInPython]], which also covers
 the narrow-pane cut and which loaded skills the panel can and cannot see.
 
-The third column, `ctx`, is recorded rather than estimated and is not the token
-column in other units — it adds to nothing, and the footer never sums it
-([[contextMeasuredReadsEstimated]]). A frame shows what its session still holds,
-so a compaction cuts the skills and the token figure too — [[cutAtTheCompaction]].
+The third column, `ctx`, is recorded rather than estimated, adds to nothing,
+and the footer never sums it ([[contextMeasuredReadsEstimated]]); a pane too
+narrow for all three columns shows it alone ([[contextOutlastsReads]]). A
+compaction cuts the skills and the token figure too — [[cutAtTheCompaction]].
 
 The panel owns the pane ([[panelOwnsPane]]), prints plain frames when piped,
 and has a saved Terminator layout in [[panelInTerminator]].
@@ -118,6 +118,7 @@ tree hangs on.
 - [[shortFigures]] — why every figure past a thousand is cut to `1.0k`, `2.0M` or `1.0B`, and what keeps the whole number
 - [[tokensJoinToFiles]] — why the `->` replaces a gutter between the files count and what they cost, and what it does to the alignment
 - [[contextMeasuredReadsEstimated]] — where the `ctx` figure comes from, why the hook reads it rather than the panel, why it must not be compared with the token estimate beside it, and why the footer carries no total of it
+- [[contextOutlastsReads]] — why a narrow pane drops the `files->tokens` pair and keeps `ctx` alone
 - [[measureWhatReachedContext]] — why `chars` counts what the call handed back rather than the file it read, how each response shape is counted, and what `read_range` and `estimate_of` mean now
 - [[truncatedIdLinks]] — OSC 8, the local page each id opens, why it is a file rather than a server, and Terminator's Ctrl+click
 - [[cutAtTheCompaction]] — why the skills and the token figure are cut at a session's last compaction, where the boundary is stored, why the agent rows are not cut, and why the page still lists the dropped reads
