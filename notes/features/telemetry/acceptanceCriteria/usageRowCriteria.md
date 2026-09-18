@@ -82,3 +82,36 @@ Given a pane narrower than the row
 When the row is drawn
 Then it is cut to the pane's width with an ellipsis and carries no escape.
 Test: `G_a_narrow_pane_W_line_T_cut_to_its_width_with_an_ellipsis`
+
+**12 — Each model's week comes from the usage endpoint**
+Given an OAuth usage endpoint body whose `limits` lists a `weekly_scoped`
+limit scoped to Fable, beside the session and week limits
+When the body is reshaped as status line windows
+Then only `seven_day_fable` comes back, with its percentage and its reset in
+whole epoch seconds.
+Test: `G_the_endpoint_body_W_rate_limits_T_one_seven_day_window_per_model`
+
+**13 — The Fable slot reads what the endpoint reported**
+Given the endpoint reports Fable's week at 30%
+When the reshaped payload is recorded and the row drawn
+Then one `seven_day_fable` row lands and the row reads `Fable 30%`.
+Test: `G_a_fable_week_W_recorded_and_drawn_T_the_fable_slot_reads_it`
+
+**14 — The endpoint is asked at most once a minute**
+Given any session asked the endpoint under a minute ago, whether or not the
+request succeeded
+When another status line run comes due
+Then the endpoint is not asked again until the minute has passed.
+Test: `G_asked_under_a_minute_ago_W_payload_T_empty_and_not_asked`
+
+**15 — Only a payload carrying limits asks the endpoint**
+Given a status line payload with no `rate_limits`
+When the status line command runs
+Then the endpoint is not asked.
+Test: `G_a_payload_without_limits_W_main_T_the_endpoint_not_asked`
+
+**16 — No live token, no request**
+Given no credentials file, or a token past its `expiresAt`
+When the endpoint would be asked
+Then nothing is sent.
+Test: `G_no_live_token_W_body_T_none_and_nothing_sent`

@@ -163,15 +163,17 @@ made at or after `totals_by_agent`'s optional `kept_from`
 ### `usage_limits` table columns
 
 Declared in `panel/repository/usage_limit_repository.py`. One row per limit
-window a status line payload names, written by `panel/hook/status_line.py`;
-why the status line and nothing else is [[usageFromStatusLine]].
+window a status line payload names, written by `panel/hook/status_line.py`,
+plus each model's week from the OAuth usage endpoint, reshaped by
+`panel/hook/model_limits.py` and written the same way; why those two sources is
+[[usageFromStatusLine]].
 
 | Column | SQL | Holds |
 | --- | --- | --- |
 | `id` | INTEGER PRIMARY KEY AUTOINCREMENT | Row order |
 | `at` | TEXT NOT NULL | UTC ISO stamp from `panel/clock.py`, when the status line ran |
 | `session_id` | TEXT | The session whose status line reported the window |
-| `limit_window` | TEXT NOT NULL | The `rate_limits` key the payload named the window under — `five_hour`, `seven_day`, `spend_limit` |
+| `limit_window` | TEXT NOT NULL | The `rate_limits` key the payload named the window under — `five_hour`, `seven_day`, `spend_limit` — or `seven_day_<model>` for the endpoint's model week, `seven_day_fable` |
 | `used_percentage` | REAL NOT NULL | How much of the window is used, 0 to 100 |
 | `resets_at` | INTEGER NOT NULL | When the window resets, in the epoch seconds the payload gave — the one stamp not stored as ISO text |
 

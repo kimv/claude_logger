@@ -7,7 +7,9 @@ subscription's limits is used and when each resets — no hook payload carries
 it — so every window it names becomes one `usage_limits` row, per
 notes/features/telemetry/adrs/usageFromStatusLine.md. Whatever this prints is
 what the status line shows, so it prints nothing: a failure is one stderr line,
-and the exit is always 0.
+and the exit is always 0. A payload carrying limits is a subscriber session
+that has heard from the API, and only then are the per-model windows
+panel/hook/model_limits.py fetches stored alongside.
 """
 
 import json
@@ -22,6 +24,7 @@ if _REPO_ROOT not in sys.path:
 
 try:
     from panel import clock, config
+    from panel.hook import model_limits
     from panel.repository import usage_limit_repository
 except Exception as error:
     if __name__ != "__main__":
@@ -72,10 +75,12 @@ def record(payload):
 
 
 def main():
-    """Stdin to rows: any failure is one stderr line, stdout stays empty, and
-    the exit is always 0."""
+    """Stdin to rows, the per-model windows after them: any failure is one
+    stderr line, stdout stays empty, and the exit is always 0."""
     try:
-        record(json.load(sys.stdin))
+        payload = json.load(sys.stdin)
+        if record(payload):
+            record(model_limits.payload(payload.get(_SESSION_ID)))
     except Exception as error:
         print("{}{}".format(_FAILURE_PREFIX, error), file=sys.stderr)
     sys.exit(0)

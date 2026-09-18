@@ -1,6 +1,6 @@
 ---
 type: decision
-description: Why the panel's top usage row — `session`, `week` and `Fable` percentages each with a `↻` reset clock — is fed by Claude Code's status line command writing `rate_limits` into a `usage_limits` table, why the highest figure under a window's latest reset wins across sessions, why a window past its reset prints `null`, and why the Fable slot has no source yet.
+description: Why the panel's top usage row — `session`, `week` and `Fable` percentages each with a `↻` reset clock — is fed by Claude Code's status line command writing `rate_limits` into a `usage_limits` table, why the highest figure under a window's latest reset wins across sessions, why a window past its reset prints `null`, and why the Fable slot alone is read from the undocumented OAuth usage endpoint `api/oauth/usage`, at most once a minute.
 feature: telemetry
 status: active
 ---
@@ -12,7 +12,7 @@ The first line of every frame is the subscription's usage — what Claude Code's
 *Current week (Fable)* — each with the local time it resets:
 
 ```
-session 23% ↻Sun 14:00 · week 41% ↻Thu 09:00 · Fable null
+session 23% ↻Sun 14:00 · week 41% ↻Thu 09:00 · Fable 30% ↻Thu 09:00
 ```
 
 ## The status line is the only documented source
@@ -69,14 +69,40 @@ a weekday names without a date, and the row fits 70 columns. A narrower pane
 cuts it from the right, as it cuts the footer. The labels are `/usage`'s own
 words, so `session` is the five-hour window, not a Claude Code session.
 
-## What is still open
+## The Fable slot is read from the OAuth usage endpoint
 
-- **The Fable slot has no source.** The status line documents no per-model
-  window. The slot reads the key `seven_day_fable`, a name no payload has
-  confirmed, so it prints `null` today. `/usage` gets its per-model week from
-  an undocumented OAuth endpoint (`api.anthropic.com/api/oauth/usage`, not
-  verified here); calling it means reading Claude Code's OAuth token out of
-  `~/.claude/.credentials.json`, which is Kim's call to make.
+The status line names no per-model window. `/usage` gets *Current week
+(Fable)* from `GET https://api.anthropic.com/api/oauth/usage` — undocumented —
+sent with header `anthropic-beta: oauth-2025-04-20` and the OAuth token Claude
+Code keeps at `claudeAiOauth.accessToken` in `~/.claude/.credentials.json`
+(`$CLAUDE_CONFIG_DIR` overriding the directory). A model's week is the entry of
+the body's `limits` list whose `kind` is `weekly_scoped` and whose scope names
+the model:
+
+```json
+{"kind": "weekly_scoped", "percent": 30,
+ "resets_at": "2026-09-24T22:00:00.379661+00:00",
+ "scope": {"model": {"id": null, "display_name": "Fable"}, "surface": null}}
+```
+
+`panel/hook/usage_endpoint.py` asks. `panel/hook/model_limits.py` reshapes every
+such entry as a status line window under `seven_day_<model>` — `percent` as
+`used_percentage`, the reset cut to whole epoch seconds — and `status_line.py`
+checks and stores it as it does its own. The endpoint's session and week are
+left alone: they are the status line's windows, and a reset one second later
+would let the endpoint's older figure win under the rule above.
+
+- **Only after a payload carrying limits** — a subscriber session that has
+  heard from the API. An API key session has no token to ask with.
+- **At most once a minute across every session.** The mtime of
+  `usage_endpoint.stamp` beside the database says when anyone last asked. It
+  moves before the request, so a failing endpoint is asked no more often than a
+  working one. A failure — a 429, the 3 second timeout — is the status line's
+  one stderr line, and the slot keeps its last reading until its reset.
+- **The token is read, never refreshed.** A refresh rotates it under Claude
+  Code. A token past `expiresAt` sends nothing until Claude Code renews it.
+- **Undocumented means it can change.** A body without the entry writes
+  nothing, and the slot turns `null` at its reset rather than showing a guess.
 
 ## Related
 - [[usageRowCriteria]] — the numbered scenarios the row has to satisfy, and the test in `panel/` proving each

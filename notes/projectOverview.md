@@ -70,6 +70,8 @@ variables — is [[dataTypes]].
 | `panel/repository/file_read_repository.py` | The `file_reads` table: `append`, the per-agent totals, and which sessions read recently.                                            |
 | `panel/repository/usage_limit_repository.py` | The `usage_limits` table: `append`, and the readings whose reset is still ahead. |
 | `panel/hook/status_line.py`                | The status line command: every `rate_limits` window of its payload as a `usage_limits` row, and nothing printed. |
+| `panel/hook/model_limits.py`               | Each model's week — the Fable slot — from the OAuth usage endpoint, shaped as status line windows, asked at most once a minute. |
+| `panel/hook/usage_endpoint.py`             | `GET api/oauth/usage` with Claude Code's own OAuth token, read and never refreshed. |
 | `panel/hook/claude_hook.py`                | The single entry point every registered hook runs, and `log_skill` for the skill loader hook.                                        |
 | `panel/hook/identity.py`                   | `Identity` — the seven identity columns of a row, settled once.                                                                      |
 | `panel/hook/effort.py`                     | What effort an agent ran at: payload, then record, then this event's own silence.                                                    |

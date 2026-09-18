@@ -1,6 +1,7 @@
 """Tests for panel.hook.status_line: which readings a status line payload
 carries, the rows they become, and a run that prints nothing."""
 
+import io
 import json
 import os
 import subprocess
@@ -9,7 +10,7 @@ import sys
 import pytest
 
 from panel import config
-from panel.hook import status_line
+from panel.hook import status_line, usage_endpoint
 from panel.repository import sqlite, usage_limit_repository
 from panel.repository.usage_limit_repository import Entry, LimitReading
 
@@ -43,6 +44,7 @@ def live(db_path):
 def run_script(stdin, logs_root):
     environment = dict(os.environ)
     environment[config.LOGS_ROOT_ENV] = str(logs_root)
+    environment[usage_endpoint.CONFIG_DIR_ENV] = str(logs_root)
     return subprocess.run([sys.executable, _SCRIPT], input=stdin,
                           capture_output=True, env=environment, timeout=20)
 
@@ -109,3 +111,26 @@ def G_garbage_on_stdin_W_the_script_runs_T_one_stderr_line_and_exit_zero(
     assert completed.returncode == 0
     assert completed.stdout == b""
     assert completed.stderr.startswith(b"status-line panel failed: ")
+
+
+def run_main(stdin, monkeypatch):
+    """main() in-process, returning the session ids it asked the endpoint for."""
+    asked = []
+    monkeypatch.setattr(status_line.model_limits, "payload",
+                        lambda session_id: asked.append(session_id) or {})
+    monkeypatch.setattr(sys, "stdin", io.StringIO(stdin))
+    with pytest.raises(SystemExit):
+        status_line.main()
+    return asked
+
+
+def G_a_payload_carrying_limits_W_main_T_the_model_windows_asked_for(
+        tmp_path, monkeypatch):
+    monkeypatch.setenv(config.LOGS_ROOT_ENV, str(tmp_path))
+    assert run_main(json.dumps(PAYLOAD), monkeypatch) == ["s1"]
+
+
+def G_a_payload_without_limits_W_main_T_the_endpoint_not_asked(
+        tmp_path, monkeypatch):
+    monkeypatch.setenv(config.LOGS_ROOT_ENV, str(tmp_path))
+    assert run_main(json.dumps({"session_id": "s1"}), monkeypatch) == []

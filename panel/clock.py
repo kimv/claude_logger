@@ -1,5 +1,5 @@
 """UTC-aware ISO timestamps in, the panel's local clocks out: the footer's 13
-characters, and when a usage limit resets.
+characters, and when a usage limit resets; and an aware stamp as epoch seconds.
 
 Month and weekday names are hardcoded because strftime's %b and %a are locale
 dependent.
@@ -31,6 +31,18 @@ def footer_clock(stored_iso):
     return "{:02d}{}{:02d}-{:02d}:{:02d}".format(
         moment.day, _MONTHS[moment.month - 1], moment.year % 100,
         moment.hour, moment.minute)
+
+
+def epoch_seconds(aware_iso):
+    """An aware ISO-8601 timestamp as whole epoch seconds, or None for one
+    that will not parse or names no offset."""
+    try:
+        moment = datetime.fromisoformat(aware_iso)
+    except (TypeError, ValueError):
+        return None
+    if moment.tzinfo is None:
+        return None
+    return int(moment.timestamp())
 
 
 def reset_clock(epoch_seconds):

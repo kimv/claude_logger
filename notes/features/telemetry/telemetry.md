@@ -44,7 +44,7 @@ python3 panel/panel.py            # or <session id> for just that one
 ```
 
 ```
-session 23% ↻Sun 14:00 · week 41% ↻Thu 09:00 · Fable null
+session 23% ↻Sun 14:00 · week 41% ↻Thu 09:00 · Fable 30% ↻Thu 09:00
 session 0ccf/notes               3 files->2.0M Op/xhi        383.4k ctx
   notes
 ├─ 3f2a/Explore                  1 files->400.0k Ha/non       40.1k ctx
@@ -121,7 +121,7 @@ tree hangs on.
 - [[measureWhatReachedContext]] — why `chars` counts what the call handed back rather than the file it read, how each response shape is counted, and what `read_range` and `estimate_of` mean now
 - [[truncatedIdLinks]] — OSC 8, the local page each id opens, why it is a file rather than a server, and Terminator's Ctrl+click
 - [[cutAtTheCompaction]] — why the skills and the token figure are cut at a session's last compaction, where the boundary is stored, why the agent rows are not cut, and why the page still lists the dropped reads
-- [[usageFromStatusLine]] — the top usage row: why Claude Code's status line feeds it, which reading of a window wins across sessions, why a spent window prints `null`, and why the Fable slot has no source yet
+- [[usageFromStatusLine]] — the top usage row: why Claude Code's status line feeds it, which reading of a window wins across sessions, why a spent window prints `null`, and why the Fable slot is read from the OAuth usage endpoint
 
 ## Open work
 See [[telemetryTODO]].

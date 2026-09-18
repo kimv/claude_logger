@@ -22,12 +22,12 @@ Answers live in: [[telemetry]] · [[dearestAgentsWhenOverCap]] · [[truncatedIdL
 - [ ] [manual-test] a page opened from an id keeps reloading as the session reads more, and names the agent's model, effort and why a red `?` was drawn — [[truncatedIdLinks]]
 - [ ] [manual-test] a `Workflow` agent's line shows its model letters instead of a red `??` — [[modelEffortFromSpawn]]
 - [ ] [manual-test] once the status line is registered, the panel's top row shows `session`, `week` and `Fable` usage with when each resets, and a window past its reset shows `null` — [[usageFromStatusLine]]
+- [ ] [manual-test] give the usage row's Fable slot a real source, since the status line documents no per-model window — [[usageFromStatusLine]]
 
 ## Features
 Answers live in: [[telemetry]] · [[dataTypes]] · [[usageFromStatusLine]] · [[cutAtTheCompaction]]
 - [ ] [feat] show how many times a session has compacted — [[cutAtTheCompaction]]
 - [ ] [feat] clicking that count shows the context size before and after each compaction, e.g. `343k -> 35k` — [[cutAtTheCompaction]]
-- [ ] [feat] give the usage row's Fable slot a real source, since the status line documents no per-model window — [[usageFromStatusLine]]
 - [ ] [feat] log what an mcp tool call costs the context — [[mcpContextCost]]
 - [ ] [feat] keep track of how many tokens Claude uses per feature build relative to complexity of feature
 - [ ] [feat] try to keep the context under 120k -> nothing active to do for now on this except log things

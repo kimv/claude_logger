@@ -4,6 +4,8 @@ import os
 import time
 from datetime import datetime, timedelta, timezone
 
+import pytest
+
 from panel import clock
 
 
@@ -73,3 +75,15 @@ def G_a_thursday_morning_reset_W_reset_clock_in_paris_summer_T_local_weekday_and
 def G_a_reset_past_local_midnight_W_reset_clock_T_the_local_weekday():
     shown = _in_tz("Europe/Paris", lambda: clock.reset_clock(1_789_687_800))
     assert shown == "Fri 01:30"
+
+
+def G_an_aware_stamp_with_microseconds_W_epoch_seconds_T_the_whole_second():
+    expected = int(datetime(2026, 9, 24, 22, tzinfo=timezone.utc).timestamp())
+    assert clock.epoch_seconds("2026-09-24T22:00:00.379661+00:00") == expected
+    assert clock.epoch_seconds("2026-09-25T00:00:00.900000+02:00") == expected
+
+
+@pytest.mark.parametrize("stamp", ("2026-09-24T22:00:00", "next Thursday", "",
+                                   None, 1_790_200_800))
+def G_a_naive_or_unparseable_stamp_W_epoch_seconds_T_none(stamp):
+    assert clock.epoch_seconds(stamp) is None
