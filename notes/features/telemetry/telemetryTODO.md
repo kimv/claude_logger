@@ -24,7 +24,9 @@ Answers live in: [[telemetry]] · [[dearestAgentsWhenOverCap]] · [[truncatedIdL
 - [ ] [manual-test] once the status line is registered, the panel's top row shows `session`, `week` and `Fable` usage with when each resets, and a window past its reset shows `null` — [[usageFromStatusLine]]
 
 ## Features
-Answers live in: [[telemetry]] · [[dataTypes]] · [[usageFromStatusLine]]
+Answers live in: [[telemetry]] · [[dataTypes]] · [[usageFromStatusLine]] · [[cutAtTheCompaction]]
+- [ ] [feat] show how many times a session has compacted — [[cutAtTheCompaction]]
+- [ ] [feat] clicking that count shows the context size before and after each compaction, e.g. `343k -> 35k` — [[cutAtTheCompaction]]
 - [ ] [feat] give the usage row's Fable slot a real source, since the status line documents no per-model window — [[usageFromStatusLine]]
 - [ ] [feat] log what an mcp tool call costs the context — [[mcpContextCost]]
 - [ ] [feat] keep track of how many tokens Claude uses per feature build relative to complexity of feature
