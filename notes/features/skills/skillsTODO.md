@@ -12,8 +12,6 @@ Titles only, each tagged `[bug]` `[feat]` `[chore]` `[spike]` `[manual-test]`
 note. See [[TODO]] for vault-wide and cross-feature items.
 
 ## To test
-Answers live in: [[skills]]
-- [ ] [manual-test] review [[skillVsNote]]
 
 # Features
 - [ ] [feat] clean up /notes skill
@@ -22,9 +20,8 @@ Answers live in: [[skills]]
 	- [ ] [bug] the instructions are currently to move the todo item to # In test and delete the todo bug file -> it should not delete the bug file
 - [ ] [feat] clean up /worktree skill
 	- [ ] [chore] it's big and feels bloated given how many reference docs it has
-	- [ ] [spike] check online for similar skills -> compare -> review
 - [ ] [feat] clean up /crud-todo
-	- [ ] [chore] /grill-with-docs is not callable -> it's mentioned in the skill but can't be used
+	- [ ] [chore] /grill-with-docs is not callable -> it's mentioned in the skill but can't be used -> replace with grill-me instead
 
 # Bugs
 Answers live in: [[skills]] · [[notesStandards]]

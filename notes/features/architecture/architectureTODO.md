@@ -12,7 +12,6 @@ Titles only, same rules as [[TODO]].
 
 ## To test
 Answers live in: [[architecture]] · [[notesStandards]]
-- [ ] [manual-test] add parameters and parameter hints to /todo and /crud-todo
 
 ## todo
 Answers live in: [[architecture]] ·  · [[notesStandards]]
