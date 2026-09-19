@@ -18,7 +18,8 @@ from panel.tree import flatten
 from panel.values import UNKNOWN_AGENT_NAME, UNKNOWN_EFFORT
 
 Cell = namedtuple("Cell", "plain painted")
-Label = namedtuple("Label", "identity trailing color")
+Label = namedtuple("Label", "identity trailing color badge",
+                   defaults=(Cell("", ""),))
 SkillLine = namedtuple("SkillLine", "label")
 MoreLine = namedtuple("MoreLine", "count")
 Figure = namedtuple("Figure", "cell unit")
@@ -36,9 +37,12 @@ _MIDDOT = " · "
 _ASCII_MIDDOT = " | "
 _RESETS = "↻"
 _ASCII_RESETS = "@"
+_TIMES = "×"
+_ASCII_TIMES = "x"
 
 _SESSION_LABEL = "session "
 _UNRESOLVED_MARK = " ?"
+_COMPACTED = "compacted"
 _AT_LEAST = "+"
 _EFFORT_LETTERS = 3
 _SKILL_SEPARATOR = ", "
@@ -104,6 +108,7 @@ class Marks:
         self.ellipsis = _ELLIPSIS if unicode_safe else _ASCII_ELLIPSIS
         self.separator = _MIDDOT if unicode_safe else _ASCII_MIDDOT
         self.resets = _RESETS if unicode_safe else _ASCII_RESETS
+        self.times = _TIMES if unicode_safe else _ASCII_TIMES
 
 
 def _stacked(trees, marks, style, pages=None):
@@ -180,13 +185,26 @@ def _is_last(flattened, index, level):
 
 def _session_label(tree, marks, style):
     """`session 0ccf` as the identity with the session's name trailing it, so
-    a narrow pane cuts the name and never the id or its colour."""
+    a narrow pane cuts the name and never the id or its colour, and how many
+    times it compacted after both."""
     text = _SESSION_LABEL + last4(tree.session_id)
     linked = style.linked(style.paint(text, GREEN), tree.session_id,
                           page.MAIN_ANCHOR)
     return Label(identity=Cell(text, linked),
                  trailing=_name(tree.session_name, GREEN, marks, style),
-                 color=GREEN)
+                 color=GREEN,
+                 badge=_compactions(tree.compactions, marks, style))
+
+
+def _compactions(count, marks, style):
+    """` compacted 2×`, the word grey like every unit, or an empty Cell for a
+    session that never compacted;
+    notes/features/telemetry/adrs/cutAtTheCompaction.md."""
+    if not count:
+        return Cell("", "")
+    figure = short(count) + marks.times
+    return Cell(" " + _COMPACTED + " " + figure,
+                " " + style.paint(_COMPACTED, GRAY) + " " + figure)
 
 
 def _agent_label(node, prefix, marks, style):
@@ -359,6 +377,17 @@ def _column(column, figure):
 
 
 def _fit_label(label, width, marks, style):
+    """The label cut to `width`, its badge kept whole at the end whenever it
+    fits beside the identity and dropped whole when not, since a cut count
+    would read as a different one."""
+    badge = label.badge
+    if not badge.plain or len(label.identity.plain + badge.plain) > width:
+        return _fit_named(label, width, marks, style)
+    named = _fit_named(label, width - len(badge.plain), marks, style)
+    return Cell(named.plain + badge.plain, named.painted + badge.painted)
+
+
+def _fit_named(label, width, marks, style):
     """The identity and its trailing half as one cell: the trailing half is
     cut first and repainted in the label's colour; the identity is cut only
     when it does not fit alone, the one cut that costs the colour."""

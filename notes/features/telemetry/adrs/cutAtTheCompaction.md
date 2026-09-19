@@ -1,6 +1,6 @@
 ---
 type: decision
-description: Why the panel's skills and `N files->tokens` figure are cut at a session's last compaction, how the `events.start_source` column stores that boundary from the `SessionStart` payload's `source` field, why a re-loaded skill returns on its own, why the agent rows are not cut, and why the click-through page still lists the dropped reads.
+description: Why the panel's skills and `N files->tokens` figure are cut at a session's last compaction, how the `events.start_source` column stores that boundary from the `SessionStart` payload's `source` field, why a re-loaded skill returns on its own, why the agent rows are not cut, why the session line prints a grey `compacted 2×` after the session's name and what gives way to it, and why the click-through page still lists the dropped reads.
 feature: telemetry
 status: active
 ---
@@ -69,6 +69,20 @@ session tree is a record of who ran or of who is still loaded is a separate
 question nobody has answered. The tree keeps every agent; only its skills and
 its read figures are cut.
 
+## The session line counts the compactions
+
+A session that has compacted says so after its name —
+`session 0ccf/notes compacted 2×`, the word grey like every unit and `2x`
+where box drawing cannot encode. The count is the session's `compact` rows:
+one per compaction, since the loader's rows never carry a source, so it needs
+no column of its own. A session that never compacted prints nothing.
+
+It sits on the session line because that line's figures are the main
+thread's, and the main thread's context is what compacts; it is also the line
+whose skills and `N files->tokens` the cut has just shortened. The name gives
+way to it: the name is cut to make room, and the count is dropped whole only
+when it does not fit beside the id, since a cut count reads as a different one.
+
 ## The page keeps what the frame drops
 
 The click-through page is the one surface where what a session actually spent
@@ -88,7 +102,7 @@ difference instead of hiding it.
   message uuid to match `preservedMessages.uuids` against ([[dataTypes]]).
 
 ## Related
-- [[compactionCriteria]] — the ten numbered scenarios this decision has to satisfy, and the test in `panel/` proving each
+- [[compactionCriteria]] — the numbered scenarios this decision has to satisfy, and the test in `panel/` proving each
 - [[contextMeasuredReadsEstimated]] — the `ctx` column this one now behaves like
 - [[truncatedIdLinks]] — the page that keeps the dropped reads
 - [[panelCountsEverySecond]] — why the cut is a query on every tick rather than a stored rollup

@@ -255,9 +255,21 @@ def G_only_read_totals_given_W_a_SessionPoll_is_made_T_the_rest_default_empty():
     assert tick.skills == tick.models == tick.efforts == ()
     assert tick.names == tick.contexts == tick.agents == tick.reads == ()
     assert tick.kept_from is None
+    assert tick.compactions == 0
     assert tick._fields == ("read_totals", "skills", "models", "efforts",
                             "names", "contexts", "agents", "reads",
-                            "kept_from")
+                            "kept_from", "compactions")
+
+
+def G_a_session_that_compacted_twice_W_poll_T_the_tick_counts_both(tmp_path):
+    db_path = fresh(tmp_path)
+    logged(db_path, "s1", 30, start_source="startup")
+    logged(db_path, "s1", 20, start_source="compact")
+    logged(db_path, "s1", 10, start_source="compact")
+    logged(db_path, "s1", 10, skill="notes")
+    tick = poll.poll_all(db_path, "s1", 60.0, now=NOW)[0][1]
+    assert tick.compactions == 2
+    assert tick.kept_from == minutes_ago(10)
 
 
 def G_sessions_seen_over_ticks_W_update_T_admitted_in_first_seen_order():

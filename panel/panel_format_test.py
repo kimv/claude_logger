@@ -27,9 +27,10 @@ def totals(agent_id, first_id, files=1, chars=400, parent=None, unmeasured=0):
 
 
 def built(session_id, rows, skills=(), models=(), efforts=(), names=(),
-          contexts=(), agents=()):
+          contexts=(), agents=(), compactions=0):
     return tree.build(session_id, Poll(rows, skills, models, efforts, names,
-                                       contexts, agents))
+                                       contexts, agents,
+                                       compactions=compactions))
 
 
 def measured(agent_id, tokens, last_id=1):
@@ -95,7 +96,8 @@ def over_the_cap(session_id="aaaa1111", count=8, first_id=1, skills=()):
 
 def every_decoration():
     """One session using every mark a frame can paint: `+`, red `?`, two
-    families, an effort, both names, a skills line and a measured context."""
+    families, an effort, both names, a skills line, a measured context and a
+    compaction count."""
     return built("aaaa1111",
                  [totals(MAIN_AGENT_ID, 1, unmeasured=1),
                   totals("bbbb3f2a", 2, parent=UNKNOWN_PARENT_AGENT_ID),
@@ -106,7 +108,8 @@ def every_decoration():
                  efforts=[at(MAIN_AGENT_ID, "xhigh")],
                  names=[called(MAIN_AGENT_ID, session_name="v2 panel"),
                         called("bbbb3f2a", agent_name="Explore", last_id=2)],
-                 contexts=[measured(MAIN_AGENT_ID, 48210)])
+                 contexts=[measured(MAIN_AGENT_ID, 48210)],
+                 compactions=1)
 
 
 def lines_for(trees, size=ROOMY, decorated=False, unicode_safe=True):
@@ -532,6 +535,43 @@ def G_an_identity_that_does_not_fit_W_the_line_is_drawn_T_the_cut_drops_its_deco
     lines = lines_for(trees, size=(6, 20), decorated=True)
     assert lines[1] == "└─ 3f…"
     assert lines[0] == "sessi…"
+
+
+def compacted(session_name=None, count=2):
+    """A session whose main thread read once, named or not, that has
+    compacted `count` times."""
+    return built("aaaa1111", [totals(MAIN_AGENT_ID, 1)],
+                 models=[ran(MAIN_AGENT_ID, "sonnet", 1)],
+                 names=[called(MAIN_AGENT_ID, session_name=session_name)],
+                 compactions=count)
+
+
+def G_a_session_that_compacted_twice_W_its_line_is_drawn_T_the_count_follows_the_name():
+    plain = lines_for([compacted("notes")])[0]
+    painted = lines_for([compacted("notes")], decorated=True)[0]
+    assert plain.startswith("session 1111/notes compacted 2× ")
+    assert " " + ansi.paint("compacted", ansi.GRAY) + " 2× " in painted
+
+
+def G_a_session_that_never_compacted_W_its_line_is_drawn_T_no_count_is_printed():
+    assert "compacted" not in lines_for([compacted("notes", count=0)])[0]
+
+
+def G_a_compacted_session_whose_name_does_not_fit_W_the_line_is_drawn_T_the_name_is_cut_and_the_count_kept():
+    lines = lines_for([compacted("logger session 3")], size=(42, 20))
+    assert lines[0].startswith("session 1111/log… compacted 2× ")
+    assert all(len(line) <= 42 for line in lines)
+
+
+def G_a_compacted_session_with_no_room_for_the_count_W_the_line_is_drawn_T_it_is_dropped_whole():
+    line = lines_for([compacted("logger session 3")], size=(31, 20))[0]
+    assert line.startswith("session 1111/logge… ")
+    assert "compact" not in line
+
+
+def G_a_compacted_session_where_box_drawing_cannot_encode_W_its_line_is_drawn_T_an_x_counts_it():
+    line = lines_for([compacted()], unicode_safe=False)[0]
+    assert line.startswith("session 1111 compacted 2x ")
 
 
 def G_the_main_thread_was_measured_W_a_frame_is_drawn_T_the_figure_sits_after_the_tokens():

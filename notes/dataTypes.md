@@ -141,7 +141,9 @@ session ids whose newest row is at or after the cutoff, in first-seen order;
 `compaction_boundary(connection, session_id)` returns the `at` of that
 session's newest `start_source = 'compact'` row, or None, and is what
 `skills_by_agent`'s and `totals_by_agent`'s optional `kept_from` is given —
-[[cutAtTheCompaction]].
+[[cutAtTheCompaction]]. `compaction_count(connection, session_id)` counts
+those rows, 0 for a session that never compacted, and is what the session
+line's `compacted 2×` prints.
 
 ### `file_reads` read shapes
 

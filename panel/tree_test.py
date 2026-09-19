@@ -265,6 +265,11 @@ def G_empty_tick_W_build_T_empty_tree():
     assert shape.totals.agents == 0
     assert shape.main_skills == ()
     assert shape.session_name is None
+    assert shape.compactions == 0
+
+
+def G_a_session_that_compacted_W_build_T_the_tree_carries_the_count():
+    assert tree.build("s1", Poll((), compactions=3)).compactions == 3
 
 
 def G_agent_whose_only_row_is_a_typeless_stop_W_build_T_it_gets_no_line_and_is_not_counted():

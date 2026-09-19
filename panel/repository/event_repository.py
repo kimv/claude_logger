@@ -51,6 +51,12 @@ FROM events
 WHERE session_id = ? AND start_source = ?
 """
 
+_SELECT_COMPACTION_COUNT = """
+SELECT COUNT(*)
+FROM events
+WHERE session_id = ? AND start_source = ?
+"""
+
 _SELECT_MODELS_BY_AGENT = """
 SELECT agent_id,
        model,
@@ -139,6 +145,13 @@ def compaction_boundary(connection, session_id):
     for a session that never has."""
     return sqlite.run_read(connection, _SELECT_COMPACTION_BOUNDARY,
                            (session_id, COMPACT_SOURCE), _one_value, None)
+
+
+def compaction_count(connection, session_id):
+    """How many times this session has compacted: one `compact` row per
+    compaction, since the loader's rows never carry the source."""
+    return sqlite.run_read(connection, _SELECT_COMPACTION_COUNT,
+                           (session_id, COMPACT_SOURCE), _one_value, 0)
 
 
 def models_by_agent(connection, session_id):

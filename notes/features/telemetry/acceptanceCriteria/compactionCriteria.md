@@ -1,6 +1,6 @@
 ---
 type: acceptance
-description: The numbered given-when-then scenarios for cutting the panel's skills and `N files->tokens` figure at a session's last compaction — what a compacted frame shows, what the loader's re-injected skill restores, what stays uncut, and which test in `panel/` proves each.
+description: The numbered given-when-then scenarios for cutting the panel's skills and `N files->tokens` figure at a session's last compaction — what a compacted frame shows, what the loader's re-injected skill restores, what stays uncut, how the session line's `compacted 2×` count is made and fitted, and which test in `panel/` proves each.
 feature: telemetry
 status: active
 audience: kim
@@ -82,3 +82,34 @@ Then no row of that section is marked `· dropped` and the sentence explaining
 the marker is absent from it, though a sibling section that did lose a read
 still carries both.
 Test: `G_one_agent_kept_every_read_W_a_compacted_page_T_only_the_other_is_warned`
+
+**12 — Only a compaction is counted**
+Given a session whose rows name `startup`, `clear` and `compact` twice, beside
+a skill row the loader wrote at a compaction
+When its compactions are counted
+Then the count is 2.
+Test: `G_compactions_among_other_rows_W_compaction_count_T_only_they_count`
+
+**13 — The session line says how many times**
+Given a session that has compacted twice
+When its line is drawn
+Then a grey `compacted 2×` follows the session's name.
+Test: `G_a_session_that_compacted_twice_W_its_line_is_drawn_T_the_count_follows_the_name`
+
+**14 — A session that never compacted prints no count**
+Given a session with no `compact` row
+When its line is drawn
+Then no count is on it.
+Test: `G_a_session_that_never_compacted_W_its_line_is_drawn_T_no_count_is_printed`
+
+**15 — The name gives way to the count**
+Given a compacted session whose name and count do not both fit the pane
+When its line is drawn
+Then the name is cut and the count is printed whole.
+Test: `G_a_compacted_session_whose_name_does_not_fit_W_the_line_is_drawn_T_the_name_is_cut_and_the_count_kept`
+
+**16 — A count with no room beside the id is dropped whole**
+Given a pane too narrow for the session id and the count together
+When the compacted session's line is drawn
+Then no part of the count is on it.
+Test: `G_a_compacted_session_with_no_room_for_the_count_W_the_line_is_drawn_T_it_is_dropped_whole`

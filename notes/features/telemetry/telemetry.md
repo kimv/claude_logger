@@ -45,7 +45,7 @@ python3 panel/panel.py            # or <session id> for just that one
 
 ```
 session 23% ↻Sun 14:00 · week 41% ↻Thu 09:00 · Fable 30% ↻Thu 09:00
-session 0ccf/notes               3 files->2.0M Op/xhi        383.4k ctx
+session 0ccf/notes compacted 2×  3 files->2.0M Op/xhi        383.4k ctx
   notes
 ├─ 3f2a/Explore                  1 files->400.0k Ha/non       40.1k ctx
 │  └─ 9b71/helper                1 files->87.5k So/low          9.9k ctx
@@ -81,7 +81,7 @@ the narrow-pane cut and which loaded skills the panel can and cannot see.
 The third column, `ctx`, is recorded rather than estimated, adds to nothing,
 and the footer never sums it ([[contextMeasuredReadsEstimated]]); a pane too
 narrow for all three columns shows it alone ([[contextOutlastsReads]]). A
-compaction cuts the skills and the token figure too — [[cutAtTheCompaction]].
+compaction cuts the skills and the token figure too, and the grey `compacted 2×` after the session's name counts them — [[cutAtTheCompaction]].
 
 The panel owns the pane ([[panelOwnsPane]]), prints plain frames when piped,
 and has a saved Terminator layout in [[panelInTerminator]].

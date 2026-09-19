@@ -20,14 +20,15 @@ Node = namedtuple("Node", "agent_id totals children unresolved synthetic "
 
 Tree = namedtuple("Tree",
                   "session_id main children totals main_skills main_model "
-                  "main_effort session_name main_context")
+                  "main_effort session_name main_context compactions")
 
 _Placed = namedtuple("_Placed", "folded children unresolved facts parents")
 
 
 def build(session_id, poll):
     """One session's tick as a Tree; `poll` carries the seven lists
-    panel.poll.SessionPoll names, settled first by panel.claims."""
+    panel.poll.SessionPoll names, settled first by panel.claims, and the
+    session's compaction count, carried through as counted."""
     facts = claims.settled(poll)
     main, folded = claims.split_main_thread(facts.totals)
     children = _attach(folded, facts)
@@ -39,7 +40,8 @@ def build(session_id, poll):
                 main_model=facts.models.get(MAIN_AGENT_ID),
                 main_effort=facts.efforts.get(MAIN_AGENT_ID),
                 session_name=facts.session_name,
-                main_context=facts.contexts.get(MAIN_AGENT_ID))
+                main_context=facts.contexts.get(MAIN_AGENT_ID),
+                compactions=poll.compactions)
 
 
 def flatten(tree):

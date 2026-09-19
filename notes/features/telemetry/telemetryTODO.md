@@ -12,10 +12,11 @@ Titles only, each tagged `[bug]` `[feat]` `[chore]` `[spike]` `[manual-test]`
 note. See [[TODO]] for vault-wide and cross-feature items.
 
 ## To test
+Answers live in: [[cutAtTheCompaction]] · [[compactionCriteria]]
+- [ ] [manual-and-automated-test] show how many times a session has compacted — [[cutAtTheCompaction]]
 
 ## Features
 Answers live in: [[telemetry]] · [[dataTypes]] · [[usageFromStatusLine]] · [[cutAtTheCompaction]]
-- [ ] [feat] show how many times a session has compacted — [[cutAtTheCompaction]]
 - [ ] [feat] clicking that count shows the context size before and after each compaction, e.g. `343k -> 35k` — [[cutAtTheCompaction]]
 - [ ] [feat] log what an mcp tool call costs the context — [[mcpContextCost]]
 - [ ] [feat] keep track of how many tokens Claude uses per feature build relative to complexity of feature
