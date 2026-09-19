@@ -3,7 +3,9 @@ session and agent names, context sums, the compactions either went through,
 subagent transcript paths. Every reader answers None, or no compactions,
 rather than raising. Why the transcript, and why a bounded tail that grows
 only while it holds no turn, per
-notes/features/hook/adrs/mainThreadReadsTranscript.md.
+notes/features/hook/adrs/mainThreadReadsTranscript.md; why a compaction is
+searched for further back than that tail, per
+notes/features/telemetry/adrs/compactionsInOwnTable.md.
 """
 
 import glob
@@ -47,6 +49,7 @@ _CONTEXT_FIELDS = ("input_tokens", "cache_creation_input_tokens",
 
 _SUBTYPE_KEY = "subtype"
 _COMPACT_BOUNDARY = "compact_boundary"
+_BOUNDARY_MARK = b'"compact_boundary"'
 _UUID_KEY = "uuid"
 _TIMESTAMP_KEY = "timestamp"
 _COMPACT_METADATA_KEY = "compactMetadata"
@@ -150,26 +153,30 @@ def resolve_subagent_context(transcript_path, agent_id):
 
 
 def resolve_compactions(transcript_path):
-    """Every compaction in the main thread's tail that a call has followed,
-    oldest first, as Boundary tuples.
+    """Every compaction in the main thread's last _MAX_TAIL_BYTES that a call
+    has followed, oldest first, as Boundary tuples.
 
-    A sidechain boundary in the session's file is another agent's, and is
-    skipped for the reason a sidechain turn is.
+    Searched further back than the shared tail: the summary and the files a
+    compaction re-attaches, with the first calls after them, can fill it
+    before any hook that records one fires. A sidechain boundary in the
+    session's file is another agent's, and is skipped for the reason a
+    sidechain turn is.
     """
     try:
-        return _boundaries(_tail_records(transcript_path), main_thread=True)
+        return _boundaries(_boundary_lines(transcript_path), main_thread=True)
     except Exception:
         return ()
 
 
 def resolve_subagent_compactions(transcript_path, agent_id):
-    """Every compaction in this subagent's own tail that a call has followed,
-    its file found and its sidechain records kept as for its context."""
+    """Every compaction in this subagent's own file that a call has followed,
+    searched as far back as the main thread's and its sidechain records kept
+    as for its context."""
     try:
         path = subagent_transcript_path(transcript_path, agent_id)
         if path is None:
             return ()
-        return _boundaries(_tail_records(path), main_thread=False)
+        return _boundaries(_boundary_lines(path), main_thread=False)
     except Exception:
         return ()
 
@@ -248,20 +255,64 @@ def _count(value):
     return None
 
 
-def _boundaries(records, main_thread):
-    """Each boundary with the prompt of the first call after it; one no call
-    has followed yet is left for a later hook, whose tail will hold both."""
+def _boundary_lines(transcript_path):
+    """The raw lines of the file's last _MAX_TAIL_BYTES from the first that
+    names a boundary, or none: one search of the bytes, so a transcript with
+    no compaction in reach is never parsed. A first line the window cut into
+    fails to parse and is passed over."""
+    if not transcript_path or not os.path.isfile(transcript_path):
+        return []
+    with open(transcript_path, "rb") as transcript:
+        size = os.fstat(transcript.fileno()).st_size
+        transcript.seek(max(0, size - _MAX_TAIL_BYTES))
+        chunk = transcript.read()
+    first = chunk.find(_BOUNDARY_MARK)
+    if first < 0:
+        return []
+    return chunk[chunk.rfind(b"\n", 0, first) + 1:].split(b"\n")
+
+
+def _boundaries(lines, main_thread):
+    """Each boundary with the prompt of the first call after it, parsing only
+    the lines naming one and those up to that call; one no call has followed
+    yet is left for a later hook."""
     found = []
-    for index, record in enumerate(records):
-        if not _is_boundary(record, main_thread):
+    for index, line in enumerate(lines):
+        if _BOUNDARY_MARK not in line:
             continue
-        after = _first_context(records[index + 1:], main_thread)
+        record = _parsed(line)
+        if record is None or not _is_boundary(record, main_thread):
+            continue
+        after = _first_context(_each_parsed(lines[index + 1:]), main_thread)
         if after is not None:
-            found.append(Boundary(uuid=_text(record.get(_UUID_KEY)),
-                                  at=_text(record.get(_TIMESTAMP_KEY)),
-                                  pre_tokens=_pre_tokens(record),
-                                  context_after=after))
+            found.append(_boundary(record, after))
     return tuple(found)
+
+
+def _boundary(record, after):
+    """A boundary record and the context after it, as one Boundary."""
+    return Boundary(uuid=_text(record.get(_UUID_KEY)),
+                    at=_text(record.get(_TIMESTAMP_KEY)),
+                    pre_tokens=_pre_tokens(record),
+                    context_after=after)
+
+
+def _each_parsed(lines):
+    """Each raw line that is a JSON object, parsed only once it is reached."""
+    for line in lines:
+        record = _parsed(line)
+        if record is not None:
+            yield record
+
+
+def _parsed(line):
+    """One raw line as a dict, or None; decoded as the tail is, so a stray
+    byte costs that character rather than the record."""
+    try:
+        record = json.loads(line.decode("utf-8", "replace"))
+    except Exception:
+        return None
+    return record if isinstance(record, dict) else None
 
 
 def _is_boundary(record, main_thread):

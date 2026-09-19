@@ -82,7 +82,7 @@ variables — is [[dataTypes]].
 | `panel/hook/lineage_repository.py`         | The append-only lineage file, one per session, read back folded — [[agentIds]].                                                      |
 | `panel/hook/lineage_record.py`             | The words one lineage record is written in, and the shapes it reads back as.                                                         |
 | `panel/hook/lineage_fold.py`               | Which of an agent's lineage records wins, and what the survivors say.                                                                |
-| `panel/hook/transcript.py`                 | The main thread's model and effort, a subagent's model off its own transcript, both names, the context figure and the compactions it went through, read off the tail of the transcript. |
+| `panel/hook/transcript.py`                 | The main thread's model and effort, a subagent's model off its own transcript, both names and the context figure, read off the tail of the transcript, and the compactions it went through, searched for in its last 8 MiB. |
 | `panel/hook/payload.py`                    | `HookPayload` — the dict Claude Code writes to stdin, named once and read without ever raising.                                      |
 | `panel/hook/file_read.py`                  | Which file a finished call read, how many characters of it reached the context, and the `file_reads` row saying so.                  |
 | `panel/hook/compaction.py`                 | The `compactions` row for each compaction the agent's transcript shows with a call after it, offered by every event that writes an `events` row. |

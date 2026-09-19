@@ -177,3 +177,15 @@ Given a database with no `compactions` table
 When the panel polls a session
 Then the tick carries no compactions and nothing raises.
 Test: `G_a_database_from_before_the_table_W_poll_T_no_compactions_and_no_error`
+
+**27 — A boundary the shared tail has lost is still found**
+Given a boundary followed by more than 256 KiB of re-attached files and calls
+When the compactions are read
+Then that boundary is among them, with both its figures.
+Test: `G_a_boundary_further_back_than_the_tail_W_resolve_compactions_T_still_found`
+
+**28 — Naming the boundary is not being one**
+Given a call whose input names `compact_boundary`, and no boundary
+When the compactions are read
+Then there are none.
+Test: `G_a_call_quoting_the_boundary_subtype_W_resolve_compactions_T_not_a_boundary`

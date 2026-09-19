@@ -260,6 +260,33 @@ def _summary(sidechain=False):
             "message": {"role": "user", "content": "continued from before"}}
 
 
+def _attachment(size):
+    return {"type": "attachment",
+            "attachment": {"type": "file", "content": "x" * size}}
+
+
+def G_a_boundary_further_back_than_the_tail_W_resolve_compactions_T_still_found(
+        tmp_path):
+    path = tmp_path / "t.jsonl"
+    _write(path, [_boundary("u1", pre_tokens=272225), _summary(),
+                  _attachment(300000),
+                  _assistant("m", _usage(3, 12000, 45966)),
+                  _attachment(300000),
+                  _assistant("m", _usage(4, 3000, 58000))])
+    assert transcript.resolve_compactions(str(path)) == (
+        transcript.Boundary("u1", _BOUNDARY_AT, 272225, 57969),)
+
+
+def G_a_call_quoting_the_boundary_subtype_W_resolve_compactions_T_not_a_boundary(
+        tmp_path):
+    path = tmp_path / "t.jsonl"
+    quoting = _assistant("m", _usage(1, 1, 1))
+    quoting["message"]["content"] = [{"type": "tool_use", "name": "Grep",
+                                      "input": {"pattern": "compact_boundary"}}]
+    _write(path, [quoting, _assistant("m", _usage(3, 12000, 45966))])
+    assert transcript.resolve_compactions(str(path)) == ()
+
+
 def G_a_boundary_then_calls_W_resolve_compactions_T_its_count_and_the_first_call(
         tmp_path):
     path = tmp_path / "t.jsonl"

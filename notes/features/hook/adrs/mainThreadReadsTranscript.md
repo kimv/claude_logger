@@ -64,7 +64,9 @@ grow with a long session, and reading it on every line is what makes a `/model`
 or `/effort` mid-session show up in the log. The window doubles, up to 8 MiB,
 only while it holds no assistant record: one tool result longer than the window
 — a screenshot runs past a megabyte — otherwise left every reader answering
-nothing for a session that had a model.
+nothing for a session that had a model. The one reader that looks further back
+is the compaction's, which searches the last 8 MiB for the boundary's bytes —
+[[compactionsInOwnTable]].
 
 A record whose model is `<synthetic>` is Claude Code's own notice, a usage limit
 or an API error, with a usage block of zeros. It is passed over like a
