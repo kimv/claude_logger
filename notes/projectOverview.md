@@ -22,14 +22,16 @@ its agent tree — who spawned whom, how full each agent's context is, and what
 its file reads cost in tokens. That panel is [[telemetry]]'s, and it is the
 whole product.
 
-Three tables hold everything. `events` is one row per hook event: the agent that
+Four tables hold everything. `events` is one row per hook event: the agent that
 fired it, its parent, the model and effort it ran as, the skill it reached for,
 and how full its context was — the ids are [[agentIds]]. `file_reads` is one
 row per file read, naming the file and the characters read, from which the
 panel derives a token figure per model family — [[readInOwnTable]] says why the
 two are apart. `usage_limits` is one row per subscription limit window Claude
 Code's status line reports, which the frame's top row draws —
-[[usageFromStatusLine]]. Nothing formats anything on the way in: the tables store facts,
+[[usageFromStatusLine]]. `compactions` is one row per compaction, with how full
+the context was either side of it, which the click-through page lists —
+[[compactionsInOwnTable]]. Nothing formats anything on the way in: the tables store facts,
 one column per field, and the panel makes every rendering decision on the way
 out. Column by column they are in [[dataTypes]].
 
@@ -47,7 +49,7 @@ variables — is [[dataTypes]].
 | Path                                       | Holds                                                                                                                                |
 | ------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------ |
 | `panel/values.py`                          | The stored vocabulary every column shares — the `UNKNOWN_*` markers, the unresolved-parent set, `MAIN_AGENT_ID`.                     |
-| `panel/clock.py`                           | `now_iso()`, the UTC stamp every table stores, `footer_clock()`, a stored stamp read back as local `ddMMMYY-hh:mm`, and `reset_clock()`, a limit's reset as local `Ddd hh:mm`.               |
+| `panel/clock.py`                           | `now_iso()`, the UTC stamp every table stores, `footer_clock()`, a stored stamp read back as local `ddMMMYY-hh:mm`, `reset_clock()`, a limit's reset as local `Ddd hh:mm`, and `stored_iso()`, a transcript's `Z` stamp in the stored form.               |
 | `panel/config.py`                          | Where the database and the lineage sidecars live, and the two environment variables that move them.                                  |
 | `panel/placement.py`                       | The one lineage rule the hook and the tree share: which id is the main thread, which parent value cannot be hung under anything.     |
 | `panel/model_family.py`                    | Which figure family a model id bills as, the family word the panel prints, and `tokens(chars, family)`.                              |
@@ -62,13 +64,14 @@ variables — is [[dataTypes]].
 | `panel/panel_format.py`                    | What one frame looks like — box drawing, the three right-aligned columns, colour, what gets cut when the pane is narrow.             |
 | `panel/poll.py`                            | The database half of a tick: which sessions to draw, `SessionPoll`, every list one session's tree needs, read on one connection as one snapshot, and `usage_readings`, the usage limits still live. |
 | `panel/panel.py`                           | The terminal driver: the pane, the redraw decision, the frame and the command line — [[panelOwnsPane]], [[panelInTerminator]].       |
-| `panel/page.py`                            | The click-through page an id opens: one section per agent, its full id, and every read it made with the part asked for and what it cost. |
+| `panel/page.py`                            | The click-through page an id opens: one section per agent, its full id, the context either side of each compaction, and every read it made with the part asked for and what it cost. |
 | `panel/hyperlink.py`                       | OSC 8 — the escape that makes an id clickable, the `file://` URI it opens, and what `--hyperlink auto\|always\|never` decides.           |
 | `panel/repository/sqlite.py`               | The one `sqlite3` import: WAL for the writer, read-only for the panel, and the one place a declared schema is applied.               |
 | `panel/repository/schema.py`               | `TableSchema` — a table's columns stated once, and the CREATE, INSERT, SELECT and row type generated from them.                      |
 | `panel/repository/event_repository.py`     | The `events` table: `append`, and every question the panel asks of it, each answered as a named tuple.                               |
 | `panel/repository/file_read_repository.py` | The `file_reads` table: `append`, the per-agent totals, and which sessions read recently.                                            |
 | `panel/repository/usage_limit_repository.py` | The `usage_limits` table: `append`, and the readings whose reset is still ahead. |
+| `panel/repository/compaction_repository.py` | The `compactions` table: `append`, refused for a boundary already written, and one session's compactions oldest first. |
 | `panel/hook/status_line.py`                | The status line command: every `rate_limits` window of its payload as a `usage_limits` row, and nothing printed. |
 | `panel/hook/model_limits.py`               | Each model's week — the Fable slot — from the OAuth usage endpoint, shaped as status line windows, asked at most once a minute. |
 | `panel/hook/usage_endpoint.py`             | `GET api/oauth/usage` with Claude Code's own OAuth token, read and never refreshed. |
@@ -79,9 +82,10 @@ variables — is [[dataTypes]].
 | `panel/hook/lineage_repository.py`         | The append-only lineage file, one per session, read back folded — [[agentIds]].                                                      |
 | `panel/hook/lineage_record.py`             | The words one lineage record is written in, and the shapes it reads back as.                                                         |
 | `panel/hook/lineage_fold.py`               | Which of an agent's lineage records wins, and what the survivors say.                                                                |
-| `panel/hook/transcript.py`                 | The main thread's model and effort, a subagent's model off its own transcript, both names and the context figure, read off the tail of the transcript. |
+| `panel/hook/transcript.py`                 | The main thread's model and effort, a subagent's model off its own transcript, both names, the context figure and the compactions it went through, read off the tail of the transcript. |
 | `panel/hook/payload.py`                    | `HookPayload` — the dict Claude Code writes to stdin, named once and read without ever raising.                                      |
 | `panel/hook/file_read.py`                  | Which file a finished call read, how many characters of it reached the context, and the `file_reads` row saying so.                  |
+| `panel/hook/compaction.py`                 | The `compactions` row for each compaction the agent's transcript shows with a call after it, offered by every event that writes an `events` row. |
 | `panel/hook/bash_read.py`                  | What a shell command read, in command order — syntax only, never the disk.                                                           |
 | `panel/hook/read_window.py`                | `ReadWindow`: how a partial read is named, in the words `read_range` stores.                                                         |
 | `panel/hook/tool_output.py`                | How much of what a finished tool call handed back was actually shown to the model.                                                   |

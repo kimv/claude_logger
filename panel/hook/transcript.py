@@ -1,7 +1,8 @@
 """What the transcript says: main-thread and subagent model and effort,
-session and agent names, context sums, subagent transcript paths. Every reader
-answers None rather than raising. Why the transcript, and why a bounded tail
-that grows only while it holds no turn, per
+session and agent names, context sums, the compactions either went through,
+subagent transcript paths. Every reader answers None, or no compactions,
+rather than raising. Why the transcript, and why a bounded tail that grows
+only while it holds no turn, per
 notes/features/hook/adrs/mainThreadReadsTranscript.md.
 """
 
@@ -13,6 +14,8 @@ from collections import namedtuple
 Turn = namedtuple("Turn", "model effort")
 
 Names = namedtuple("Names", "session agent")
+
+Boundary = namedtuple("Boundary", "uuid at pre_tokens context_after")
 
 _TAIL_BYTES = 262144
 _MAX_TAIL_BYTES = 8 * 1024 * 1024
@@ -41,6 +44,13 @@ _SESSION_NAME_TYPES = (_CUSTOM_TITLE_TYPE, _AI_TITLE_TYPE)
 _USAGE_KEY = "usage"
 _CONTEXT_FIELDS = ("input_tokens", "cache_creation_input_tokens",
                    "cache_read_input_tokens")
+
+_SUBTYPE_KEY = "subtype"
+_COMPACT_BOUNDARY = "compact_boundary"
+_UUID_KEY = "uuid"
+_TIMESTAMP_KEY = "timestamp"
+_COMPACT_METADATA_KEY = "compactMetadata"
+_PRE_TOKENS_KEY = "preTokens"
 
 _SUBAGENT_DIR = "subagents"
 _WORKFLOW_DIR = "workflows"
@@ -139,6 +149,31 @@ def resolve_subagent_context(transcript_path, agent_id):
         return None
 
 
+def resolve_compactions(transcript_path):
+    """Every compaction in the main thread's tail that a call has followed,
+    oldest first, as Boundary tuples.
+
+    A sidechain boundary in the session's file is another agent's, and is
+    skipped for the reason a sidechain turn is.
+    """
+    try:
+        return _boundaries(_tail_records(transcript_path), main_thread=True)
+    except Exception:
+        return ()
+
+
+def resolve_subagent_compactions(transcript_path, agent_id):
+    """Every compaction in this subagent's own tail that a call has followed,
+    its file found and its sidechain records kept as for its context."""
+    try:
+        path = subagent_transcript_path(transcript_path, agent_id)
+        if path is None:
+            return ()
+        return _boundaries(_tail_records(path), main_thread=False)
+    except Exception:
+        return ()
+
+
 def subagent_transcript_path(transcript_path, agent_id):
     """Where this subagent's own transcript sits, or None if there is none.
 
@@ -200,10 +235,62 @@ def _context_of(usage):
     """
     total = None
     for field in _CONTEXT_FIELDS:
-        value = usage.get(field)
-        if isinstance(value, int) and not isinstance(value, bool):
+        value = _count(usage.get(field))
+        if value is not None:
             total = value if total is None else total + value
     return total
+
+
+def _count(value):
+    """The value if it is a whole number, or None; a bool is not one."""
+    if isinstance(value, int) and not isinstance(value, bool):
+        return value
+    return None
+
+
+def _boundaries(records, main_thread):
+    """Each boundary with the prompt of the first call after it; one no call
+    has followed yet is left for a later hook, whose tail will hold both."""
+    found = []
+    for index, record in enumerate(records):
+        if not _is_boundary(record, main_thread):
+            continue
+        after = _first_context(records[index + 1:], main_thread)
+        if after is not None:
+            found.append(Boundary(uuid=_text(record.get(_UUID_KEY)),
+                                  at=_text(record.get(_TIMESTAMP_KEY)),
+                                  pre_tokens=_pre_tokens(record),
+                                  context_after=after))
+    return tuple(found)
+
+
+def _is_boundary(record, main_thread):
+    """Whether a record is a compaction this thread went through."""
+    if record.get(_SUBTYPE_KEY) != _COMPACT_BOUNDARY:
+        return False
+    return not (main_thread and record.get(_SIDECHAIN_KEY))
+
+
+def _first_context(records, main_thread):
+    """The context on the first call in `records`, or None when the next
+    boundary or the end of the tail comes before any call does."""
+    for record in records:
+        if _is_boundary(record, main_thread):
+            return None
+        usage = _usage_of(record, main_thread)
+        context = None if usage is None else _context_of(usage)
+        if context is not None:
+            return context
+    return None
+
+
+def _pre_tokens(record):
+    """What Claude Code counted in the context a boundary compacted, or
+    None for a boundary that does not say."""
+    metadata = record.get(_COMPACT_METADATA_KEY)
+    if not isinstance(metadata, dict):
+        return None
+    return _count(metadata.get(_PRE_TOKENS_KEY))
 
 
 def _latest_names(records):

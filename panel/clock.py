@@ -1,5 +1,6 @@
 """UTC-aware ISO timestamps in, the panel's local clocks out: the footer's 13
-characters, and when a usage limit resets; and an aware stamp as epoch seconds.
+characters, and when a usage limit resets; an aware stamp as epoch seconds,
+and a transcript's stamp in the form the tables store.
 
 Month and weekday names are hardcoded because strftime's %b and %a are locale
 dependent.
@@ -43,6 +44,21 @@ def epoch_seconds(aware_iso):
     if moment.tzinfo is None:
         return None
     return int(moment.timestamp())
+
+
+def stored_iso(written_iso):
+    """A UTC stamp written elsewhere — a transcript's, ending in `Z` — as the
+    aware ISO form every table stores, or None for one that will not parse or
+    names no offset; `fromisoformat` reads no `Z` before Python 3.11."""
+    if isinstance(written_iso, str) and written_iso.endswith("Z"):
+        written_iso = written_iso[:-1] + "+00:00"
+    try:
+        moment = datetime.fromisoformat(written_iso)
+    except (TypeError, ValueError):
+        return None
+    if moment.tzinfo is None:
+        return None
+    return moment.astimezone(timezone.utc).isoformat()
 
 
 def reset_clock(epoch_seconds):

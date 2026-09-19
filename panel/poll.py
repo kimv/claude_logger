@@ -11,14 +11,15 @@ from collections import namedtuple
 from datetime import datetime, timedelta
 
 from panel import clock
-from panel.repository import (event_repository, file_read_repository, sqlite,
+from panel.repository import (compaction_repository, event_repository,
+                              file_read_repository, sqlite,
                               usage_limit_repository)
 
 SessionPoll = namedtuple(
     "SessionPoll",
     "read_totals skills models efforts names contexts agents reads kept_from "
-    "compactions",
-    defaults=((),) * 7 + (None, 0))
+    "compactions compaction_contexts",
+    defaults=((),) * 7 + (None, 0, ()))
 
 
 class ShownSessions:
@@ -60,20 +61,24 @@ def poll_all(db_path, session_id, window_minutes, shown=None, now=None):
 
 
 def poll(connection, session_id):
-    """One session's eight lists off one connection, as a SessionPoll, with
-    when it last compacted and how many times it has.
+    """Past the body cap because it is one query per SessionPoll field: one
+    session's nine lists off one connection, with when it last compacted and
+    how many times it has.
 
     The skills and the read totals are cut at the session's last compaction,
     so the frame shows what the session still holds rather than everything it
     ever held; notes/features/telemetry/adrs/cutAtTheCompaction.md. The
-    individual reads ride this same tick rather than being queried by the
-    page, uncut so the page keeps the record of what was dropped;
+    individual reads and the context either side of each compaction ride
+    this same tick rather than being queried by the page, the reads uncut so
+    the page keeps the record of what was dropped;
     notes/features/telemetry/adrs/truncatedIdLinks.md.
     """
     kept_from = event_repository.compaction_boundary(connection, session_id)
     return SessionPoll(
         kept_from=kept_from,
         compactions=event_repository.compaction_count(connection, session_id),
+        compaction_contexts=compaction_repository.by_session(connection,
+                                                             session_id),
         read_totals=file_read_repository.totals_by_agent(connection,
                                                          session_id,
                                                          kept_from),

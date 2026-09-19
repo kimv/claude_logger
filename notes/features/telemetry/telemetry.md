@@ -1,6 +1,6 @@
 ---
 type: feature
-description: How much context and how many tokens a session actually costs. `panel/` is the whole of it — one `file_reads` row per read measured in characters, an `events.context_tokens` column read off the transcript, a `usage_limits` row per subscription limit the status line reports, and `panel/panel.py`'s self-updating agent tree drawing lineage, context and read cost per agent under a row of those limits. The OTEL route to a per-turn cost is still open.
+description: How much context and how many tokens a session actually costs. `panel/` is the whole of it — one `file_reads` row per read measured in characters, an `events.context_tokens` column read off the transcript, a `usage_limits` row per subscription limit the status line reports, a `compactions` row per compaction with the context either side of it, and `panel/panel.py`'s self-updating agent tree drawing lineage, context and read cost per agent under a row of those limits. The OTEL route to a per-turn cost is still open.
 feature: telemetry
 status: active
 ---
@@ -9,7 +9,7 @@ status: active
 
 How much context and how many tokens a session actually costs. On `v2` this is
 the product: the `panel/` package is [[hook]] scripts and a status line command
-feeding three tables and one panel reading them back — [[projectOverview]] has
+feeding four tables and one panel reading them back — [[projectOverview]] has
 the file map, [[dataTypes]] the columns.
 
 ## What is built: the file read log
@@ -122,6 +122,7 @@ tree hangs on.
 - [[measureWhatReachedContext]] — why `chars` counts what the call handed back rather than the file it read, how each response shape is counted, and what `read_range` and `estimate_of` mean now
 - [[truncatedIdLinks]] — OSC 8, the local page each id opens, why it is a file rather than a server, and Terminator's Ctrl+click
 - [[cutAtTheCompaction]] — why the skills and the token figure are cut at a session's last compaction, where the boundary is stored, why the agent rows are not cut, and why the page still lists the dropped reads
+- [[compactionsInOwnTable]] — the page's `before -> after` context per compaction: why a `compactions` table fed from the transcript's boundary record rather than the `events` rows, what each figure measures, and which compactions get no row
 - [[usageFromStatusLine]] — the top usage row: why Claude Code's status line feeds it, which reading of a window wins across sessions, why a spent window prints `null`, and why the Fable slot is read from the OAuth usage endpoint
 
 ## Open work

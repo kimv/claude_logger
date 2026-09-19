@@ -1,6 +1,6 @@
 ---
 type: acceptance
-description: The numbered given-when-then scenarios for cutting the panel's skills and `N files->tokens` figure at a session's last compaction — what a compacted frame shows, what the loader's re-injected skill restores, what stays uncut, how the session line's `compacted 2×` count is made and fitted, and which test in `panel/` proves each.
+description: The numbered given-when-then scenarios for cutting the panel's skills and `N files->tokens` figure at a session's last compaction — what a compacted frame shows, what the loader's re-injected skill restores, what stays uncut, how the session line's `compacted 2×` count is made and fitted, which `before -> after` context pair the click-through page lists per compaction and when its `compactions` row is written, and which test in `panel/` proves each.
 feature: telemetry
 status: active
 audience: kim
@@ -9,7 +9,8 @@ audience: kim
 # Compaction acceptance criteria
 
 The scenarios the compaction cut has to satisfy. Decision:
-[[cutAtTheCompaction]]. Numbers are append-only.
+[[cutAtTheCompaction]]; from 17, the page's context either side of each
+compaction — [[compactionsInOwnTable]]. Numbers are append-only.
 
 ## Scenarios
 
@@ -113,3 +114,66 @@ Given a pane too narrow for the session id and the count together
 When the compacted session's line is drawn
 Then no part of the count is on it.
 Test: `G_a_compacted_session_with_no_room_for_the_count_W_the_line_is_drawn_T_it_is_dropped_whole`
+
+**17 — Claude Code's count before the arrow, the first call's prompt after it**
+Given a main transcript whose `compact_boundary` record names `preTokens`
+And a main-thread call after that boundary
+When its compactions are read off the tail
+Then the figure before the arrow is `preTokens` and the one after it is that
+call's prompt.
+Test: `G_a_boundary_then_calls_W_resolve_compactions_T_its_count_and_the_first_call`
+
+**18 — No row until a call follows**
+Given a boundary no call has followed yet
+When the compactions are read off the tail
+Then that boundary is not among them.
+Test: `G_a_boundary_no_call_has_followed_W_resolve_compactions_T_none_yet`
+
+**19 — A subagent's call is not the main thread's first**
+Given a sidechain call is the first after a main-thread boundary
+When the main thread's compactions are read
+Then the figure after the arrow is the first main-thread call's.
+Test: `G_a_sidechain_turn_first_after_the_boundary_W_resolve_compactions_T_the_main_call_answers`
+
+**20 — Compacted again before any call**
+Given two boundaries with no call between them
+When the compactions are read off the tail
+Then only the second is among them.
+Test: `G_two_boundaries_with_no_call_between_W_resolve_compactions_T_only_the_second`
+
+**21 — One row however many hooks see it**
+Given a compaction whose row is already written
+When a later event offers the same boundary
+Then no second row lands.
+Test: `G_the_same_compaction_seen_by_a_later_hook_W_record_T_nothing_more_lands`
+
+**22 — A subagent's compaction is filed under it**
+Given a subagent whose own transcript shows a compaction
+When one of that subagent's events is handled
+Then the row names the subagent, read off the subagent's transcript.
+Test: `G_a_subagents_event_W_record_T_its_own_transcript_answers_under_its_id`
+
+**23 — The page lists each pair, oldest first**
+Given a session that compacted twice
+When its page is written
+Then the main thread's section carries both `before -> after` pairs in the
+order they happened, followed by a sentence saying what each figure measures.
+Test: `G_the_session_compacted_twice_W_the_page_is_written_T_each_pair_in_order`
+
+**24 — A subagent's pair sits in its own section**
+Given a subagent that compacted
+When the page is written
+Then its pair is in that subagent's section and not the main thread's.
+Test: `G_a_subagent_compacted_W_the_page_is_written_T_its_pair_is_in_its_section`
+
+**25 — No compaction, no line**
+Given no agent of the session compacted
+When its page is written
+Then no pair and no sentence are on it.
+Test: `G_no_agent_compacted_W_the_page_is_written_T_no_pair_and_no_sentence`
+
+**26 — A database from before the table**
+Given a database with no `compactions` table
+When the panel polls a session
+Then the tick carries no compactions and nothing raises.
+Test: `G_a_database_from_before_the_table_W_poll_T_no_compactions_and_no_error`

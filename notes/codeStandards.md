@@ -53,9 +53,11 @@ with prose rather than code moves the prose to the vault instead.
 ## 5. No SQL outside a repository module
 
 Outside the tests, `sqlite3` is imported in `panel/repository/sqlite.py` and
-nowhere else, and apart from the pragmas that connection sets, SQL strings
-appear in `panel/repository/event_repository.py` and
-`panel/repository/file_read_repository.py` and nowhere else. Every query is
+nowhere else, and apart from the pragmas that connection sets and the
+statements `panel/repository/schema.py` generates, SQL strings appear in the
+table repositories under `panel/repository/` — `event_repository.py`,
+`file_read_repository.py`, `usage_limit_repository.py` and
+`compaction_repository.py` — and nowhere else. Every query is
 named for what it is asking, and every read hands back a named type rather than
 a cursor or a row. That boundary is what the repository layer is for.
 

@@ -128,6 +128,24 @@ def G_transcript_usage_W_handle_stop_T_context_tokens_summed(
     assert _rows(tmp_path, "SELECT context_tokens FROM events") == [(10,)]
 
 
+def G_a_transcript_past_a_compaction_W_handle_stop_T_a_compactions_row_lands(
+        tmp_path, monkeypatch):
+    _point_env(monkeypatch, tmp_path)
+    transcript_path = tmp_path / "sess.jsonl"
+    transcript_path.write_text("".join(json.dumps(record) + "\n" for record in (
+        {"type": "system", "subtype": "compact_boundary", "uuid": "u1",
+         "timestamp": "2026-09-18T12:26:05.392Z",
+         "compactMetadata": {"preTokens": 272225}},
+        {"type": "assistant",
+         "message": {"model": "m", "usage": {"input_tokens": 57969}}})))
+    claude_hook.handle({"hook_event_name": "Stop", "session_id": "s1",
+                        "transcript_path": str(transcript_path)})
+    assert _rows(tmp_path, "SELECT context_tokens FROM events") == [(57969,)]
+    assert _rows(tmp_path, "SELECT agent_id, context_before, context_after "
+                           "FROM compactions") == [
+        (MAIN_AGENT_ID, 272225, 57969)]
+
+
 def G_subagent_transcript_W_resolve_context_tokens_T_derived_path(tmp_path):
     transcript_path = tmp_path / "sess.jsonl"
     transcript_path.write_text("")

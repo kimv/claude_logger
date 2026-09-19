@@ -15,6 +15,7 @@ from collections import namedtuple
 
 from panel import model_family, page, tree
 from panel.poll import SessionPoll as Poll
+from panel.repository.compaction_repository import Compaction
 from panel.repository.event_repository import (AgentContext, AgentEffort,
                                                AgentModel, AgentName)
 from panel.repository.file_read_repository import (AgentTotals,
@@ -79,11 +80,12 @@ def subagent_tick():
                   for agent in SUBAGENTS])
 
 
-def written(tmp_path, tick, reads=(), kept_from=None):
+def written(tmp_path, tick, reads=(), kept_from=None, compactions=()):
     """The page for this tick, read back without digit grouping so an
     assertion names a value rather than the way it was printed."""
     path = tmp_path / "session.html"
-    page.write(str(path), tree.build(SESSION_ID, tick), reads, kept_from)
+    page.write(str(path), tree.build(SESSION_ID, tick), reads, kept_from,
+               compactions)
     return path.read_text(encoding="utf-8").replace(",", "")
 
 
@@ -247,6 +249,39 @@ def G_one_agent_kept_every_read_W_a_compacted_page_T_only_the_other_is_warned(
     assert "notes/gone.md" in text and "notes/held.md" in text
     assert text.count("whole file \u00b7 dropped") == 1
     assert text.count("last compaction threw away") == 1
+
+
+TWICE_COMPACTED = (
+    Compaction(agent_id=MAIN_AGENT_ID, at="2026-08-30T11:02:40+00:00",
+               context_before=272225, context_after=57969),
+    Compaction(agent_id=MAIN_AGENT_ID, at="2026-08-30T13:48:12+00:00",
+               context_before=268640, context_after=55521))
+
+
+def G_the_session_compacted_twice_W_the_page_is_written_T_each_pair_in_order(
+        tmp_path):
+    text = written(tmp_path, session_tick(), compactions=TWICE_COMPACTED)
+    figures = [text.index(str(figure)) for figure in
+               (272225, 57969, 268640, 55521)]
+    assert figures == sorted(figures)
+    assert "count of the context it compacted" in text
+
+
+def G_a_subagent_compacted_W_the_page_is_written_T_its_pair_is_in_its_section(
+        tmp_path):
+    kid = SUBAGENTS[1].full_id
+    text = written(tmp_path, subagent_tick(), compactions=(Compaction(
+        agent_id=kid, at="2026-08-30T12:00:00+00:00",
+        context_before=266329, context_after=35002),))
+    assert text.index(SUBAGENTS[0].full_id) < text.index(kid)
+    assert text.index(kid) < text.index("266329") < text.index("35002")
+    assert text.count("count of the context it compacted") == 1
+
+
+def G_no_agent_compacted_W_the_page_is_written_T_no_pair_and_no_sentence(
+        tmp_path):
+    text = written(tmp_path, session_tick())
+    assert "count of the context it compacted" not in text
 
 
 def G_an_agent_that_read_nothing_W_the_page_is_written_T_it_says_so(tmp_path):

@@ -87,3 +87,20 @@ def G_an_aware_stamp_with_microseconds_W_epoch_seconds_T_the_whole_second():
                                    None, 1_790_200_800))
 def G_a_naive_or_unparseable_stamp_W_epoch_seconds_T_none(stamp):
     assert clock.epoch_seconds(stamp) is None
+
+
+def G_a_transcripts_z_stamp_W_stored_iso_T_the_form_now_iso_writes():
+    stored = clock.stored_iso("2026-09-18T12:26:05.392Z")
+    assert stored == "2026-09-18T12:26:05.392000+00:00"
+    assert len(stored) == len(clock.now_iso())
+
+
+def G_a_stamp_at_another_offset_W_stored_iso_T_the_same_moment_in_utc():
+    assert clock.stored_iso("2026-09-18T14:26:05.392000+02:00") == (
+        "2026-09-18T12:26:05.392000+00:00")
+
+
+@pytest.mark.parametrize("stamp", ("2026-09-18T12:26:05.392", "Z", "", None,
+                                   1_790_200_800))
+def G_a_naive_or_unparseable_stamp_W_stored_iso_T_none(stamp):
+    assert clock.stored_iso(stamp) is None

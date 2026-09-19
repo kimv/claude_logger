@@ -81,7 +81,8 @@ def write_pages(page_dir, polls, trees):
         try:
             path = page.path_for(page_dir, session_id)
             page.write(path, built, session_poll.reads,
-                       session_poll.kept_from)
+                       session_poll.kept_from,
+                       session_poll.compaction_contexts)
             written[session_id] = path
         except (OSError, ValueError):
             continue

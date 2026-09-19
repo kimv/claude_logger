@@ -7,7 +7,8 @@ row is identity plus an optional skill plus ctx — ctx on every row is what
 keeps the panel live, per
 notes/features/telemetry/adrs/contextMeasuredReadsEstimated.md. A finished
 read writes a `file_reads` row too, and a session row says why the session
-started, which is what marks a compaction; a finished Agent call writes nothing,
+started, which is what marks a compaction; a compaction the agent's transcript
+shows writes a `compactions` row, once. A finished Agent call writes nothing,
 existing only to confirm the edge its child had to claim. Claude Code feeds a
 hook's stdout back into the model's context, so stdout stays empty: a failure
 is one stderr line, and the exit is always 0.
@@ -26,6 +27,7 @@ if _REPO_ROOT not in sys.path:
 try:
     from panel import clock
     from panel import config
+    from panel.hook import compaction
     from panel.hook import file_read
     from panel.hook import skill_command
     from panel.hook import spawns
@@ -131,12 +133,14 @@ def handle(payload):
 
     The lineage is recorded first so the rows about to be written can use it:
     a subagent's own SubagentStart is what claims its spawn. The events row
-    lands before the read row measuring the same call.
+    lands before the read row measuring the same call, and every event that
+    writes one offers the compactions its agent's transcript now shows.
     """
     spawns.observe(payload, config.lineage_root_path())
     routed = route(payload)
     if routed.events_row:
         _append_event(payload, routed.skill)
+        compaction.record(payload)
     if routed.file_read:
         file_read.record(payload)
     return routed

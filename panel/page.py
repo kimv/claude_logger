@@ -1,10 +1,11 @@
 """The click-through page: what one session's agents read, file by file.
 
 The panel prints an id boxed to four characters; this is the page behind it,
-one section per agent naming its full id and listing every read it made with
-the part of the file that was asked for and what it cost, dearest read first.
-Derived entirely from one tick, so a count and the rows under it can never
-disagree; notes/features/telemetry/adrs/truncatedIdLinks.md.
+one section per agent naming its full id, the context either side of each
+compaction it went through, and every read it made with the part of the file
+that was asked for and what it cost, dearest read first. Derived entirely
+from one tick, so a count and the rows under it can never disagree;
+notes/features/telemetry/adrs/truncatedIdLinks.md.
 """
 
 import html
@@ -12,7 +13,7 @@ import os
 import pathlib
 from collections import namedtuple
 
-from panel import cost, model_family, tree as tree_module
+from panel import clock, cost, model_family, tree as tree_module
 from panel.repository.file_read_repository import OUTPUT_ESTIMATE
 from panel.values import MAIN_AGENT_ID, UNKNOWN_AGENT_NAME
 
@@ -58,7 +59,7 @@ def _safe_name(session_id):
     return kept or _UNNAMED
 
 
-def write(path, tree, reads=(), kept_from=None):
+def write(path, tree, reads=(), kept_from=None, compactions=()):
     """The page for one tick, replacing whatever was there in one step.
 
     Written to a temporary name beside it and `os.replace`d, so a browser
@@ -68,12 +69,13 @@ def write(path, tree, reads=(), kept_from=None):
     """
     temporary = "{}.{}.tmp".format(path, os.getpid())
     with open(temporary, "w", encoding="utf-8") as handle:
-        handle.write(render(tree, reads, kept_from))
+        handle.write(render(tree, reads, kept_from, compactions))
     os.replace(temporary, path)
 
 
-def render(tree, reads=(), kept_from=None):
-    """The whole page as one string, for the tick `tree` and `reads` describe.
+def render(tree, reads=(), kept_from=None, compactions=()):
+    """The whole page as one string, for the tick `tree`, `reads` and
+    `compactions` describe.
 
     Every read the session ever made is listed, those the compaction at
     `kept_from` dropped among them, marked rather than left out: the summary
@@ -82,7 +84,9 @@ def render(tree, reads=(), kept_from=None):
     (notes/features/telemetry/adrs/cutAtTheCompaction.md).
     """
     grouped = reads_by_agent(reads)
-    sections = "\n".join(_section(row, grouped.get(row.key, ()), kept_from)
+    compacted = _compactions_by_agent(compactions)
+    sections = "\n".join(_section(row, grouped.get(row.key, ()), kept_from,
+                                  compacted.get(row.key, ()))
                          for row in rows(tree))
     return _DOCUMENT.format(title=html.escape(_title(tree)),
                             refresh=REFRESH_SECONDS, style=_STYLE,
@@ -103,6 +107,15 @@ def reads_by_agent(reads):
         grouped.setdefault(read.agent_id, []).append(read)
     return {agent_id: sorted(made, key=_by_chars)
             for agent_id, made in grouped.items()}
+
+
+def _compactions_by_agent(compactions):
+    """{agent id: its compactions, oldest first}, the tick's list grouped
+    once in the order it was read."""
+    grouped = {}
+    for compaction in compactions:
+        grouped.setdefault(compaction.agent_id, []).append(compaction)
+    return grouped
 
 
 def _by_chars(read):
@@ -178,20 +191,36 @@ def _name(name):
     return "" if not name or name == UNKNOWN_AGENT_NAME else name
 
 
-def _section(row, reads, kept_from=None):
-    """One agent: its full id and summary, then every read it made."""
+def _section(row, reads, kept_from=None, compactions=()):
+    """One agent: its full id and summary, the context either side of each
+    compaction it went through, then every read it made."""
     return _SECTION.format(
         anchor=html.escape(row.anchor), agent_id=html.escape(row.agent_id),
         name=_name_html(row.name), context=_number(row.context),
         files=_number(row.files),
         tokens=_number(row.tokens, row.unmeasured),
         model=html.escape(_stored(row.model)),
-        effort=html.escape(_stored(row.effort)), placement=row.placement,
+        effort=html.escape(_stored(row.effort)),
+        compactions=_compactions_html(compactions), placement=row.placement,
         reads=_reads_html(reads, row.family, kept_from))
 
 
 def _name_html(name):
     return "" if not name else _NAME.format(name=html.escape(name))
+
+
+def _compactions_html(compactions):
+    """One line per compaction, oldest first, then the sentence saying what
+    its two figures are; nothing for an agent that never compacted
+    (notes/features/telemetry/adrs/compactionsInOwnTable.md)."""
+    if not compactions:
+        return ""
+    lines = "".join(_COMPACTION.format(
+        at=html.escape(clock.footer_clock(compaction.at)),
+        before=_number(compaction.context_before),
+        after=_number(compaction.context_after))
+        for compaction in compactions)
+    return lines + _COMPACTION_LEGEND
 
 
 def _reads_html(reads, family, kept_from=None):
@@ -303,10 +332,20 @@ _SECTION = """<section id="{anchor}">
 <h2>{agent_id}{name}</h2>
 <p class="summary"><b>{files}</b> files · <b>{tokens}</b> tokens ·
 <b>{context}</b> context · model <b>{model}</b> · effort <b>{effort}</b></p>
-{placement}{reads}
+{compactions}{placement}{reads}
 </section>"""
 
 _NAME = " <span class=\"name\">{name}</span>"
+
+_COMPACTION = ("<p class=\"summary\">compacted <b>{at}</b> · context "
+               "<b>{before}</b> -&gt; <b>{after}</b></p>\n")
+
+_COMPACTION_LEGEND = ("<p class=\"legend\">The figure before the arrow is "
+                      "Claude Code's own count of the context it compacted, "
+                      "which includes whatever arrived after the last call "
+                      "measured it; the figure after the arrow is the prompt "
+                      "of the first call made after the compaction, measured "
+                      "the way the context figure above is.</p>\n")
 
 _PLACEMENT = ("<p class=\"legend\">Drawn under the session with a red "
               "<b>?</b>: no parent could be placed for it, and its rows store "

@@ -90,7 +90,8 @@ is still written down, so it lists every read the session ever made
 ([[truncatedIdLinks]]). A read the compaction dropped is marked `· dropped` and
 dimmed rather than left out, under a sentence saying the summary above does not
 count it. The summary itself is the frame's cut figure, so the page states the
-difference instead of hiding it.
+difference instead of hiding it. Each compaction's context before and after is
+on the page too, from a table of its own — [[compactionsInOwnTable]].
 
 ## What is still open
 
@@ -105,5 +106,6 @@ difference instead of hiding it.
 - [[compactionCriteria]] — the numbered scenarios this decision has to satisfy, and the test in `panel/` proving each
 - [[contextMeasuredReadsEstimated]] — the `ctx` column this one now behaves like
 - [[truncatedIdLinks]] — the page that keeps the dropped reads
+- [[compactionsInOwnTable]] — the context either side of each compaction, which the page lists and the frame does not
 - [[panelCountsEverySecond]] — why the cut is a query on every tick rather than a stored rollup
 - [[dataTypes]] — `start_source`, and the rule that a database predating a column is replaced rather than altered

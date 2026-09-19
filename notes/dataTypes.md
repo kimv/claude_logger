@@ -1,6 +1,6 @@
 ---
 type: guide
-description: The single authority for every name the code and the vault share — the `events`, `file_reads` and `usage_limits` table columns, the named tuples each reads back as, and the stored `UNKNOWN_*` markers. Open it before renaming a column, adding a query, or changing a marker.
+description: The single authority for every name the code and the vault share — the `events`, `file_reads`, `usage_limits` and `compactions` table columns, the named tuples each reads back as, and the stored `UNKNOWN_*` markers. Open it before renaming a column, adding a query, or changing a marker.
 audience: claude
 status: active
 mirrors:
@@ -8,6 +8,8 @@ mirrors:
   - panel/repository/file_read_repository.py
   - panel/repository/usage_limit_repository.py
   - panel/hook/status_line.py
+  - panel/repository/compaction_repository.py
+  - panel/hook/compaction.py
   - panel/values.py
   - panel/config.py
   - panel/hook/claude_hook.py
@@ -42,6 +44,8 @@ all. Jump to the section you need.
 | The panel's tables → `file_reads` read shapes | `Entry` and `AgentTotals` |
 | The panel's tables → `usage_limits` table columns | Every column of the `usage_limits` table, its SQL type and what it holds |
 | The panel's tables → `usage_limits` read shapes | `Entry` and `LimitReading` |
+| The panel's tables → `compactions` table columns | Every column of the `compactions` table, its SQL type and what it holds |
+| The panel's tables → `compactions` read shapes | `Entry` and `Compaction` |
 | The panel's tables → Stored markers | Every `UNKNOWN_*` and marker constant, its stored value, and where it is defined |
 | The vault's own vocabulary | `type`, `status`, `kind` and the other frontmatter values, and the TODO tags |
 | Code to feature | Which code file belongs to which feature note |
@@ -49,18 +53,21 @@ all. Jump to the section you need.
 
 ## The panel's tables
 
-All three tables are declared in `panel/repository/`, one `TableSchema` each,
+All four tables are declared in `panel/repository/`, one `TableSchema` each,
 with the CREATE, the INSERT, the SELECT and the row type generated from it — so
 a column's name, type and position are stated once in the code, and the tables
-below are the only other place they appear. All three live in
+below are the only other place they appear. All four live in
 `panel/db/panel.db`, go through `panel/repository/sqlite.py`, and are never
 joined: the panel folds `events` and `file_reads` in Python on `agent_id`
-([[foldInPython]]), and `usage_limits` names no agent at all. Rows are never
+([[foldInPython]]), `usage_limits` names no agent at all, and `compactions` is
+read one session at a time for the page alone. Rows are never
 deleted. In `events` and `file_reads` only `at`, `session_id` and `agent_id`
 are NOT NULL — a row that cannot name its session and agent has nowhere to go
 on the panel; a `usage_limits` row needs no session, only the four columns a
-reading cannot be drawn without. There is no migration path: a database that
-predates a column is replaced, not altered.
+reading cannot be drawn without; a `compactions` row needs every column but its
+two figures. There is no migration path: a database that predates a column is
+replaced, not altered. A new table needs neither, since its first insert
+creates it.
 
 ### `events` table columns
 
@@ -189,6 +196,31 @@ under it. `panel/usage_row.py` keeps each window's latest reset and maps
 `five_hour`, `seven_day` and `seven_day_fable` onto the `session`, `week` and
 `Fable` slots.
 
+### `compactions` table columns
+
+Declared in `panel/repository/compaction_repository.py`. One row per
+compaction an agent's transcript shows with a call after it, written by
+`panel/hook/compaction.py` from whichever hook event sees it first; why a table
+of its own, and why these two figures, is [[compactionsInOwnTable]].
+
+| Column | SQL | Holds |
+| --- | --- | --- |
+| `id` | INTEGER PRIMARY KEY AUTOINCREMENT | Row order |
+| `at` | TEXT NOT NULL | The `compact_boundary` record's `timestamp` in the UTC ISO form `panel/clock.py` stores — when the compaction happened, not when the row was written |
+| `session_id` | TEXT NOT NULL | The session that compacted |
+| `agent_id` | TEXT NOT NULL | Whose context was compacted. `MAIN_AGENT_ID` for the main thread |
+| `boundary_uuid` | TEXT NOT NULL UNIQUE | The `compact_boundary` record's `uuid` — UNIQUE, so a compaction every later hook offers again lands once |
+| `context_before` | INTEGER | `compactMetadata.preTokens`, Claude Code's own count of the context it compacted. NULL when the record names none |
+| `context_after` | INTEGER | The prompt of the first call after the boundary, measured as `events.context_tokens` is |
+
+### `compactions` read shapes
+
+`Entry` is one row, column by column above, and is what the hook appends.
+`Compaction` — `agent_id`, `at`, `context_before`, `context_after` — is what
+`by_session(connection, session_id)` reads back: one session's compactions,
+oldest first, which `panel/poll.py` carries on the tick as
+`SessionPoll.compaction_contexts` and `panel/page.py` groups by agent.
+
 ### Stored markers
 
 The stored value and where it is defined. Every *reason* each one appears is
@@ -258,7 +290,7 @@ naming code that is gone, is drift.
 
 | Feature | Code |
 | --- | --- |
-| `telemetry` | `panel/panel.py`, `poll.py`, `tree.py`, `claims.py`, `cost.py`, `model_family.py`, `panel_format.py`, `ansi.py`, `placement.py`, `panel/repository/file_read_repository.py`, `panel/hook/file_read.py`, `bash_read.py`, `read_window.py`, `status_line.py`, `panel/usage_row.py`, `panel/repository/usage_limit_repository.py` |
+| `telemetry` | `panel/panel.py`, `poll.py`, `tree.py`, `claims.py`, `cost.py`, `model_family.py`, `panel_format.py`, `ansi.py`, `placement.py`, `panel/repository/file_read_repository.py`, `panel/hook/file_read.py`, `bash_read.py`, `read_window.py`, `status_line.py`, `compaction.py`, `panel/usage_row.py`, `panel/repository/usage_limit_repository.py`, `compaction_repository.py` |
 | `logger` | `panel/repository/sqlite.py`, `schema.py`, `event_repository.py`, `panel/values.py`, `panel/clock.py`, `panel/config.py` — the `events` table and the storage under both tables. The log line and its tailers that note describes are not on `v2` |
 | `hook` | `panel/hook/claude_hook.py`, `transcript.py`, `payload.py`, `tool_output.py`, `skill_command.py`, `.claude/hooks/adhd-mode-session-start.py` |
 | `agentIds` | `panel/hook/identity.py`, `spawns.py`, `effort.py`, `lineage_repository.py`, `lineage_record.py`, `lineage_fold.py` |

@@ -1,5 +1,6 @@
 """Tests for panel.hook.transcript: tail memo, sidechain inversion, subagent
-layouts, context summing, naming precedence, garbage tolerance."""
+layouts, context summing, naming precedence, compaction boundaries, garbage
+tolerance."""
 
 import json
 import os
@@ -166,6 +167,8 @@ def G_binary_garbage_file_W_every_reader_T_none(tmp_path):
     assert transcript.resolve_names(str(path)) == transcript.Names(None, None)
     assert transcript.resolve_context(str(path)) is None
     assert transcript.resolve_subagent_context(str(path), "a1") is None
+    assert transcript.resolve_compactions(str(path)) == ()
+    assert transcript.resolve_subagent_compactions(str(path), "a1") == ()
 
 
 def G_no_path_W_every_reader_T_none():
@@ -173,6 +176,8 @@ def G_no_path_W_every_reader_T_none():
     assert transcript.resolve_names("") == transcript.Names(None, None)
     assert transcript.resolve_context(None) is None
     assert transcript.resolve_subagent_context(None, None) is None
+    assert transcript.resolve_compactions(None) == ()
+    assert transcript.resolve_subagent_compactions(None, None) == ()
     assert transcript.subagent_transcript_path(None, "a") is None
     assert transcript.subagent_transcript_path("/x.jsonl", None) is None
 
@@ -234,3 +239,90 @@ def G_a_subagents_own_transcript_W_resolve_subagent_T_its_sidechain_turn_answers
     turn = transcript.resolve_subagent(str(session), "kid")
     assert (turn.model, turn.effort) == ("m-kid", "low")
     assert transcript.resolve_subagent(str(session), "nobody").model is None
+
+
+_BOUNDARY_AT = "2026-09-18T12:26:05.392Z"
+
+
+def _boundary(uuid, pre_tokens=None, sidechain=False):
+    record = {"type": "system", "subtype": "compact_boundary", "uuid": uuid,
+              "timestamp": _BOUNDARY_AT, "isSidechain": sidechain}
+    if pre_tokens is not None:
+        record["compactMetadata"] = {"trigger": "auto",
+                                     "preTokens": pre_tokens,
+                                     "postTokens": 18030}
+    return record
+
+
+def _summary(sidechain=False):
+    return {"type": "user", "isCompactSummary": True,
+            "isSidechain": sidechain,
+            "message": {"role": "user", "content": "continued from before"}}
+
+
+def G_a_boundary_then_calls_W_resolve_compactions_T_its_count_and_the_first_call(
+        tmp_path):
+    path = tmp_path / "t.jsonl"
+    _write(path, [_assistant("m", _usage(3, 900, 261927)),
+                  _boundary("u1", pre_tokens=272225), _summary(),
+                  _assistant("m", _usage(3, 12000, 45966)),
+                  _assistant("m", _usage(4, 3000, 58000))])
+    assert transcript.resolve_compactions(str(path)) == (
+        transcript.Boundary("u1", _BOUNDARY_AT, 272225, 57969),)
+
+
+def G_a_boundary_no_call_has_followed_W_resolve_compactions_T_none_yet(
+        tmp_path):
+    path = tmp_path / "t.jsonl"
+    _write(path, [_assistant("m", _usage(3, 900, 261927)),
+                  _boundary("u1", pre_tokens=272225), _summary()])
+    assert transcript.resolve_compactions(str(path)) == ()
+
+
+def G_a_sidechain_turn_first_after_the_boundary_W_resolve_compactions_T_the_main_call_answers(
+        tmp_path):
+    path = tmp_path / "t.jsonl"
+    _write(path, [_boundary("u1", pre_tokens=272225), _summary(),
+                  _assistant("m-sub", _usage(1, 1, 1), sidechain=True),
+                  _assistant("m", _usage(3, 12000, 45966))])
+    assert transcript.resolve_compactions(str(path))[0].context_after == 57969
+
+
+def G_a_sidechain_boundary_in_the_session_file_W_resolve_compactions_T_skipped(
+        tmp_path):
+    path = tmp_path / "t.jsonl"
+    _write(path, [_boundary("u-sub", pre_tokens=266329, sidechain=True),
+                  _assistant("m", _usage(3, 12000, 45966))])
+    assert transcript.resolve_compactions(str(path)) == ()
+
+
+def G_two_boundaries_with_no_call_between_W_resolve_compactions_T_only_the_second(
+        tmp_path):
+    path = tmp_path / "t.jsonl"
+    _write(path, [_boundary("u1", pre_tokens=272225), _summary(),
+                  _boundary("u2", pre_tokens=41000), _summary(),
+                  _assistant("m", _usage(3, 12000, 20000))])
+    assert [found.uuid for found in
+            transcript.resolve_compactions(str(path))] == ["u2"]
+
+
+def G_a_boundary_naming_no_count_W_resolve_compactions_T_its_count_is_none(
+        tmp_path):
+    path = tmp_path / "t.jsonl"
+    _write(path, [_boundary("u1"), _assistant("m", _usage(3, 12000, 45966))])
+    assert transcript.resolve_compactions(str(path)) == (
+        transcript.Boundary("u1", _BOUNDARY_AT, None, 57969),)
+
+
+def G_a_subagents_own_transcript_W_resolve_subagent_compactions_T_its_boundary_answers(
+        tmp_path):
+    session = tmp_path / "s.jsonl"
+    _write(session, [_assistant("m-main", _usage(1, 2, 3))])
+    own = tmp_path / "s" / "subagents" / "agent-kid.jsonl"
+    own.parent.mkdir(parents=True)
+    _write(own, [_boundary("u-kid", pre_tokens=266329, sidechain=True),
+                 _summary(sidechain=True),
+                 _assistant("m-kid", _usage(2, 5000, 30000), sidechain=True)])
+    assert transcript.resolve_subagent_compactions(str(session), "kid") == (
+        transcript.Boundary("u-kid", _BOUNDARY_AT, 266329, 35002),)
+    assert transcript.resolve_compactions(str(session)) == ()
