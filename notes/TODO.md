@@ -18,10 +18,10 @@ Feature TODO files: [[agentIdsTODO]] · [[architectureTODO]] · [[hookTODO]] ·
 ## Bugs
 
 ## To test
+Answers live in: [[projectOverview]] · [[hook]] · [[skills]]
+- [ ] [manual-and-automated-test] ship the panel to coworkers as the `claude-panel` plugin — [[pluginPackaging]]
 
 ## Features
-Answers live in: [[projectOverview]] · [[hook]] · [[skills]]
-- [ ] [feat] ship the panel to coworkers as the `claude-panel` plugin — [[pluginPackaging]]
 
 ---
 What this project is: [[projectOverview]] · Conventions: [[notesStandards]] ·

@@ -1,6 +1,6 @@
 ---
 type: decision
-description: What `/claude-panel:setup` does on a machine the plugin is installed on — registers the `statusLine` command `python3 "$HOME/.claude-panel/status_line.py"` in `~/.claude/settings.json` behind a copy in `~/.claude-panel/backups/`, asks `keep` or `skip` when another status line is registered, keeps that one running from `previous_status_line.json`, links a `claude-panel` command in `~/.local/bin`, and undoes all of it with `--remove`.
+description: What `/claude-panel:setup` does on a machine the plugin is installed on — registers the `statusLine` command `python3 "$HOME/.claude-panel/status_line.py"` in `~/.claude/settings.json` behind a copy in `~/.claude-panel/backups/`, asks `keep` or `skip` when another status line is registered, keeps that one running from `previous_status_line.json`, links a `claude-panel` command in `~/.local/bin`, undoes all of it with `--remove`, and turns the model week on or off with `--model-week`.
 feature: telemetry
 status: active
 ---
@@ -13,7 +13,8 @@ status: active
 
 is the one step an install needs after the plugin itself. It runs
 `panel/setup/set_up.py`, and `/claude-panel:setup remove` runs it with
-`--remove`.
+`--remove`. `/claude-panel:setup model-week on` runs it with `--model-week on`,
+which turns the opt-in on and does nothing else — [[modelWeekOptIn]].
 
 ## Why the plugin cannot do it alone
 
@@ -85,7 +86,7 @@ names `python3 ~/.claude-panel/panel.py` instead.
 
 The kept status line goes back into `settings.json`, or the entry is taken out
 when none was kept; a status line that is no longer the launcher is left alone.
-The link is removed. The data in `~/.claude-panel/` stays, and the report says
-which folder to delete.
+The link is removed and the model week is turned off. The data in
+`~/.claude-panel/` stays, and the report says which folder to delete.
 
 Part of [[telemetry]].

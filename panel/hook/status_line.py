@@ -8,8 +8,9 @@ it — so every window it names becomes one `usage_limits` row, per
 notes/features/telemetry/adrs/usageFromStatusLine.md. Whatever this prints is
 what the status line shows, so it prints nothing: a failure is one stderr line,
 and the exit is always 0. A payload carrying limits is a subscriber session
-that has heard from the API, and only then are the per-model windows
-panel/hook/model_limits.py fetches stored alongside.
+that has heard from the API: only then, and only where the user turned the
+model week on, are the per-model windows panel/hook/model_limits.py fetches
+stored alongside, per notes/features/telemetry/adrs/modelWeekOptIn.md.
 """
 
 import json
@@ -23,7 +24,7 @@ if _REPO_ROOT not in sys.path:
     sys.path.insert(0, _REPO_ROOT)
 
 try:
-    from panel import clock, config
+    from panel import clock, config, options
     from panel.hook import model_limits
     from panel.repository import usage_limit_repository
 except Exception as error:
@@ -75,11 +76,12 @@ def record(payload):
 
 
 def main():
-    """Stdin to rows, the per-model windows after them: any failure is one
-    stderr line, stdout stays empty, and the exit is always 0."""
+    """Stdin to rows, the per-model windows after them where they were asked
+    for: any failure is one stderr line, stdout stays empty, and the exit is
+    always 0."""
     try:
         payload = json.load(sys.stdin)
-        if record(payload):
+        if record(payload) and options.is_on(options.MODEL_WEEK):
             record(model_limits.payload(payload.get(_SESSION_ID)))
     except Exception as error:
         print("{}{}".format(_FAILURE_PREFIX, error), file=sys.stderr)

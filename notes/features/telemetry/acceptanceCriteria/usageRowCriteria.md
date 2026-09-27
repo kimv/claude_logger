@@ -115,3 +115,25 @@ Given no credentials file, or a token past its `expiresAt`
 When the endpoint would be asked
 Then nothing is sent.
 Test: `G_no_live_token_W_body_T_none_and_nothing_sent`
+
+**17 — The model week never turned on, no token read**
+Given a live token, a status line payload carrying limits, and the model week
+never turned on
+When the status line command runs
+Then the token is not read, nothing is sent, no stamp is written, and the
+payload's own two windows still land.
+Test: `G_the_model_week_never_turned_on_W_main_T_no_token_read_and_nothing_sent`
+
+**18 — The model week turned on, the week lands**
+Given the same, with the model week turned on
+When the status line command runs
+Then the endpoint is asked once with the token, and one `seven_day_fable` row
+lands.
+Test: `G_the_model_week_turned_on_W_main_T_asked_once_and_the_week_lands`
+
+**19 — Turning the model week on changes nothing else**
+Given a machine nothing was set up on
+When `set_up.py --model-week on` runs
+Then `options.json` is the one file written: no `settings.json`, no launcher
+and no link.
+Test: `G_a_new_machine_W_the_model_week_turned_on_T_on_and_nothing_else_done`

@@ -5,7 +5,8 @@ Every model-scoped weekly limit the endpoint lists comes back shaped as a
 status line payload's `rate_limits`, under `seven_day_<model>`, so
 panel/hook/status_line.py checks and stores it exactly as it does its own. The
 endpoint is asked at most once a minute across every session, per
-notes/features/telemetry/adrs/usageFromStatusLine.md.
+notes/features/telemetry/adrs/usageFromStatusLine.md, and only where the user
+turned the model week on, which the status line checks before it calls this.
 """
 
 import os

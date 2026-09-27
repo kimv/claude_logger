@@ -50,7 +50,9 @@ above are not there too:
 - `setup` — `/claude-panel:setup`, typed once after the plugin is installed and
   invocable by nobody else. It runs `panel/setup/set_up.py`, which registers
   the status line and links the `claude-panel` command, and asks only when
-  another status line is already registered — [[setupKeepsStatusLine]].
+  another status line is already registered — [[setupKeepsStatusLine]]. It
+  passes `--model-week on` only when typed as `model-week on`, since that
+  sends the user's OAuth token — [[modelWeekOptIn]].
 
 ## Decisions
 - [[skillVsNote]] — why no content moves

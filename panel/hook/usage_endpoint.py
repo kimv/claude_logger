@@ -3,7 +3,10 @@ asked with the OAuth token Claude Code keeps in its credentials file.
 
 The endpoint is undocumented and the token is Claude Code's: it is read and
 never refreshed, since a refresh rotates it under Claude Code. Why this source,
-per notes/features/telemetry/adrs/usageFromStatusLine.md.
+per notes/features/telemetry/adrs/usageFromStatusLine.md. Nothing here runs
+until the user turned the model week on: the caller,
+panel/hook/status_line.py, asks panel/options.py first, per
+notes/features/telemetry/adrs/modelWeekOptIn.md.
 """
 
 import json

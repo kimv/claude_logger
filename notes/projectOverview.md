@@ -56,7 +56,9 @@ variables — is [[dataTypes]].
 | `panel/launcher.py`                        | The file a session start copies to `~/.claude-panel/` as `panel.py` and `status_line.py`: it runs that script of whichever copy of the code `code_root` names, and as the status line prints what the one kept from before prints — [[launcherFollowsCode]]. |
 | `panel/claude_config.py`                   | Where Claude Code keeps its own files: `~/.claude`, `CLAUDE_CONFIG_DIR` overriding.                                                  |
 | `panel/atomic_file.py`                     | `swap_in()`: a file replaced in one step, through a temp file renamed over it.                                                       |
-| `panel/setup/set_up.py`                    | What `/claude-panel:setup` runs: the status line registered, the `claude-panel` command linked, `--remove` to undo both, and the report of it — [[setupKeepsStatusLine]]. |
+| `panel/options.py`                         | What the user of this machine turned on, kept in `~/.claude-panel/options.json`: `model_week`, off until asked for — [[modelWeekOptIn]]. |
+| `panel/setup/set_up.py`                    | What `/claude-panel:setup` runs: the status line registered, the `claude-panel` command linked, `--remove` to undo both, `--model-week` to turn the opt-in on or off, and the report of it — [[setupKeepsStatusLine]]. |
+| `panel/setup/model_week.py`                | The model week turned on and off, and the report saying what is read and sent where.                                                 |
 | `panel/setup/settings_file.py`             | Claude Code's user `settings.json`: read, and rewritten only behind a dated copy in `~/.claude-panel/backups/`.                      |
 | `panel/setup/status_line_setting.py`       | What the `statusLine` entry becomes on a setup or a removal, and the entry kept from before in `previous_status_line.json`.          |
 | `panel/setup/command_link.py`              | The `claude-panel` link in `~/.local/bin`, made only when that directory is on the `PATH`.                                           |
@@ -84,9 +86,9 @@ variables — is [[dataTypes]].
 | `panel/repository/file_read_repository.py` | The `file_reads` table: `append`, the per-agent totals, and which sessions read recently.                                            |
 | `panel/repository/usage_limit_repository.py` | The `usage_limits` table: `append`, and the readings whose reset is still ahead. |
 | `panel/repository/compaction_repository.py` | The `compactions` table: `append`, refused for a boundary already written, and one session's compactions oldest first. |
-| `panel/hook/status_line.py`                | The status line command: every `rate_limits` window of its payload as a `usage_limits` row, and nothing printed. |
+| `panel/hook/status_line.py`                | The status line command: every `rate_limits` window of its payload as a `usage_limits` row, nothing printed, and the model week asked for only where it is turned on. |
 | `panel/hook/model_limits.py`               | Each model's week — the Fable slot — from the OAuth usage endpoint, shaped as status line windows, asked at most once a minute. |
-| `panel/hook/usage_endpoint.py`             | `GET api/oauth/usage` with Claude Code's own OAuth token, read and never refreshed. |
+| `panel/hook/usage_endpoint.py`             | `GET api/oauth/usage` with Claude Code's own OAuth token, read and never refreshed. The one module that sends anything. |
 | `panel/hook/claude_hook.py`                | The single entry point every registered hook runs, and `log_skill` for the skill loader hook.                                        |
 | `panel/hook/launcher_install.py`           | What `SessionStart` keeps in `~/.claude-panel/`: the launcher and the `code_root` file, moved only to a copy that is not an earlier release. |
 | `panel/hook/identity.py`                   | `Identity` — the seven identity columns of a row, settled once.                                                                      |
@@ -105,10 +107,14 @@ variables — is [[dataTypes]].
 | `panel/hook/skill_command.py`              | Whether a typed prompt is a skill's slash command, and what that skill is called.                                                    |
 | `panel/**/*_test.py`                       | Tests, next to the code they cover.                                                                                                  |
 | `panel/conftest.py`                        | The `HOME` of its own every test runs under, so none writes the real `~/.claude-panel/`.                                             |
+| `panel/privacy_test.py`                    | Holds the package to one module that reaches the network and one caller of it — [[modelWeekOptIn]].                                  |
+| `panel/readme_test.py`                     | Holds `README.md` to the commands, paths and address the code and the manifests use.                                                 |
+| `README.md`                                | What a coworker reads: install, update and uninstall, what is stored and never stored, and the one thing sent.                       |
+| `LICENSE`                                  | MIT, the licence `plugin.json` names.                                                                                                |
 | `.claude-plugin/plugin.json`               | The plugin's manifest: its name, `claude-panel`, and the `version` that is the update key — [[pluginRegistersHooks]].                 |
 | `.claude-plugin/marketplace.json`          | The marketplace listing that one plugin, at the repo root.                                                                           |
 | `hooks/hooks.json`                         | Which Claude Code hooks call `claude_hook.py` on a machine the plugin is installed on.                                               |
-| `skills/setup/SKILL.md`                    | The one skill the plugin ships, `/claude-panel:setup`: three steps around `panel/setup/set_up.py`.                                   |
+| `skills/setup/SKILL.md`                    | The one skill the plugin ships, `/claude-panel:setup`: three steps around `panel/setup/set_up.py`, and `--model-week on` never added unasked. |
 | `~/.claude/settings.json`                  | The same registrations for a checkout run in place, and the status line command `status_line.py`, machine-wide — [[hooksAreUserWide]]. |
 | `.claude/hooks/adhd-mode-session-start.py` | Loads skills into every session, and writes each one's skill row through `claude_hook.log_skill`.                                    |
 | `.claude/skills/`                          | Skills. `notes/SKILL.md` and `notes/vault.py` drive this vault.                                                                      |
@@ -145,7 +151,9 @@ The usage row on top of the frame needs one more entry in `settings.json`, the
 status line command. Here it is written by hand — [[usageFromStatusLine]] has
 the JSON — and on an installed copy `/claude-panel:setup` registers it and
 links the `claude-panel` command — [[setupKeepsStatusLine]]. Until it is
-there, every slot of the row prints `null`.
+there, every slot of the row prints `null`. The `Fable` slot prints `null`
+until the model week is turned on as well, here with
+`python3 panel/setup/set_up.py --model-week on` — [[modelWeekOptIn]].
 
 The panel draws every session that has written anything in the last minute,
 one tree each, or one named session for as long as it runs —

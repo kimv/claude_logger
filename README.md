@@ -1,16 +1,195 @@
-# Claude logger
-A panel for seeing claude stats in real(ish)-time. Cmd + click on an agent's id for more details.
+# claude-panel
 
-## More info
-See the [project overview](notes/projectOverview.md) and the [vault guide](notes/notesManagement/vaultGuide.md) for more details.
+A live terminal panel for Claude Code. It draws every running session as a
+tree of its agents: who spawned whom, how full each agent's context is, and
+what its file reads cost in tokens.
 
-## How to run
-Run it with `python panel/panel.py`.
+```
+session 23% ↻Sun 14:00 · week 41% ↻Thu 09:00 · Fable null
+session 0ccf/notes compacted 2×  3 files->2.0M Op/xhi        383.4k ctx
+  notes
+├─ 3f2a/Explore                  1 files->400.0k Ha/non       40.1k ctx
+│  └─ 9b71/helper                1 files->87.5k So/low          9.9k ctx
+└─ c04d ?/runner                 2 files->30.0k ??/hig           null ctx
+     todo, notes
 
-## How to work on it
-This is a mostly vide coded project driven by notes, which contain docs, adrs and todo lists.
+4 agents · 7 files · 517.5k+ So · 2.0M Op · 01Sep26-10:49
+```
 
-Use the [/notes](.claude/skills/notes/SKILL.md) skill to let Claude read the notes.
-Use the [/todo](.claude/skills/todo/SKILL.md) skill to work on a todo item.
-Use the [/crud-todo](.claude/skills/crud-todo/SKILL.md) skill to update todo items.
-Use the [/worktree](.claude/skills/worktree/SKILL.md) skill so claude knows to check if it should update any notes when merging back.
+Everything it records stays on your machine. Nothing is sent anywhere unless
+you turn on [the model week](#the-model-week-is-opt-in).
+
+## Install
+
+You need macOS or Linux, `python3` 3.9 or later on the `PATH`, and a Claude
+Code that has the `/plugin` command. It is not tested on Windows.
+
+In a Claude Code session:
+
+```
+/plugin marketplace add kimv/claude_logger
+/plugin install claude-panel@claude-panel
+/claude-panel:setup
+```
+
+If the install ends with `Run /reload-plugins to activate`, run that before
+the third command.
+
+Then, in a second terminal:
+
+```
+claude-panel
+```
+
+The panel draws every session that wrote something in the last minute, so
+send a message in a session and its tree appears. `Ctrl+C` stops the panel.
+
+### What the setup changes
+
+`/claude-panel:setup` does the two things a plugin cannot do for itself, and
+reports each:
+
+- It registers a status line command in `~/.claude/settings.json`, which
+  feeds the panel's top row. What the file held is copied to
+  `~/.claude-panel/backups/` first.
+- If you already have a status line, it asks before touching it. `keep` goes
+  on showing yours, `skip` leaves your settings alone and the top row empty.
+- It links `claude-panel` in `~/.local/bin` when that directory is on your
+  `PATH`. Otherwise start the panel with `python3 ~/.claude-panel/panel.py`.
+
+## Use
+
+```
+claude-panel                          every session of the last minute
+claude-panel <session id>             one session
+claude-panel --window 5 --interval 2  minutes back, seconds between polls
+claude-panel --hyperlink never        no links and no pages written
+```
+
+| On the panel | Means |
+| --- | --- |
+| `3 files->2.0M Op/xhi` | 3 files read, about 2.0M tokens, run on Opus at effort `xhigh` |
+| `383.4k ctx` | how full that agent's context is, as Claude Code measured it |
+| a red `?` after an id | the agent's parent could not be worked out |
+| `null` | nothing measured it. Never shown as a zero |
+| `517.5k+` | at least this much: some reads could not be measured |
+
+Every id is a link. Cmd+click it, or Ctrl+click in some terminals, and a
+local page opens that lists every file that agent read and what each cost.
+
+## What is stored and what is sent
+
+**Stored**, in `~/.claude-panel/`:
+
+| What | Where |
+| --- | --- |
+| Session ids and agent ids, which agent spawned which, and when | `db/`, `lineage/` |
+| Session names: the title Claude Code gave the session, which can summarise what you asked | `db/` |
+| Agent names and agent types, the model and effort each ran at | `db/`, `lineage/` |
+| The names of the skills used | `db/` |
+| The path of every file read through Read, Grep, Glob or a shell command such as `cat`, with how many characters came back and which lines | `db/` |
+| Context sizes and compaction counts, as numbers | `db/` |
+| Your subscription's usage percentages and reset times | `db/` |
+| A page per session that lists the above, written while the panel draws it | `db/session-<id>.html` |
+| Copies of your `settings.json` from before the setup changed it, and the status line you had. Both can hold keys, and only your account can read them | `backups/`, `previous_status_line.json` |
+
+**Never stored**: your prompts, Claude's answers, the contents of any file,
+the shell commands that ran, or what a tool printed.
+
+The folder gets your account's default permissions. On a machine you share,
+`chmod 700 ~/.claude-panel` keeps other accounts out of it.
+
+**Read but not stored**: to get the figures above, the hooks are handed each
+event by Claude Code, read the end of the session's transcript, and count the
+characters of a file when a call returned nothing to count.
+
+**Sent**: nothing, unless you turn on the model week.
+
+Rows are never deleted. To start over, stop the panel and delete
+`~/.claude-panel/db/`.
+
+## The model week is opt-in
+
+The top row's third slot, `Fable`, is how much of the week's limit for that
+model is used. Claude Code does not hand that figure to a status line, so the
+panel can only get it the way `/usage` does:
+
+- it reads the OAuth token Claude Code keeps in `~/.claude/.credentials.json`
+- it sends that token to Anthropic, at
+  `https://api.anthropic.com/api/oauth/usage`, at most once a minute
+- Anthropic does not document that endpoint, so it can change or stop
+  answering, and the slot then shows `null`
+
+The token goes to Anthropic and nowhere else, and it is never stored or
+refreshed. Because it is your login, this is off until you ask for it:
+
+```
+/claude-panel:setup model-week on
+/claude-panel:setup model-week off
+```
+
+While it is off the token file is not opened, and the slot shows `null`.
+
+On macOS Claude Code keeps the token in the Keychain, which the panel never
+reads, so the slot stays `null` there.
+
+## Update
+
+```
+/plugin marketplace update claude-panel
+```
+
+Then run `/plugin`, open the **Installed** tab, choose `claude-panel` and
+**Update now**. From a terminal, `claude plugin update
+claude-panel@claude-panel` does the same. After that:
+
+1. Run `/reload-plugins` in every session that was already running.
+2. Restart the panel.
+
+An update that changes what is stored starts a database of its own, such as
+`db/panel-v2.db`, and leaves the earlier one as it was. A yellow line on the
+panel then says which of the two steps is still missing. The earlier file
+can be deleted once no session writes to it.
+
+## Uninstall
+
+```
+/claude-panel:setup remove
+/plugin uninstall claude-panel@claude-panel
+/plugin marketplace remove claude-panel
+```
+
+Run them in that order: the first needs the plugin. It puts your status line
+back as it was, removes the `claude-panel` link and turns the model week
+off. Your data stays until you delete it:
+
+```
+rm -r ~/.claude-panel
+```
+
+## Work on it
+
+The code is plain Python with no dependencies, in `panel/`. Tests sit next to
+the code they cover:
+
+```
+python3 -m pytest panel -q
+```
+
+A checkout that has a `panel/db` directory keeps its data there instead of
+in `~/.claude-panel/`, and is started with `python3 panel/panel.py`.
+
+The project is driven by the notes in `notes/`, which hold the docs, the
+decisions and the todo lists. Start with the
+[project overview](notes/projectOverview.md) and the
+[vault guide](notes/notesManagement/vaultGuide.md). In Claude Code:
+
+- [/notes](.claude/skills/notes/SKILL.md) reads the notes
+- [/todo](.claude/skills/todo/SKILL.md) works on a todo item
+- [/crud-todo](.claude/skills/crud-todo/SKILL.md) changes the todo items
+- [/worktree](.claude/skills/worktree/SKILL.md) checks the notes when a
+  branch is merged back
+
+## Licence
+
+[MIT](LICENSE)

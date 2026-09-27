@@ -1,6 +1,6 @@
 ---
 type: decision
-description: Why the panel's top usage row — `session`, `week` and `Fable` percentages each with a `↻` reset clock — is fed by Claude Code's status line command writing `rate_limits` into a `usage_limits` table, why the highest figure under a window's latest reset wins across sessions, why a window past its reset prints `null`, and why the Fable slot alone is read from the undocumented OAuth usage endpoint `api/oauth/usage`, at most once a minute.
+description: Why the panel's top usage row — `session`, `week` and `Fable` percentages each with a `↻` reset clock — is fed by Claude Code's status line command writing `rate_limits` into a `usage_limits` table, why the highest figure under a window's latest reset wins across sessions, why a window past its reset prints `null`, and why the Fable slot alone is read from the undocumented OAuth usage endpoint `api/oauth/usage`, at most once a minute and only where the user turned it on.
 feature: telemetry
 status: active
 ---
@@ -96,6 +96,9 @@ checks and stores it as it does its own. The endpoint's session and week are
 left alone: they are the status line's windows, and a reset one second later
 would let the endpoint's older figure win under the rule above.
 
+- **Only where the user turned it on.** It is off until
+  `/claude-panel:setup model-week on`, and until then the token is not read —
+  [[modelWeekOptIn]].
 - **Only after a payload carrying limits** — a subscriber session that has
   heard from the API. An API key session has no token to ask with.
 - **At most once a minute across every session.** The mtime of
@@ -109,6 +112,7 @@ would let the endpoint's older figure win under the rule above.
   nothing, and the slot turns `null` at its reset rather than showing a guess.
 
 ## Related
+- [[modelWeekOptIn]] — why the Fable slot is off until its user turns it on, where that choice is kept, and why macOS shows `null` either way
 - [[usageRowCriteria]] — the numbered scenarios the row has to satisfy, and the test in `panel/` proving each
 - [[dataTypes]] — the `usage_limits` columns and the `LimitReading` shape they read back as
 - [[hooksAreUserWide]] — why the command names its script by absolute path

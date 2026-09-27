@@ -8,5 +8,6 @@
   },
   "homepage": "https://github.com/kimv/claude_logger",
   "repository": "https://github.com/kimv/claude_logger",
+  "license": "MIT",
   "keywords": ["panel", "telemetry", "hooks", "context", "tokens"]
 }
