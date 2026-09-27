@@ -1,29 +1,70 @@
-"""Tests for panel.config: package-relative defaults and env overrides."""
+"""Tests for panel.config: which folder the defaults sit in, and the env
+overrides."""
 
 import os
 
 from panel import config
 
-_PACKAGE_DIR = os.path.dirname(os.path.abspath(config.__file__))
 
-
-def G_no_env_W_logs_root_path_T_package_db_dir(monkeypatch):
+def _package_at(monkeypatch, tmp_path, keeps_db):
+    package = tmp_path / "checkout" / "panel"
+    package.mkdir(parents=True)
+    if keeps_db:
+        (package / "db").mkdir()
+    monkeypatch.setattr(config, "_PACKAGE_DIR", str(package))
     monkeypatch.delenv(config.LOGS_ROOT_ENV, raising=False)
-    assert config.logs_root_path() == os.path.join(_PACKAGE_DIR, "db")
-
-
-def G_no_env_W_db_path_T_panel_db_in_package_db_dir(monkeypatch):
-    monkeypatch.delenv(config.LOGS_ROOT_ENV, raising=False)
-    expected = os.path.join(_PACKAGE_DIR, "db", "panel.db")
-    assert config.db_path() == expected
-
-
-def G_no_env_W_lineage_root_path_T_package_lineage_dir(monkeypatch):
     monkeypatch.delenv(config.LINEAGE_ROOT_ENV, raising=False)
-    assert config.lineage_root_path() == os.path.join(_PACKAGE_DIR, "lineage")
+    return str(package)
+
+
+def _home_at(monkeypatch, tmp_path):
+    monkeypatch.setenv("HOME", str(tmp_path / "home"))
+    return str(tmp_path / "home" / ".claude-panel")
+
+
+def G_a_home_directory_W_home_path_T_the_claude_panel_folder_in_it(
+        monkeypatch, tmp_path):
+    home = _home_at(monkeypatch, tmp_path)
+    assert config.home_path() == home
+
+
+def G_a_package_keeping_a_db_W_db_path_T_panel_db_in_that_db(
+        monkeypatch, tmp_path):
+    package = _package_at(monkeypatch, tmp_path, keeps_db=True)
+    assert config.logs_root_path() == os.path.join(package, "db")
+    assert config.db_path() == os.path.join(package, "db", "panel.db")
+
+
+def G_a_package_keeping_a_db_W_lineage_root_path_T_lineage_beside_that_db(
+        monkeypatch, tmp_path):
+    package = _package_at(monkeypatch, tmp_path, keeps_db=True)
+    assert config.lineage_root_path() == os.path.join(package, "lineage")
+
+
+def G_a_package_keeping_no_db_W_db_path_T_panel_db_in_the_per_user_folder(
+        monkeypatch, tmp_path):
+    _package_at(monkeypatch, tmp_path, keeps_db=False)
+    home = _home_at(monkeypatch, tmp_path)
+    assert config.db_path() == os.path.join(home, "db", "panel.db")
+
+
+def G_a_package_keeping_no_db_W_lineage_root_path_T_the_per_user_folder(
+        monkeypatch, tmp_path):
+    _package_at(monkeypatch, tmp_path, keeps_db=False)
+    home = _home_at(monkeypatch, tmp_path)
+    assert config.lineage_root_path() == os.path.join(home, "lineage")
+
+
+def G_a_file_named_db_W_data_root_path_T_the_per_user_folder(
+        monkeypatch, tmp_path):
+    package = _package_at(monkeypatch, tmp_path, keeps_db=False)
+    home = _home_at(monkeypatch, tmp_path)
+    open(os.path.join(package, "db"), "w").close()
+    assert config.data_root_path() == home
 
 
 def G_logs_env_set_W_db_path_T_override_honoured(monkeypatch, tmp_path):
+    _package_at(monkeypatch, tmp_path, keeps_db=True)
     monkeypatch.setenv(config.LOGS_ROOT_ENV, str(tmp_path))
     assert config.logs_root_path() == str(tmp_path)
     assert config.db_path() == str(tmp_path / "panel.db")
@@ -31,11 +72,13 @@ def G_logs_env_set_W_db_path_T_override_honoured(monkeypatch, tmp_path):
 
 def G_lineage_env_set_W_lineage_root_path_T_override_honoured(
         monkeypatch, tmp_path):
+    _package_at(monkeypatch, tmp_path, keeps_db=False)
     monkeypatch.setenv(config.LINEAGE_ROOT_ENV, str(tmp_path))
     assert config.lineage_root_path() == str(tmp_path)
 
 
 def G_relative_override_W_logs_root_path_T_resolved_against_package(
-        monkeypatch):
+        monkeypatch, tmp_path):
+    package = _package_at(monkeypatch, tmp_path, keeps_db=False)
     monkeypatch.setenv(config.LOGS_ROOT_ENV, "./elsewhere")
-    assert config.logs_root_path() == os.path.join(_PACKAGE_DIR, "elsewhere")
+    assert config.logs_root_path() == os.path.join(package, "elsewhere")

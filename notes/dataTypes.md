@@ -56,9 +56,9 @@ all. Jump to the section you need.
 All four tables are declared in `panel/repository/`, one `TableSchema` each,
 with the CREATE, the INSERT, the SELECT and the row type generated from it — so
 a column's name, type and position are stated once in the code, and the tables
-below are the only other place they appear. All four live in
-`panel/db/panel.db`, go through `panel/repository/sqlite.py`, and are never
-joined: the panel folds `events` and `file_reads` in Python on `agent_id`
+below are the only other place they appear. All four live in one `panel.db`,
+kept where [[perUserDataFolder]] says, go through `panel/repository/sqlite.py`,
+and are never joined: the panel folds `events` and `file_reads` in Python on `agent_id`
 ([[foldInPython]]), `usage_limits` names no agent at all, and `compactions` is
 read one session at a time for the page alone. Rows are never
 deleted. In `events` and `file_reads` only `at`, `session_id` and `agent_id`
@@ -305,12 +305,13 @@ what a skill is for, `architecture` owns what `vault.py` checks. See
 
 | Name | Read by | Overrides |
 | --- | --- | --- |
-| `CLAUDE_HARNESS_LOGS_ROOT` | `panel/config.py` | The directory holding `panel.db`, default `panel/db` |
-| `CLAUDE_HARNESS_LINEAGE_ROOT` | `panel/config.py` | The lineage sidecar directory, default `panel/lineage` |
+| `CLAUDE_HARNESS_LOGS_ROOT` | `panel/config.py` | The directory holding `panel.db`, default `db` in the data root |
+| `CLAUDE_HARNESS_LINEAGE_ROOT` | `panel/config.py` | The lineage sidecar directory, default `lineage` in the data root |
 | `VAULT_DIR` | `.claude/skills/notes/vault.py` | Which vault is read |
 
-A relative override resolves against `panel/`, not the caller's working
-directory. `--db` on `panel/panel.py` names the database file directly and wins
+The data root is `panel/` for a checkout that keeps a `panel/db`, and
+`~/.claude-panel/` for every other copy — [[perUserDataFolder]]. A relative
+override resolves against `panel/`, not the caller's working directory. `--db` on `panel/panel.py` names the database file directly and wins
 over the first.
 
 ## Related

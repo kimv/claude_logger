@@ -1,7 +1,9 @@
 """Where the panel's database and lineage sidecars live, env vars overriding.
 
-Relative paths resolve against this package's directory, so they follow the
-panel rather than the caller's cwd.
+A copy of the package that keeps a `db` directory beside this file keeps its
+data there; any other copy keeps it in the per-user folder, per
+notes/features/telemetry/adrs/perUserDataFolder.md. A relative override
+resolves against this package's directory rather than the caller's cwd.
 """
 
 import os
@@ -9,15 +11,30 @@ import os
 LOGS_ROOT_ENV = "CLAUDE_HARNESS_LOGS_ROOT"
 LINEAGE_ROOT_ENV = "CLAUDE_HARNESS_LINEAGE_ROOT"
 
+HOME_DIR_NAME = ".claude-panel"
+
 _PACKAGE_DIR = os.path.dirname(os.path.abspath(__file__))
 _DEFAULT_DB_DIR = "db"
 _DB_FILE_NAME = "panel.db"
 _DEFAULT_LINEAGE_DIR = "lineage"
 
 
+def home_path():
+    """The per-user folder every copy of the panel on this machine shares."""
+    return os.path.join(os.path.expanduser("~"), HOME_DIR_NAME)
+
+
+def data_root_path():
+    """The folder the default `db` and `lineage` directories sit in: this
+    package's when it already keeps a `db`, the per-user folder otherwise."""
+    if os.path.isdir(os.path.join(_PACKAGE_DIR, _DEFAULT_DB_DIR)):
+        return _PACKAGE_DIR
+    return home_path()
+
+
 def logs_root_path():
     """The directory holding the database, absolute."""
-    return _resolved(os.environ.get(LOGS_ROOT_ENV) or _DEFAULT_DB_DIR)
+    return _root(LOGS_ROOT_ENV, _DEFAULT_DB_DIR)
 
 
 def db_path():
@@ -27,7 +44,15 @@ def db_path():
 
 def lineage_root_path():
     """The directory holding per-session lineage sidecars, absolute."""
-    return _resolved(os.environ.get(LINEAGE_ROOT_ENV) or _DEFAULT_LINEAGE_DIR)
+    return _root(LINEAGE_ROOT_ENV, _DEFAULT_LINEAGE_DIR)
+
+
+def _root(override_env, default_dir):
+    """The override the environment names, or `default_dir` in the data root."""
+    override = os.environ.get(override_env)
+    if override:
+        return _resolved(override)
+    return os.path.join(data_root_path(), default_dir)
 
 
 def _resolved(path):

@@ -55,7 +55,8 @@ That is the intended shape — one panel, one database — but it is a reversal,
 a worktree's rows are now indistinguishable from any other session's.
 
 No configuration follows. `panel/config.py` resolves its default `db` and
-`lineage` directories against the package directory rather than the caller's
-cwd, so the roots were never a function of where the session started.
+`lineage` directories against the package directory of a checkout that keeps a
+`panel/db` ([[perUserDataFolder]]) rather than the caller's cwd, so the roots
+were never a function of where the session started.
 
 Part of [[hook]].

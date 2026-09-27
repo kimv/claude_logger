@@ -7,10 +7,10 @@ status: active
 
 # Telemetry
 
-How much context and how many tokens a session actually costs. On `v2` this is
-the product: the `panel/` package is [[hook]] scripts and a status line command
-feeding four tables and one panel reading them back — [[projectOverview]] has
-the file map, [[dataTypes]] the columns.
+How much context and how many tokens a session actually costs. The `panel/`
+package is the whole of it: [[hook]] scripts and a status line command feeding
+four tables and one panel reading them back — [[projectOverview]] has the file
+map, [[dataTypes]] the columns.
 
 ## What is built: the file read log
 
@@ -37,11 +37,8 @@ That is the column the panel builds its tree from.
 session spent so far, and which agent spent it. It polls once a second, redraws
 one non-scrolling frame, and takes an optional session id: that one session, or
 every session that has written anything in the last minute — one tree each, the
-active ones first, and none of them ever leaves — [[oneTreePerSession]].
-
-```bash
-python3 panel/panel.py            # or <session id> for just that one
-```
+active ones first, and none of them ever leaves — [[oneTreePerSession]]. It is
+started as `python3 ~/.claude-panel/panel.py` — [[launcherFollowsCode]].
 
 ```
 session 23% ↻Sun 14:00 · week 41% ↻Thu 09:00 · Fable 30% ↻Thu 09:00
@@ -86,8 +83,6 @@ compaction cuts the skills and the token figure too, and the grey `compacted 2×
 The panel owns the pane ([[panelOwnsPane]]), prints plain frames when piped,
 and has a saved Terminator layout in [[panelInTerminator]].
 
-### The page behind an id
-
 Every id on a frame is an OSC 8 link into `session-<id>.html`, written beside
 the database from the same tick that drew the frame: a section per agent, its
 full id, and every read it made spelled out — [[truncatedIdLinks]].
@@ -124,6 +119,8 @@ tree hangs on.
 - [[cutAtTheCompaction]] — why the skills and the token figure are cut at a session's last compaction, where the boundary is stored, why the agent rows are not cut, and why the page still lists the dropped reads
 - [[compactionsInOwnTable]] — the page's `before -> after` context per compaction: why a `compactions` table fed from the transcript's boundary record rather than the `events` rows, what each figure measures, and which compactions get no row
 - [[usageFromStatusLine]] — the top usage row: why Claude Code's status line feeds it, which reading of a window wins across sessions, why a spent window prints `null`, and why the Fable slot is read from the OAuth usage endpoint
+- [[perUserDataFolder]] — where the database, the pages and the lineage files are kept: `~/.claude-panel/` for an installed copy, `panel/db` for a checkout that keeps one
+- [[launcherFollowsCode]] — `python3 ~/.claude-panel/panel.py`: the launcher a session start copies in, the `code_root` file it follows, and why that pointer never moves back to an earlier release
 
 ## Open work
 See [[telemetryTODO]].

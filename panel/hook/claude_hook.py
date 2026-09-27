@@ -9,7 +9,9 @@ notes/features/telemetry/adrs/contextMeasuredReadsEstimated.md. A finished
 read writes a `file_reads` row too, and a session row says why the session
 started, which is what marks a compaction; a compaction the agent's transcript
 shows writes a `compactions` row, once. A finished Agent call writes nothing,
-existing only to confirm the edge its child had to claim. Claude Code feeds a
+existing only to confirm the edge its child had to claim. A session starting
+also points the per-user folder's launcher at this copy of the code, per
+notes/features/telemetry/adrs/launcherFollowsCode.md. Claude Code feeds a
 hook's stdout back into the model's context, so stdout stays empty: a failure
 is one stderr line, and the exit is always 0.
 """
@@ -29,6 +31,7 @@ try:
     from panel import config
     from panel.hook import compaction
     from panel.hook import file_read
+    from panel.hook import launcher_install
     from panel.hook import skill_command
     from panel.hook import spawns
     from panel.hook import transcript
@@ -42,8 +45,9 @@ except Exception as error:
     print("claude_hook import failed: {}".format(error), file=sys.stderr)
     raise SystemExit(0)
 
+_SESSION_START_EVENT = "SessionStart"
 _SESSION_EVENTS = frozenset(
-    {"SessionStart", "Stop", "SubagentStart", "SubagentStop"})
+    {_SESSION_START_EVENT, "Stop", "SubagentStart", "SubagentStop"})
 _PRE_TOOL_USE_EVENT = "PreToolUse"
 _POST_TOOL_USE_EVENT = "PostToolUse"
 _USER_PROMPT_SUBMIT_EVENT = "UserPromptSubmit"
@@ -134,7 +138,8 @@ def handle(payload):
     The lineage is recorded first so the rows about to be written can use it:
     a subagent's own SubagentStart is what claims its spawn. The events row
     lands before the read row measuring the same call, and every event that
-    writes one offers the compactions its agent's transcript now shows.
+    writes one offers the compactions its agent's transcript now shows. The
+    launcher is installed last, so that nothing it does can cost a row.
     """
     spawns.observe(payload, config.lineage_root_path())
     routed = route(payload)
@@ -143,6 +148,8 @@ def handle(payload):
         compaction.record(payload)
     if routed.file_read:
         file_read.record(payload)
+    if HookPayload(payload).event_name == _SESSION_START_EVENT:
+        launcher_install.install()
     return routed
 
 

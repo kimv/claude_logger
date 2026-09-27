@@ -51,7 +51,9 @@ variables — is [[dataTypes]].
 | ------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------ |
 | `panel/values.py`                          | The stored vocabulary every column shares — the `UNKNOWN_*` markers, the unresolved-parent set, `MAIN_AGENT_ID`.                     |
 | `panel/clock.py`                           | `now_iso()`, the UTC stamp every table stores, `footer_clock()`, a stored stamp read back as local `ddMMMYY-hh:mm`, `reset_clock()`, a limit's reset as local `Ddd hh:mm`, and `stored_iso()`, a transcript's `Z` stamp in the stored form.               |
-| `panel/config.py`                          | Where the database and the lineage sidecars live, and the two environment variables that move them.                                  |
+| `panel/config.py`                          | Where the database and the lineage sidecars live — the checkout's own `panel/db` or `~/.claude-panel/` — and the two environment variables that move them — [[perUserDataFolder]]. |
+| `panel/release.py`                         | Which release a copy of the code is, read from its `plugin.json` as numbers.                                                         |
+| `panel/launcher.py`                        | The file a session start copies to `~/.claude-panel/panel.py`: it runs the panel of whichever copy of the code `code_root` names — [[launcherFollowsCode]]. |
 | `panel/placement.py`                       | The one lineage rule the hook and the tree share: which id is the main thread, which parent value cannot be hung under anything.     |
 | `panel/model_family.py`                    | Which figure family a model id bills as, the family word the panel prints, and `tokens(chars, family)`.                              |
 | `panel/model_word.py`                      | The two letters and the colour a family prints as on a frame — `Ha`, `So`, `Op`, `Fa` — and the red `??` for one nothing recorded.    |
@@ -77,6 +79,7 @@ variables — is [[dataTypes]].
 | `panel/hook/model_limits.py`               | Each model's week — the Fable slot — from the OAuth usage endpoint, shaped as status line windows, asked at most once a minute. |
 | `panel/hook/usage_endpoint.py`             | `GET api/oauth/usage` with Claude Code's own OAuth token, read and never refreshed. |
 | `panel/hook/claude_hook.py`                | The single entry point every registered hook runs, and `log_skill` for the skill loader hook.                                        |
+| `panel/hook/launcher_install.py`           | What `SessionStart` keeps in `~/.claude-panel/`: the launcher and the `code_root` file, moved only to a copy that is not an earlier release. |
 | `panel/hook/identity.py`                   | `Identity` — the seven identity columns of a row, settled once.                                                                      |
 | `panel/hook/effort.py`                     | What effort an agent ran at: payload, then record, then this event's own silence.                                                    |
 | `panel/hook/spawns.py`                     | Which event reveals which lineage edge, and the records that write it down.                                                          |
@@ -92,6 +95,7 @@ variables — is [[dataTypes]].
 | `panel/hook/tool_output.py`                | How much of what a finished tool call handed back was actually shown to the model.                                                   |
 | `panel/hook/skill_command.py`              | Whether a typed prompt is a skill's slash command, and what that skill is called.                                                    |
 | `panel/**/*_test.py`                       | Tests, next to the code they cover.                                                                                                  |
+| `panel/conftest.py`                        | The `HOME` of its own every test runs under, so none writes the real `~/.claude-panel/`.                                             |
 | `.claude-plugin/plugin.json`               | The plugin's manifest: its name, `claude-panel`, and the `version` that is the update key — [[pluginRegistersHooks]].                 |
 | `.claude-plugin/marketplace.json`          | The marketplace listing that one plugin, at the repo root.                                                                           |
 | `hooks/hooks.json`                         | Which Claude Code hooks call `claude_hook.py` on a machine the plugin is installed on.                                               |
@@ -100,11 +104,13 @@ variables — is [[dataTypes]].
 | `.claude/skills/`                          | Skills. `notes/SKILL.md` and `notes/vault.py` drive this vault.                                                                      |
 | `notes/`                                   | This vault. The product owner: [[notesStandards]].                                                                                   |
 
-Written output is gitignored: `panel/db/panel.db` (plus the `-wal` and `-shm`
-files SQLite keeps beside it) and `panel/lineage/<session id>.jsonl` for the
-records behind the parent agent id — see [[agentIds]]. Both roots move with
-`CLAUDE_HARNESS_LOGS_ROOT` and `CLAUDE_HARNESS_LINEAGE_ROOT`. Every stamp
-stored is UTC; only the footer clock is local.
+Written output is `db/panel.db` (plus the `-wal` and `-shm` files SQLite keeps
+beside it) and `lineage/<session id>.jsonl` for the records behind the parent
+agent id — see [[agentIds]]. In this checkout both sit under `panel/`,
+gitignored; an installed copy keeps them in `~/.claude-panel/` —
+[[perUserDataFolder]]. Both roots move with `CLAUDE_HARNESS_LOGS_ROOT` and
+`CLAUDE_HARNESS_LINEAGE_ROOT`. Every stamp stored is UTC; only the footer clock
+is local.
 
 ## Run it
 
@@ -138,7 +144,10 @@ python3 panel/panel.py --window 5 --interval 2    # minutes back, seconds betwee
 python3 panel/panel.py --db /elsewhere/panel.db
 ```
 
-Piped, it prints plain frames without colour or escapes.
+Piped, it prints plain frames without colour or escapes. A machine with no
+checkout starts it as `python3 ~/.claude-panel/panel.py`, which takes the same
+arguments and works from the first session after the install —
+[[launcherFollowsCode]].
 
 To replay a hook without a real event, pipe a payload into it:
 

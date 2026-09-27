@@ -7,9 +7,13 @@ import subprocess
 import sys
 
 from panel import config
+from panel import launcher
 from panel.hook import claude_hook
 from panel.hook import lineage_repository
 from panel.values import MAIN_AGENT_ID, UNKNOWN_SKILL_NAME
+
+_REPO_ROOT = os.path.dirname(os.path.dirname(os.path.dirname(
+    os.path.abspath(__file__))))
 
 
 def _point_env(monkeypatch, tmp_path):
@@ -176,6 +180,32 @@ def G_a_session_start_W_handle_T_the_row_names_why_it_started(tmp_path,
     claude_hook.handle({"hook_event_name": "Stop", "session_id": "s1"})
     assert _rows(tmp_path, "SELECT start_source FROM events ORDER BY id") == [
         ("compact",), (None,)]
+
+
+def G_a_session_start_W_handle_T_the_per_user_launcher_runs_this_copy(
+        tmp_path, monkeypatch):
+    _point_env(monkeypatch, tmp_path)
+    claude_hook.handle({"hook_event_name": "SessionStart",
+                        "session_id": "s1"})
+    installed = os.path.join(config.home_path(), launcher.PANEL)
+    assert launcher.script_for(installed) == os.path.join(
+        _REPO_ROOT, "panel", "panel.py")
+
+
+def G_an_event_that_starts_no_session_W_handle_T_no_per_user_folder(
+        tmp_path, monkeypatch):
+    _point_env(monkeypatch, tmp_path)
+    claude_hook.handle({"hook_event_name": "Stop", "session_id": "s1"})
+    assert not os.path.exists(config.home_path())
+
+
+def G_a_session_start_W_script_T_the_per_user_launcher_is_installed(tmp_path):
+    env = _env(tmp_path)
+    result = _run(env, {"hook_event_name": "SessionStart",
+                        "session_id": "s1"})
+    assert (result.returncode, result.stdout) == (0, b"")
+    assert os.path.isfile(os.path.join(
+        env["HOME"], config.HOME_DIR_NAME, launcher.PANEL))
 
 
 def G_the_loader_logs_a_skill_W_log_skill_T_the_row_names_no_source(

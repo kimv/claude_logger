@@ -24,7 +24,9 @@ removes every registration with it.
 `.claude-plugin/plugin.json` beside it names that plugin `claude-panel`. Claude
 Code copies the whole repo, without `.git`, into
 `~/.claude/plugins/cache/claude-panel/claude-panel/<version>/` and runs the
-hooks from that copy.
+hooks from that copy. The folder is a new one for every version, so what the
+hooks write is kept outside it ([[perUserDataFolder]]) and the panel is started
+through a launcher that follows it ([[launcherFollowsCode]]).
 
 ## `hooks.json` names the script through the plugin root
 

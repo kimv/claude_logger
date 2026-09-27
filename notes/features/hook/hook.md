@@ -30,6 +30,10 @@ its own `Skill Triggered` row per skill it loaded —
 `Stop` fires when the main thread finishes a turn, the same moment
 `SubagentStop` marks one level down, and is logged as `Main Agent Work Done`.
 
+`SessionStart` does one thing besides writing its row: it points the launcher
+in `~/.claude-panel/` at the copy of the code that just ran —
+[[launcherFollowsCode]].
+
 The hook writes its row to the table and prints nothing. Claude Code reads a
 hook's stdout back into the model's context, so a printed log line costs tokens at
 every session start — fixed. Only a
