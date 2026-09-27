@@ -8,7 +8,7 @@ is missing, cannot be read or says anything else leaves it off.
 import json
 import os
 
-from panel import atomic_file, config
+from panel import atomic_file, config, private_folder
 
 MODEL_WEEK = "model_week"
 
@@ -31,7 +31,7 @@ def turn(name, on):
     """Writes the option called `name` down as on or off, every other option
     the file names left as it was."""
     options = dict(_read(), **{name: bool(on)})
-    os.makedirs(config.home_path(), exist_ok=True)
+    private_folder.make(config.home_path())
     text = json.dumps(options, indent=_INDENT, sort_keys=True) + "\n"
     atomic_file.swap_in(path(), text, _MODE)
 

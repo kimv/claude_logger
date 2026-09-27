@@ -96,8 +96,13 @@ local page opens that lists every file that agent read and what each cost.
 **Never stored**: your prompts, Claude's answers, the contents of any file,
 the shell commands that ran, or what a tool printed.
 
-The folder gets your account's default permissions. On a machine you share,
-`chmod 700 ~/.claude-panel` keeps other accounts out of it.
+The panel makes that folder, and each folder in it, with mode `700`: only
+your account can open it. A folder that was already there keeps the
+permissions it had. To close one that other accounts can open:
+
+```
+chmod 700 ~/.claude-panel
+```
 
 **Read but not stored**: to get the figures above, the hooks are handed each
 event by Claude Code, read the end of the session's transcript, and count the

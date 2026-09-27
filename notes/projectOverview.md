@@ -56,6 +56,7 @@ variables — is [[dataTypes]].
 | `panel/launcher.py`                        | The file a session start copies to `~/.claude-panel/` as `panel.py` and `status_line.py`: it runs that script of whichever copy of the code `code_root` names, and as the status line prints what the one kept from before prints — [[launcherFollowsCode]]. |
 | `panel/claude_config.py`                   | Where Claude Code keeps its own files: `~/.claude`, `CLAUDE_CONFIG_DIR` overriding.                                                  |
 | `panel/atomic_file.py`                     | `swap_in()`: a file replaced in one step, through a temp file renamed over it.                                                       |
+| `panel/private_folder.py`                  | `make()`: a directory the panel keeps something in, made `0700` with every level missing above it, and left as it is when it is already there — [[ownerOnlyFolder]]. |
 | `panel/options.py`                         | What the user of this machine turned on, kept in `~/.claude-panel/options.json`: `model_week`, off until asked for — [[modelWeekOptIn]]. |
 | `panel/setup/set_up.py`                    | What `/claude-panel:setup` runs: the status line registered, the `claude-panel` command linked, `--remove` to undo both, `--model-week` to turn the opt-in on or off, and the report of it — [[setupKeepsStatusLine]]. |
 | `panel/setup/model_week.py`                | The model week turned on and off, and the report saying what is read and sent where.                                                 |
@@ -106,8 +107,9 @@ variables — is [[dataTypes]].
 | `panel/hook/tool_output.py`                | How much of what a finished tool call handed back was actually shown to the model.                                                   |
 | `panel/hook/skill_command.py`              | Whether a typed prompt is a skill's slash command, and what that skill is called.                                                    |
 | `panel/**/*_test.py`                       | Tests, next to the code they cover.                                                                                                  |
-| `panel/conftest.py`                        | The `HOME` of its own every test runs under, so none writes the real `~/.claude-panel/`.                                             |
-| `panel/privacy_test.py`                    | Holds the package to one module that reaches the network and one caller of it — [[modelWeekOptIn]].                                  |
+| `panel/conftest.py`                        | The `HOME` of its own every test runs under, so none writes the real `~/.claude-panel/`, and the umask of `0` a test can ask for.    |
+| `panel/privacy_test.py`                    | Holds the package to one module that reaches the network, one caller of it, and one module that makes the panel's directories — [[modelWeekOptIn]], [[ownerOnlyFolder]]. |
+| `panel/per_user_folder_test.py`            | Holds whatever writes to `~/.claude-panel/` first, the plugin's hook included, to leaving every directory in it `0700`.              |
 | `panel/readme_test.py`                     | Holds `README.md` to the commands, paths and address the code and the manifests use.                                                 |
 | `README.md`                                | What a coworker reads: install, update and uninstall, what is stored and never stored, and the one thing sent.                       |
 | `LICENSE`                                  | MIT, the licence `plugin.json` names.                                                                                                |

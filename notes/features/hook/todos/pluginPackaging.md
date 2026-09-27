@@ -13,7 +13,7 @@ three commands, with no checkout and no hand-edited JSON. Everything it needs
 is built, and `README.md` is what the coworker reads:
 
 - the manifests and the hook registrations — [[pluginRegistersHooks]]
-- a data folder that outlives an update — [[perUserDataFolder]]
+- a data folder that outlives an update — [[perUserDataFolder]] — and that only its owner's account can open — [[ownerOnlyFolder]]
 - a launcher that starts the panel from that folder — [[launcherFollowsCode]]
 - `/claude-panel:setup`, for the status line and the `claude-panel` command — [[setupKeepsStatusLine]]
 - a schema version, so an update that changes a table starts a database of its own — [[versionInFileName]]
@@ -30,6 +30,8 @@ What is left is to see it work on a machine that has no checkout.
    then start a session and run `claude-panel`. One `events` row per hook
    event and one `file_reads` row per read, in `~/.claude-panel/db/panel.db`,
    and the `session` and `week` slots filled in after the first reply.
+   `ls -ld ~/.claude-panel ~/.claude-panel/*/` prints `drwx------` on every
+   line — [[ownerOnlyFolder]].
 3. On that machine, with a status line of its own registered first:
    `/claude-panel:setup` asks, `keep` leaves that status line on screen, and
    `/claude-panel:setup remove` puts `settings.json` back as it was.

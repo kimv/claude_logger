@@ -49,4 +49,5 @@ alone.
 writes its per-user folder under pytest's temp directory.
 
 Part of [[telemetry]]. The launcher kept in the same folder is
-[[launcherFollowsCode]].
+[[launcherFollowsCode]], and the mode the folder is made with is
+[[ownerOnlyFolder]].

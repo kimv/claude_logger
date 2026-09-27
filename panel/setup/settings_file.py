@@ -8,12 +8,11 @@ import shutil
 import stat
 import time
 
-from panel import atomic_file, claude_config
+from panel import atomic_file, claude_config, private_folder
 
 _FILE_NAME = "settings.json"
 _BACKUP_NAME = "settings-{}{}.json"
 _STAMP_FORMAT = "%Y%m%dT%H%M%SZ"
-_BACKUP_DIR_MODE = 0o700
 _BACKUP_MODE = 0o600
 _NEW_FILE_MODE = 0o600
 _INDENT = 2
@@ -56,7 +55,7 @@ def _back_up(target, backup_dir, moment):
     settings can hold keys; None when there is nothing to copy."""
     if not os.path.isfile(target):
         return None
-    os.makedirs(backup_dir, mode=_BACKUP_DIR_MODE, exist_ok=True)
+    private_folder.make(backup_dir)
     stamp = time.strftime(_STAMP_FORMAT, time.gmtime(moment))
     backup = _unused_name(backup_dir, stamp)
     shutil.copy2(target, backup)

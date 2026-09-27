@@ -294,7 +294,7 @@ naming code that is gone, is drift.
 | Feature | Code |
 | --- | --- |
 | `telemetry` | `panel/panel.py`, `poll.py`, `tree.py`, `claims.py`, `cost.py`, `model_family.py`, `panel_format.py`, `ansi.py`, `placement.py`, `panel/repository/file_read_repository.py`, `panel/hook/file_read.py`, `bash_read.py`, `read_window.py`, `status_line.py`, `model_limits.py`, `usage_endpoint.py`, `compaction.py`, `launcher_install.py`, `panel/usage_row.py`, `panel/other_versions.py`, `panel/version_notice.py`, `panel/launcher.py`, `panel/release.py`, `panel/options.py`, `panel/setup/`, `panel/repository/usage_limit_repository.py`, `compaction_repository.py` |
-| `logger` | `panel/repository/sqlite.py`, `schema.py`, `schema_version.py`, `event_repository.py`, `panel/values.py`, `panel/clock.py`, `panel/config.py`, `panel/claude_config.py`, `panel/atomic_file.py` — the `events` table and the storage under both tables. The log line and its tailers that note describes are not on `v2` |
+| `logger` | `panel/repository/sqlite.py`, `schema.py`, `schema_version.py`, `event_repository.py`, `panel/values.py`, `panel/clock.py`, `panel/config.py`, `panel/claude_config.py`, `panel/atomic_file.py`, `panel/private_folder.py` — the `events` table and the storage under both tables. The log line and its tailers that note describes are not on `v2` |
 | `hook` | `panel/hook/claude_hook.py`, `transcript.py`, `payload.py`, `tool_output.py`, `skill_command.py`, `.claude/hooks/adhd-mode-session-start.py` |
 | `agentIds` | `panel/hook/identity.py`, `spawns.py`, `effort.py`, `lineage_repository.py`, `lineage_record.py`, `lineage_fold.py` |
 | `skills` | `.claude/skills/`, `skills/setup/` |
@@ -316,7 +316,8 @@ what a skill is for, `architecture` owns what `vault.py` checks. See
 The data root is `panel/` for a checkout that keeps a `panel/db`, and
 `~/.claude-panel/` for every other copy — [[perUserDataFolder]]. A relative
 override resolves against `panel/`, not the caller's working directory. `--db` on `panel/panel.py` names the database file directly and wins
-over the first.
+over the first. A directory either of the first two names is made `0700` when
+it is missing, like the ones in `~/.claude-panel/` — [[ownerOnlyFolder]].
 
 What the user turned on is not in the environment but in
 `~/.claude-panel/options.json`, which `panel/options.py` reads:

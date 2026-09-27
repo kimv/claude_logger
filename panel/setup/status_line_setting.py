@@ -5,7 +5,7 @@ per notes/features/telemetry/adrs/setupKeepsStatusLine.md."""
 import json
 import os
 
-from panel import atomic_file, config, launcher
+from panel import atomic_file, config, launcher, private_folder
 
 KEY = "statusLine"
 COMMAND = 'python3 "$HOME/{}/{}"'.format(config.HOME_DIR_NAME,
@@ -91,7 +91,7 @@ def registered_over(entry):
 
 def keep(folder, entry):
     """Writes `entry` down in `folder` as the status line from before."""
-    os.makedirs(folder, exist_ok=True)
+    private_folder.make(folder)
     text = json.dumps(entry, indent=_INDENT, ensure_ascii=False) + "\n"
     atomic_file.swap_in(_kept_path(folder), text, _KEPT_MODE)
 

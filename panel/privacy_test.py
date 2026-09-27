@@ -1,5 +1,6 @@
-"""Tests for what the README promises is sent: one module of the package can
-reach the network, one caller reaches that module, and both are named here
+"""Tests for what the README promises is sent and who can open what is
+stored: one module of the package can reach the network, one caller reaches
+that module, one module makes the panel's directories, and each is named here
 so that a second one is a decision and not an accident."""
 
 import ast
@@ -11,6 +12,10 @@ _SENDS = "hook/usage_endpoint.py"
 _ASKS = "hook/model_limits.py"
 _GUARDED_CALLER = "hook/status_line.py"
 _NAMES_THE_URL = "setup/model_week.py"
+
+_MAKES_THE_PANELS = "private_folder.py"
+_MAKES_ANOTHERS = ("setup/command_link.py", "setup/settings_file.py")
+_DIRECTORY_MAKERS = ("makedirs", "mkdir", "mkdtemp", "copytree")
 
 _NETWORK = ("urllib.request", "urllib3", "http", "socket", "ssl", "ftplib",
             "smtplib", "poplib", "imaplib", "telnetlib", "xmlrpc", "requests",
@@ -25,6 +30,10 @@ _A_SECOND_CALLER = (
     "{} imports {}. The one caller of it asks panel/options.py first: reach "
     "it through that caller, or ask the option in the new one and name it "
     "here.")
+_A_SECOND_MAKER = (
+    "{} makes a directory itself. The README says the panel's are made for "
+    "the owner alone, which {} does: make it through that, or name the "
+    "module here when the directory is not the panel's.")
 
 
 def _shipped():
@@ -79,8 +88,41 @@ def _attributes_read(module, name):
             and isinstance(node.value, ast.Name) and node.value.id == name}
 
 
+def _makes_a_directory(module):
+    """Whether the parsed `module` names a call that makes a directory, read
+    off anything or imported by name."""
+    return any(
+        (isinstance(node, ast.Attribute) and node.attr in _DIRECTORY_MAKERS)
+        or (isinstance(node, ast.ImportFrom) and any(
+            alias.name in _DIRECTORY_MAKERS for alias in node.names))
+        for node in ast.walk(module))
+
+
 def G_the_package_W_searched_T_there_are_modules_to_hold_to_the_promise():
-    assert {_SENDS, _ASKS, _GUARDED_CALLER, _NAMES_THE_URL} <= set(_shipped())
+    assert {_SENDS, _ASKS, _GUARDED_CALLER, _NAMES_THE_URL,
+            _MAKES_THE_PANELS, *_MAKES_ANOTHERS} <= set(_shipped())
+
+
+def G_the_package_W_searched_T_one_module_makes_the_panels_directories():
+    makers = sorted(path for path, module in _shipped().items()
+                    if _makes_a_directory(module))
+    assert makers == sorted([_MAKES_THE_PANELS, *_MAKES_ANOTHERS]), (
+        _A_SECOND_MAKER.format(
+            [path for path in makers
+             if path not in (_MAKES_THE_PANELS, *_MAKES_ANOTHERS)],
+            _MAKES_THE_PANELS))
+
+
+def G_a_module_W_judged_T_a_directory_made_any_way_is_found():
+    makers = ("import os\nos.makedirs('a')\n", "from os import mkdir\n",
+              "import pathlib\npathlib.Path('a').mkdir()\n",
+              "import tempfile\ntempfile.mkdtemp()\n",
+              "import shutil\nshutil.copytree('a', 'b')\n")
+    others = ("import os\nos.path.isdir('a')\n",
+              "import tempfile\ntempfile.mkstemp()\n",
+              "from panel import private_folder\nprivate_folder.make('a')\n")
+    assert all(_makes_a_directory(ast.parse(source)) for source in makers)
+    assert not any(_makes_a_directory(ast.parse(source)) for source in others)
 
 
 def G_the_package_W_searched_T_one_module_can_reach_the_network():

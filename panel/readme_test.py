@@ -4,7 +4,7 @@ the one the code and the manifests use."""
 import json
 import os
 
-from panel import config, launcher, options
+from panel import config, launcher, options, private_folder
 from panel.hook import usage_endpoint
 from panel.repository import schema_version
 from panel.setup import command_link, model_week, set_up
@@ -93,6 +93,14 @@ def G_the_readme_W_read_T_the_data_is_where_the_code_keeps_it():
     assert "rm -r {}\n".format(_HOME.rstrip("/")) in readme
     assert options.path().endswith(os.path.join(config.HOME_DIR_NAME,
                                                 "options.json"))
+
+
+def G_the_readme_W_read_T_the_folder_has_the_mode_the_code_makes_it_with():
+    readme = _readme()
+    assert "with mode `{:o}`".format(private_folder.MODE) in readme
+    assert "chmod {:o} {}\n".format(
+        private_folder.MODE, _HOME.rstrip("/")) in readme
+    assert "default permissions" not in readme
 
 
 def G_the_readme_W_read_T_the_next_database_is_named_as_the_code_names_it():

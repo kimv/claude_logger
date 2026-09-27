@@ -12,7 +12,7 @@ turned the model week on, which the status line checks before it calls this.
 import os
 import time
 
-from panel import clock, config
+from panel import clock, config, private_folder
 from panel.hook import usage_endpoint
 
 INTERVAL_SECONDS = 60
@@ -91,7 +91,7 @@ def _due(moment):
 def _stamp(moment):
     """Moves the stamp to `moment`, creating it and its directory if need be."""
     path = _stamp_path()
-    os.makedirs(os.path.dirname(path), exist_ok=True)
+    private_folder.make(os.path.dirname(path))
     with open(path, "a", encoding="utf-8"):
         pass
     os.utime(path, (moment, moment))

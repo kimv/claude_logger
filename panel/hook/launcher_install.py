@@ -9,7 +9,7 @@ notes/features/telemetry/adrs/launcherFollowsCode.md.
 
 import os
 
-from panel import atomic_file, config, launcher, release
+from panel import atomic_file, config, launcher, private_folder, release
 
 _CODE_ROOT = os.path.dirname(
     os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
@@ -26,7 +26,7 @@ def install(folder=None, code_root=_CODE_ROOT):
         folder = config.home_path() if folder is None else folder
         if _points_at_a_later_release(folder, code_root):
             return False
-        os.makedirs(folder, exist_ok=True)
+        private_folder.make(folder)
         _keep(os.path.join(folder, launcher.CODE_ROOT_FILE),
               code_root + "\n", _POINTER_MODE)
         for name in launcher.NAMES:

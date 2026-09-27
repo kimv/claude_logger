@@ -6,6 +6,8 @@ and reads that always hand back something the panel can draw.
 import os
 import sqlite3
 
+from panel import private_folder
+
 BUSY_TIMEOUT_SECONDS = 5.0
 
 
@@ -62,9 +64,7 @@ def run_read(connection, statement, parameters, extract, fallback):
 
 def connect_for_writing(db_path):
     """A writable connection: directory made, synchronous=NORMAL, WAL."""
-    directory = os.path.dirname(db_path)
-    if directory:
-        os.makedirs(directory, exist_ok=True)
+    private_folder.make(os.path.dirname(db_path))
     connection = sqlite3.connect(db_path, timeout=BUSY_TIMEOUT_SECONDS)
     connection.execute("PRAGMA synchronous=NORMAL")
     _enable_wal(connection)

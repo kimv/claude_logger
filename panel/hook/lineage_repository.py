@@ -9,6 +9,7 @@ import json
 import os
 import time
 
+from panel import private_folder
 from panel.hook import lineage_fold
 from panel.hook import lineage_record
 
@@ -99,7 +100,7 @@ def _append(root_path, session_id, record):
 
 def _write(path, line):
     """A single os.write to a file opened O_APPEND, so the record lands whole."""
-    os.makedirs(os.path.dirname(path), exist_ok=True)
+    private_folder.make(os.path.dirname(path))
     descriptor = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_APPEND, 0o644)
     try:
         os.write(descriptor, line)
