@@ -56,8 +56,9 @@ all. Jump to the section you need.
 All four tables are declared in `panel/repository/`, one `TableSchema` each,
 with the CREATE, the INSERT, the SELECT and the row type generated from it — so
 a column's name, type and position are stated once in the code, and the tables
-below are the only other place they appear. All four live in one `panel.db`,
-kept where [[perUserDataFolder]] says, go through `panel/repository/sqlite.py`,
+below are the only other place they appear. All four live in one database file,
+`panel.db` while the schema version is 1, kept where [[perUserDataFolder]]
+says, go through `panel/repository/sqlite.py`,
 and are never joined: the panel folds `events` and `file_reads` in Python on `agent_id`
 ([[foldInPython]]), `usage_limits` names no agent at all, and `compactions` is
 read one session at a time for the page alone. Rows are never
@@ -65,9 +66,10 @@ deleted. In `events` and `file_reads` only `at`, `session_id` and `agent_id`
 are NOT NULL — a row that cannot name its session and agent has nowhere to go
 on the panel; a `usage_limits` row needs no session, only the four columns a
 reading cannot be drawn without; a `compactions` row needs every column but its
-two figures. There is no migration path: a database that predates a column is
-replaced, not altered. A new table needs neither, since its first insert
-creates it.
+two figures. A table that changes shape raises `VERSION` in
+`panel/repository/schema_version.py`, and the database gets a file of its own
+under the new number rather than being altered — [[versionInFileName]] has the
+four steps. A new table raises nothing, since its first insert creates it.
 
 ### `events` table columns
 
@@ -290,8 +292,8 @@ naming code that is gone, is drift.
 
 | Feature | Code |
 | --- | --- |
-| `telemetry` | `panel/panel.py`, `poll.py`, `tree.py`, `claims.py`, `cost.py`, `model_family.py`, `panel_format.py`, `ansi.py`, `placement.py`, `panel/repository/file_read_repository.py`, `panel/hook/file_read.py`, `bash_read.py`, `read_window.py`, `status_line.py`, `compaction.py`, `launcher_install.py`, `panel/usage_row.py`, `panel/launcher.py`, `panel/release.py`, `panel/setup/`, `panel/repository/usage_limit_repository.py`, `compaction_repository.py` |
-| `logger` | `panel/repository/sqlite.py`, `schema.py`, `event_repository.py`, `panel/values.py`, `panel/clock.py`, `panel/config.py`, `panel/claude_config.py`, `panel/atomic_file.py` — the `events` table and the storage under both tables. The log line and its tailers that note describes are not on `v2` |
+| `telemetry` | `panel/panel.py`, `poll.py`, `tree.py`, `claims.py`, `cost.py`, `model_family.py`, `panel_format.py`, `ansi.py`, `placement.py`, `panel/repository/file_read_repository.py`, `panel/hook/file_read.py`, `bash_read.py`, `read_window.py`, `status_line.py`, `compaction.py`, `launcher_install.py`, `panel/usage_row.py`, `panel/other_versions.py`, `panel/version_notice.py`, `panel/launcher.py`, `panel/release.py`, `panel/setup/`, `panel/repository/usage_limit_repository.py`, `compaction_repository.py` |
+| `logger` | `panel/repository/sqlite.py`, `schema.py`, `schema_version.py`, `event_repository.py`, `panel/values.py`, `panel/clock.py`, `panel/config.py`, `panel/claude_config.py`, `panel/atomic_file.py` — the `events` table and the storage under both tables. The log line and its tailers that note describes are not on `v2` |
 | `hook` | `panel/hook/claude_hook.py`, `transcript.py`, `payload.py`, `tool_output.py`, `skill_command.py`, `.claude/hooks/adhd-mode-session-start.py` |
 | `agentIds` | `panel/hook/identity.py`, `spawns.py`, `effort.py`, `lineage_repository.py`, `lineage_record.py`, `lineage_fold.py` |
 | `skills` | `.claude/skills/`, `skills/setup/` |
@@ -305,7 +307,7 @@ what a skill is for, `architecture` owns what `vault.py` checks. See
 
 | Name | Read by | Overrides |
 | --- | --- | --- |
-| `CLAUDE_HARNESS_LOGS_ROOT` | `panel/config.py` | The directory holding `panel.db`, default `db` in the data root |
+| `CLAUDE_HARNESS_LOGS_ROOT` | `panel/config.py` | The directory holding the database, default `db` in the data root; the file's name stays the schema version's |
 | `CLAUDE_HARNESS_LINEAGE_ROOT` | `panel/config.py` | The lineage sidecar directory, default `lineage` in the data root |
 | `CLAUDE_CONFIG_DIR` | `panel/claude_config.py` | Claude Code's own directory, default `~/.claude` — where the OAuth token is read and `settings.json` is set up |
 | `VAULT_DIR` | `.claude/skills/notes/vault.py` | Which vault is read |

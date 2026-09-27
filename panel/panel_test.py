@@ -14,6 +14,7 @@ from datetime import datetime, timedelta, timezone
 import pytest
 
 from panel import config, panel, poll
+from panel.other_versions import OtherVersion
 from panel.repository import event_repository, file_read_repository
 from panel.repository.usage_limit_repository import LimitReading
 from panel.values import MAIN_AGENT_ID
@@ -23,6 +24,9 @@ ROOMY = (110, 40)
 SESSION = "sess-0001"
 CHILD = "agent-kid1"
 ESCAPE = "\033"
+NEWER = OtherVersion("panel-v2.db", True)
+RESTART = ("Restart this panel: sessions on a newer release write "
+           "panel-v2.db instead")
 _SCRIPT = os.path.join(os.path.dirname(os.path.abspath(panel.__file__)),
                        "panel.py")
 
@@ -373,6 +377,81 @@ def G_only_the_usage_readings_move_W_follow_ticks_T_one_repaint_for_the_move(
     with pytest.raises(KeyboardInterrupt):
         panel.follow(db_path, SESSION, 15.0, 0, out)
     assert out.getvalue().count("\033[?2026h") == 2
+
+
+def G_another_versions_database_W_render_T_what_to_do_under_the_usage_row(
+        tmp_path):
+    db_path = seeded(tmp_path)
+    polls = poll.poll_all(db_path, SESSION, 15.0, now=NOW)
+    lines = panel.render(polls, (110, 5), 15.0, decorated=False, usage=(),
+                         others=(NEWER,))
+    assert lines[:2] == ["session null · week null · Fable null", RESTART]
+    assert lines[2:] == panel.render(polls, (110, 3), 15.0, decorated=False)
+
+
+def G_another_versions_database_and_nothing_active_W_render_T_over_the_idle_lines():
+    assert panel.render((), ROOMY, 1.0, decorated=False, others=(NEWER,)) == [
+        RESTART,
+        "No session has logged anything in the last minute.",
+        "Watching for one that does."]
+
+
+def G_another_versions_database_W_render_for_a_screen_T_never_wider_than_the_pane(
+        tmp_path):
+    db_path = seeded(tmp_path)
+    polls = poll.poll_all(db_path, SESSION, 15.0, now=NOW)
+    lines = panel.render(polls, (40, 12), 15.0, usage=(), others=(NEWER,))
+    assert lines[1] == RESTART[:39] + "…"
+    assert len(lines) <= 12
+
+
+def G_only_the_other_versions_move_W_follow_ticks_T_one_repaint_for_the_move(
+        tmp_path, monkeypatch):
+    db_path = seeded(tmp_path)
+    polls = poll.poll_all(db_path, SESSION, 15.0)
+    script(monkeypatch, [polls, polls, polls])
+    written = [(), (), (NEWER,)]
+    monkeypatch.setattr(panel.other_versions, "being_written",
+                        lambda db_path, window_minutes: written.pop(0))
+    monkeypatch.setattr(panel, "_terminal_size", lambda: ROOMY)
+    out = io.StringIO()
+    with pytest.raises(KeyboardInterrupt):
+        panel.follow(db_path, SESSION, 15.0, 0, out)
+    assert out.getvalue().count("\033[?2026h") == 2
+    assert out.getvalue().count(RESTART) == 1
+
+
+def G_a_later_versions_database_just_written_W_follow_T_the_frame_says_to_restart(
+        tmp_path, monkeypatch):
+    db_path = seeded(tmp_path)
+    (tmp_path / "panel-v2.db").write_bytes(b"")
+    script(monkeypatch, [poll.poll_all(db_path, SESSION, 15.0)])
+    monkeypatch.setattr(panel, "_terminal_size", lambda: ROOMY)
+    out = io.StringIO()
+    with pytest.raises(KeyboardInterrupt):
+        panel.follow(db_path, SESSION, 15.0, 0, out, decorated=False)
+    assert out.getvalue().splitlines()[:2] == [
+        "session null · week null · Fable null", RESTART]
+
+
+def G_nothing_drawn_and_another_version_written_W_last_frame_T_what_to_do_then_why(
+        tmp_path):
+    (tmp_path / "panel-v2.db").write_bytes(b"")
+    out = io.StringIO()
+    panel._print_last_frame(str(tmp_path / "panel.db"), None, 1.0, out)
+    assert out.getvalue().splitlines() == [
+        RESTART, "No session has logged anything in the last minute."]
+
+
+def G_a_session_drawn_and_another_version_written_W_last_frame_T_the_frame_says_so(
+        tmp_path, monkeypatch):
+    db_path = seeded(tmp_path)
+    (tmp_path / "panel-v2.db").write_bytes(b"")
+    monkeypatch.setattr(panel, "_terminal_size", lambda: ROOMY)
+    out = io.StringIO()
+    panel._print_last_frame(db_path, SESSION, 15.0, out)
+    assert out.getvalue().splitlines()[1] == RESTART
+    assert out.getvalue().splitlines()[2].startswith("session 0001")
 
 
 def G_a_seeded_database_W_the_script_runs_into_a_pipe_T_a_plain_frame_shows_the_tree(

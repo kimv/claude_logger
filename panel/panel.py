@@ -18,8 +18,8 @@ _REPO_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 if _REPO_ROOT not in sys.path:
     sys.path.insert(0, _REPO_ROOT)
 
-from panel import (config, hyperlink, page, panel_format, poll, tree,
-                   usage_row)
+from panel import (config, hyperlink, other_versions, page, panel_format,
+                   poll, tree, usage_row, version_notice)
 
 _DEFAULT_INTERVAL_SECONDS = 1.0
 _DEFAULT_WINDOW_MINUTES = 1.0
@@ -43,20 +43,27 @@ _WATCHING = "Watching for one that does."
 
 
 def render(polls, size, window_minutes=_DEFAULT_WINDOW_MINUTES,
-           unicode_safe=True, decorated=True, page_dir=None, usage=None):
+           unicode_safe=True, decorated=True, page_dir=None, usage=None,
+           others=()):
     """One frame's lines from one tick's polls, under the usage row whenever
-    the tick's `usage` readings are given, the rest fitted to what is left.
+    the tick's `usage` readings are given and a line for each database in
+    `others`, the rest fitted to what is left.
 
     `page_dir` set writes each session's click-through page from this same
     tick and links the frame's ids into it, so a count and the rows behind it
     can never disagree.
     """
-    if usage is None:
-        return _body(polls, size, window_minutes, unicode_safe, decorated,
-                     page_dir)
-    top = usage_row.line(usage, size[0], unicode_safe, decorated)
-    return [top] + _body(polls, (size[0], size[1] - 1), window_minutes,
-                         unicode_safe, decorated, page_dir)
+    top = _top(usage, others, size[0], unicode_safe, decorated)
+    return top + _body(polls, (size[0], size[1] - len(top)), window_minutes,
+                       unicode_safe, decorated, page_dir)
+
+
+def _top(usage, others, width, unicode_safe, decorated):
+    """The lines over the trees: the usage row, then what to do about each
+    database of another schema version that is being written."""
+    row = [] if usage is None else [
+        usage_row.line(usage, width, unicode_safe, decorated)]
+    return row + version_notice.lines(others, width, unicode_safe, decorated)
 
 
 def _body(polls, size, window_minutes, unicode_safe, decorated, page_dir):
@@ -114,9 +121,9 @@ def follow(db_path, session_id, window_minutes=_DEFAULT_WINDOW_MINUTES,
            interval=_DEFAULT_INTERVAL_SECONDS, out=None, shown=None,
            decorated=True, page_dir=None):
     """Poll until interrupted, writing a frame only when the polls, the usage
-    readings or the pane's size differ from the last tick's: painted in place
-    on a screen, or plain with a blank line between frames for output that is
-    not one.
+    readings, the pane's size or the other versions' databases being written
+    differ from the last tick's: painted in place on a screen, or plain with a
+    blank line between frames for output that is not one.
 
     The pages are rewritten on that same condition: they are derived entirely
     from the rows, so "the rows are equal" and "the pages are identical" are
@@ -127,16 +134,24 @@ def follow(db_path, session_id, window_minutes=_DEFAULT_WINDOW_MINUTES,
     unicode_safe = _can_encode_box_drawing(out)
     last = None
     while True:
-        tick = (poll.poll_all(db_path, session_id, window_minutes, shown),
-                poll.usage_readings(db_path), _terminal_size())
+        tick = _tick(db_path, session_id, window_minutes, shown)
         if tick != last:
-            polls, usage, size = tick
+            polls, usage, size, others = tick
             lines = render(polls, size, window_minutes, unicode_safe,
-                           decorated, page_dir, usage)
+                           decorated, page_dir, usage, others)
             out.write(paint_frame(lines) if decorated else plain_frame(lines))
             out.flush()
             last = tick
         time.sleep(interval)
+
+
+def _tick(db_path, session_id, window_minutes, shown):
+    """Everything one frame is drawn from, comparable with the tick before:
+    the polls, the usage readings, the pane's size, and the databases of
+    other schema versions being written."""
+    return (poll.poll_all(db_path, session_id, window_minutes, shown),
+            poll.usage_readings(db_path), _terminal_size(),
+            other_versions.being_written(db_path, window_minutes))
 
 
 def plain_frame(lines):
@@ -192,17 +207,24 @@ def _print_last_frame(db_path, session_id, window_minutes, out, shown=None,
     """One frame on the way out, so the pane keeps the final numbers, its ids
     still linked into the pages that outlive the panel."""
     try:
-        polls = poll.poll_all(db_path, session_id, window_minutes, shown)
-        if not any(any(session_poll) for _, session_poll in polls):
-            print(_nothing_drawn(session_id, window_minutes), file=out)
-            return
-        for line in render(polls, _terminal_size(), window_minutes,
-                           unicode_safe=_can_encode_box_drawing(out),
-                           decorated=out.isatty(), page_dir=page_dir,
-                           usage=poll.usage_readings(db_path)):
+        for line in _last_lines(db_path, session_id, window_minutes, out,
+                                shown, page_dir):
             print(line, file=out)
     except Exception:
         return
+
+
+def _last_lines(db_path, session_id, window_minutes, out, shown, page_dir):
+    """The last frame's lines, or with nothing to draw why there is nothing,
+    under what to do about the other versions' databases being written."""
+    polls, usage, size, others = _tick(db_path, session_id, window_minutes,
+                                       shown)
+    drawn_as = (_can_encode_box_drawing(out), out.isatty())
+    if any(any(session_poll) for _, session_poll in polls):
+        return render(polls, size, window_minutes, *drawn_as,
+                      page_dir=page_dir, usage=usage, others=others)
+    return version_notice.lines(others, size[0], *drawn_as) + [
+        _nothing_drawn(session_id, window_minutes)]
 
 
 def _nothing_drawn(session_id, window_minutes):

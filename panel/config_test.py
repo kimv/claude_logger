@@ -4,6 +4,7 @@ overrides."""
 import os
 
 from panel import config
+from panel.repository import schema_version
 
 
 def _package_at(monkeypatch, tmp_path, keeps_db):
@@ -33,6 +34,21 @@ def G_a_package_keeping_a_db_W_db_path_T_panel_db_in_that_db(
     package = _package_at(monkeypatch, tmp_path, keeps_db=True)
     assert config.logs_root_path() == os.path.join(package, "db")
     assert config.db_path() == os.path.join(package, "db", "panel.db")
+
+
+def G_a_later_schema_version_W_db_path_T_the_file_that_states_it(
+        monkeypatch, tmp_path):
+    package = _package_at(monkeypatch, tmp_path, keeps_db=True)
+    monkeypatch.setattr(schema_version, "VERSION", 2)
+    assert config.logs_root_path() == os.path.join(package, "db")
+    assert config.db_path() == os.path.join(package, "db", "panel-v2.db")
+
+
+def G_a_later_schema_version_W_lineage_root_path_T_where_it_was(
+        monkeypatch, tmp_path):
+    package = _package_at(monkeypatch, tmp_path, keeps_db=True)
+    monkeypatch.setattr(schema_version, "VERSION", 2)
+    assert config.lineage_root_path() == os.path.join(package, "lineage")
 
 
 def G_a_package_keeping_a_db_W_lineage_root_path_T_lineage_beside_that_db(

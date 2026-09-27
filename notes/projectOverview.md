@@ -69,6 +69,8 @@ variables — is [[dataTypes]].
 | `panel/tree.py`                            | The tree behind the panel: settled rows in, agents arranged. Where an orphan hangs and why.                                          |
 | `panel/top_agents.py`                      | Which agents a session tree draws when it holds more than five, and how many it left out.                                            |
 | `panel/usage_row.py`                       | The frame's top row: each subscription limit's percentage and when it resets, and which reading of a window wins. |
+| `panel/other_versions.py`                  | Which databases of another schema version, beside the one watched, took a write inside the window — [[versionInFileName]]. |
+| `panel/version_notice.py`                  | The yellow line under the usage row for each of those: restart the panel, or `/reload-plugins` in the sessions. |
 | `panel/ansi.py`                            | The ten terminal colours and `paint()`.                                                                                              |
 | `panel/panel_format.py`                    | What one frame looks like — box drawing, the three right-aligned columns, colour, what gets cut when the pane is narrow.             |
 | `panel/poll.py`                            | The database half of a tick: which sessions to draw, `SessionPoll`, every list one session's tree needs, read on one connection as one snapshot, and `usage_readings`, the usage limits still live. |
@@ -77,6 +79,7 @@ variables — is [[dataTypes]].
 | `panel/hyperlink.py`                       | OSC 8 — the escape that makes an id clickable, the `file://` URI it opens, and what `--hyperlink auto\|always\|never` decides.           |
 | `panel/repository/sqlite.py`               | The one `sqlite3` import: WAL for the writer, read-only for the panel, and the one place a declared schema is applied.               |
 | `panel/repository/schema.py`               | `TableSchema` — a table's columns stated once, and the CREATE, INSERT, SELECT and row type generated from them.                      |
+| `panel/repository/schema_version.py`       | `VERSION`, raised whenever a table changes shape, and the database file name that states it — [[versionInFileName]].                  |
 | `panel/repository/event_repository.py`     | The `events` table: `append`, and every question the panel asks of it, each answered as a named tuple.                               |
 | `panel/repository/file_read_repository.py` | The `file_reads` table: `append`, the per-agent totals, and which sessions read recently.                                            |
 | `panel/repository/usage_limit_repository.py` | The `usage_limits` table: `append`, and the readings whose reset is still ahead. |
@@ -113,7 +116,8 @@ variables — is [[dataTypes]].
 
 Written output is `db/panel.db` (plus the `-wal` and `-shm` files SQLite keeps
 beside it) and `lineage/<session id>.jsonl` for the records behind the parent
-agent id — see [[agentIds]]. In this checkout both sit under `panel/`,
+agent id — see [[agentIds]]. The database's name changes with the schema
+version, `db/panel-v2.db` next. In this checkout both sit under `panel/`,
 gitignored; an installed copy keeps them in `~/.claude-panel/` —
 [[perUserDataFolder]]. Both roots move with `CLAUDE_HARNESS_LOGS_ROOT` and
 `CLAUDE_HARNESS_LINEAGE_ROOT`. Every stamp stored is UTC; only the footer clock

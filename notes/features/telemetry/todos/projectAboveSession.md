@@ -1,6 +1,6 @@
 ---
 type: todo
-description: Where the panel's per-session project name comes from — why it must be a stored column off the payload's `cwd` rather than derived at render, the basename-with-worktree form and the first-cwd-wins fold that were chosen, the files a new `events.project` column touches, and the silent INSERT failure that makes deleting the database mandatory.
+description: Where the panel's per-session project name comes from — why it must be a stored column off the payload's `cwd` rather than derived at render, the basename-with-worktree form and the first-cwd-wins fold that were chosen, the files a new `events.project` column touches, and the schema version that column has to raise.
 feature: telemetry
 status: open
 kind: feature
@@ -88,17 +88,12 @@ positional INSERT keeps its shape:
 `file_reads` needs no column: the fold is per session, and `events` already
 carries every session the panel draws.
 
-## The trap: adding a column fails silently
+## The column raises the schema version
 
-There is no migration path — [[dataTypes]] states that a database predating a
-column is replaced rather than altered — and the failure mode is quiet. The
-INSERT raises `OperationalError`, the retry rebuilds with `CREATE TABLE IF NOT
-EXISTS`, which is a no-op against an existing table, the second attempt raises
-again, `append` returns `False`, and the hook swallows it. Every row is dropped,
-forever, with nothing printed.
-
-**Delete `panel/db/panel.db` as part of this change.** A run that looks like it
-works and logs nothing is the expected outcome otherwise.
+**Raise `VERSION` in `panel/repository/schema_version.py` as part of this
+change**, and record the tables under the new number — [[versionInFileName]]
+has the steps. The rows then go to `panel/db/panel-v2.db`, and `panel.db` stays
+as it is. `schema_version_test.py` fails until that is done.
 
 ## Tests
 

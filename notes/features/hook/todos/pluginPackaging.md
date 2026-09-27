@@ -1,6 +1,6 @@
 ---
 type: todo
-description: What is left before a coworker can run the panel from the `claude-panel` plugin installed from `kimv/claude_logger` — a schema version, an opt-in for the OAuth usage call, a README and a licence — and the manual rollout after them. Open it before building any of those or installing the plugin on a second machine.
+description: What is left before a coworker can run the panel from the `claude-panel` plugin installed from `kimv/claude_logger` — an opt-in for the OAuth usage call, a README and a licence — and the manual rollout after them. Open it before building any of those or installing the plugin on a second machine.
 feature: hook
 status: open
 kind: feature
@@ -15,14 +15,12 @@ three commands, with no checkout and no hand-edited JSON. Built so far:
 - a data folder that outlives an update — [[perUserDataFolder]]
 - a launcher that starts the panel from that folder — [[launcherFollowsCode]]
 - `/claude-panel:setup`, for the status line and the `claude-panel` command — [[setupKeepsStatusLine]]
+- a schema version, so an update that changes a table starts a database of its own — [[versionInFileName]]
 
 ## Left to build
 
-1. **A schema version.** A column added to a table makes every insert into an
-   older database fail silently — [[dataTypes]] says such a database is
-   replaced by hand, which a coworker cannot be asked to do.
-2. **An opt-in for the OAuth usage call**, a README that says what is stored
-   and sent, and a licence.
+**An opt-in for the OAuth usage call**, a README that says what is stored and
+sent, and a licence.
 
 ## Rollout
 

@@ -8,6 +8,8 @@ resolves against this package's directory rather than the caller's cwd.
 
 import os
 
+from panel.repository import schema_version
+
 LOGS_ROOT_ENV = "CLAUDE_HARNESS_LOGS_ROOT"
 LINEAGE_ROOT_ENV = "CLAUDE_HARNESS_LINEAGE_ROOT"
 
@@ -15,7 +17,6 @@ HOME_DIR_NAME = ".claude-panel"
 
 _PACKAGE_DIR = os.path.dirname(os.path.abspath(__file__))
 _DEFAULT_DB_DIR = "db"
-_DB_FILE_NAME = "panel.db"
 _DEFAULT_LINEAGE_DIR = "lineage"
 
 
@@ -38,8 +39,10 @@ def logs_root_path():
 
 
 def db_path():
-    """The database file inside logs_root_path, absolute."""
-    return os.path.join(logs_root_path(), _DB_FILE_NAME)
+    """The database file inside logs_root_path, absolute, named for the
+    version of the tables this copy of the package declares."""
+    return os.path.join(logs_root_path(),
+                        schema_version.file_name(schema_version.VERSION))
 
 
 def lineage_root_path():

@@ -14,8 +14,9 @@ status: active
 | keeps a `db` directory beside `config.py` | that `panel/` directory |
 | keeps none | `~/.claude-panel/` |
 
-The database is `db/panel.db` under the root, the session pages sit beside it,
-and the lineage files are in `lineage/`. `CLAUDE_HARNESS_LOGS_ROOT` and
+The database is in `db/` under the root, as `panel.db` or the name a later
+schema version gives it — [[versionInFileName]]. The session pages sit beside
+it, and the lineage files are in `lineage/`. `CLAUDE_HARNESS_LOGS_ROOT` and
 `CLAUDE_HARNESS_LINEAGE_ROOT` still move either directory — [[dataTypes]].
 
 ## A checkout keeps its `panel/db`
