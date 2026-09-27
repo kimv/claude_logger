@@ -53,7 +53,9 @@ update. Raising the number is the release.
 the plugin, their descriptions would load into every session on a coworker's
 machine — about 400 tokens, always on — for a vault that machine does not
 have. They stay in `.claude/skills/`, where a clone of the repo finds them:
-[[skills]].
+[[skills]]. The plugin ships one skill of its own, `skills/setup/`, which only
+a typed `/claude-panel:setup` invokes and which therefore costs no session any
+context — [[setupKeepsStatusLine]].
 
 ## One machine, one registration
 

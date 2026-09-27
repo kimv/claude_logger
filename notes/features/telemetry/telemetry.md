@@ -121,6 +121,7 @@ tree hangs on.
 - [[usageFromStatusLine]] — the top usage row: why Claude Code's status line feeds it, which reading of a window wins across sessions, why a spent window prints `null`, and why the Fable slot is read from the OAuth usage endpoint
 - [[perUserDataFolder]] — where the database, the pages and the lineage files are kept: `~/.claude-panel/` for an installed copy, `panel/db` for a checkout that keeps one
 - [[launcherFollowsCode]] — `python3 ~/.claude-panel/panel.py`: the launcher a session start copies in, the `code_root` file it follows, and why that pointer never moves back to an earlier release
+- [[setupKeepsStatusLine]] — `/claude-panel:setup`: the status line it registers in `settings.json` behind a copy, the `keep` or `skip` asked when another is registered, and the `claude-panel` command it links
 
 ## Open work
 See [[telemetryTODO]].

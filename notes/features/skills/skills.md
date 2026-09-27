@@ -1,6 +1,6 @@
 ---
 type: feature
-description: The Claude Code skills this project ships in `.claude/skills/`, what each one is for, and the `SessionStart` hook that loads a skill without Kim invoking it.
+description: The Claude Code skills this project ships — the ones in `.claude/skills/` that drive this repo, and `skills/setup/`, the one the `claude-panel` plugin carries to a coworker's machine — what each one is for, and the `SessionStart` hook that loads a skill without Kim invoking it.
 feature: skills
 status: active
 ---
@@ -42,6 +42,15 @@ SessionStart hook that loads a plugin skill without Kim invoking it.
   `.claude/settings.json` alongside the [[hook]] logger hooks. It writes a
   `Skill Triggered` row per skill it loaded, because nothing else can see one:
   [[loaderLogsSkill]].
+
+One skill lives outside `.claude/skills/`, in `skills/` at the repo root, which
+is where a plugin's skills go — [[pluginRegistersHooks]] says why the ones
+above are not there too:
+
+- `setup` — `/claude-panel:setup`, typed once after the plugin is installed and
+  invocable by nobody else. It runs `panel/setup/set_up.py`, which registers
+  the status line and links the `claude-panel` command, and asks only when
+  another status line is already registered — [[setupKeepsStatusLine]].
 
 ## Decisions
 - [[skillVsNote]] — why no content moves

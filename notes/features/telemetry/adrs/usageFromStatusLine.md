@@ -27,9 +27,9 @@ and either can be absent on its own.
 `panel/hook/status_line.py` is that command. It writes one `usage_limits` row
 per window the payload names, under the payload's own key — so `spend_limit`,
 or a window added later, lands whether or not the row draws it — and prints
-nothing, because its stdout is what the status line shows. It is registered
-machine-wide in `~/.claude/settings.json` with an absolute path, like the hooks
-([[hooksAreUserWide]]):
+nothing, because its stdout is what the status line shows. A checkout run in
+place registers it machine-wide in `~/.claude/settings.json` with an absolute
+path, like the hooks ([[hooksAreUserWide]]):
 
 ```json
 "statusLine": {
@@ -37,6 +37,10 @@ machine-wide in `~/.claude/settings.json` with an absolute path, like the hooks
   "command": "python3 \"/home/kim/dev/claude_harness/panel/hook/status_line.py\""
 }
 ```
+
+An installed copy registers a launcher instead, through `/claude-panel:setup`,
+which also keeps a status line that was already there showing —
+[[setupKeepsStatusLine]].
 
 Claude Code runs it per session — at start, after each assistant message, after
 `/compact`, and when a window's reset passes — so the row is as fresh as the
@@ -108,4 +112,5 @@ would let the endpoint's older figure win under the rule above.
 - [[usageRowCriteria]] — the numbered scenarios the row has to satisfy, and the test in `panel/` proving each
 - [[dataTypes]] — the `usage_limits` columns and the `LimitReading` shape they read back as
 - [[hooksAreUserWide]] — why the command names its script by absolute path
+- [[setupKeepsStatusLine]] — how an installed copy gets the command registered, and what happens to a status line that was there first
 - [[panelCountsEverySecond]] — why a figure nothing measured prints `null` rather than a zero

@@ -110,8 +110,19 @@ def G_a_folder_that_cannot_be_made_W_install_T_false_and_nothing_raised(
         str(tmp_path / "a_file" / "per_user"), "/some/copy")
 
 
-def G_an_install_W_done_T_no_scratch_file_is_left_beside_the_two(tmp_path):
+def G_no_folder_yet_W_install_T_the_launcher_lands_under_each_of_its_names(
+        tmp_path):
+    folder = str(tmp_path / "per_user")
+    launcher_install.install(folder, "/some/copy")
+    with open(launcher.__file__) as shipped:
+        source = shipped.read()
+    for name in (launcher.PANEL, launcher.STATUS_LINE):
+        with open(os.path.join(folder, name)) as copied:
+            assert copied.read() == source
+
+
+def G_an_install_W_done_T_no_scratch_file_is_left_beside_the_three(tmp_path):
     folder = str(tmp_path / "per_user")
     launcher_install.install(folder, "/some/copy")
     assert sorted(os.listdir(folder)) == sorted(
-        [launcher.CODE_ROOT_FILE, launcher.PANEL])
+        [launcher.CODE_ROOT_FILE, launcher.PANEL, launcher.STATUS_LINE])

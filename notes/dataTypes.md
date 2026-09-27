@@ -290,11 +290,11 @@ naming code that is gone, is drift.
 
 | Feature | Code |
 | --- | --- |
-| `telemetry` | `panel/panel.py`, `poll.py`, `tree.py`, `claims.py`, `cost.py`, `model_family.py`, `panel_format.py`, `ansi.py`, `placement.py`, `panel/repository/file_read_repository.py`, `panel/hook/file_read.py`, `bash_read.py`, `read_window.py`, `status_line.py`, `compaction.py`, `panel/usage_row.py`, `panel/repository/usage_limit_repository.py`, `compaction_repository.py` |
-| `logger` | `panel/repository/sqlite.py`, `schema.py`, `event_repository.py`, `panel/values.py`, `panel/clock.py`, `panel/config.py` — the `events` table and the storage under both tables. The log line and its tailers that note describes are not on `v2` |
+| `telemetry` | `panel/panel.py`, `poll.py`, `tree.py`, `claims.py`, `cost.py`, `model_family.py`, `panel_format.py`, `ansi.py`, `placement.py`, `panel/repository/file_read_repository.py`, `panel/hook/file_read.py`, `bash_read.py`, `read_window.py`, `status_line.py`, `compaction.py`, `launcher_install.py`, `panel/usage_row.py`, `panel/launcher.py`, `panel/release.py`, `panel/setup/`, `panel/repository/usage_limit_repository.py`, `compaction_repository.py` |
+| `logger` | `panel/repository/sqlite.py`, `schema.py`, `event_repository.py`, `panel/values.py`, `panel/clock.py`, `panel/config.py`, `panel/claude_config.py`, `panel/atomic_file.py` — the `events` table and the storage under both tables. The log line and its tailers that note describes are not on `v2` |
 | `hook` | `panel/hook/claude_hook.py`, `transcript.py`, `payload.py`, `tool_output.py`, `skill_command.py`, `.claude/hooks/adhd-mode-session-start.py` |
 | `agentIds` | `panel/hook/identity.py`, `spawns.py`, `effort.py`, `lineage_repository.py`, `lineage_record.py`, `lineage_fold.py` |
-| `skills` | `.claude/skills/` |
+| `skills` | `.claude/skills/`, `skills/setup/` |
 | `architecture` | `.claude/skills/notes/vault.py` — the checks these decisions specify |
 
 `skills` and `architecture` both reach into `.claude/skills/`: `skills` owns
@@ -307,6 +307,7 @@ what a skill is for, `architecture` owns what `vault.py` checks. See
 | --- | --- | --- |
 | `CLAUDE_HARNESS_LOGS_ROOT` | `panel/config.py` | The directory holding `panel.db`, default `db` in the data root |
 | `CLAUDE_HARNESS_LINEAGE_ROOT` | `panel/config.py` | The lineage sidecar directory, default `lineage` in the data root |
+| `CLAUDE_CONFIG_DIR` | `panel/claude_config.py` | Claude Code's own directory, default `~/.claude` — where the OAuth token is read and `settings.json` is set up |
 | `VAULT_DIR` | `.claude/skills/notes/vault.py` | Which vault is read |
 
 The data root is `panel/` for a checkout that keeps a `panel/db`, and

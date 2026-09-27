@@ -7,14 +7,14 @@ per notes/features/telemetry/adrs/usageFromStatusLine.md.
 """
 
 import json
-import os
 import time
 import urllib.request
 
-CONFIG_DIR_ENV = "CLAUDE_CONFIG_DIR"
+from panel import claude_config
+
+CONFIG_DIR_ENV = claude_config.CONFIG_DIR_ENV
 URL = "https://api.anthropic.com/api/oauth/usage"
 
-_DEFAULT_CONFIG_DIR = os.path.join("~", ".claude")
 _CREDENTIALS_FILE = ".credentials.json"
 _OAUTH = "claudeAiOauth"
 _ACCESS_TOKEN = "accessToken"
@@ -57,10 +57,9 @@ def access_token(now_epoch):
 
 def _credentials():
     """The credentials file as a dict; empty when it is missing or unreadable."""
-    config_dir = os.environ.get(CONFIG_DIR_ENV) or _DEFAULT_CONFIG_DIR
-    path = os.path.join(os.path.expanduser(config_dir), _CREDENTIALS_FILE)
     try:
-        with open(path, encoding="utf-8") as handle:
+        with open(claude_config.path(_CREDENTIALS_FILE),
+                  encoding="utf-8") as handle:
             credentials = json.load(handle)
     except (OSError, ValueError):
         return {}

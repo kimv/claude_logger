@@ -53,7 +53,13 @@ variables — is [[dataTypes]].
 | `panel/clock.py`                           | `now_iso()`, the UTC stamp every table stores, `footer_clock()`, a stored stamp read back as local `ddMMMYY-hh:mm`, `reset_clock()`, a limit's reset as local `Ddd hh:mm`, and `stored_iso()`, a transcript's `Z` stamp in the stored form.               |
 | `panel/config.py`                          | Where the database and the lineage sidecars live — the checkout's own `panel/db` or `~/.claude-panel/` — and the two environment variables that move them — [[perUserDataFolder]]. |
 | `panel/release.py`                         | Which release a copy of the code is, read from its `plugin.json` as numbers.                                                         |
-| `panel/launcher.py`                        | The file a session start copies to `~/.claude-panel/panel.py`: it runs the panel of whichever copy of the code `code_root` names — [[launcherFollowsCode]]. |
+| `panel/launcher.py`                        | The file a session start copies to `~/.claude-panel/` as `panel.py` and `status_line.py`: it runs that script of whichever copy of the code `code_root` names, and as the status line prints what the one kept from before prints — [[launcherFollowsCode]]. |
+| `panel/claude_config.py`                   | Where Claude Code keeps its own files: `~/.claude`, `CLAUDE_CONFIG_DIR` overriding.                                                  |
+| `panel/atomic_file.py`                     | `swap_in()`: a file replaced in one step, through a temp file renamed over it.                                                       |
+| `panel/setup/set_up.py`                    | What `/claude-panel:setup` runs: the status line registered, the `claude-panel` command linked, `--remove` to undo both, and the report of it — [[setupKeepsStatusLine]]. |
+| `panel/setup/settings_file.py`             | Claude Code's user `settings.json`: read, and rewritten only behind a dated copy in `~/.claude-panel/backups/`.                      |
+| `panel/setup/status_line_setting.py`       | What the `statusLine` entry becomes on a setup or a removal, and the entry kept from before in `previous_status_line.json`.          |
+| `panel/setup/command_link.py`              | The `claude-panel` link in `~/.local/bin`, made only when that directory is on the `PATH`.                                           |
 | `panel/placement.py`                       | The one lineage rule the hook and the tree share: which id is the main thread, which parent value cannot be hung under anything.     |
 | `panel/model_family.py`                    | Which figure family a model id bills as, the family word the panel prints, and `tokens(chars, family)`.                              |
 | `panel/model_word.py`                      | The two letters and the colour a family prints as on a frame — `Ha`, `So`, `Op`, `Fa` — and the red `??` for one nothing recorded.    |
@@ -99,6 +105,7 @@ variables — is [[dataTypes]].
 | `.claude-plugin/plugin.json`               | The plugin's manifest: its name, `claude-panel`, and the `version` that is the update key — [[pluginRegistersHooks]].                 |
 | `.claude-plugin/marketplace.json`          | The marketplace listing that one plugin, at the repo root.                                                                           |
 | `hooks/hooks.json`                         | Which Claude Code hooks call `claude_hook.py` on a machine the plugin is installed on.                                               |
+| `skills/setup/SKILL.md`                    | The one skill the plugin ships, `/claude-panel:setup`: three steps around `panel/setup/set_up.py`.                                   |
 | `~/.claude/settings.json`                  | The same registrations for a checkout run in place, and the status line command `status_line.py`, machine-wide — [[hooksAreUserWide]]. |
 | `.claude/hooks/adhd-mode-session-start.py` | Loads skills into every session, and writes each one's skill row through `claude_hook.log_skill`.                                    |
 | `.claude/skills/`                          | Skills. `notes/SKILL.md` and `notes/vault.py` drive this vault.                                                                      |
@@ -127,11 +134,14 @@ absolutely, so every session on the machine writes this checkout's database —
 ```
 /plugin marketplace add kimv/claude_logger
 /plugin install claude-panel@claude-panel
+/claude-panel:setup
 ```
 
-The usage row on top of the frame needs one more entry in that file, the
-status line command; [[usageFromStatusLine]] has the JSON. Until it is there,
-every slot of the row prints `null`.
+The usage row on top of the frame needs one more entry in `settings.json`, the
+status line command. Here it is written by hand — [[usageFromStatusLine]] has
+the JSON — and on an installed copy `/claude-panel:setup` registers it and
+links the `claude-panel` command — [[setupKeepsStatusLine]]. Until it is
+there, every slot of the row prints `null`.
 
 The panel draws every session that has written anything in the last minute,
 one tree each, or one named session for as long as it runs —
@@ -145,9 +155,9 @@ python3 panel/panel.py --db /elsewhere/panel.db
 ```
 
 Piped, it prints plain frames without colour or escapes. A machine with no
-checkout starts it as `python3 ~/.claude-panel/panel.py`, which takes the same
-arguments and works from the first session after the install —
-[[launcherFollowsCode]].
+checkout starts it as `claude-panel`, or as `python3 ~/.claude-panel/panel.py`
+where the setup could not link that command; both take the same arguments and
+work from the first session after the install — [[launcherFollowsCode]].
 
 To replay a hook without a real event, pipe a payload into it:
 
