@@ -1,6 +1,6 @@
 ---
 type: decision
-description: Why the panel's hook commands are registered in `~/.claude/settings.json` with an absolute path to `claude_hook.py` instead of in the project's `.claude/settings.json` behind `git rev-parse --show-toplevel`, and what that costs a worktree.
+description: Why a checkout run in place registers the panel's hook commands in `~/.claude/settings.json` with an absolute path to `claude_hook.py` instead of in the project's `.claude/settings.json` behind `git rev-parse --show-toplevel`, and what that costs a worktree. An installed plugin registers them through `hooks/hooks.json` instead.
 feature: hook
 status: active
 ---
@@ -16,6 +16,10 @@ python3 "/home/kim/dev/claude_harness/panel/hook/claude_hook.py"
 
 The point is that every Claude session on the machine feeds the panel, not only
 the ones started inside this repo.
+
+This is how a checkout run in place is wired — the machine the panel is
+developed on. An installed copy registers the same hooks through the plugin,
+and one machine never carries both: [[pluginRegistersHooks]].
 
 ## The path cannot be computed
 

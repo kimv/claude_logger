@@ -1,0 +1,12 @@
+{
+  "name": "claude-panel",
+  "version": "0.1.0",
+  "description": "A live terminal panel for Claude Code: every session's agent tree, how full each agent's context is, and what each file read cost in tokens.",
+  "author": {
+    "name": "Kim",
+    "url": "https://github.com/kimv"
+  },
+  "homepage": "https://github.com/kimv/claude_logger",
+  "repository": "https://github.com/kimv/claude_logger",
+  "keywords": ["panel", "telemetry", "hooks", "context", "tokens"]
+}

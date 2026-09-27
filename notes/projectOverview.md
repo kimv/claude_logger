@@ -38,7 +38,8 @@ out. Column by column they are in [[dataTypes]].
 Nothing here prints to a hook's stdout, because Claude Code feeds that back
 into the model's context: the hook writes rows and echoes nothing.
 
-This is the `v2` branch: the panel and nothing else.
+The repo is also the `claude-panel` plugin, which is how the panel reaches a
+machine that has no checkout — [[pluginRegistersHooks]].
 
 ## Where things are
 
@@ -91,7 +92,10 @@ variables — is [[dataTypes]].
 | `panel/hook/tool_output.py`                | How much of what a finished tool call handed back was actually shown to the model.                                                   |
 | `panel/hook/skill_command.py`              | Whether a typed prompt is a skill's slash command, and what that skill is called.                                                    |
 | `panel/**/*_test.py`                       | Tests, next to the code they cover.                                                                                                  |
-| `~/.claude/settings.json`                  | Which Claude Code hooks call `claude_hook.py`, and the status line command `status_line.py`, machine-wide — [[hooksAreUserWide]].                                                  |
+| `.claude-plugin/plugin.json`               | The plugin's manifest: its name, `claude-panel`, and the `version` that is the update key — [[pluginRegistersHooks]].                 |
+| `.claude-plugin/marketplace.json`          | The marketplace listing that one plugin, at the repo root.                                                                           |
+| `hooks/hooks.json`                         | Which Claude Code hooks call `claude_hook.py` on a machine the plugin is installed on.                                               |
+| `~/.claude/settings.json`                  | The same registrations for a checkout run in place, and the status line command `status_line.py`, machine-wide — [[hooksAreUserWide]]. |
 | `.claude/hooks/adhd-mode-session-start.py` | Loads skills into every session, and writes each one's skill row through `claude_hook.log_skill`.                                    |
 | `.claude/skills/`                          | Skills. `notes/SKILL.md` and `notes/vault.py` drive this vault.                                                                      |
 | `notes/`                                   | This vault. The product owner: [[notesStandards]].                                                                                   |
@@ -104,12 +108,20 @@ stored is UTC; only the footer clock is local.
 
 ## Run it
 
-The hook runs itself — `~/.claude/settings.json` wires `claude_hook.py` to
-`SessionStart`, `Stop`, `SubagentStart`, `SubagentStop`, `UserPromptSubmit`,
-`PreToolUse` on the `Skill` and `Agent` tools and `PostToolUse` on `Agent`,
-`Read`, `Grep`, `Glob` and `Bash`. That file is outside this repo and so outside
-version control, and every command names the script absolutely, so every session
-on the machine writes this checkout's database — [[hooksAreUserWide]].
+The hook runs itself, wired to `SessionStart`, `Stop`, `SubagentStart`,
+`SubagentStop`, `UserPromptSubmit`, `PreToolUse` on the `Skill` and `Agent`
+tools and `PostToolUse` on `Agent`, `Read`, `Grep`, `Glob` and `Bash`.
+
+On this machine `~/.claude/settings.json` does the wiring. That file is outside
+this repo and so outside version control, and every command names the script
+absolutely, so every session on the machine writes this checkout's database —
+[[hooksAreUserWide]]. On a machine without a checkout the plugin does it, from
+`hooks/hooks.json` — [[pluginRegistersHooks]]:
+
+```
+/plugin marketplace add kimv/claude_logger
+/plugin install claude-panel@claude-panel
+```
 
 The usage row on top of the frame needs one more entry in that file, the
 status line command; [[usageFromStatusLine]] has the JSON. Until it is there,

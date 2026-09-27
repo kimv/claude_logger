@@ -1,0 +1,17 @@
+{
+  "$schema": "https://anthropic.com/claude-code/marketplace.schema.json",
+  "name": "claude-panel",
+  "description": "The Claude Code session panel, installed as one plugin.",
+  "owner": {
+    "name": "Kim",
+    "url": "https://github.com/kimv"
+  },
+  "plugins": [
+    {
+      "name": "claude-panel",
+      "description": "A live terminal panel for Claude Code: every session's agent tree, how full each agent's context is, and what each file read cost in tokens.",
+      "source": "./",
+      "category": "productivity"
+    }
+  ]
+}

@@ -21,7 +21,7 @@ Feature TODO files: [[agentIdsTODO]] · [[architectureTODO]] · [[hookTODO]] ·
 
 ## Features
 Answers live in: [[projectOverview]] · [[hook]] · [[skills]]
-- [ ] [feat] make the repo a Claude Code plugin with a private GitHub marketplace — [[pluginPackaging]]
+- [ ] [feat] ship the panel to coworkers as the `claude-panel` plugin — [[pluginPackaging]]
 
 ---
 What this project is: [[projectOverview]] · Conventions: [[notesStandards]] ·

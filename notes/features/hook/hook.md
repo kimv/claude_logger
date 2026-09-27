@@ -1,6 +1,6 @@
 ---
 type: feature
-description: The Claude Code hooks that feed session events into the logger — which events are registered, when each fires, and how the wiring in `~/.claude/settings.json` is put together. Per-event message contracts live in their own notes.
+description: The Claude Code hooks that feed session events into the logger — which events are registered, when each fires, and the two places the wiring lives, `hooks/hooks.json` for an installed plugin and `~/.claude/settings.json` for a checkout. Per-event message contracts live in their own notes.
 feature: hook
 status: active
 ---
@@ -8,12 +8,13 @@ status: active
 # Hook
 
 Claude Code hooks that feed session events into the panel. Code lives in
-`panel/hook/`, wiring lives in `~/.claude/settings.json` rather than this repo
-— [[hooksAreUserWide]].
+`panel/hook/`. An installed copy is wired by the plugin's own
+`hooks/hooks.json` — [[pluginRegistersHooks]] — and a checkout run in place by
+`~/.claude/settings.json` — [[hooksAreUserWide]].
 
-Registered: `SessionStart`, `SessionEnd`, `SubagentStart`, `SubagentStop`,
-`Stop`, `PermissionRequest`, `UserPromptSubmit`, `PreToolUse` on the `Skill` and
-`Agent` tools, and `PostToolUse` on `Agent`, `Read`, `Grep`, `Glob` and `Bash`.
+Registered: `SessionStart`, `SubagentStart`, `SubagentStop`, `Stop`,
+`UserPromptSubmit`, `PreToolUse` on the `Skill` and `Agent` tools, and
+`PostToolUse` on `Agent`, `Read`, `Grep`, `Glob` and `Bash`.
 `PostToolUse` on `Agent` logs nothing — it only confirms a lineage edge; the
 other four are how a file read is logged. `UserPromptSubmit` logs nothing for
 almost every prompt: it is registered for the one case with no other event at
@@ -28,14 +29,6 @@ its own `Skill Triggered` row per skill it loaded —
 
 `Stop` fires when the main thread finishes a turn, the same moment
 `SubagentStop` marks one level down, and is logged as `Main Agent Work Done`.
-
-`SessionEnd` is registered without a matcher, so it fires however the session
-ended — `clear`, `resume`, `logout`, `prompt_input_exit` or `other`. The reason
-is on the payload and is deliberately not logged: the line carries the
-placeholder message like every other lifecycle line, and no field holds a reason
-yet. Claude Code gives every `SessionEnd` hook in the settings a shared 1.5
-second budget and lets none of them block, so this one may only ever write its
-one row.
 
 The hook writes its row to the table and prints nothing. Claude Code reads a
 hook's stdout back into the model's context, so a printed log line costs tokens at
@@ -88,9 +81,11 @@ their own feature: [[agentIds]]. Both are fixed.
   logged from `UserPromptSubmit`, and what tells it apart from `/clear`
 - [[loaderLogsSkill]] — why the third road to a `Skill
   Triggered` row is the loader hook itself, and what its subtitle is for
-- [[hooksAreUserWide]] — why every registered
-  command builds its script path from `git rev-parse --show-toplevel` rather
-  than trusting `CLAUDE_PROJECT_DIR`
+- [[hooksAreUserWide]] — why a checkout's commands sit in
+  `~/.claude/settings.json` and name the script by absolute path
+- [[pluginRegistersHooks]] — why an installed copy is wired by
+  `hooks/hooks.json`, versioned by hand, and never beside the hand-written
+  registrations
 
 ## Open work
 See [[hookTODO]].
