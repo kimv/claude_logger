@@ -1,17 +1,19 @@
 """Tests for what the README promises is sent and who can open what is
-stored: one module of the package can reach the network, one caller reaches
-that module, one module makes the panel's directories, and each is named here
-so that a second one is a decision and not an accident."""
+stored: no module of the package can reach the network or names Claude Code's
+credentials file, one module asks a headless Claude Code and one path reaches
+it, one module makes the panel's directories, and each is named here so that
+a second one is a decision and not an accident."""
 
 import ast
 import os
 
 _PACKAGE = os.path.dirname(os.path.abspath(__file__))
 
-_SENDS = "hook/usage_endpoint.py"
+_ASKS_CLAUDE = "hook/headless_usage.py"
 _ASKS = "hook/model_limits.py"
-_GUARDED_CALLER = "hook/status_line.py"
-_NAMES_THE_URL = "setup/model_week.py"
+_CLAIMS = "hook/status_line.py"
+_CHILD = "hook/model_week_ask.py"
+_CREDENTIALS = ".credentials.json"
 
 _MAKES_THE_PANELS = "private_folder.py"
 _MAKES_ANOTHERS = ("setup/command_link.py", "setup/settings_file.py")
@@ -22,14 +24,17 @@ _NETWORK = ("urllib.request", "urllib3", "http", "socket", "ssl", "ftplib",
             "httpx", "aiohttp", "asyncio", "socketserver", "webbrowser")
 _BARE = "urllib"
 
-_A_SECOND_SENDER = (
-    "{} imports what can reach the network. The README says one module can, "
-    "{}, and only after the model week was turned on: send from there behind "
-    "panel/options.py, or change what the README promises.")
+_A_SENDER = (
+    "{} imports what can reach the network. The README says the panel sends "
+    "nothing itself: ask Claude Code through {}, or change what the README "
+    "promises.")
 _A_SECOND_CALLER = (
-    "{} imports {}. The one caller of it asks panel/options.py first: reach "
-    "it through that caller, or ask the option in the new one and name it "
-    "here.")
+    "{} imports {}. Only {} may: the status line claims the minute and the "
+    "child it starts asks, so a second caller asks more often than the "
+    "README says.")
+_NAMES_CREDENTIALS = (
+    "{} names {}. The README says the panel never opens it: let Claude Code "
+    "read its own login, or change what the README promises.")
 _A_SECOND_MAKER = (
     "{} makes a directory itself. The README says the panel's are made for "
     "the owner alone, which {} does: make it through that, or name the "
@@ -88,6 +93,12 @@ def _attributes_read(module, name):
             and isinstance(node.value, ast.Name) and node.value.id == name}
 
 
+def _strings(module):
+    """Every string constant in the parsed `module`."""
+    return [node.value for node in ast.walk(module)
+            if isinstance(node, ast.Constant) and isinstance(node.value, str)]
+
+
 def _makes_a_directory(module):
     """Whether the parsed `module` names a call that makes a directory, read
     off anything or imported by name."""
@@ -99,7 +110,7 @@ def _makes_a_directory(module):
 
 
 def G_the_package_W_searched_T_there_are_modules_to_hold_to_the_promise():
-    assert {_SENDS, _ASKS, _GUARDED_CALLER, _NAMES_THE_URL,
+    assert {_ASKS_CLAUDE, _ASKS, _CLAIMS, _CHILD,
             _MAKES_THE_PANELS, *_MAKES_ANOTHERS} <= set(_shipped())
 
 
@@ -125,35 +136,35 @@ def G_a_module_W_judged_T_a_directory_made_any_way_is_found():
     assert not any(_makes_a_directory(ast.parse(source)) for source in others)
 
 
-def G_the_package_W_searched_T_one_module_can_reach_the_network():
+def G_the_package_W_searched_T_no_module_can_reach_the_network():
     senders = sorted(path for path, module in _shipped().items()
                      if any(_reaches_the_network(name)
                             for name in _imports(module)))
-    assert senders == [_SENDS], _A_SECOND_SENDER.format(
-        [path for path in senders if path != _SENDS], _SENDS)
+    assert senders == [], _A_SENDER.format(senders, _ASKS_CLAUDE)
 
 
-def G_the_package_W_searched_T_the_status_line_alone_asks_for_the_week():
+def G_the_package_W_searched_T_no_module_names_the_credentials_file():
+    naming = sorted(path for path, module in _shipped().items()
+                    if any(_CREDENTIALS in text for text in _strings(module)))
+    assert naming == [], _NAMES_CREDENTIALS.format(naming, _CREDENTIALS)
+
+
+def G_the_package_W_searched_T_one_module_reaches_the_headless_ask():
+    callers = _importers_of("headless_usage")
+    assert callers == [_ASKS], _A_SECOND_CALLER.format(
+        callers, _ASKS_CLAUDE, _ASKS)
+
+
+def G_the_package_W_searched_T_the_status_line_and_its_child_alone_ask():
     callers = _importers_of("model_limits")
-    assert callers == [_GUARDED_CALLER], _A_SECOND_CALLER.format(
-        [path for path in callers if path != _GUARDED_CALLER], _ASKS)
+    assert callers == sorted([_CHILD, _CLAIMS]), _A_SECOND_CALLER.format(
+        callers, _ASKS, [_CLAIMS, _CHILD])
 
 
-def G_the_package_W_searched_T_the_endpoint_is_imported_to_ask_or_to_name():
-    importers = _importers_of("usage_endpoint")
-    assert importers == sorted([_ASKS, _NAMES_THE_URL]), (
-        _A_SECOND_CALLER.format(importers, _SENDS))
-
-
-def G_the_setup_W_parsed_T_all_it_reads_off_the_endpoint_is_its_address():
-    module = _shipped()[_NAMES_THE_URL]
-    assert _attributes_read(module, "usage_endpoint") == {"URL"}
-
-
-def G_the_status_line_W_parsed_T_it_reads_the_option_it_asks_first():
-    module = _shipped()[_GUARDED_CALLER]
-    assert _attributes_read(module, "options") == {"is_on", "MODEL_WEEK"}
-    assert _attributes_read(module, "model_limits") == {"payload"}
+def G_the_status_line_W_parsed_T_it_claims_the_minute_and_the_child_asks():
+    shipped = _shipped()
+    assert _attributes_read(shipped[_CLAIMS], "model_limits") == {"claim"}
+    assert _attributes_read(shipped[_CHILD], "model_limits") == {"payload"}
 
 
 def G_an_import_of_each_kind_W_imports_T_every_dotted_name_it_brings_in():

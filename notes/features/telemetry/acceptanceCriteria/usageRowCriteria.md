@@ -83,57 +83,77 @@ When the row is drawn
 Then it is cut to the pane's width with an ellipsis and carries no escape.
 Test: `G_a_narrow_pane_W_line_T_cut_to_its_width_with_an_ellipsis`
 
-**12 — Each model's week comes from the usage endpoint**
-Given an OAuth usage endpoint body whose `limits` lists a `weekly_scoped`
-limit scoped to Fable, beside the session and week limits
+**12 — Each model's week comes from the `/usage` body**
+Given a `/usage` body whose `limits` lists a `weekly_scoped` limit scoped to
+Fable, beside the session and week limits
 When the body is reshaped as status line windows
 Then only `seven_day_fable` comes back, with its percentage and its reset in
 whole epoch seconds.
-Test: `G_the_endpoint_body_W_rate_limits_T_one_seven_day_window_per_model`
+Test: `G_the_usage_body_W_rate_limits_T_one_seven_day_window_per_model`
 
-**13 — The Fable slot reads what the endpoint reported**
-Given the endpoint reports Fable's week at 30%
+**13 — The Fable slot reads what Claude Code reported**
+Given Claude Code reports Fable's week at 30%
 When the reshaped payload is recorded and the row drawn
 Then one `seven_day_fable` row lands and the row reads `Fable 30%`.
 Test: `G_a_fable_week_W_recorded_and_drawn_T_the_fable_slot_reads_it`
 
-**14 — The endpoint is asked at most once a minute**
-Given any session asked the endpoint under a minute ago, whether or not the
-request succeeded
+**14 — Claude Code is asked at most once a minute**
+Given any session claimed the ask under a minute ago, whether or not the ask
+succeeded
 When another status line run comes due
-Then the endpoint is not asked again until the minute has passed.
-Test: `G_asked_under_a_minute_ago_W_payload_T_empty_and_not_asked`
+Then no ask starts until the minute has passed.
+Test: `G_claimed_under_a_minute_ago_W_claim_T_refused_until_the_minute_is_up`
 
-**15 — Only a payload carrying limits asks the endpoint**
+**15 — Only a payload carrying limits starts an ask**
 Given a status line payload with no `rate_limits`
 When the status line command runs
-Then the endpoint is not asked.
-Test: `G_a_payload_without_limits_W_main_T_the_endpoint_not_asked`
+Then no ask starts and the minute is not claimed.
+Test: `G_a_payload_without_limits_W_main_T_not_asked_and_not_claimed`
 
 **16 — No live token, no request**
-Given no credentials file, or a token past its `expiresAt`
-When the endpoint would be asked
-Then nothing is sent.
-Test: `G_no_live_token_W_body_T_none_and_nothing_sent`
+Dropped 27 Nov 2026: the panel reads no token — [[fableWeekFromGetUsage]].
 
 **17 — The model week never turned on, no token read**
-Given a live token, a status line payload carrying limits, and the model week
-never turned on
-When the status line command runs
-Then the token is not read, nothing is sent, no stamp is written, and the
-payload's own two windows still land.
-Test: `G_the_model_week_never_turned_on_W_main_T_no_token_read_and_nothing_sent`
+Dropped 27 Nov 2026 with the opt-in — [[modelWeekOptIn]].
 
 **18 — The model week turned on, the week lands**
-Given the same, with the model week turned on
-When the status line command runs
-Then the endpoint is asked once with the token, and one `seven_day_fable` row
-lands.
-Test: `G_the_model_week_turned_on_W_main_T_asked_once_and_the_week_lands`
+Dropped 27 Nov 2026 with the opt-in; 20 replaces it.
 
 **19 — Turning the model week on changes nothing else**
-Given a machine nothing was set up on
-When `set_up.py --model-week on` runs
-Then `options.json` is the one file written: no `settings.json`, no launcher
-and no link.
-Test: `G_a_new_machine_W_the_model_week_turned_on_T_on_and_nothing_else_done`
+Dropped 27 Nov 2026 with the opt-in. `--model-week` is refused with exit 2.
+Test: `G_the_model_week_flag_that_was_dropped_W_main_T_refused_unrun`
+
+**20 — The status line does not wait for the ask**
+Given a status line payload carrying limits and a Claude Code that takes 1.5 s
+to answer
+When the status line command runs
+Then it exits 0 before the answer with nothing printed, and one
+`seven_day_fable` row lands after it.
+Test: `G_a_claude_that_answers_W_the_script_runs_T_it_ends_first_and_the_week_lands`
+
+**21 — The ask is headless, in safe mode, with no prompt**
+Given a Claude Code to ask
+When the week is asked for
+Then it runs with `-p --safe-mode --no-session-persistence` and its stdin is
+the one `get_usage` request line with `skip_behaviors`.
+Test: `G_a_claude_W_body_T_run_headless_in_safe_mode_with_one_request_line`
+
+**22 — No Claude Code to ask, the payload's windows still land**
+Given no `claude` at `CLAUDE_CODE_EXECPATH` or on the `PATH`
+When the status line command runs
+Then it prints nothing, the minute is claimed, and the payload's own two
+windows land.
+Test: `G_no_claude_W_the_script_runs_T_the_rows_land_and_nothing_printed`
+
+**23 — An ask that outlives its timeout writes nothing**
+Given a Claude Code slower than the ask's timeout
+When the week is asked for
+Then the process is killed and nothing comes back.
+Test: `G_a_claude_slower_than_the_timeout_W_body_T_none`
+
+**24 — The panel sends nothing itself**
+Given every module of the package that is not a test
+When their imports and strings are read
+Then none imports anything that reaches the network and none names
+`.credentials.json`.
+Test: `G_the_package_W_searched_T_no_module_can_reach_the_network`

@@ -17,7 +17,7 @@ is built, and `README.md` is what the coworker reads:
 - a launcher that starts the panel from that folder — [[launcherFollowsCode]]
 - `/claude-panel:setup`, for the status line and the `claude-panel` command — [[setupKeepsStatusLine]]
 - a schema version, so an update that changes a table starts a database of its own — [[versionInFileName]]
-- the OAuth usage call off until its user turns it on — [[modelWeekOptIn]]
+- the Fable week asked of a headless Claude Code, so the panel sends nothing itself — [[fableWeekFromGetUsage]]
 - a README that says what is stored and sent, and the MIT licence
 
 What is left is to see it work on a machine that has no checkout.
@@ -35,10 +35,9 @@ What is left is to see it work on a machine that has no checkout.
 3. On that machine, with a status line of its own registered first:
    `/claude-panel:setup` asks, `keep` leaves that status line on screen, and
    `/claude-panel:setup remove` puts `settings.json` back as it was.
-4. On that machine the `Fable` slot prints `null` and there is no
-   `~/.claude-panel/options.json`. After `/claude-panel:setup model-week on`
-   the slot fills within a minute of the next reply on Linux, and stays `null`
-   on macOS — [[modelWeekOptIn]].
+4. On that machine the `Fable` slot fills within a minute of the next reply
+   with no command run, on Linux and, untried, on macOS —
+   [[fableWeekFromGetUsage]].
 5. This machine keeps its hand-written registrations. Switching it to the
    plugin means deleting the `"hooks"` block of `~/.claude/settings.json`
    first, or every event writes two rows — [[pluginRegistersHooks]].

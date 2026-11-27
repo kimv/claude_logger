@@ -8,14 +8,15 @@ it — so every window it names becomes one `usage_limits` row, per
 notes/features/telemetry/adrs/usageFromStatusLine.md. Whatever this prints is
 what the status line shows, so it prints nothing: a failure is one stderr line,
 and the exit is always 0. A payload carrying limits is a subscriber session
-that has heard from the API: only then, and only where the user turned the
-model week on, are the per-model windows panel/hook/model_limits.py fetches
-stored alongside, per notes/features/telemetry/adrs/modelWeekOptIn.md.
+that has heard from the API: only then, at most once a minute, does it start
+panel/hook/model_week_ask.py, detached, to ask for the per-model windows and
+store them alongside.
 """
 
 import json
 import math
 import os
+import subprocess
 import sys
 
 _REPO_ROOT = os.path.dirname(
@@ -24,7 +25,7 @@ if _REPO_ROOT not in sys.path:
     sys.path.insert(0, _REPO_ROOT)
 
 try:
-    from panel import clock, config, options
+    from panel import clock, config
     from panel.hook import model_limits
     from panel.repository import usage_limit_repository
 except Exception as error:
@@ -39,6 +40,8 @@ _USED_PERCENTAGE = "used_percentage"
 _RESETS_AT = "resets_at"
 
 _FAILURE_PREFIX = "status-line panel failed: "
+_ASK_SCRIPT = os.path.join(os.path.dirname(os.path.abspath(__file__)),
+                           "model_week_ask.py")
 
 
 def entries(payload, at):
@@ -75,14 +78,25 @@ def record(payload):
                for entry in entries(payload, clock.now_iso()))
 
 
+def start_model_week_ask(session_id):
+    """Starts the child that asks for the per-model windows of `session_id`,
+    in a session of its own so a cancelled status line does not end it, and
+    does not wait for it."""
+    named = [session_id] if isinstance(session_id, str) else []
+    return subprocess.Popen(
+        [sys.executable, _ASK_SCRIPT, *named],
+        stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
+        stderr=subprocess.DEVNULL, start_new_session=True)
+
+
 def main():
-    """Stdin to rows, the per-model windows after them where they were asked
-    for: any failure is one stderr line, stdout stays empty, and the exit is
-    always 0."""
+    """Stdin to rows, and the per-model windows asked for when this run
+    claims the minute: any failure is one stderr line, stdout stays empty,
+    and the exit is always 0."""
     try:
         payload = json.load(sys.stdin)
-        if record(payload) and options.is_on(options.MODEL_WEEK):
-            record(model_limits.payload(payload.get(_SESSION_ID)))
+        if record(payload) and model_limits.claim():
+            start_model_week_ask(payload.get(_SESSION_ID))
     except Exception as error:
         print("{}{}".format(_FAILURE_PREFIX, error), file=sys.stderr)
     sys.exit(0)

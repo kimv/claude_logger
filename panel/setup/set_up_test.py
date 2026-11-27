@@ -9,7 +9,7 @@ import sys
 
 import pytest
 
-from panel import config, launcher, options
+from panel import config, launcher
 from panel.setup import command_link, set_up, settings_file
 from panel.setup import status_line_setting as setting
 
@@ -167,87 +167,22 @@ def G_the_script_W_run_as_the_skill_runs_it_T_the_report_is_on_stdout():
     assert _written() == {"statusLine": LAUNCHER}
 
 
-def G_a_new_machine_W_set_up_T_the_model_week_is_off_and_said_to_be(capsys):
+def G_a_new_machine_W_set_up_T_the_report_ends_on_how_to_start_the_panel(
+        capsys):
     report = _report(capsys)
-    assert not options.is_on(options.MODEL_WEEK)
-    assert not os.path.lexists(options.path())
-    assert "\nmodel week: off. " in report
-    assert "\n  --model-week on " in report
+    assert "model week" not in report
     assert report.endswith("start the panel with: claude-panel\n")
 
 
-def G_a_new_machine_W_the_model_week_turned_on_T_on_and_nothing_else_done(
-        capsys):
-    report = _report(capsys, "--model-week", "on")
-    assert options.is_on(options.MODEL_WEEK)
-    assert report.startswith("model week: on. ")
-    assert report.count("\n") == 1
-    assert os.listdir(config.home_path()) == ["options.json"]
-    assert not os.path.lexists(settings_file.path())
-    assert not os.path.lexists(command_link.path())
-
-
-def G_another_status_line_W_the_model_week_turned_on_T_no_choice_asked_for(
-        capsys):
-    _settings({"statusLine": THEIRS})
-    report = _report(capsys, "--model-week", "on", "--status-line", "keep")
-    assert "status line:" not in report
-    assert _written() == {"statusLine": THEIRS}
-    assert _backups() == []
-
-
-def G_the_model_week_on_W_set_up_T_it_stays_on_and_is_said_to_be(capsys):
-    _report(capsys, "--model-week", "on")
-    report = _report(capsys)
-    assert options.is_on(options.MODEL_WEEK)
-    assert "\nmodel week: on. " in report
-    assert "--model-week on" not in report
-
-
-def G_the_model_week_on_W_turned_off_T_off_and_the_setup_is_as_it_was(capsys):
-    _report(capsys)
-    _report(capsys, "--model-week", "on")
-    report = _report(capsys, "--model-week", "off")
-    assert not options.is_on(options.MODEL_WEEK)
-    assert report.startswith("model week: off. ")
-    assert _written() == {"statusLine": LAUNCHER}
-    assert os.path.islink(command_link.path())
-
-
-def G_the_model_week_on_W_remove_T_it_is_turned_off_and_said_to_be(capsys):
-    _report(capsys)
-    _report(capsys, "--model-week", "on")
-    report = _report(capsys, "--remove")
-    assert not options.is_on(options.MODEL_WEEK)
-    assert "\nmodel week: off. " in report
-    assert report.endswith("Delete that folder to remove it.\n")
-
-
-def G_the_model_week_never_on_W_remove_T_the_report_does_not_name_it(capsys):
-    _report(capsys)
-    assert "model week" not in _report(capsys, "--remove")
-
-
 @pytest.mark.parametrize("arguments", (
-    ["--remove", "--model-week", "on"],
-    ["--model-week", "off", "--remove"],
-    ["--model-week"],
-    ["--model-week", "yes"],
-    ["--model-week", "ON"],
+    ["--model-week", "on"],
+    ["--model-week", "off"],
+    ["--remove", "--model-week", "off"],
 ))
-def G_a_command_line_asking_two_things_or_neither_W_main_T_refused_unrun(
+def G_the_model_week_flag_that_was_dropped_W_main_T_refused_unrun(
         arguments, capsys):
     with pytest.raises(SystemExit) as raised:
         set_up.main(arguments)
     assert raised.value.code == 2
     assert capsys.readouterr().out == ""
     assert not os.path.lexists(config.home_path())
-
-
-def G_the_script_W_run_to_turn_the_model_week_on_T_on_and_said_on_stdout():
-    ran = subprocess.run([sys.executable, set_up.__file__,
-                          "--model-week", "on"],
-                         capture_output=True, text=True, timeout=30)
-    assert (ran.returncode, ran.stderr) == (0, "")
-    assert ran.stdout.startswith("model week: on. ")
-    assert options.is_on(options.MODEL_WEEK)

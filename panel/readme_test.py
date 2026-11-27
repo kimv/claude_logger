@@ -4,10 +4,10 @@ the one the code and the manifests use."""
 import json
 import os
 
-from panel import config, launcher, options, private_folder
-from panel.hook import usage_endpoint
+from panel import config, launcher, private_folder
+from panel.hook import headless_usage, model_limits
 from panel.repository import schema_version
-from panel.setup import command_link, model_week, set_up
+from panel.setup import command_link, set_up
 
 _REPO_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 _MANIFEST_DIR = os.path.join(_REPO_ROOT, ".claude-plugin")
@@ -64,19 +64,20 @@ def G_the_readme_W_read_T_the_setup_is_the_skill_the_plugin_ships():
     assert "{} remove\n".format(command) in _readme()
 
 
-def G_the_readme_W_read_T_the_model_week_is_turned_on_and_off_as_the_script_is(
-        ):
-    command = "/{}:{} {}".format(_manifest("plugin.json")["name"], _SKILL,
-                                 _flag_as_typed(model_week.FLAG))
-    for choice in model_week.CHOICES:
-        assert "{} {}\n".format(command, choice) in _readme()
-        assert set_up._parser().parse_args(
-            [model_week.FLAG, choice]).model_week == choice
+def G_the_readme_W_read_T_the_model_week_is_asked_as_the_code_asks_it():
+    readme = _readme()
+    command = " ".join((headless_usage.COMMAND_NAME,
+                        *headless_usage.ARGUMENTS[:2]))
+    assert "`{}`".format(command) in readme
+    assert "`get_usage`" in readme
+    assert model_limits.INTERVAL_SECONDS == 60
+    assert "at most once a minute" in readme
 
 
-def G_the_readme_W_read_T_it_names_the_address_the_token_is_sent_to():
-    assert "`{}`".format(usage_endpoint.URL) in _readme()
-    assert "`~/.claude/.credentials.json`" in _readme()
+def G_the_readme_W_read_T_it_names_no_opt_in_and_no_token_file():
+    readme = _readme()
+    assert "setup model-week" not in readme
+    assert ".credentials.json" not in readme
 
 
 def G_the_readme_W_read_T_the_panel_is_started_as_the_setup_links_it():
@@ -91,8 +92,6 @@ def G_the_readme_W_read_T_the_data_is_where_the_code_keeps_it():
     assert "`{}{}/`".format(_HOME, set_up.BACKUP_DIR) in readme
     assert "`{}`".format(launcher.PREVIOUS_STATUS_LINE_FILE) in readme
     assert "rm -r {}\n".format(_HOME.rstrip("/")) in readme
-    assert options.path().endswith(os.path.join(config.HOME_DIR_NAME,
-                                                "options.json"))
 
 
 def G_the_readme_W_read_T_the_folder_has_the_mode_the_code_makes_it_with():

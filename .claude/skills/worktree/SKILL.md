@@ -28,7 +28,8 @@ git config branch.worktree-<name>.parentBranch <parent> # write
 default to `master` — merging into the wrong parent is not something a rebase
 undoes cleanly.
 
-This repo has no remote: nothing pushes, nothing fetches, `origin/*` does not exist.
+This skill never pushes or fetches. `origin` exists and trails local branches by
+whatever is unpushed, so nothing here is based on `origin/*`.
 
 ## Start
 
@@ -57,7 +58,8 @@ This repo has no remote: nothing pushes, nothing fetches, `origin/*` does not ex
    ```
 
    `WRONG BASE` means the branch did not start from the current tip of `$PARENT`
-   (the default `worktree.baseRef` is `fresh`, and this repo has no `origin`).
+   (the default `worktree.baseRef` is `fresh`, which branches from
+   `origin/<default-branch>`, behind `$PARENT` by every unpushed commit).
    Fix with `git rebase $PARENT` before writing a line, and tell Kim.
 5. **Say where you are** in one line: worktree path, branch, parent, base commit.
 6. Work normally, committing as you go. Finish squashes the branch into one

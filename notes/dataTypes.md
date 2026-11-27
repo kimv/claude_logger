@@ -12,7 +12,6 @@ mirrors:
   - panel/hook/compaction.py
   - panel/values.py
   - panel/config.py
-  - panel/options.py
   - panel/hook/claude_hook.py
   - panel/hook/lineage_record.py
   - .claude/skills/notes/vault.py
@@ -176,16 +175,17 @@ made at or after `totals_by_agent`'s optional `kept_from`
 
 Declared in `panel/repository/usage_limit_repository.py`. One row per limit
 window a status line payload names, written by `panel/hook/status_line.py`,
-plus each model's week from the OAuth usage endpoint where the user turned
-that on ([[modelWeekOptIn]]), reshaped by `panel/hook/model_limits.py` and
-written the same way; why those two sources is [[usageFromStatusLine]].
+plus each model's week asked of a headless Claude Code
+([[fableWeekFromGetUsage]]), reshaped by `panel/hook/model_limits.py` and
+written the same way by `panel/hook/model_week_ask.py`; why those two sources
+is [[usageFromStatusLine]].
 
 | Column | SQL | Holds |
 | --- | --- | --- |
 | `id` | INTEGER PRIMARY KEY AUTOINCREMENT | Row order |
 | `at` | TEXT NOT NULL | UTC ISO stamp from `panel/clock.py`, when the status line ran |
 | `session_id` | TEXT | The session whose status line reported the window |
-| `limit_window` | TEXT NOT NULL | The `rate_limits` key the payload named the window under — `five_hour`, `seven_day`, `spend_limit` — or `seven_day_<model>` for the endpoint's model week, `seven_day_fable` |
+| `limit_window` | TEXT NOT NULL | The `rate_limits` key the payload named the window under — `five_hour`, `seven_day`, `spend_limit` — or `seven_day_<model>` for a model's week from the `/usage` body, `seven_day_fable` |
 | `used_percentage` | REAL NOT NULL | How much of the window is used, 0 to 100 |
 | `resets_at` | INTEGER NOT NULL | When the window resets, in the epoch seconds the payload gave — the one stamp not stored as ISO text |
 
@@ -293,7 +293,7 @@ naming code that is gone, is drift.
 
 | Feature | Code |
 | --- | --- |
-| `telemetry` | `panel/panel.py`, `poll.py`, `tree.py`, `claims.py`, `cost.py`, `model_family.py`, `panel_format.py`, `ansi.py`, `placement.py`, `panel/repository/file_read_repository.py`, `panel/hook/file_read.py`, `bash_read.py`, `read_window.py`, `status_line.py`, `model_limits.py`, `usage_endpoint.py`, `compaction.py`, `launcher_install.py`, `panel/usage_row.py`, `panel/other_versions.py`, `panel/version_notice.py`, `panel/launcher.py`, `panel/release.py`, `panel/options.py`, `panel/setup/`, `panel/repository/usage_limit_repository.py`, `compaction_repository.py` |
+| `telemetry` | `panel/panel.py`, `poll.py`, `tree.py`, `claims.py`, `cost.py`, `model_family.py`, `panel_format.py`, `ansi.py`, `placement.py`, `panel/repository/file_read_repository.py`, `panel/hook/file_read.py`, `bash_read.py`, `read_window.py`, `status_line.py`, `model_limits.py`, `usage_endpoint.py`, `compaction.py`, `launcher_install.py`, `panel/usage_row.py`, `panel/other_versions.py`, `panel/version_notice.py`, `panel/launcher.py`, `panel/release.py`, `panel/setup/`, `panel/repository/usage_limit_repository.py`, `compaction_repository.py` |
 | `logger` | `panel/repository/sqlite.py`, `schema.py`, `schema_version.py`, `event_repository.py`, `panel/values.py`, `panel/clock.py`, `panel/config.py`, `panel/claude_config.py`, `panel/atomic_file.py`, `panel/private_folder.py` — the `events` table and the storage under both tables. The log line and its tailers that note describes are not on `v2` |
 | `hook` | `panel/hook/claude_hook.py`, `transcript.py`, `payload.py`, `tool_output.py`, `skill_command.py`, `.claude/hooks/adhd-mode-session-start.py` |
 | `agentIds` | `panel/hook/identity.py`, `spawns.py`, `effort.py`, `lineage_repository.py`, `lineage_record.py`, `lineage_fold.py` |
@@ -310,7 +310,8 @@ what a skill is for, `architecture` owns what `vault.py` checks. See
 | --- | --- | --- |
 | `CLAUDE_HARNESS_LOGS_ROOT` | `panel/config.py` | The directory holding the database, default `db` in the data root; the file's name stays the schema version's |
 | `CLAUDE_HARNESS_LINEAGE_ROOT` | `panel/config.py` | The lineage sidecar directory, default `lineage` in the data root |
-| `CLAUDE_CONFIG_DIR` | `panel/claude_config.py` | Claude Code's own directory, default `~/.claude` — where the OAuth token is read once the model week is on, and `settings.json` is set up |
+| `CLAUDE_CONFIG_DIR` | `panel/claude_config.py` | Claude Code's own directory, default `~/.claude` — where `settings.json` is set up |
+| `CLAUDE_CODE_EXECPATH` | `panel/hook/headless_usage.py` | The Claude Code asked for the Fable week, default `claude` on the `PATH` — [[fableWeekFromGetUsage]] |
 | `VAULT_DIR` | `.claude/skills/notes/vault.py` | Which vault is read |
 
 The data root is `panel/` for a checkout that keeps a `panel/db`, and
@@ -318,13 +319,6 @@ The data root is `panel/` for a checkout that keeps a `panel/db`, and
 override resolves against `panel/`, not the caller's working directory. `--db` on `panel/panel.py` names the database file directly and wins
 over the first. A directory either of the first two names is made `0700` when
 it is missing, like the ones in `~/.claude-panel/` — [[ownerOnlyFolder]].
-
-What the user turned on is not in the environment but in
-`~/.claude-panel/options.json`, which `panel/options.py` reads:
-
-| Option | Value | Turns on |
-| --- | --- | --- |
-| `model_week` | `true` or `false`, off when missing | The OAuth usage call behind the `Fable` slot — [[modelWeekOptIn]] |
 
 ## Related
 - [[unknownLogValues]] — why each marker appears, cause by cause

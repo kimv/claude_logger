@@ -1,24 +1,24 @@
-"""The usage row's per-model windows — `/usage`'s *Current week (Fable)* — from
-Anthropic's OAuth usage endpoint, since no status line payload names them.
+"""The usage row's per-model windows — `/usage`'s *Current week (Fable)* —
+asked of a headless Claude Code, since no status line payload names them.
 
-Every model-scoped weekly limit the endpoint lists comes back shaped as a
+Every model-scoped weekly limit the `/usage` body lists comes back shaped as a
 status line payload's `rate_limits`, under `seven_day_<model>`, so
-panel/hook/status_line.py checks and stores it exactly as it does its own. The
-endpoint is asked at most once a minute across every session, per
-notes/features/telemetry/adrs/usageFromStatusLine.md, and only where the user
-turned the model week on, which the status line checks before it calls this.
+panel/hook/status_line.py checks and stores it exactly as it does its own. A
+Claude Code is asked at most once a minute across every session, per
+notes/features/telemetry/adrs/usageFromStatusLine.md: the status line claims
+the minute, and the child it starts asks.
 """
 
 import os
 import time
 
 from panel import clock, config, private_folder
-from panel.hook import usage_endpoint
+from panel.hook import headless_usage
 
 INTERVAL_SECONDS = 60
 WINDOW_PREFIX = "seven_day_"
 
-_STAMP_FILE = "usage_endpoint.stamp"
+_STAMP_FILE = "usage_ask.stamp"
 
 _SESSION_ID = "session_id"
 _RATE_LIMITS = "rate_limits"
@@ -34,15 +34,20 @@ _DISPLAY_NAME = "display_name"
 _PERCENT = "percent"
 
 
-def payload(session_id, fetch=usage_endpoint.body, now=time.time):
-    """A status line payload for `session_id` carrying every model's weekly
-    window, or an empty one when anyone asked under INTERVAL_SECONDS ago; the
-    stamp moves before the request, so a failing endpoint is asked no more
-    often than a working one."""
+def claim(now=time.time):
+    """Whether this caller is the one to ask: true when nobody claimed the
+    last INTERVAL_SECONDS, the stamp moved before anyone asks, so a failing
+    ask is tried no more often than a working one."""
     moment = now()
     if not _due(moment):
-        return {}
+        return False
     _stamp(moment)
+    return True
+
+
+def payload(session_id, fetch=headless_usage.body):
+    """A status line payload for `session_id` carrying every model's weekly
+    window that `fetch` hands back."""
     return {_SESSION_ID: session_id, _RATE_LIMITS: rate_limits(fetch())}
 
 
@@ -98,5 +103,5 @@ def _stamp(moment):
 
 
 def _stamp_path():
-    """The file whose mtime says when the endpoint was last asked."""
+    """The file whose mtime says when the minute was last claimed."""
     return os.path.join(config.logs_root_path(), _STAMP_FILE)

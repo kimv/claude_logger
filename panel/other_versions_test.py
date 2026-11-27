@@ -87,7 +87,7 @@ def G_a_log_with_no_database_W_being_written_T_none(tmp_path):
 
 def G_files_that_are_no_database_W_being_written_T_none(tmp_path):
     for name in ("panel.db-wal", "panel.db-shm", "session-abc.html",
-                 "usage_endpoint.stamp", "panel-v1.db", "panel-v02.db",
+                 "usage_ask.stamp", "panel-v1.db", "panel-v02.db",
                  "other.db"):
         _file(tmp_path, name, LATELY)
     assert _others(tmp_path) == ()

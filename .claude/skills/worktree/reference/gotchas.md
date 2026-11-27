@@ -5,8 +5,9 @@ Read on a surprise or a refused command, not as a matter of course.
 1. **Interactive git is unavailable in this harness.** `git rebase -i` and
    `git add -p` do not run. That is why Finish step 6 squashes with
    `git reset --soft` rather than an interactive rebase.
-2. **No remote.** `origin/<anything>` does not exist, so a default `EnterWorktree`
-   base of `fresh` has nothing to branch from. Step 4 of Start catches it. To stop
+2. **The remote trails.** A default `EnterWorktree` base of `fresh` branches from
+   `origin/<default-branch>`, which lacks every unpushed commit and is the wrong
+   branch when the parent is not the default. Step 4 of Start catches it. To stop
    it recurring, set `"worktree": {"baseRef": "head"}` in `.claude/settings.local.json`.
 3. **`.claude/worktrees/` accumulates.** `git worktree list` shows stale entries
    from finished work. Any worktree whose branch is already an ancestor of its

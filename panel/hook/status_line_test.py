@@ -1,18 +1,18 @@
 """Tests for panel.hook.status_line: which readings a status line payload
 carries, the rows they become, a run that prints nothing, and the model week
-asked for only where it was turned on."""
+asked for by a child it does not wait for, at most once a minute."""
 
 import io
 import json
 import os
 import subprocess
 import sys
-import urllib.request
+import time
 
 import pytest
 
-from panel import config, options
-from panel.hook import status_line, usage_endpoint
+from panel import config
+from panel.hook import status_line
 from panel.repository import sqlite, usage_limit_repository
 from panel.repository.usage_limit_repository import Entry, LimitReading
 
@@ -46,7 +46,6 @@ def live(db_path):
 def run_script(stdin, logs_root):
     environment = dict(os.environ)
     environment[config.LOGS_ROOT_ENV] = str(logs_root)
-    environment[usage_endpoint.CONFIG_DIR_ENV] = str(logs_root)
     return subprocess.run([sys.executable, _SCRIPT], input=stdin,
                           capture_output=True, env=environment, timeout=20)
 
@@ -116,43 +115,35 @@ def G_garbage_on_stdin_W_the_script_runs_T_one_stderr_line_and_exit_zero(
 
 
 def run_main(stdin, monkeypatch):
-    """main() in-process, returning the session ids it asked the endpoint for."""
-    asked = []
-    monkeypatch.setattr(status_line.model_limits, "payload",
-                        lambda session_id: asked.append(session_id) or {})
+    """main() in-process, returning the session ids it started an ask for."""
+    started = []
+    monkeypatch.setattr(status_line, "start_model_week_ask", started.append)
     monkeypatch.setattr(sys, "stdin", io.StringIO(stdin))
     with pytest.raises(SystemExit):
         status_line.main()
-    return asked
+    return started
 
 
-def G_the_model_week_turned_on_W_main_T_the_model_windows_asked_for(
+def G_a_payload_with_limits_W_main_T_the_model_week_asked_for(
         tmp_path, monkeypatch):
     monkeypatch.setenv(config.LOGS_ROOT_ENV, str(tmp_path))
-    options.turn(options.MODEL_WEEK, True)
     assert run_main(json.dumps(PAYLOAD), monkeypatch) == ["s1"]
-
-
-def G_the_model_week_never_turned_on_W_main_T_the_model_windows_not_asked_for(
-        tmp_path, monkeypatch):
-    monkeypatch.setenv(config.LOGS_ROOT_ENV, str(tmp_path))
-    assert run_main(json.dumps(PAYLOAD), monkeypatch) == []
     assert len(live(config.db_path())) == 2
 
 
-def G_the_model_week_turned_off_again_W_main_T_the_model_windows_not_asked_for(
+def G_asked_under_a_minute_ago_W_main_T_not_asked_again(
         tmp_path, monkeypatch):
     monkeypatch.setenv(config.LOGS_ROOT_ENV, str(tmp_path))
-    options.turn(options.MODEL_WEEK, True)
-    options.turn(options.MODEL_WEEK, False)
-    assert run_main(json.dumps(PAYLOAD), monkeypatch) == []
+    run_main(json.dumps(PAYLOAD), monkeypatch)
+    assert run_main(json.dumps(dict(PAYLOAD, session_id="s2")),
+                    monkeypatch) == []
 
 
-def G_a_payload_without_limits_W_main_T_the_endpoint_not_asked(
+def G_a_payload_without_limits_W_main_T_not_asked_and_not_claimed(
         tmp_path, monkeypatch):
     monkeypatch.setenv(config.LOGS_ROOT_ENV, str(tmp_path))
-    options.turn(options.MODEL_WEEK, True)
     assert run_main(json.dumps({"session_id": "s1"}), monkeypatch) == []
+    assert STAMP not in os.listdir(str(tmp_path))
 
 
 FABLE_BODY = {"limits": [{
@@ -160,64 +151,37 @@ FABLE_BODY = {"limits": [{
     "resets_at": "2026-09-24T22:00:00.379661+00:00",
     "scope": {"model": {"id": None, "display_name": "Fable"}}}]}
 FABLE_RESET = 1_790_287_200
-STAMP = "usage_endpoint.stamp"
+FABLE = LimitReading("seven_day_fable", 30.0, FABLE_RESET)
+STAMP = "usage_ask.stamp"
+ASK_SECONDS = 1.5
+LANDS_WITHIN_SECONDS = 15
 
 
-class Anthropic:
-    """A stand-in for the credentials file's reader and for the network, which
-    counts every token read and keeps every request sent."""
-
-    def __init__(self, monkeypatch, logs_root):
-        self.tokens_read = 0
-        self.requests = []
-        monkeypatch.setenv(config.LOGS_ROOT_ENV, str(logs_root))
-        monkeypatch.setattr(usage_endpoint, "access_token", self._token)
-        monkeypatch.setattr(urllib.request, "urlopen", self._answer)
-        monkeypatch.setattr(sys, "stdin", io.StringIO(json.dumps(PAYLOAD)))
-
-    def _token(self, now_epoch):
-        self.tokens_read += 1
-        return "sk-live"
-
-    def _answer(self, request, timeout):
-        self.requests.append((request.full_url, dict(request.header_items())))
-        return io.BytesIO(json.dumps(FABLE_BODY).encode("utf-8"))
+def wait_for(reading, db_path):
+    deadline = time.monotonic() + LANDS_WITHIN_SECONDS
+    while time.monotonic() < deadline:
+        if reading in live(db_path):
+            return True
+        time.sleep(0.1)
+    return False
 
 
-def G_the_model_week_never_turned_on_W_main_T_no_token_read_and_nothing_sent(
-        tmp_path, monkeypatch, capsys):
-    anthropic = Anthropic(monkeypatch, tmp_path)
-    with pytest.raises(SystemExit):
-        status_line.main()
-    assert (anthropic.tokens_read, anthropic.requests) == (0, [])
-    assert STAMP not in os.listdir(str(tmp_path))
-    assert len(live(config.db_path())) == 2
-    assert capsys.readouterr() == ("", "")
+def G_a_claude_that_answers_W_the_script_runs_T_it_ends_first_and_the_week_lands(
+        tmp_path, fake_claude):
+    fake_claude.answers(FABLE_BODY, delay=ASK_SECONDS)
+    started = time.monotonic()
+    completed = run_script(json.dumps(PAYLOAD).encode("utf-8"), tmp_path)
+    assert time.monotonic() - started < ASK_SECONDS
+    assert (completed.returncode, completed.stdout, completed.stderr) == (
+        0, b"", b"")
+    assert wait_for(FABLE, str(tmp_path / "panel.db"))
+    assert len(fake_claude.calls()) == 1
 
 
-def G_the_model_week_turned_on_W_main_T_asked_once_and_the_week_lands(
-        tmp_path, monkeypatch, capsys):
-    anthropic = Anthropic(monkeypatch, tmp_path)
-    options.turn(options.MODEL_WEEK, True)
-    with pytest.raises(SystemExit):
-        status_line.main()
-    assert anthropic.tokens_read == 1
-    [(url, headers)] = anthropic.requests
-    assert url == "https://api.anthropic.com/api/oauth/usage"
-    assert headers["Authorization"] == "Bearer sk-live"
-    assert STAMP in os.listdir(str(tmp_path))
-    assert LimitReading("seven_day_fable", 30.0, FABLE_RESET) in live(
-        config.db_path())
-    assert capsys.readouterr() == ("", "")
-
-
-def G_a_live_token_and_no_opt_in_W_the_script_runs_T_the_endpoint_is_not_asked(
+def G_no_claude_W_the_script_runs_T_the_rows_land_and_nothing_printed(
         tmp_path):
-    credentials = tmp_path / ".credentials.json"
-    credentials.write_text(json.dumps({"claudeAiOauth": {
-        "accessToken": "sk-live", "expiresAt": (NOW + 10 ** 9) * 1000}}))
     completed = run_script(json.dumps(PAYLOAD).encode("utf-8"), tmp_path)
     assert (completed.returncode, completed.stdout, completed.stderr) == (
         0, b"", b"")
-    assert STAMP not in os.listdir(str(tmp_path))
+    assert STAMP in os.listdir(str(tmp_path))
     assert len(live(str(tmp_path / "panel.db"))) == 2

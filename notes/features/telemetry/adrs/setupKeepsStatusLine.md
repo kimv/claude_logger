@@ -13,8 +13,7 @@ status: active
 
 is the one step an install needs after the plugin itself. It runs
 `panel/setup/set_up.py`, and `/claude-panel:setup remove` runs it with
-`--remove`. `/claude-panel:setup model-week on` runs it with `--model-week on`,
-which turns the opt-in on and does nothing else — [[modelWeekOptIn]].
+`--remove`.
 
 ## Why the plugin cannot do it alone
 
@@ -86,7 +85,7 @@ names `python3 ~/.claude-panel/panel.py` instead.
 
 The kept status line goes back into `settings.json`, or the entry is taken out
 when none was kept; a status line that is no longer the launcher is left alone.
-The link is removed and the model week is turned off. The data in
+The link is removed. The data in
 `~/.claude-panel/` stays, and the report says which folder to delete.
 
 Part of [[telemetry]].

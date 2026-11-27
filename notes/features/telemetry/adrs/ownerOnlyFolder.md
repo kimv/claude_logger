@@ -32,10 +32,9 @@ Any of these can be the first thing written on a machine, and each one makes
 | Written first | By | Makes |
 | --- | --- | --- |
 | a row | `panel/repository/sqlite.py` | `db/` |
-| the usage call's stamp | `panel/hook/model_limits.py` | `db/` |
+| the usage ask's stamp | `panel/hook/model_limits.py` | `db/` |
 | a spawn or an edge | `panel/hook/lineage_repository.py` | `lineage/` |
 | the launcher | `panel/hook/launcher_install.py` | the folder alone |
-| an option | `panel/options.py` | the folder alone |
 | the status line from before | `panel/setup/status_line_setting.py` | the folder alone |
 | a copy of `settings.json` | `panel/setup/settings_file.py` | `backups/` |
 
@@ -77,8 +76,8 @@ names is the panel's: when it is missing it is made `0700` like the rest.
 
 ## The files are not closed one by one
 
-`options.json`, `previous_status_line.json` and the copies in `backups/` are
-`0600`, because each can hold a key or a login's choice. The database, the
+`previous_status_line.json` and the copies in `backups/` are `0600`,
+because each can hold a key. The database, the
 pages, the lineage files and the launcher are not: the directory above them is
 what keeps another account out.
 

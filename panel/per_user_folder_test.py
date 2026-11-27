@@ -10,7 +10,7 @@ import sys
 
 import pytest
 
-from panel import config, launcher, options, private_folder
+from panel import config, launcher, private_folder
 from panel.hook import launcher_install, lineage_repository, model_limits
 from panel.repository import sqlite
 from panel.setup import set_up, settings_file, status_line_setting
@@ -59,16 +59,12 @@ def _a_lineage_record():
         config.lineage_root_path(), "s1", "t1", None)
 
 
-def _the_stamp_of_the_usage_call():
-    model_limits.payload("s1", fetch=dict, now=lambda: _NOW)
+def _the_stamp_of_the_usage_ask():
+    assert model_limits.claim(now=lambda: _NOW)
 
 
 def _the_launcher():
     assert launcher_install.install()
-
-
-def _an_option():
-    options.turn(options.MODEL_WEEK, True)
 
 
 def _the_status_line_from_before():
@@ -91,9 +87,8 @@ def _the_setup():
 _FIRST_WRITES = (
     (_the_database, ("db",)),
     (_a_lineage_record, ("lineage",)),
-    (_the_stamp_of_the_usage_call, ("db",)),
+    (_the_stamp_of_the_usage_ask, ("db",)),
     (_the_launcher, ()),
-    (_an_option, ()),
     (_the_status_line_from_before, ()),
     (_a_copy_of_the_settings, (set_up.BACKUP_DIR,)),
     (_the_setup, ()),

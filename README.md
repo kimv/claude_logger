@@ -16,8 +16,9 @@ session 0ccf/notes compacted 2×  3 files->2.0M Op/xhi        383.4k ctx
 4 agents · 7 files · 517.5k+ So · 2.0M Op · 01Sep26-10:49
 ```
 
-Everything it records stays on your machine. Nothing is sent anywhere unless
-you turn on [the model week](#the-model-week-is-opt-in).
+Everything it records stays on your machine, and the panel sends nothing
+itself. Once a minute it has Claude Code ask for [the model
+week](#the-model-week).
 
 ## Install
 
@@ -108,35 +109,36 @@ chmod 700 ~/.claude-panel
 event by Claude Code, read the end of the session's transcript, and count the
 characters of a file when a call returned nothing to count.
 
-**Sent**: nothing, unless you turn on the model week.
+**Sent**: nothing by the panel. Once a minute it has Claude Code ask
+Anthropic for [the model week](#the-model-week).
 
 Rows are never deleted. To start over, stop the panel and delete
 `~/.claude-panel/db/`.
 
-## The model week is opt-in
+## The model week
 
 The top row's third slot, `Fable`, is how much of the week's limit for that
 model is used. Claude Code does not hand that figure to a status line, so the
-panel can only get it the way `/usage` does:
+panel asks Claude Code for it, the way the `/usage` screen does:
 
-- it reads the OAuth token Claude Code keeps in `~/.claude/.credentials.json`
-- it sends that token to Anthropic, at
-  `https://api.anthropic.com/api/oauth/usage`, at most once a minute
-- Anthropic does not document that endpoint, so it can change or stop
-  answering, and the slot then shows `null`
+- at most once a minute, after a status line update, it starts
+  `claude -p --safe-mode` with no prompt and sends it the `get_usage` request
+  that `/usage` sends
+- Claude Code asks Anthropic, at `https://api.anthropic.com/api/oauth/usage`,
+  with its own login. It answers from a copy under a minute old without
+  asking again
+- no prompt is sent, so no model is called
 
-The token goes to Anthropic and nowhere else, and it is never stored or
-refreshed. Because it is your login, this is off until you ask for it:
+The panel never opens Claude Code's credentials file and sends nothing
+itself. `--safe-mode` keeps the panel's own hooks out of that run, and it
+leaves no transcript.
 
-```
-/claude-panel:setup model-week on
-/claude-panel:setup model-week off
-```
+Neither the request nor the endpoint is documented, so either can change or
+stop answering. The slot then shows `null`, as it does without a
+subscription or without `claude` on the `PATH`.
 
-While it is off the token file is not opened, and the slot shows `null`.
-
-On macOS Claude Code keeps the token in the Keychain, which the panel never
-reads, so the slot stays `null` there.
+On macOS Claude Code reads its login from the Keychain itself, so the slot
+should fill there too. That has not been tried.
 
 ## Update
 
@@ -165,8 +167,8 @@ can be deleted once no session writes to it.
 ```
 
 Run them in that order: the first needs the plugin. It puts your status line
-back as it was, removes the `claude-panel` link and turns the model week
-off. Your data stays until you delete it:
+back as it was and removes the `claude-panel` link. Your data stays until
+you delete it:
 
 ```
 rm -r ~/.claude-panel

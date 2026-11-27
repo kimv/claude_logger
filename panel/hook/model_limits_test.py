@@ -1,7 +1,8 @@
-"""Tests for panel.hook.model_limits: which of the usage endpoint's limits
-become per-model windows, how often the endpoint is asked, and the Fable slot
+"""Tests for panel.hook.model_limits: which of the `/usage` body's limits
+become per-model windows, how often a Claude Code is asked, and the Fable slot
 they feed."""
 
+import os
 from datetime import datetime, timezone
 
 import pytest
@@ -33,8 +34,8 @@ BODY = {
 }
 
 
-class Endpoint:
-    """A stand-in for usage_endpoint.body that counts how often it was asked."""
+class Ask:
+    """A stand-in for headless_usage.body that counts how often it was asked."""
 
     def __init__(self, answer=BODY):
         self.answer = answer
@@ -42,8 +43,6 @@ class Endpoint:
 
     def __call__(self):
         self.asked += 1
-        if isinstance(self.answer, Exception):
-            raise self.answer
         return self.answer
 
 
@@ -66,7 +65,7 @@ def logs_root(tmp_path, monkeypatch):
     return tmp_path
 
 
-def G_the_endpoint_body_W_rate_limits_T_one_seven_day_window_per_model():
+def G_the_usage_body_W_rate_limits_T_one_seven_day_window_per_model():
     assert model_limits.rate_limits(BODY) == {
         "seven_day_fable": {"used_percentage": 30, "resets_at": WEEK_RESET}}
 
@@ -103,40 +102,35 @@ def G_a_model_week_missing_a_figure_W_status_line_entries_T_skipped(broken):
     assert status_line.entries(fields, "2026-09-18T10:00:00+00:00") == []
 
 
-def G_never_asked_W_payload_T_asked_and_shaped_as_a_status_line_payload(
-        logs_root):
-    endpoint = Endpoint()
-    assert model_limits.payload("s1", fetch=endpoint, now=at(NOW)) == {
+def G_an_answer_W_payload_T_asked_once_and_shaped_as_a_status_line_payload():
+    ask = Ask()
+    assert model_limits.payload("s1", fetch=ask) == {
         "session_id": "s1",
         "rate_limits": {"seven_day_fable": {"used_percentage": 30,
                                             "resets_at": WEEK_RESET}}}
-    assert endpoint.asked == 1
+    assert ask.asked == 1
 
 
-def G_asked_under_a_minute_ago_W_payload_T_empty_and_not_asked(logs_root):
-    endpoint = Endpoint()
-    model_limits.payload("s1", fetch=endpoint, now=at(NOW))
-    assert model_limits.payload("s2", fetch=endpoint, now=at(NOW + 59)) == {}
-    assert endpoint.asked == 1
-    model_limits.payload("s2", fetch=endpoint, now=at(NOW + 60))
-    assert endpoint.asked == 2
-
-
-def G_the_endpoint_fails_W_asked_again_within_a_minute_T_not_asked(logs_root):
-    endpoint = Endpoint(OSError("HTTP Error 429"))
-    with pytest.raises(OSError):
-        model_limits.payload("s1", fetch=endpoint, now=at(NOW))
-    assert model_limits.payload("s1", fetch=endpoint, now=at(NOW + 30)) == {}
-    assert endpoint.asked == 1
-
-
-def G_no_live_token_W_payload_T_no_windows(logs_root):
-    assert model_limits.payload("s1", fetch=Endpoint(None), now=at(NOW)) == {
+def G_no_answer_W_payload_T_no_windows():
+    assert model_limits.payload("s1", fetch=Ask(None)) == {
         "session_id": "s1", "rate_limits": {}}
 
 
+def G_never_claimed_W_claim_T_claimed(logs_root):
+    assert model_limits.claim(now=at(NOW)) is True
+    assert "usage_ask.stamp" in os.listdir(str(logs_root))
+
+
+def G_claimed_under_a_minute_ago_W_claim_T_refused_until_the_minute_is_up(
+        logs_root):
+    model_limits.claim(now=at(NOW))
+    assert model_limits.claim(now=at(NOW + 59)) is False
+    assert model_limits.claim(now=at(NOW + 60)) is True
+    assert model_limits.claim(now=at(NOW + 61)) is False
+
+
 def G_a_fable_week_W_recorded_and_drawn_T_the_fable_slot_reads_it(logs_root):
-    fields = model_limits.payload("s1", fetch=Endpoint(), now=at(NOW))
+    fields = model_limits.payload("s1", fetch=Ask())
     assert status_line.record(fields) == 1
     readings = live(config.db_path())
     assert readings == (LimitReading("seven_day_fable", 30.0, WEEK_RESET),)
