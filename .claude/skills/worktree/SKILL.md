@@ -38,13 +38,22 @@ This repo has no remote: nothing pushes, nothing fetches, `origin/*` does not ex
    Dirty means Kim has work in progress: print the file list and ask whether it
    belongs on the new branch or stays on `$PARENT`. Do not stash here — this is
    Kim's live editing surface, not a merge step.
-3. **Create it with the `EnterWorktree` tool**, `name` = a short kebab-case slug
-   for the work (`session-end-hook`, not `fix`).
-4. **Verify the base and record the parent:**
+3. **Record the parent, then create the worktree.** Write the config key from
+   the main checkout first: once `EnterWorktree` has isolated the session, the
+   harness refuses any write to the shared checkout's git config. The branch
+   does not exist yet, but its name is fixed as `worktree-<name>`, and git
+   config does not need the branch to exist.
+
+   ```bash
+   git -C /home/kim/dev/claude_harness config branch.worktree-<name>.parentBranch $PARENT
+   ```
+
+   Then call the `EnterWorktree` tool with the same `name`, a short kebab-case
+   slug for the work (`session-end-hook`, not `fix`).
+4. **Verify the base:**
 
    ```bash
    git merge-base --is-ancestor $PARENT HEAD && echo "based on $PARENT" || echo "WRONG BASE"
-   git config branch.worktree-<name>.parentBranch $PARENT
    ```
 
    `WRONG BASE` means the branch did not start from the current tip of `$PARENT`

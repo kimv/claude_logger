@@ -22,3 +22,4 @@ Answers live in: [[telemetry]] · [[dataTypes]] · [[usageFromStatusLine]] · [[
 - [ ] [feat] keep track of how many tokens Claude uses per feature build relative to complexity of feature
 - [ ] [feat] try to keep the context under 120k -> nothing active to do for now on this except log things
 - [ ] [feat] show the project name above each session on the panel — [[projectAboveSession]]
+- [ ] [feat] read the Fable week from Claude Code's cached `/usage` instead of asking the endpoint with the OAuth token — [[fableWeekFromCache]]

@@ -113,6 +113,7 @@ would let the endpoint's older figure win under the rule above.
 
 ## Related
 - [[modelWeekOptIn]] — why the Fable slot is off until its user turns it on, where that choice is kept, and why macOS shows `null` either way
+- [[fableWeekFromCache]] — open; the Fable week read from Claude Code's own cached `/usage` instead, with no token read and nothing sent
 - [[usageRowCriteria]] — the numbered scenarios the row has to satisfy, and the test in `panel/` proving each
 - [[dataTypes]] — the `usage_limits` columns and the `LimitReading` shape they read back as
 - [[hooksAreUserWide]] — why the command names its script by absolute path

@@ -48,6 +48,11 @@ default and a note is for an item that needs explaining — `notesStandards.md`
    the same change — `notesStandards.md` → Every note is linked from somewhere.
 4. Still unanswerable → mark it `[needs-refinement]` and stop.
 
+**A spike already run in this session** skips steps 1 and 2: the questions
+they ask have been answered. Write the `todos/` note as Refine's spike rule
+says, and file the `[feat]`, `[bug]` or `[chore]` it describes. The `[spike]`
+tag never lands.
+
 ## Refine
 
 `python3 .claude/skills/notes/vault.py refine` lists what is waiting, and Kim
