@@ -88,7 +88,7 @@ Given a `/usage` body whose `limits` lists a `weekly_scoped` limit scoped to
 Fable, beside the session and week limits
 When the body is reshaped as status line windows
 Then only `seven_day_fable` comes back, with its percentage and its reset in
-whole epoch seconds.
+epoch seconds rounded to the minute.
 Test: `G_the_usage_body_W_rate_limits_T_one_seven_day_window_per_model`
 
 **13 — The Fable slot reads what Claude Code reported**
@@ -162,18 +162,18 @@ Test: `G_the_package_W_searched_T_no_module_can_reach_the_network`
 Given Fable's week stored at 100% and afterwards at 58% under one reset
 When the row is drawn
 Then the Fable slot reads 58%.
-Open — [[usageRowAfterReset]].
+Test: `G_fable_at_100_then_58_under_one_reset_W_line_T_the_fable_slot_reads_58`
 
 **26 — A stray reset does not outlast a newer reading**
 Given Fable's week stored at 30% under a reset one second later than that of
 a 58% reading stored after it
 When the row is drawn
 Then the Fable slot reads 58%.
-Open — [[usageRowAfterReset]].
+Test: `G_a_stray_reset_a_second_later_stored_first_W_line_T_the_newer_one_wins`
 
 **27 — A model's reset is stored to the minute**
 Given `/usage` bodies whose Fable week resets at `21:59:59.9`, `22:00:00.7`
 and `22:00:01.7`
 When each is reshaped as status line windows
 Then all three carry the reset `22:00:00`.
-Open — [[usageRowAfterReset]].
+Test: `G_a_reset_a_second_either_side_of_the_hour_W_rate_limits_T_the_minute`

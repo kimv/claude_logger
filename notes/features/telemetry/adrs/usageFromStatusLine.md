@@ -1,6 +1,6 @@
 ---
 type: decision
-description: Why the panel's top usage row — `session`, `week` and `Fable` percentages each with a `↻` reset clock — is fed by Claude Code's status line command writing `rate_limits` into a `usage_limits` table, why the highest figure under a window's latest reset wins across sessions, why a window past its reset prints `null`, and why the Fable slot alone is asked of a headless Claude Code for its `/usage` body, at most once a minute.
+description: Why the panel's top usage row — `session`, `week` and `Fable` percentages each with a `↻` reset clock — is fed by Claude Code's status line command writing `rate_limits` into a `usage_limits` table, why the highest figure under a status line window's latest reset wins across sessions while a model's week draws its newest reading with its reset rounded to the minute, why a window past its reset prints `null`, and why the Fable slot alone is asked of a headless Claude Code for its `/usage` body, at most once a minute.
 feature: telemetry
 status: active
 ---
@@ -48,6 +48,7 @@ last session to hear from the API, and goes stale while none runs.
 
 ## The highest figure under the latest reset wins
 
+This is the rule for the status line's own windows, `session` and `week`.
 Each session reports the limits as its own last response saw them, and a
 session idle for an hour still runs its status line on a resume or a mode
 change. The newest row would let that stale report overwrite a fresher one. A
@@ -55,6 +56,25 @@ window's use only climbs until it resets, so `usage_limits` is read back as the
 highest percentage per window and reset, and `panel/usage_row.py` keeps each
 window's latest reset: a later reset is a window that rolled over, and a lower
 figure under the same reset is a session that has not heard since.
+
+## A model's week draws its newest reading
+
+A model's week has no stale session to guard against: a reply that Claude Code
+answers from an older copy carries no `limits` and writes nothing
+([[fableWeekFromGetUsage]]). A lower figure under the same reset is then a real
+fall — a reset by hand drops the figure without moving `resets_at` — so the
+Fable slot draws the last reading written, whatever its reset and figure.
+`poll.usage_readings` reads both ways off one snapshot, as `UsageReadings`,
+and `panel/usage_row.py` picks per slot.
+
+The body's `resets_at` wobbles a second either side of the hour, so
+`panel/hook/model_limits.py` rounds it to the nearest minute before it is
+stored. Without that one week lands under three resets, and a newest reading
+on `21:59:59` prints `↻Thu 21:59`.
+
+`session` and `week` keep highest-wins: replaying the stored rows, a status
+line figure sat 2–18 points under the highest so far 19 times in two months
+([[usageRowAfterReset]]).
 
 ## A window past its reset prints `null`
 
@@ -89,8 +109,8 @@ scope names the model:
 ```
 
 `panel/hook/model_limits.py` reshapes every such entry as a status line window
-under `seven_day_<model>` — `percent` as `used_percentage`, the reset cut to
-whole epoch seconds — and `status_line.py` checks and stores it as it does its
+under `seven_day_<model>` — `percent` as `used_percentage`, the reset rounded
+to the minute — and `status_line.py` checks and stores it as it does its
 own. The body's session and week are left alone: they are the status line's
 windows, and a reset one second later would let the body's older figure win
 under the rule above.
@@ -104,7 +124,7 @@ under the rule above.
   nothing, and the slot turns `null` at its reset rather than showing a guess.
 
 ## Related
-- [[usageRowAfterReset]] — open bug: a reset by hand drops a week's figure without moving its reset, so highest-wins keeps the figure from before it, and the Fable reset wobbles by a second
+- [[usageRowAfterReset]] — open bug: a reset by hand drops the `week` figure without moving its reset, so highest-wins keeps the figure from before it, and the two routes to seeing the reset
 - [[fableWeekFromGetUsage]] — how the Fable week is asked of a headless Claude Code over its `get_usage` control request, so the panel reads no token and sends nothing itself, and the sources ruled out
 - [[modelWeekOptIn]] — dropped; the opt-in the slot had while the panel read the OAuth token itself
 - [[usageRowCriteria]] — the numbered scenarios the row has to satisfy, and the test in `panel/` proving each

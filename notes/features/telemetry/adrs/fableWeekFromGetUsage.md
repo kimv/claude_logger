@@ -67,8 +67,9 @@ Its `response.response.rate_limits` is the `api/oauth/usage` body, whose
 - **Which `claude`.** `CLAUDE_CODE_EXECPATH` when set, else `claude` on the
   `PATH`. Claude Code sets that variable for its Bash tool only, so a status
   line takes the `PATH` one.
-- **A reading is drawn as `session` and `week` are**, under
-  [[usageFromStatusLine]]'s highest-under-latest-reset rule.
+- **A reading is drawn newest-first**, not highest-first as `session` and
+  `week` are — [[usageFromStatusLine]] → A model's week draws its newest
+  reading.
 
 ## What one ask costs
 

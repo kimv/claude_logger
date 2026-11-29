@@ -19,6 +19,7 @@ INTERVAL_SECONDS = 60
 WINDOW_PREFIX = "seven_day_"
 
 _STAMP_FILE = "usage_ask.stamp"
+_MINUTE = 60
 
 _SESSION_ID = "session_id"
 _RATE_LIMITS = "rate_limits"
@@ -52,17 +53,27 @@ def payload(session_id, fetch=headless_usage.body):
 
 
 def rate_limits(body):
-    """{`seven_day_<model>`: its percentage and epoch reset} for every
-    model-scoped weekly limit in the body's `limits`; a figure missing here is
-    left for the status line's own check to drop."""
+    """{`seven_day_<model>`: its percentage and epoch reset to the minute} for
+    every model-scoped weekly limit in the body's `limits`; a figure missing
+    here is left for the status line's own check to drop."""
     windows = {}
     for limit in _limits(body):
         model = _scoped_model(limit)
         if model is not None:
             windows[WINDOW_PREFIX + model.lower()] = {
                 _USED_PERCENTAGE: limit.get(_PERCENT),
-                _RESETS_AT: clock.epoch_seconds(limit.get(_RESETS_AT))}
+                _RESETS_AT: _to_minute(
+                    clock.epoch_seconds(limit.get(_RESETS_AT)))}
     return windows
+
+
+def _to_minute(epoch):
+    """`epoch` rounded to the nearest minute, or None for none: the body's
+    reset wobbles a second either side of one, which would store one week
+    under three resets; notes/features/telemetry/adrs/usageFromStatusLine.md."""
+    if epoch is None:
+        return None
+    return (epoch + _MINUTE // 2) // _MINUTE * _MINUTE
 
 
 def _limits(body):

@@ -7,9 +7,8 @@ from datetime import datetime, timezone
 
 import pytest
 
-from panel import config, usage_row
+from panel import config, poll, usage_row
 from panel.hook import model_limits, status_line
-from panel.repository import sqlite, usage_limit_repository
 from panel.repository.usage_limit_repository import LimitReading
 
 NOW = 1_789_300_000
@@ -50,15 +49,6 @@ def at(moment):
     return lambda: moment
 
 
-def live(db_path, now=NOW):
-    connection = sqlite.read_connection(db_path)
-    try:
-        return usage_limit_repository.live_readings(connection, now)
-    finally:
-        if connection is not None:
-            connection.close()
-
-
 @pytest.fixture
 def logs_root(tmp_path, monkeypatch):
     monkeypatch.setenv(config.LOGS_ROOT_ENV, str(tmp_path))
@@ -68,6 +58,16 @@ def logs_root(tmp_path, monkeypatch):
 def G_the_usage_body_W_rate_limits_T_one_seven_day_window_per_model():
     assert model_limits.rate_limits(BODY) == {
         "seven_day_fable": {"used_percentage": 30, "resets_at": WEEK_RESET}}
+
+
+@pytest.mark.parametrize("reset", ("2026-09-24T21:59:59.900000+00:00",
+                                   "2026-09-24T22:00:00.700000+00:00",
+                                   "2026-09-24T22:00:01.700000+00:00"))
+def G_a_reset_a_second_either_side_of_the_hour_W_rate_limits_T_the_minute(
+        reset):
+    body = {"limits": [dict(FABLE_WEEK, resets_at=reset)]}
+    assert model_limits.rate_limits(body)["seven_day_fable"]["resets_at"] == (
+        WEEK_RESET)
 
 
 @pytest.mark.parametrize("limit", (
@@ -132,6 +132,7 @@ def G_claimed_under_a_minute_ago_W_claim_T_refused_until_the_minute_is_up(
 def G_a_fable_week_W_recorded_and_drawn_T_the_fable_slot_reads_it(logs_root):
     fields = model_limits.payload("s1", fetch=Ask())
     assert status_line.record(fields) == 1
-    readings = live(config.db_path())
-    assert readings == (LimitReading("seven_day_fable", 30.0, WEEK_RESET),)
-    assert "Fable 30% " in usage_row.line(readings, 200, decorated=False)
+    usage = poll.usage_readings(config.db_path(),
+                                now=datetime.fromtimestamp(NOW, timezone.utc))
+    assert usage.newest == (LimitReading("seven_day_fable", 30.0, WEEK_RESET),)
+    assert "Fable 30% " in usage_row.line(usage, 200, decorated=False)

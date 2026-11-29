@@ -3,8 +3,8 @@ usage limits drawn above them all.
 
 Nothing here touches a terminal. Every session query of a tick rides one
 read-only connection that the tick opens and closes, and the usage readings
-one of their own; a caller wanting a tick's numbers without a screen calls
-poll_all and usage_readings and formats them itself.
+one of their own, as UsageReadings; a caller wanting a tick's numbers without
+a screen calls poll_all and usage_readings and formats them itself.
 """
 
 from collections import namedtuple
@@ -20,6 +20,9 @@ SessionPoll = namedtuple(
     "read_totals skills models efforts names contexts agents reads kept_from "
     "compactions compaction_contexts",
     defaults=((),) * 7 + (None, 0, ()))
+
+UsageReadings = namedtuple("UsageReadings", "live newest",
+                           defaults=((), ()))
 
 
 class ShownSessions:
@@ -93,14 +96,18 @@ def poll(connection, session_id):
 
 
 def usage_readings(db_path, now=None):
-    """Every usage limit reading whose reset is still ahead, as a comparable
-    tuple, on a connection opened and closed here: no reading shares a row
-    with any session, so nothing is gained riding theirs; `now` is an aware
-    datetime for tests."""
+    """Every usage limit reading whose reset is still ahead, as UsageReadings
+    — the highest under each reset and each window's newest, off one snapshot
+    of a connection opened and closed here: no reading shares a row with any
+    session, so nothing is gained riding theirs; `now` is an aware datetime
+    for tests."""
+    epoch = int(_now(now).timestamp())
     connection = sqlite.read_connection(db_path)
+    sqlite.hold_snapshot(connection)
     try:
-        return usage_limit_repository.live_readings(
-            connection, int(_now(now).timestamp()))
+        return UsageReadings(
+            live=usage_limit_repository.live_readings(connection, epoch),
+            newest=usage_limit_repository.newest_readings(connection, epoch))
     finally:
         if connection is not None:
             connection.close()

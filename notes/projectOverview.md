@@ -74,7 +74,7 @@ variables — is [[dataTypes]].
 | `panel/version_notice.py`                  | The yellow line under the usage row for each of those: restart the panel, or `/reload-plugins` in the sessions. |
 | `panel/ansi.py`                            | The ten terminal colours and `paint()`.                                                                                              |
 | `panel/panel_format.py`                    | What one frame looks like — box drawing, the three right-aligned columns, colour, what gets cut when the pane is narrow.             |
-| `panel/poll.py`                            | The database half of a tick: which sessions to draw, `SessionPoll`, every list one session's tree needs, read on one connection as one snapshot, and `usage_readings`, the usage limits still live. |
+| `panel/poll.py`                            | The database half of a tick: which sessions to draw, `SessionPoll`, every list one session's tree needs, read on one connection as one snapshot, and `usage_readings`, the usage limits still live, as `UsageReadings`. |
 | `panel/panel.py`                           | The terminal driver: the pane, the redraw decision, the frame and the command line — [[panelOwnsPane]], [[panelInTerminator]].       |
 | `panel/page.py`                            | The click-through page an id opens: one section per agent, its full id, the context either side of each compaction, and every read it made with the part asked for and what it cost. |
 | `panel/hyperlink.py`                       | OSC 8 — the escape that makes an id clickable, the `file://` URI it opens, and what `--hyperlink auto\|always\|never` decides.           |
@@ -83,7 +83,7 @@ variables — is [[dataTypes]].
 | `panel/repository/schema_version.py`       | `VERSION`, raised whenever a table changes shape, and the database file name that states it — [[versionInFileName]].                  |
 | `panel/repository/event_repository.py`     | The `events` table: `append`, and every question the panel asks of it, each answered as a named tuple.                               |
 | `panel/repository/file_read_repository.py` | The `file_reads` table: `append`, the per-agent totals, and which sessions read recently.                                            |
-| `panel/repository/usage_limit_repository.py` | The `usage_limits` table: `append`, and the readings whose reset is still ahead. |
+| `panel/repository/usage_limit_repository.py` | The `usage_limits` table: `append`, and the readings whose reset is still ahead — the highest under each reset, and each window's newest. |
 | `panel/repository/compaction_repository.py` | The `compactions` table: `append`, refused for a boundary already written, and one session's compactions oldest first. |
 | `panel/hook/status_line.py`                | The status line command: every `rate_limits` window of its payload as a `usage_limits` row, nothing printed, and once a minute the model week ask started without waiting for it. |
 | `panel/hook/model_limits.py`               | Each model's week — the Fable slot — from the `/usage` body, shaped as status line windows, and the stamp that claims the minute. |

@@ -1,10 +1,11 @@
 """The frame's top row: how much of each subscription limit is used and when
 it resets.
 
-The readings arrive from Claude Code's status line through the `usage_limits`
-table. Why that is the source, why a window's latest reset wins, and why a
-window nothing reported prints `null` are in
-notes/features/telemetry/adrs/usageFromStatusLine.md.
+The readings arrive from Claude Code's status line, and each model's week from
+a headless Claude Code, through the `usage_limits` table. Why those are the
+sources, why a status line window's latest reset wins, why a model's week
+draws its newest reading, and why a window nothing reported prints `null` are
+in notes/features/telemetry/adrs/usageFromStatusLine.md.
 """
 
 from collections import namedtuple
@@ -13,27 +14,36 @@ from panel import clock
 from panel.ansi import GRAY, Style
 from panel.panel_format import MISSING_VALUE, Cell, Marks, fit
 
-Slot = namedtuple("Slot", "label limit_window")
+Slot = namedtuple("Slot", "label limit_window newest_wins")
 
-SLOTS = (Slot("session", "five_hour"),
-         Slot("week", "seven_day"),
-         Slot("Fable", "seven_day_fable"))
+SLOTS = (Slot("session", "five_hour", False),
+         Slot("week", "seven_day", False),
+         Slot("Fable", "seven_day_fable", True))
 
 
-def line(readings, width, unicode_safe=True, decorated=True):
-    """The row for one tick's live readings, cut to `width`: every slot's
+def line(usage, width, unicode_safe=True, decorated=True):
+    """The row for one tick's UsageReadings, cut to `width`: every slot's
     label, how much is used and when it resets, `null` for a slot with no
     reading; a cut row comes back undecorated, as every cut on a frame does."""
     marks = Marks(unicode_safe)
     style = Style(decorated=decorated)
-    current = latest(readings)
-    cells = [_slot(slot, current.get(slot.limit_window), marks, style)
-             for slot in SLOTS]
+    cells = [_slot(slot, reading, marks, style)
+             for slot, reading in zip(SLOTS, current(usage))]
     plain = marks.separator.join(cell.plain for cell in cells)
     if len(plain) > width:
         return fit(Cell(plain, plain), width, marks).plain
     return style.paint(marks.separator, GRAY).join(
         cell.painted for cell in cells)
+
+
+def current(usage):
+    """Each slot's reading in slot order, None where nothing reported: a
+    model's week its newest, since its source never repeats a stale figure,
+    and a status line window the highest under its latest reset."""
+    newest = {reading.limit_window: reading for reading in usage.newest}
+    highest = latest(usage.live)
+    return [(newest if slot.newest_wins else highest).get(slot.limit_window)
+            for slot in SLOTS]
 
 
 def latest(readings):

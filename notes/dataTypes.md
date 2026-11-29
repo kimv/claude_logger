@@ -187,17 +187,20 @@ is [[usageFromStatusLine]].
 | `session_id` | TEXT | The session whose status line reported the window |
 | `limit_window` | TEXT NOT NULL | The `rate_limits` key the payload named the window under — `five_hour`, `seven_day`, `spend_limit` — or `seven_day_<model>` for a model's week from the `/usage` body, `seven_day_fable` |
 | `used_percentage` | REAL NOT NULL | How much of the window is used, 0 to 100 |
-| `resets_at` | INTEGER NOT NULL | When the window resets, in the epoch seconds the payload gave — the one stamp not stored as ISO text |
+| `resets_at` | INTEGER NOT NULL | When the window resets, in the epoch seconds the payload gave, a model's week rounded to the minute — the one stamp not stored as ISO text |
 
 ### `usage_limits` read shapes
 
 `Entry` is one row, column by column above, and is what the status line
 appends. `LimitReading` — `limit_window`, `used_percentage`, `resets_at` — is
-what `live_readings(connection, now_epoch)` reads back: one per window and
-reset still ahead of `now_epoch`, carrying the highest percentage reported
-under it. `panel/usage_row.py` keeps each window's latest reset and maps
-`five_hour`, `seven_day` and `seven_day_fable` onto the `session`, `week` and
-`Fable` slots.
+what both reads hand back, each leaving out a reset at or before
+`now_epoch`. `live_readings(connection, now_epoch)` gives one per window and
+reset, carrying the highest percentage reported under it;
+`newest_readings(connection, now_epoch)` gives one per window, the last row
+written. `panel/poll.py` pairs them as `UsageReadings` — `live`, `newest`.
+`panel/usage_row.py` maps `five_hour`, `seven_day` and `seven_day_fable` onto
+the `session`, `week` and `Fable` slots: the first two from `live` at each
+window's latest reset, `Fable` from `newest`.
 
 ### `compactions` table columns
 

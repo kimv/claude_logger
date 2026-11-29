@@ -1,4 +1,5 @@
-"""The `usage_limits` table: append a reading, and read the live ones back.
+"""The `usage_limits` table: append a reading, and read the live ones back two
+ways — the highest under each reset, and each window's newest.
 
 A reading is one subscription limit window as a status line payload reported
 it — how much of it was used and when it resets. Which reading of a window is
@@ -36,6 +37,18 @@ GROUP BY limit_window, resets_at
 ORDER BY limit_window, resets_at
 """
 
+_SELECT_NEWEST_READINGS = """
+SELECT limit_window,
+       used_percentage,
+       resets_at
+FROM usage_limits
+WHERE id IN (SELECT MAX(id)
+             FROM usage_limits
+             WHERE resets_at > ?
+             GROUP BY limit_window)
+ORDER BY limit_window
+"""
+
 
 def append(db_path, entry):
     """One Entry as a row; `at` filled by the caller from panel.clock.now_iso().
@@ -52,6 +65,14 @@ def live_readings(connection, now_epoch):
     climbs until it resets, so a lower figure is a session that has not heard
     since."""
     return sqlite.run_read(connection, _SELECT_LIVE_READINGS, (now_epoch,),
+                           _rows_as(LimitReading), ())
+
+
+def newest_readings(connection, now_epoch):
+    """One LimitReading per window still ahead of `now_epoch`: the last one
+    written, whatever its reset and figure — how a source that never repeats a
+    stale figure is read, so a reset by hand shows at once."""
+    return sqlite.run_read(connection, _SELECT_NEWEST_READINGS, (now_epoch,),
                            _rows_as(LimitReading), ())
 
 
