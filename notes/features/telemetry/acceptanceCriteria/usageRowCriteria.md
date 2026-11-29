@@ -157,3 +157,23 @@ When their imports and strings are read
 Then none imports anything that reaches the network and none names
 `.credentials.json`.
 Test: `G_the_package_W_searched_T_no_module_can_reach_the_network`
+
+**25 — A model's week reads its newest figure**
+Given Fable's week stored at 100% and afterwards at 58% under one reset
+When the row is drawn
+Then the Fable slot reads 58%.
+Open — [[usageRowAfterReset]].
+
+**26 — A stray reset does not outlast a newer reading**
+Given Fable's week stored at 30% under a reset one second later than that of
+a 58% reading stored after it
+When the row is drawn
+Then the Fable slot reads 58%.
+Open — [[usageRowAfterReset]].
+
+**27 — A model's reset is stored to the minute**
+Given `/usage` bodies whose Fable week resets at `21:59:59.9`, `22:00:00.7`
+and `22:00:01.7`
+When each is reshaped as status line windows
+Then all three carry the reset `22:00:00`.
+Open — [[usageRowAfterReset]].

@@ -104,6 +104,7 @@ under the rule above.
   nothing, and the slot turns `null` at its reset rather than showing a guess.
 
 ## Related
+- [[usageRowAfterReset]] — open bug: a reset by hand drops a week's figure without moving its reset, so highest-wins keeps the figure from before it, and the Fable reset wobbles by a second
 - [[fableWeekFromGetUsage]] — how the Fable week is asked of a headless Claude Code over its `get_usage` control request, so the panel reads no token and sends nothing itself, and the sources ruled out
 - [[modelWeekOptIn]] — dropped; the opt-in the slot had while the panel read the OAuth token itself
 - [[usageRowCriteria]] — the numbered scenarios the row has to satisfy, and the test in `panel/` proving each

@@ -17,6 +17,11 @@ Answers live in: [[cutAtTheCompaction]] · [[compactionCriteria]] · [[compactio
 - [ ] [manual-and-automated-test] webpage shows the context size before and after each compaction, e.g. `343k -> 35k` — [[cutAtTheCompaction]] 
 - [ ] [manual-and-automated-test] fill the Fable week by asking a headless Claude Code for its `/usage` data, with no `/usage` run by anyone and no OAuth token read by the panel — [[fableWeekFromGetUsage]]
 
+## Bugs
+Answers live in: [[usageRowAfterReset]] · [[usageFromStatusLine]] · [[fableWeekFromGetUsage]] · [[usageRowCriteria]]
+- [ ] [bug] the Fable slot reads a stale figure after a manual reset, 30% where `/usage` says 58% — [[usageRowAfterReset]]
+- [ ] [bug] [needs-refinement] the week slot keeps its figure from before a manual reset, 55% where `/usage` says 38% — [[usageRowAfterReset]]
+
 ## Features
 Answers live in: [[telemetry]] · [[dataTypes]] · [[usageFromStatusLine]] · [[cutAtTheCompaction]]
 - [ ] [feat] log what an mcp tool call costs the context — [[mcpContextCost]]
