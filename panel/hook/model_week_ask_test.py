@@ -1,5 +1,5 @@
-"""Tests for panel.hook.model_week_ask: the child that asks for the per-model
-weeks writes what Claude Code answered, and nothing when nothing answers."""
+"""Tests for panel.hook.model_week_ask: the child that asks for the `/usage`
+body writes its windows as asked, and nothing when nothing answers."""
 
 import subprocess
 import sys
@@ -7,7 +7,7 @@ import sys
 import pytest
 
 from panel import config
-from panel.hook import model_week_ask
+from panel.hook import model_week_ask, status_line
 from panel.repository import sqlite, usage_limit_repository
 from panel.repository.usage_limit_repository import LimitReading
 
@@ -17,6 +17,9 @@ FABLE_BODY = {"limits": [{
     "resets_at": "2026-09-24T22:00:00.379661+00:00",
     "scope": {"model": {"id": None, "display_name": "Fable"}}}]}
 FABLE = LimitReading("seven_day_fable", 30.0, 1_790_287_200)
+WEEK_RESET = 1_790_287_200
+WEEK_BODY = {"seven_day": {"utilization": 38,
+                           "resets_at": "2026-09-24T21:59:59.691340+00:00"}}
 
 
 @pytest.fixture
@@ -39,6 +42,16 @@ def G_a_claude_that_answers_W_ask_T_the_fable_week_lands(
     fake_claude.answers(FABLE_BODY)
     assert model_week_ask.ask("s1") == 1
     assert live(config.db_path()) == (FABLE,)
+
+
+def G_a_status_line_week_then_an_ask_W_ask_T_the_week_reads_the_ask(
+        logs_root, fake_claude):
+    status_line.record({"session_id": "s1", "rate_limits": {"seven_day": {
+        "used_percentage": 55, "resets_at": WEEK_RESET}}})
+    fake_claude.answers(WEEK_BODY)
+    assert model_week_ask.ask("s1") == 1
+    assert live(config.db_path()) == (
+        LimitReading("seven_day", 38.0, WEEK_RESET),)
 
 
 def G_no_claude_W_ask_T_nothing_lands(logs_root):

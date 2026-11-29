@@ -54,7 +54,7 @@ Its `response.response.rate_limits` is the `api/oauth/usage` body, whose
 | Module | Does |
 | --- | --- |
 | `panel/hook/status_line.py` | after a payload carrying limits, claims the minute and starts the child in a session of its own, without waiting |
-| `panel/hook/model_limits.py` | `claim()`: the mtime of `usage_ask.stamp` beside the database, moved before anyone asks; `payload()`: the body's model weeks as status line windows |
+| `panel/hook/model_limits.py` | `claim()`: the mtime of `usage_ask.stamp` beside the database, moved before anyone asks; `payload()`: the body's session, week and model weeks as status line windows |
 | `panel/hook/model_week_ask.py` | the child: asks, stores what comes back, prints nothing |
 | `panel/hook/headless_usage.py` | runs the command above and reads the reply out of its stdout |
 
@@ -67,9 +67,9 @@ Its `response.response.rate_limits` is the `api/oauth/usage` body, whose
 - **Which `claude`.** `CLAUDE_CODE_EXECPATH` when set, else `claude` on the
   `PATH`. Claude Code sets that variable for its Bash tool only, so a status
   line takes the `PATH` one.
-- **A reading is drawn newest-first**, not highest-first as `session` and
-  `week` are — [[usageFromStatusLine]] → A model's week draws its newest
-  reading.
+- **The body's session and week are stored too**, marked asked, and cut
+  each window's readings so a reset by hand shows at the next ask —
+  [[usageFromStatusLine]] → The highest figure since the newest ask wins.
 
 ## What one ask costs
 

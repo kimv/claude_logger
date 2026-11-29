@@ -44,10 +44,11 @@ _ASK_SCRIPT = os.path.join(os.path.dirname(os.path.abspath(__file__)),
                            "model_week_ask.py")
 
 
-def entries(payload, at):
+def entries(payload, at, asked=False):
     """One usage_limit_repository.Entry per window under `rate_limits` that
-    carries both figures, in payload order, each under its own key; a payload
-    without the object — an API key, or no response yet — names none."""
+    carries both figures, in payload order, each under its own key and marked
+    `asked` when a headless Claude Code's body gave it; a payload without the
+    object — an API key, or no response yet — names none."""
     fields = payload if isinstance(payload, dict) else {}
     windows = fields.get(_RATE_LIMITS)
     if not isinstance(windows, dict):
@@ -55,7 +56,7 @@ def entries(payload, at):
     return [usage_limit_repository.Entry(
                 at=at, session_id=fields.get(_SESSION_ID), limit_window=name,
                 used_percentage=float(window[_USED_PERCENTAGE]),
-                resets_at=int(window[_RESETS_AT]))
+                resets_at=int(window[_RESETS_AT]), asked=int(asked))
             for name, window in windows.items() if _is_reading(window)]
 
 
@@ -72,10 +73,11 @@ def _is_number(value):
             and math.isfinite(value))
 
 
-def record(payload):
-    """Every reading the payload carries, written; returns how many landed."""
+def record(payload, asked=False):
+    """Every reading the payload carries, written and marked `asked` or not;
+    returns how many landed."""
     return sum(usage_limit_repository.append(config.db_path(), entry)
-               for entry in entries(payload, clock.now_iso()))
+               for entry in entries(payload, clock.now_iso(), asked))
 
 
 def start_model_week_ask(session_id):

@@ -10,6 +10,7 @@ from panel import config
 from panel import launcher
 from panel.hook import claude_hook
 from panel.hook import lineage_repository
+from panel.repository import schema_version
 from panel.values import MAIN_AGENT_ID, UNKNOWN_SKILL_NAME
 
 _REPO_ROOT = os.path.dirname(os.path.dirname(os.path.dirname(
@@ -36,7 +37,7 @@ def _run(env, payload):
 
 
 def _rows(tmp_path, statement):
-    db = tmp_path / "db" / "panel.db"
+    db = tmp_path / "db" / schema_version.file_name(schema_version.VERSION)
     if not db.exists():
         return []
     try:

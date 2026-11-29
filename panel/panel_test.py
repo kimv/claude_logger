@@ -16,7 +16,6 @@ import pytest
 from panel import config, panel, poll
 from panel.other_versions import OtherVersion
 from panel.repository import event_repository, file_read_repository
-from panel.poll import UsageReadings
 from panel.repository.usage_limit_repository import LimitReading
 from panel.values import MAIN_AGENT_ID
 
@@ -163,7 +162,7 @@ def G_one_tick_W_follow_T_the_stream_holds_exactly_one_painted_frame(
     out = io.StringIO()
     with pytest.raises(KeyboardInterrupt):
         panel.follow(db_path, SESSION, 15.0, 0, out)
-    lines = panel.render(polls, ROOMY, 15.0, usage=UsageReadings())
+    lines = panel.render(polls, ROOMY, 15.0, usage=())
     written = out.getvalue()
     assert written == panel.paint_frame(lines)
     assert in_order(written, "\033[?2026h", "\033[H", lines[0], "\033[K\r\n",
@@ -251,8 +250,8 @@ def G_two_differing_ticks_W_follow_undecorated_T_two_frames_no_escapes_blank_bet
         panel.follow(db_path, SESSION, 15.0, 0, out, decorated=False)
     written = out.getvalue()
     assert ESCAPE not in written
-    first = panel.render(polls, ROOMY, 15.0, decorated=False, usage=UsageReadings())
-    second = panel.render(changed, ROOMY, 15.0, decorated=False, usage=UsageReadings())
+    first = panel.render(polls, ROOMY, 15.0, decorated=False, usage=())
+    second = panel.render(changed, ROOMY, 15.0, decorated=False, usage=())
     assert written == "\n".join(first + [""] + second + ["", ""])
 
 
@@ -351,8 +350,7 @@ def G_usage_readings_W_render_T_the_usage_row_over_a_frame_one_line_shorter(
         tmp_path):
     db_path = seeded(tmp_path)
     polls = poll.poll_all(db_path, SESSION, 15.0, now=NOW)
-    usage = UsageReadings(live=(
-        LimitReading("five_hour", 23.0, int(NOW.timestamp()) + 3_600),))
+    usage = (LimitReading("five_hour", 23.0, int(NOW.timestamp()) + 3_600),)
     lines = panel.render(polls, (110, 4), 15.0, decorated=False, usage=usage)
     assert lines[0].startswith("session 23% ")
     assert lines[0].endswith(" · week null · Fable null")
@@ -360,7 +358,7 @@ def G_usage_readings_W_render_T_the_usage_row_over_a_frame_one_line_shorter(
 
 
 def G_nothing_active_W_render_with_usage_T_the_usage_row_over_the_idle_lines():
-    assert panel.render((), ROOMY, 1.0, decorated=False, usage=UsageReadings()) == [
+    assert panel.render((), ROOMY, 1.0, decorated=False, usage=()) == [
         "session null · week null · Fable null",
         "No session has logged anything in the last minute.",
         "Watching for one that does."]
@@ -371,8 +369,7 @@ def G_only_the_usage_readings_move_W_follow_ticks_T_one_repaint_for_the_move(
     db_path = seeded(tmp_path)
     polls = poll.poll_all(db_path, SESSION, 15.0)
     script(monkeypatch, [polls, polls, polls])
-    readings = [UsageReadings(), UsageReadings(), UsageReadings(
-        live=(LimitReading("five_hour", 5.0, 4_000_000_000),))]
+    readings = [(), (), (LimitReading("five_hour", 5.0, 4_000_000_000),)]
     monkeypatch.setattr(panel.poll, "usage_readings",
                         lambda db_path: readings.pop(0))
     monkeypatch.setattr(panel, "_terminal_size", lambda: ROOMY)
@@ -386,7 +383,7 @@ def G_another_versions_database_W_render_T_what_to_do_under_the_usage_row(
         tmp_path):
     db_path = seeded(tmp_path)
     polls = poll.poll_all(db_path, SESSION, 15.0, now=NOW)
-    lines = panel.render(polls, (110, 5), 15.0, decorated=False, usage=UsageReadings(),
+    lines = panel.render(polls, (110, 5), 15.0, decorated=False, usage=(),
                          others=(NEWER,))
     assert lines[:2] == ["session null · week null · Fable null", RESTART]
     assert lines[2:] == panel.render(polls, (110, 3), 15.0, decorated=False)
@@ -403,7 +400,7 @@ def G_another_versions_database_W_render_for_a_screen_T_never_wider_than_the_pan
         tmp_path):
     db_path = seeded(tmp_path)
     polls = poll.poll_all(db_path, SESSION, 15.0, now=NOW)
-    lines = panel.render(polls, (40, 12), 15.0, usage=UsageReadings(), others=(NEWER,))
+    lines = panel.render(polls, (40, 12), 15.0, usage=(), others=(NEWER,))
     assert lines[1] == RESTART[:39] + "…"
     assert len(lines) <= 12
 

@@ -1,6 +1,6 @@
 ---
 type: decision
-description: Why the panel's top usage row — `session`, `week` and `Fable` percentages each with a `↻` reset clock — is fed by Claude Code's status line command writing `rate_limits` into a `usage_limits` table, why the highest figure under a status line window's latest reset wins across sessions while a model's week draws its newest reading with its reset rounded to the minute, why a window past its reset prints `null`, and why the Fable slot alone is asked of a headless Claude Code for its `/usage` body, at most once a minute.
+description: Why the panel's top usage row — `session`, `week` and `Fable` percentages each with a `↻` reset clock — is fed by Claude Code's status line command writing `rate_limits` into a `usage_limits` table, why each window draws the highest figure under its latest reset among the readings since its newest asked one (the `asked` column), why a window past its reset prints `null`, and why a headless Claude Code is asked for its `/usage` body at most once a minute — the Fable week no status line names, and the session and week whose reset by hand it shows at once.
 feature: telemetry
 status: active
 ---
@@ -46,9 +46,8 @@ Claude Code runs it per session — at start, after each assistant message, afte
 `/compact`, and when a window's reset passes — so the row is as fresh as the
 last session to hear from the API, and goes stale while none runs.
 
-## The highest figure under the latest reset wins
+## The highest figure since the newest ask wins
 
-This is the rule for the status line's own windows, `session` and `week`.
 Each session reports the limits as its own last response saw them, and a
 session idle for an hour still runs its status line on a resume or a mode
 change. The newest row would let that stale report overwrite a fresher one. A
@@ -57,24 +56,29 @@ highest percentage per window and reset, and `panel/usage_row.py` keeps each
 window's latest reset: a later reset is a window that rolled over, and a lower
 figure under the same reset is a session that has not heard since.
 
-## A model's week draws its newest reading
+A reset by hand breaks the climb: it drops the figure and leaves `resets_at`
+where it was ([[usageRowAfterReset]]). So the highest is taken only over the
+readings written since the window's newest asked one — the ask's own figure
+and every status line figure after it. An ask is never stale, so a reset by
+hand shows at the next ask, within a minute. The `asked` column says which
+source wrote a reading; `usage_limit_repository.live_readings` makes the cut.
 
-A model's week has no stale session to guard against: a reply that Claude Code
-answers from an older copy carries no `limits` and writes nothing
-([[fableWeekFromGetUsage]]). A lower figure under the same reset is then a real
-fall — a reset by hand drops the figure without moving `resets_at` — so the
-Fable slot draws the last reading written, whatever its reset and figure.
-`poll.usage_readings` reads both ways off one snapshot, as `UsageReadings`,
-and `panel/usage_row.py` picks per slot.
+- **A window nothing asked keeps the highest ever under its reset**, so the
+  row falls back to the status line alone when the ask stops answering.
+- **A model's week is only ever asked**, so the reading drawn is its newest,
+  whatever its reset and figure.
+- **A stale session writing after the ask** wins only with a higher figure, and
+  only until the next ask.
+- **Newest-wins is ruled out for the status line's windows**: replaying the
+  stored rows, a status line figure sat 2–18 points under the highest so far
+  19 times in two months.
 
-The body's `resets_at` wobbles a second either side of the hour, so
-`panel/hook/model_limits.py` rounds it to the nearest minute before it is
-stored. Without that one week lands under three resets, and a newest reading
-on `21:59:59` prints `↻Thu 21:59`.
-
-`session` and `week` keep highest-wins: replaying the stored rows, a status
-line figure sat 2–18 points under the highest so far 19 times in two months
-([[usageRowAfterReset]]).
+The body's `resets_at` wobbles a second either side of the minute, so
+`panel/hook/model_limits.py` rounds it to the nearest one before it is stored.
+The status line's own resets fall on the minute, so an ask and a status line
+reading of one window share a reset. Without the rounding one week lands under
+three resets, and *the later reset wins* draws whichever figure sits under the
+stray one.
 
 ## A window past its reset prints `null`
 
@@ -93,7 +97,7 @@ a weekday names without a date, and the row fits 70 columns. A narrower pane
 cuts it from the right, as it cuts the footer. The labels are `/usage`'s own
 words, so `session` is the five-hour window, not a Claude Code session.
 
-## The Fable slot is asked of a headless Claude Code
+## A headless Claude Code is asked for its `/usage` body
 
 The status line names no per-model window. `/usage` gets *Current week
 (Fable)* from Anthropic's `api/oauth/usage`, and a headless Claude Code hands
@@ -108,12 +112,12 @@ scope names the model:
  "scope": {"model": {"id": null, "display_name": "Fable"}, "surface": null}}
 ```
 
-`panel/hook/model_limits.py` reshapes every such entry as a status line window
-under `seven_day_<model>` — `percent` as `used_percentage`, the reset rounded
-to the minute — and `status_line.py` checks and stores it as it does its
-own. The body's session and week are left alone: they are the status line's
-windows, and a reset one second later would let the body's older figure win
-under the rule above.
+The body also carries the session and the week under the status line's own
+names, `five_hour` and `seven_day`, each a `utilization` and a `resets_at`.
+`panel/hook/model_limits.py` reshapes all of them as status line windows —
+every model's week under `seven_day_<model>`, each figure as
+`used_percentage`, each reset rounded to the minute — and `status_line.py`
+checks and stores them as it does its own, marked `asked`.
 
 - **Only after a payload carrying limits** — a subscriber session that has
   heard from the API.
@@ -121,10 +125,11 @@ under the rule above.
   `usage_ask.stamp` beside the database. A failure writes nothing, and the
   slot keeps its last reading until its reset.
 - **Undocumented means it can change.** A body without the entry writes
-  nothing, and the slot turns `null` at its reset rather than showing a guess.
+  nothing. The Fable slot turns `null` at its reset rather than showing a
+  guess, and `session` and `week` fall back to the status line alone.
 
 ## Related
-- [[usageRowAfterReset]] — open bug: a reset by hand drops the `week` figure without moving its reset, so highest-wins keeps the figure from before it, and the two routes to seeing the reset
+- [[usageRowAfterReset]] — the bug that set the cut at the newest ask: a reset by hand dropped the `week` and Fable figures without moving their reset, with the measurements behind the rule
 - [[fableWeekFromGetUsage]] — how the Fable week is asked of a headless Claude Code over its `get_usage` control request, so the panel reads no token and sends nothing itself, and the sources ruled out
 - [[modelWeekOptIn]] — dropped; the opt-in the slot had while the panel read the OAuth token itself
 - [[usageRowCriteria]] — the numbered scenarios the row has to satisfy, and the test in `panel/` proving each

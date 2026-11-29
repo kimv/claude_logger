@@ -9,11 +9,12 @@ import sys
 
 from panel import config, launcher
 from panel.hook import launcher_install
-from panel.repository import sqlite, usage_limit_repository
+from panel.repository import schema_version, sqlite, usage_limit_repository
 
 _REPO_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
 _NOW = 1_789_300_000
+_DB_NAME = schema_version.file_name(schema_version.VERSION)
 _PAYLOAD = json.dumps({
     "session_id": "s1",
     "rate_limits": {"five_hour": {"used_percentage": 23.5,
@@ -62,7 +63,7 @@ def _run_status_line(folder, logs_root):
 
 
 def _readings(logs_root):
-    connection = sqlite.read_connection(str(logs_root / "panel.db"))
+    connection = sqlite.read_connection(str(logs_root / _DB_NAME))
     if connection is None:
         return ()
     try:

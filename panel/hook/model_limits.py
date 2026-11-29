@@ -1,12 +1,13 @@
-"""The usage row's per-model windows — `/usage`'s *Current week (Fable)* —
-asked of a headless Claude Code, since no status line payload names them.
+"""The usage row's windows asked of a headless Claude Code: each model's week
+— `/usage`'s *Current week (Fable)* — which no status line payload names, and
+the session and week it does, which show a reset by hand at once.
 
-Every model-scoped weekly limit the `/usage` body lists comes back shaped as a
-status line payload's `rate_limits`, under `seven_day_<model>`, so
-panel/hook/status_line.py checks and stores it exactly as it does its own. A
-Claude Code is asked at most once a minute across every session, per
-notes/features/telemetry/adrs/usageFromStatusLine.md: the status line claims
-the minute, and the child it starts asks.
+The `/usage` body's `five_hour` and `seven_day`, and every model-scoped weekly
+limit it lists under `seven_day_<model>`, come back shaped as a status line
+payload's `rate_limits`, so panel/hook/status_line.py checks and stores them
+exactly as it does its own. A Claude Code is asked at most once a minute
+across every session, per notes/features/telemetry/adrs/usageFromStatusLine.md:
+the status line claims the minute, and the child it starts asks.
 """
 
 import os
@@ -17,6 +18,7 @@ from panel.hook import headless_usage
 
 INTERVAL_SECONDS = 60
 WINDOW_PREFIX = "seven_day_"
+OWN_WINDOWS = ("five_hour", "seven_day")
 
 _STAMP_FILE = "usage_ask.stamp"
 _MINUTE = 60
@@ -25,6 +27,7 @@ _SESSION_ID = "session_id"
 _RATE_LIMITS = "rate_limits"
 _USED_PERCENTAGE = "used_percentage"
 _RESETS_AT = "resets_at"
+_UTILIZATION = "utilization"
 
 _LIMITS = "limits"
 _KIND = "kind"
@@ -47,24 +50,45 @@ def claim(now=time.time):
 
 
 def payload(session_id, fetch=headless_usage.body):
-    """A status line payload for `session_id` carrying every model's weekly
-    window that `fetch` hands back."""
+    """A status line payload for `session_id` carrying the session, the week
+    and every model's week of the body `fetch` hands back."""
     return {_SESSION_ID: session_id, _RATE_LIMITS: rate_limits(fetch())}
 
 
 def rate_limits(body):
-    """{`seven_day_<model>`: its percentage and epoch reset to the minute} for
-    every model-scoped weekly limit in the body's `limits`; a figure missing
-    here is left for the status line's own check to drop."""
+    """{window: its percentage and epoch reset to the minute} for the body's
+    own `five_hour` and `seven_day` and, under `seven_day_<model>`, every
+    model-scoped weekly limit in its `limits`; a figure missing here is left
+    for the status line's own check to drop."""
+    return {**_own_windows(body), **_model_weeks(body)}
+
+
+def _own_windows(body):
+    """The body's session and week, under the names the status line gives
+    them."""
+    fields = body if isinstance(body, dict) else {}
+    return {name: _window(fields[name].get(_UTILIZATION),
+                          fields[name].get(_RESETS_AT))
+            for name in OWN_WINDOWS if isinstance(fields.get(name), dict)}
+
+
+def _model_weeks(body):
+    """{`seven_day_<model>`: its window} for every model-scoped weekly limit
+    in the body's `limits`."""
     windows = {}
     for limit in _limits(body):
         model = _scoped_model(limit)
         if model is not None:
-            windows[WINDOW_PREFIX + model.lower()] = {
-                _USED_PERCENTAGE: limit.get(_PERCENT),
-                _RESETS_AT: _to_minute(
-                    clock.epoch_seconds(limit.get(_RESETS_AT)))}
+            windows[WINDOW_PREFIX + model.lower()] = _window(
+                limit.get(_PERCENT), limit.get(_RESETS_AT))
     return windows
+
+
+def _window(percent, reset_iso):
+    """A status line window: `percent` used, resetting at `reset_iso` to the
+    minute."""
+    return {_USED_PERCENTAGE: percent,
+            _RESETS_AT: _to_minute(clock.epoch_seconds(reset_iso))}
 
 
 def _to_minute(epoch):

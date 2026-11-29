@@ -13,11 +13,12 @@ import pytest
 
 from panel import config
 from panel.hook import status_line
-from panel.repository import sqlite, usage_limit_repository
+from panel.repository import schema_version, sqlite, usage_limit_repository
 from panel.repository.usage_limit_repository import Entry, LimitReading
 
 AT = "2026-09-13T10:00:00+00:00"
 NOW = 1_789_300_000
+DB_NAME = schema_version.file_name(schema_version.VERSION)
 FIVE_HOUR_RESET = NOW + 3_600
 SEVEN_DAY_RESET = NOW + 400_000
 SEVEN_DAY = {"used_percentage": 41, "resets_at": SEVEN_DAY_RESET}
@@ -53,9 +54,14 @@ def run_script(stdin, logs_root):
 def G_both_windows_W_entries_T_one_entry_each_in_payload_order():
     assert status_line.entries(PAYLOAD, AT) == [
         Entry(at=AT, session_id="s1", limit_window="five_hour",
-              used_percentage=23.5, resets_at=FIVE_HOUR_RESET),
+              used_percentage=23.5, resets_at=FIVE_HOUR_RESET, asked=0),
         Entry(at=AT, session_id="s1", limit_window="seven_day",
-              used_percentage=41.0, resets_at=SEVEN_DAY_RESET)]
+              used_percentage=41.0, resets_at=SEVEN_DAY_RESET, asked=0)]
+
+
+def G_an_asked_payload_W_entries_T_every_entry_marked_asked():
+    assert {entry.asked
+            for entry in status_line.entries(PAYLOAD, AT, asked=True)} == {1}
 
 
 @pytest.mark.parametrize("payload", (
@@ -103,7 +109,7 @@ def G_a_payload_on_stdin_W_the_script_runs_T_rows_land_and_nothing_printed(
     completed = run_script(json.dumps(PAYLOAD).encode("utf-8"), tmp_path)
     assert completed.returncode == 0
     assert completed.stdout == b""
-    assert len(live(str(tmp_path / "panel.db"))) == 2
+    assert len(live(str(tmp_path / DB_NAME))) == 2
 
 
 def G_garbage_on_stdin_W_the_script_runs_T_one_stderr_line_and_exit_zero(
@@ -174,7 +180,7 @@ def G_a_claude_that_answers_W_the_script_runs_T_it_ends_first_and_the_week_lands
     assert time.monotonic() - started < ASK_SECONDS
     assert (completed.returncode, completed.stdout, completed.stderr) == (
         0, b"", b"")
-    assert wait_for(FABLE, str(tmp_path / "panel.db"))
+    assert wait_for(FABLE, str(tmp_path / DB_NAME))
     assert len(fake_claude.calls()) == 1
 
 
@@ -184,4 +190,4 @@ def G_no_claude_W_the_script_runs_T_the_rows_land_and_nothing_printed(
     assert (completed.returncode, completed.stdout, completed.stderr) == (
         0, b"", b"")
     assert STAMP in os.listdir(str(tmp_path))
-    assert len(live(str(tmp_path / "panel.db"))) == 2
+    assert len(live(str(tmp_path / DB_NAME))) == 2

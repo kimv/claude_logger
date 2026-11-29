@@ -28,7 +28,8 @@ and how full its context was — the ids are [[agentIds]]. `file_reads` is one
 row per file read, naming the file and the characters read, from which the
 panel derives a token figure per model family — [[readInOwnTable]] says why the
 two are apart. `usage_limits` is one row per subscription limit window Claude
-Code's status line reports, which the frame's top row draws —
+Code's status line reports or a headless Claude Code is asked for, which the
+frame's top row draws —
 [[usageFromStatusLine]]. `compactions` is one row per compaction, with how full
 the context was either side of it, which the click-through page lists —
 [[compactionsInOwnTable]]. Nothing formats anything on the way in: the tables store facts,
@@ -74,7 +75,7 @@ variables — is [[dataTypes]].
 | `panel/version_notice.py`                  | The yellow line under the usage row for each of those: restart the panel, or `/reload-plugins` in the sessions. |
 | `panel/ansi.py`                            | The ten terminal colours and `paint()`.                                                                                              |
 | `panel/panel_format.py`                    | What one frame looks like — box drawing, the three right-aligned columns, colour, what gets cut when the pane is narrow.             |
-| `panel/poll.py`                            | The database half of a tick: which sessions to draw, `SessionPoll`, every list one session's tree needs, read on one connection as one snapshot, and `usage_readings`, the usage limits still live, as `UsageReadings`. |
+| `panel/poll.py`                            | The database half of a tick: which sessions to draw, `SessionPoll`, every list one session's tree needs, read on one connection as one snapshot, and `usage_readings`, the usage limits still live. |
 | `panel/panel.py`                           | The terminal driver: the pane, the redraw decision, the frame and the command line — [[panelOwnsPane]], [[panelInTerminator]].       |
 | `panel/page.py`                            | The click-through page an id opens: one section per agent, its full id, the context either side of each compaction, and every read it made with the part asked for and what it cost. |
 | `panel/hyperlink.py`                       | OSC 8 — the escape that makes an id clickable, the `file://` URI it opens, and what `--hyperlink auto\|always\|never` decides.           |
@@ -83,11 +84,11 @@ variables — is [[dataTypes]].
 | `panel/repository/schema_version.py`       | `VERSION`, raised whenever a table changes shape, and the database file name that states it — [[versionInFileName]].                  |
 | `panel/repository/event_repository.py`     | The `events` table: `append`, and every question the panel asks of it, each answered as a named tuple.                               |
 | `panel/repository/file_read_repository.py` | The `file_reads` table: `append`, the per-agent totals, and which sessions read recently.                                            |
-| `panel/repository/usage_limit_repository.py` | The `usage_limits` table: `append`, and the readings whose reset is still ahead — the highest under each reset, and each window's newest. |
+| `panel/repository/usage_limit_repository.py` | The `usage_limits` table: `append`, and the readings whose reset is still ahead — the highest under each reset since the window's newest asked one. |
 | `panel/repository/compaction_repository.py` | The `compactions` table: `append`, refused for a boundary already written, and one session's compactions oldest first. |
-| `panel/hook/status_line.py`                | The status line command: every `rate_limits` window of its payload as a `usage_limits` row, nothing printed, and once a minute the model week ask started without waiting for it. |
-| `panel/hook/model_limits.py`               | Each model's week — the Fable slot — from the `/usage` body, shaped as status line windows, and the stamp that claims the minute. |
-| `panel/hook/model_week_ask.py`             | The detached child the status line starts: asks for the model weeks and stores them, printing nothing — [[fableWeekFromGetUsage]]. |
+| `panel/hook/status_line.py`                | The status line command: every `rate_limits` window of its payload as a `usage_limits` row, nothing printed, and once a minute the `/usage` ask started without waiting for it. |
+| `panel/hook/model_limits.py`               | The `/usage` body's session, week and each model's week — the Fable slot — shaped as status line windows, and the stamp that claims the minute. |
+| `panel/hook/model_week_ask.py`             | The detached child the status line starts: asks for the `/usage` body and stores its windows as asked, printing nothing — [[fableWeekFromGetUsage]]. |
 | `panel/hook/headless_usage.py`             | `claude -p --safe-mode` asked for `get_usage` over stream-json, and the `/usage` body read out of its reply. No module sends anything itself. |
 | `panel/hook/claude_hook.py`                | The single entry point every registered hook runs, and `log_skill` for the skill loader hook.                                        |
 | `panel/hook/launcher_install.py`           | What `SessionStart` keeps in `~/.claude-panel/`: the launcher and the `code_root` file, moved only to a copy that is not an earlier release. |

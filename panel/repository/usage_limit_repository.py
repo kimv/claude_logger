@@ -1,9 +1,10 @@
-"""The `usage_limits` table: append a reading, and read the live ones back two
-ways — the highest under each reset, and each window's newest.
+"""The `usage_limits` table: append a reading, and read the live ones back as
+the highest under each reset since each window's newest asked reading.
 
-A reading is one subscription limit window as a status line payload reported
-it — how much of it was used and when it resets. Which reading of a window is
-current is panel/usage_row.py's judgement, per
+A reading is one subscription limit window as a status line payload, or a
+headless Claude Code asked for its `/usage` body, reported it — how much of it
+was used and when it resets. Which reset of a window is current is
+panel/usage_row.py's judgement, per
 notes/features/telemetry/adrs/usageFromStatusLine.md.
 """
 
@@ -19,7 +20,8 @@ SCHEMA = TableSchema(
              ("session_id", "TEXT"),
              ("limit_window", "TEXT NOT NULL"),
              ("used_percentage", "REAL NOT NULL"),
-             ("resets_at", "INTEGER NOT NULL")),
+             ("resets_at", "INTEGER NOT NULL"),
+             ("asked", "INTEGER NOT NULL")),
     index=("usage_limits_by_reset", "resets_at"))
 
 Entry = SCHEMA.row("Entry")
@@ -28,25 +30,21 @@ LimitReading = namedtuple("LimitReading",
                           "limit_window used_percentage resets_at")
 
 _SELECT_LIVE_READINGS = """
-SELECT limit_window,
-       MAX(used_percentage),
-       resets_at
-FROM usage_limits
-WHERE resets_at > ?
-GROUP BY limit_window, resets_at
-ORDER BY limit_window, resets_at
-"""
-
-_SELECT_NEWEST_READINGS = """
-SELECT limit_window,
-       used_percentage,
-       resets_at
-FROM usage_limits
-WHERE id IN (SELECT MAX(id)
-             FROM usage_limits
-             WHERE resets_at > ?
-             GROUP BY limit_window)
-ORDER BY limit_window
+WITH cut AS (
+    SELECT limit_window,
+           MAX(id) AS from_id
+    FROM usage_limits
+    WHERE resets_at > ? AND asked = 1
+    GROUP BY limit_window)
+SELECT reading.limit_window,
+       MAX(reading.used_percentage),
+       reading.resets_at
+FROM usage_limits AS reading
+LEFT JOIN cut ON cut.limit_window = reading.limit_window
+WHERE reading.resets_at > ?
+  AND reading.id >= COALESCE(cut.from_id, 0)
+GROUP BY reading.limit_window, reading.resets_at
+ORDER BY reading.limit_window, reading.resets_at
 """
 
 
@@ -54,26 +52,20 @@ def append(db_path, entry):
     """One Entry as a row; `at` filled by the caller from panel.clock.now_iso().
 
     Returns whether it was written. The NOT NULLs refuse a reading that cannot
-    say which window it is, how much of it is used, or when it resets.
+    say which window it is, how much of it is used, when it resets, or whether
+    it was asked.
     """
     return sqlite.insert(db_path, SCHEMA, tuple(entry))
 
 
 def live_readings(connection, now_epoch):
     """One LimitReading per (window, reset) still ahead of `now_epoch`, with
-    the highest percentage any session reported for it: a window's use only
-    climbs until it resets, so a lower figure is a session that has not heard
-    since."""
-    return sqlite.run_read(connection, _SELECT_LIVE_READINGS, (now_epoch,),
-                           _rows_as(LimitReading), ())
-
-
-def newest_readings(connection, now_epoch):
-    """One LimitReading per window still ahead of `now_epoch`: the last one
-    written, whatever its reset and figure — how a source that never repeats a
-    stale figure is read, so a reset by hand shows at once."""
-    return sqlite.run_read(connection, _SELECT_NEWEST_READINGS, (now_epoch,),
-                           _rows_as(LimitReading), ())
+    the highest percentage reported since the window's newest asked reading,
+    or ever when none was asked: a status line figure under the highest is a
+    session that has not heard since, and an ask is never stale, so a reset
+    by hand shows at the next one."""
+    return sqlite.run_read(connection, _SELECT_LIVE_READINGS,
+                           (now_epoch, now_epoch), _rows_as(LimitReading), ())
 
 
 def _rows_as(record):

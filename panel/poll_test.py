@@ -11,7 +11,6 @@ from panel.repository import (compaction_repository, event_repository,
                               file_read_repository, sqlite,
                               usage_limit_repository)
 from panel.repository.compaction_repository import Compaction
-from panel.poll import UsageReadings
 from panel.repository.usage_limit_repository import LimitReading
 from panel.values import MAIN_AGENT_ID
 
@@ -341,7 +340,7 @@ def G_a_shown_record_kept_W_sessions_to_draw_across_ticks_T_quiet_one_stays(
 def limit(db_path, window, used, resets_at):
     assert usage_limit_repository.append(db_path, usage_limit_repository.Entry(
         at=NOW.isoformat(), session_id="s1", limit_window=window,
-        used_percentage=used, resets_at=resets_at))
+        used_percentage=used, resets_at=resets_at, asked=0))
 
 
 def G_a_live_and_a_spent_reading_W_usage_readings_T_only_the_live_one(
@@ -350,10 +349,9 @@ def G_a_live_and_a_spent_reading_W_usage_readings_T_only_the_live_one(
     now = int(NOW.timestamp())
     limit(db_path, "five_hour", 80.0, now - 1)
     limit(db_path, "five_hour", 3.0, now + 18_000)
-    live = (LimitReading("five_hour", 3.0, now + 18_000),)
-    assert poll.usage_readings(db_path, now=NOW) == UsageReadings(
-        live=live, newest=live)
+    assert poll.usage_readings(db_path, now=NOW) == (
+        LimitReading("five_hour", 3.0, now + 18_000),)
 
 
 def G_no_database_yet_W_usage_readings_T_empty(tmp_path):
-    assert poll.usage_readings(fresh(tmp_path), now=NOW) == UsageReadings()
+    assert poll.usage_readings(fresh(tmp_path), now=NOW) == ()

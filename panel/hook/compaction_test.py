@@ -6,6 +6,7 @@ import sqlite3
 
 from panel import config
 from panel.hook import compaction
+from panel.repository import schema_version
 from panel.values import MAIN_AGENT_ID
 
 _BOUNDARY_AT = "2026-09-18T12:26:05.392Z"
@@ -33,7 +34,7 @@ def _compacted(uuid, pre_tokens, context_after, sidechain=False):
 
 
 def _rows(tmp_path):
-    db = tmp_path / "db" / "panel.db"
+    db = tmp_path / "db" / schema_version.file_name(schema_version.VERSION)
     if not db.exists():
         return []
     try:

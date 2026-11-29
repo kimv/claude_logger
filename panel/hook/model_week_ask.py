@@ -1,5 +1,5 @@
 """Entry point for the child panel/hook/status_line.py starts to ask a
-headless Claude Code for the per-model weeks and store them: an ask takes
+headless Claude Code for its `/usage` body and store its windows: an ask takes
 about a second, and Claude Code cancels a status line command that is still
 running when the next update arrives.
 
@@ -19,9 +19,9 @@ from panel.hook import model_limits, status_line
 
 
 def ask(session_id):
-    """The per-model weeks asked for and written under `session_id`;
-    returns how many landed."""
-    return status_line.record(model_limits.payload(session_id))
+    """The body's windows asked for and written under `session_id`, marked
+    asked; returns how many landed."""
+    return status_line.record(model_limits.payload(session_id), asked=True)
 
 
 def main(arguments):

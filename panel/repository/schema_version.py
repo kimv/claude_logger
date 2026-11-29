@@ -4,7 +4,7 @@ name that states it; per notes/features/telemetry/adrs/versionInFileName.md.
 Every hook run imports this through panel/config.py, so it imports nothing.
 """
 
-VERSION = 1
+VERSION = 2
 
 _FIRST = 1
 _FIRST_NAME = "panel.db"

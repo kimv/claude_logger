@@ -1,6 +1,6 @@
 ---
 type: acceptance
-description: The numbered given-when-then scenarios for the panel's top usage row — which status line `rate_limits` windows become `usage_limits` rows, which reading of a window is drawn, what a missing or spent window prints, where the row sits and how it fits the pane, and which test in `panel/` proves each.
+description: The numbered given-when-then scenarios for the panel's top usage row — which status line `rate_limits` windows and `/usage` body windows become `usage_limits` rows, which reading of a window is drawn and where the newest ask cuts it, what a missing or spent window prints, where the row sits and how it fits the pane, and which test in `panel/` proves each.
 feature: telemetry
 status: active
 audience: kim
@@ -84,18 +84,10 @@ Then it is cut to the pane's width with an ellipsis and carries no escape.
 Test: `G_a_narrow_pane_W_line_T_cut_to_its_width_with_an_ellipsis`
 
 **12 — Each model's week comes from the `/usage` body**
-Given a `/usage` body whose `limits` lists a `weekly_scoped` limit scoped to
-Fable, beside the session and week limits
-When the body is reshaped as status line windows
-Then only `seven_day_fable` comes back, with its percentage and its reset in
-epoch seconds rounded to the minute.
-Test: `G_the_usage_body_W_rate_limits_T_one_seven_day_window_per_model`
+Dropped 29 Nov 2026: the body's session and week come back too; 28 replaces it.
 
 **13 — The Fable slot reads what Claude Code reported**
-Given Claude Code reports Fable's week at 30%
-When the reshaped payload is recorded and the row drawn
-Then one `seven_day_fable` row lands and the row reads `Fable 30%`.
-Test: `G_a_fable_week_W_recorded_and_drawn_T_the_fable_slot_reads_it`
+Dropped 29 Nov 2026 with 12; 29 replaces it.
 
 **14 — Claude Code is asked at most once a minute**
 Given any session claimed the ask under a minute ago, whether or not the ask
@@ -177,3 +169,54 @@ and `22:00:01.7`
 When each is reshaped as status line windows
 Then all three carry the reset `22:00:00`.
 Test: `G_a_reset_a_second_either_side_of_the_hour_W_rate_limits_T_the_minute`
+
+**28 — The body's session, week and model weeks come back**
+Given a `/usage` body carrying `five_hour`, `seven_day` and a `weekly_scoped`
+limit scoped to Fable
+When the body is reshaped as status line windows
+Then `five_hour`, `seven_day` and `seven_day_fable` come back, each with its
+percentage and its reset in epoch seconds rounded to the minute.
+Test: `G_the_usage_body_W_rate_limits_T_its_session_week_and_each_models_week`
+
+**29 — Every slot reads what Claude Code reported**
+Given Claude Code reports the session at 4%, the week at 16% and Fable's week
+at 30%
+When the reshaped payload is recorded as asked and the row drawn
+Then three rows land and the row reads `session 4%`, `week 16%` and
+`Fable 30%`.
+Test: `G_a_body_W_recorded_asked_and_drawn_T_every_slot_reads_it`
+
+**30 — A week reset by hand shows at the next ask**
+Given the week stored at 55% by a status line, then asked at 38% under the
+same reset
+When the row is drawn
+Then the week slot reads 38%.
+Test: `G_a_week_reset_by_hand_then_asked_W_line_T_the_week_slot_reads_the_ask`
+
+**31 — A lower figure after the ask is a stale session**
+Given the week asked at 38%, then a status line reading of 30% under the same
+reset
+When the row is drawn
+Then the week slot reads 38%.
+Test: `G_a_stale_session_after_the_ask_W_line_T_the_week_slot_keeps_the_ask`
+
+**32 — A higher figure after the ask is use since**
+Given a window asked at 38%, then status line readings of 37% and 39% under
+the same reset
+When the live readings are read back
+Then 39% is the one kept.
+Test: `G_status_line_figures_after_the_ask_W_live_readings_T_the_highest_since`
+
+**33 — With nothing asked, the highest still wins**
+Given status line readings of the week at 41% and then 30% under one reset,
+and no ask
+When the row is drawn
+Then the week slot reads 41%.
+Test: `G_nothing_asked_W_line_T_the_week_slot_reads_the_highest`
+
+**34 — The ask stores its windows as asked**
+Given the week stored at 55% by a status line, and a Claude Code answering a
+body with the week at 38%
+When the child asks
+Then the live readings hold the week at 38%.
+Test: `G_a_status_line_week_then_an_ask_W_ask_T_the_week_reads_the_ask`

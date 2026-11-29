@@ -129,13 +129,18 @@ panel asks Claude Code for it, the way the `/usage` screen does:
   asking again
 - no prompt is sent, so no model is called
 
+The same answer carries the session and the week. The panel stores them
+beside the status line's figures, so a limit reset by hand shows within a
+minute rather than at its next reset.
+
 The panel never opens Claude Code's credentials file and sends nothing
 itself. `--safe-mode` keeps the panel's own hooks out of that run, and it
 leaves no transcript.
 
 Neither the request nor the endpoint is documented, so either can change or
 stop answering. The slot then shows `null`, as it does without a
-subscription or without `claude` on the `PATH`.
+subscription or without `claude` on the `PATH`, and `session` and `week` show
+the status line's figures alone.
 
 On macOS Claude Code reads its login from the Keychain itself, so the slot
 should fill there too. That has not been tried.
@@ -154,7 +159,7 @@ claude-panel@claude-panel` does the same. After that:
 2. Restart the panel.
 
 An update that changes what is stored starts a database of its own, such as
-`db/panel-v2.db`, and leaves the earlier one as it was. A yellow line on the
+`db/panel-v3.db`, and leaves the earlier one as it was. A yellow line on the
 panel then says which of the two steps is still missing. The earlier file
 can be deleted once no session writes to it.
 

@@ -175,32 +175,30 @@ made at or after `totals_by_agent`'s optional `kept_from`
 
 Declared in `panel/repository/usage_limit_repository.py`. One row per limit
 window a status line payload names, written by `panel/hook/status_line.py`,
-plus each model's week asked of a headless Claude Code
-([[fableWeekFromGetUsage]]), reshaped by `panel/hook/model_limits.py` and
+plus the session, the week and each model's week asked of a headless Claude
+Code ([[fableWeekFromGetUsage]]), reshaped by `panel/hook/model_limits.py` and
 written the same way by `panel/hook/model_week_ask.py`; why those two sources
 is [[usageFromStatusLine]].
 
 | Column | SQL | Holds |
 | --- | --- | --- |
 | `id` | INTEGER PRIMARY KEY AUTOINCREMENT | Row order |
-| `at` | TEXT NOT NULL | UTC ISO stamp from `panel/clock.py`, when the status line ran |
-| `session_id` | TEXT | The session whose status line reported the window |
+| `at` | TEXT NOT NULL | UTC ISO stamp from `panel/clock.py`, when the status line or the ask ran |
+| `session_id` | TEXT | The session whose status line reported the window, or claimed the minute the ask ran in |
 | `limit_window` | TEXT NOT NULL | The `rate_limits` key the payload named the window under — `five_hour`, `seven_day`, `spend_limit` — or `seven_day_<model>` for a model's week from the `/usage` body, `seven_day_fable` |
 | `used_percentage` | REAL NOT NULL | How much of the window is used, 0 to 100 |
-| `resets_at` | INTEGER NOT NULL | When the window resets, in the epoch seconds the payload gave, a model's week rounded to the minute — the one stamp not stored as ISO text |
+| `resets_at` | INTEGER NOT NULL | When the window resets, in the epoch seconds the payload gave, an asked window's rounded to the minute — the one stamp not stored as ISO text |
+| `asked` | INTEGER NOT NULL | 1 when a headless Claude Code's `/usage` body gave the reading, 0 when a status line payload did — where each window's readings are cut |
 
 ### `usage_limits` read shapes
 
 `Entry` is one row, column by column above, and is what the status line
-appends. `LimitReading` — `limit_window`, `used_percentage`, `resets_at` — is
-what both reads hand back, each leaving out a reset at or before
-`now_epoch`. `live_readings(connection, now_epoch)` gives one per window and
-reset, carrying the highest percentage reported under it;
-`newest_readings(connection, now_epoch)` gives one per window, the last row
-written. `panel/poll.py` pairs them as `UsageReadings` — `live`, `newest`.
-`panel/usage_row.py` maps `five_hour`, `seven_day` and `seven_day_fable` onto
-the `session`, `week` and `Fable` slots: the first two from `live` at each
-window's latest reset, `Fable` from `newest`.
+appends. `live_readings(connection, now_epoch)` hands back one `LimitReading`
+— `limit_window`, `used_percentage`, `resets_at` — per window and reset still
+ahead of `now_epoch`, carrying the highest percentage written since the
+window's newest asked row, or ever when none was asked. `panel/usage_row.py`
+maps `five_hour`, `seven_day` and `seven_day_fable` onto the `session`, `week`
+and `Fable` slots, each at its window's latest reset.
 
 ### `compactions` table columns
 
