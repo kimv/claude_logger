@@ -43,17 +43,14 @@ default and a note is for an item that needs explaining — `notesStandards.md`
 
 **Complex** — a bug with edge cases, a spike, anything needing an argument made:
 
-1. Ask Kim to type `/grill-with-docs`, and wait. It is
-   `disable-model-invocation`, so Claude cannot invoke it —
-   `notes/features/skills/adrs/skillCannotCallHidden.md`.
-2. Ask which to do, more than one allowed: write down only what Kim gave you ·
+1. Ask which to do, more than one allowed: write down only what Kim gave you ·
    investigate it in the code · search online.
-3. Tagged line, plus the detail in a `todos/` note whose glossed link lands in
+2. Tagged line, plus the detail in a `todos/` note whose glossed link lands in
    the same change — `notesStandards.md` → Every note is linked from somewhere.
-4. Still unanswerable → mark it `[needs-refinement]` and stop.
+3. Still unanswerable → mark it `[needs-refinement]` and stop.
 
-**A spike already run in this session** skips steps 1 and 2: the questions
-they ask have been answered. Write the `todos/` note as Refine's spike rule
+**A spike already run in this session** skips step 1: the question
+it asks has been answered. Write the `todos/` note as Refine's spike rule
 says, and file the `[feat]`, `[bug]` or `[chore]` it describes. The `[spike]`
 tag never lands.
 
@@ -81,11 +78,6 @@ is a report covering many findings —
 own `todos/` note and a link from the item, because a per-item answer bloats a
 shared report and is the wrong kind of thing to put in one: a report says what
 was found, not what was decided.
-
-Kim can ask to be grilled on a refine too, and it is the same stop as in Create:
-say the command and wait, because Claude cannot invoke it. The command is
-`/grill-with-docs`. `grill-me` and `grill-with-docs` are two separate skills, so
-`/grill-me-with-docs` resolves to neither.
 
 A `[spike]` item is refined by running the spike, and always produces a new
 `todos/` note — the deliverable `/todo` already gives one. Answering it

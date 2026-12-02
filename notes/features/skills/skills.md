@@ -58,7 +58,7 @@ above are not there too:
 - [[oneWorktreeOneCommit]] — why the `worktree` skill squashes a branch into
   exactly one commit, and skips the squash when there already is one
 - [[skillCannotCallHidden]] — why `crud-todo` ships without
-  `disable-model-invocation`, and why `/grill-with-docs` has to be typed by hand
+  `disable-model-invocation`
 - [[worktreeBeforeLookup]] — why `/todo` worktrees first and
   reads second, where its fourth `verify` mode came from, and why it never merges
 

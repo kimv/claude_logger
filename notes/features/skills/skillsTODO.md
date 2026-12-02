@@ -21,7 +21,7 @@ note. See [[TODO]] for vault-wide and cross-feature items.
 - [ ] [feat] clean up /worktree skill
 	- [ ] [chore] it's big and feels bloated given how many reference docs it has
 - [ ] [feat] clean up /crud-todo
-	- [ ] [chore] /grill-with-docs is not callable -> it's mentioned in the skill but can't be used -> replace with grill-me instead
+	- [x] [chore] /grill-with-docs is not callable -> it's mentioned in the skill but can't be used -> replace with grill-me instead
 
 # Bugs
 Answers live in: [[skills]] · [[notesStandards]]
