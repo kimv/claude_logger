@@ -25,3 +25,5 @@ Answers live in: [[telemetry]] · [[dataTypes]] · [[usageFromStatusLine]] · [[
 - [ ] [feat] keep track of how many tokens Claude uses per feature build relative to complexity of feature
 - [ ] [feat] try to keep the context under 120k -> nothing active to do for now on this except log things
 - [ ] [feat] show the project name above each session on the panel — [[projectAboveSession]]
+- [ ] [feat] [needs-refinement] show the worktree's name for a main session, and for each subagent that runs in one — [[projectAboveSession]]
+- [ ] [feat] `claude-panel --search` lists the most recent sessions to pick one from, then draws that session alone with every subagent, not the five of [[dearestAgentsWhenOverCap]]

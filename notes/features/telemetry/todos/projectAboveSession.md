@@ -1,6 +1,6 @@
 ---
 type: todo
-description: Where the panel's per-session project name comes from — why it must be a stored column off the payload's `cwd` rather than derived at render, the basename-with-worktree form and the first-cwd-wins fold that were chosen, the files a new `events.project` column touches, and the schema version that column has to raise.
+description: Where the panel's per-session project name comes from — why it must be a stored column off the payload's `cwd` rather than derived at render, the basename-with-worktree form, the fold that keeps the first project and follows the newest worktree, what is still open for a subagent's worktree, the files a new `events.project` column touches, and the schema version that column has to raise.
 feature: telemetry
 status: open
 kind: feature
@@ -32,17 +32,28 @@ marker.
 fixed property of a session: Claude Code's own documentation states that `cwd`
 follows Claude — it becomes the worktree root on entering a worktree and the new
 directory after a `cd` — and `/cd` relocates a whole session to another
-project's storage. First-seen is the stable choice: the label never changes
-under a reader mid-frame, and a session that moves away keeps the project it
-started in. This is the opposite of the newest-wins fold `session_name` uses
-([[foldInPython]]), and deliberately so — a name is corrected over a session's
-life, a project is not.
+project's storage. First-seen is the stable choice: a session that moves away
+keeps the project it started in. This is the opposite of the newest-wins fold
+`session_name` uses ([[foldInPython]]), and deliberately so — a name is
+corrected over a session's life, a project is not.
+
+**The worktree part follows the newest `cwd`.** A session that starts in `main`
+and then runs `/worktree` would never show the worktree under first-seen, so
+only the project is fixed. `claude_harness` becomes
+`claude_harness/panel-search-todo` on entering that worktree and
+`claude_harness` again on leaving it.
 
 **The line sits above the session line**, spanning the frame rather than
 trailing the session label. A trailing name competes for the label budget:
 `NAME_LIMIT` is 20 characters and the label floor is 12, so
 `claude_harness/project-name-above-sessions` would be cut on any ordinary pane.
 A line of its own is not measured against the number columns at all.
+
+## Still open
+
+How a subagent's own worktree is shown is not settled. Neither is whether a
+subagent's rows have to be left out of the session's newest-`cwd` fold, so that
+a subagent in a worktree does not rename its session.
 
 ## It has to be stored, not derived
 
@@ -80,7 +91,8 @@ positional INSERT keeps its shape:
    that `claude_hook.py` splats into `Entry`
 3. `panel/repository/event_repository.py` — the read query and the `AgentName`
    named tuple together, since rows map positionally
-4. `panel/claims.py` — the per-session fold, first-seen rather than newest
+4. `panel/claims.py` — the per-session fold, first-seen for the project and
+   newest for the worktree
 5. `panel/tree.py` — the `Tree` field
 6. `panel/panel_format.py` — the line above `_session_label`
 7. [[dataTypes]] — the column, which is the only other place a name may appear
@@ -101,8 +113,9 @@ Function names are `G_<given>_W_<when>_T_<then>`, collected by `python_functions
 = G_*` in `panel/pytest.ini`. New cases belong in `identity_test.py` and
 `claude_hook_test.py` for the resolution and the written row,
 `event_repository_test.py` for the round trip, `claims_test.py` for the
-first-seen fold mirroring the `session_name` cases, and `panel_format_test.py`
+two-part fold mirroring the `session_name` cases, and `panel_format_test.py`
 for the drawn line and its narrow-pane behaviour.
 
 Worth scenarios under `acceptanceCriteria/` rather than tests alone: the
-worktree form, the session that `cd`s away, and a row whose `cwd` is missing.
+worktree form, the session that enters a worktree and leaves it, the session
+that `cd`s away, and a row whose `cwd` is missing.

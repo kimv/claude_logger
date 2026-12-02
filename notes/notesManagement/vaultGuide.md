@@ -68,4 +68,6 @@ skill, which follows [[notesStandards]] and keeps [[TODO]] in sync.
 
 Adding, refining or deleting a TODO item is `/crud-todo` — it does the same
 under those rules, and you can type it directly rather than describing the
-change. It runs in its own worktree, so nothing lands until you finish that.
+change. It runs in its own worktree, so nothing lands until you finish that —
+except a change to TODO lines alone, which is left uncommitted on the current
+branch.
