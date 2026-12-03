@@ -21,18 +21,20 @@ argument, say in one line which of the three you took it as.
    directly is built first and documented second, so this skill is often
    reached with the change already sitting uncommitted on the current branch.
    Starting a worktree then would strand it. Write the notes where the code
-   already is, say so in one line, and leave the commit to Kim.
+   already is, say so in one line, and commit the two together.
 
    **Unless the change is only TODO lines.** A worktree costs more than the
-   edit. Write the lines on the current branch and leave the commit to Kim; a
+   edit. Write the lines on the current branch and commit them there; a
    change that also writes or deletes a note still gets a worktree.
 2. **Load `notes`** (`Skill` tool) and work under its *Write a note — 3 steps*,
    which carry `notesStandards.md` and `reference/writing-notes.md`. Nothing
    here repeats either.
-3. **Stop at a clean `git status --short`** — no rebase, no merge, no
-   `ExitWorktree`. Finish is Kim's, in the `worktree` skill. Neither
-   exception above reaches one: the commit is Kim's there too, so stop with
-   the vault write uncommitted and name the files.
+3. **Commit it yourself**, once `vault.py check` is clean, without asking —
+   unless Kim said not to. Stage by path, only what this session changed:
+   anything else uncommitted is Kim's and stays as it was. Name the commit in
+   the reply.
+4. **Stop there** — no push, no rebase, no merge, no `ExitWorktree`. Finish is
+   Kim's, in the `worktree` skill.
 
 ## Create
 
