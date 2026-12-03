@@ -1,4 +1,4 @@
-"""The ten colours the panel paints in, the two ways to decorate a run of
+"""The eleven colours the panel paints in, the two ways to decorate a run of
 text, and the switch that leaves a frame plain when it is not going to a
 screen.
 
@@ -8,9 +8,10 @@ threaded through every call.
 
 256-colour codes: 9 is the theme's bright red, 244 a mid grey readable on
 light and dark, 94 a dark brown, 10 the theme's bright green, 28 a green one
-step down from it, 11 the theme's bright yellow. The four model colours are
-picked to part from each other at a glance and to sit on either background:
-135 a purple, 39 a blue, 208 an orange, 170 a pink.
+step down from it, 11 the theme's bright yellow, 14 the theme's bright cyan,
+which no other line wears. The four model colours are picked to part from
+each other at a glance and to sit on either background: 135 a purple, 39 a
+blue, 208 an orange, 170 a pink.
 """
 
 from panel import hyperlink
@@ -26,6 +27,7 @@ PURPLE = "\033[38;5;135m"
 BLUE = "\033[38;5;39m"
 ORANGE = "\033[38;5;208m"
 PINK = "\033[38;5;170m"
+CYAN = "\033[38;5;14m"
 
 
 def paint(text, color):

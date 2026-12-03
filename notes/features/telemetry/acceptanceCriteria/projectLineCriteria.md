@@ -133,3 +133,9 @@ Given a stdout that cannot encode the frame's marks
 When a frame is drawn
 Then `^` stands in for `⌂`.
 Test: `G_a_worktree_where_box_drawing_cannot_encode_W_a_frame_is_drawn_T_an_ascii_mark`
+
+**21 — The line has a colour of its own**
+Given a session with a project
+When a frame is drawn for a screen
+Then the project line is cyan and the session line under it stays green.
+Test: `G_a_project_line_W_a_frame_is_painted_T_cyan_apart_from_the_green_session`

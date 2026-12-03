@@ -1,6 +1,6 @@
 ---
 type: decision
-description: Where the panel's `<project>` or `<project>/<worktree>` line above each session comes from — the `events.project` column the hook fills off the payload's `cwd` as a string operation — how the panel folds it, the first project seen and the main thread's newest worktree, why subagent rows are left out of that, when a subagent gets a grey `⌂ <worktree>` line of its own, and what a subagent's `cwd` was measured to hold.
+description: Where the panel's cyan `<project>` or `<project>/<worktree>` line above each session comes from — the `events.project` column the hook fills off the payload's `cwd` as a string operation — how the panel folds it, the first project seen and the main thread's newest worktree, why subagent rows are left out of that, when a subagent gets a grey `⌂ <worktree>` line of its own, and what a subagent's `cwd` was measured to hold.
 feature: telemetry
 status: active
 ---
@@ -58,8 +58,15 @@ again on a `cd`. `panel/claims.py` therefore settles the two halves apart:
 ## The line is the whole width of the frame
 
 It is cut to the pane and to nothing narrower. A name trailing the session label
-would be cut at `NAME_LIMIT`, 20 characters. It is green like the session under
-it. Where a pane is too short for the session under it, the line goes too.
+would be cut at `NAME_LIMIT`, 20 characters. Where a pane is too short for the
+session under it, the line goes too.
+
+## It is cyan, a colour no other line wears
+
+In the session's green, a project read as one more session line, and a
+`<project>/<worktree>` was easy to take for a session's `<id>/<name>`. Cyan, 14
+in `panel/ansi.py`, is the theme's bright cyan, so it follows the theme the way
+the session's green and the red `??` do.
 
 ## A subagent's own worktree
 

@@ -77,7 +77,7 @@ variables — is [[dataTypes]].
 | `panel/usage_row.py`                       | The frame's top row: each subscription limit's percentage and when it resets, and which reading of a window wins. |
 | `panel/other_versions.py`                  | Which databases of another schema version, beside the one watched, took a write inside the window — [[versionInFileName]]. |
 | `panel/version_notice.py`                  | The yellow line under the usage row for each of those: restart the panel, or `/reload-plugins` in the sessions. |
-| `panel/ansi.py`                            | The ten terminal colours and `paint()`.                                                                                              |
+| `panel/ansi.py`                            | The eleven terminal colours and `paint()`.                                                                                           |
 | `panel/panel_format.py`                    | What one frame looks like — box drawing, the three right-aligned columns, colour, what gets cut when the pane is narrow.             |
 | `panel/poll.py`                            | The database half of a tick: which sessions to draw, `SessionPoll`, every list one session's tree needs, read on one connection as one snapshot, and `usage_readings`, the usage limits still live. |
 | `panel/panel.py`                           | The terminal driver: the pane, the redraw decision, the frame and the command line — [[panelOwnsPane]], [[panelInTerminator]].       |

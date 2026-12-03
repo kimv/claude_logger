@@ -22,10 +22,10 @@ Answers live in: [[cutAtTheCompaction]] · [[compactionCriteria]] · [[compactio
 - [ ] [manual-and-automated-test] the `--search` list shows each session's current context, compactions and subagent count, in colour — [[searchPicksSession]]
 - [ ] [manual-and-automated-test] show the project name above each session on the panel — [[projectAboveSession]]
 - [x] [manual-and-automated-test] show the worktree's name for a main session, and for each subagent that runs in one — [[projectAboveSession]]
+- [ ] [manual-and-automated-test] draw the project and worktree name on the panel in a colour of its own, so it stands apart from the green session line under it — [[projectAboveSession]]
 
 ## Features
 Answers live in: [[telemetry]] · [[dataTypes]] · [[usageFromStatusLine]] · [[cutAtTheCompaction]]
 - [ ] [feat] log what an mcp tool call costs the context — [[mcpContextCost]]
-- [ ] [feat] draw the project and worktree name on the panel in a colour of its own, so it stands apart from the green session line under it — [[projectAboveSession]]
 - [ ] [feat] keep track of how many tokens Claude uses per feature build relative to complexity of feature
 - [ ] [feat] try to keep the context under 120k -> nothing active to do for now on this except log things

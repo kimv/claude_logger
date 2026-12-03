@@ -11,8 +11,8 @@ from collections import namedtuple
 
 from panel import (clock, cost, model_family, model_word, page,
                    top_agents)
-from panel.ansi import (DARK_BROWN, DARK_GREEN, GRAY, GREEN, PAINTED, PLAIN,
-                        RED, Style, YELLOW)
+from panel.ansi import (CYAN, DARK_BROWN, DARK_GREEN, GRAY, GREEN, PAINTED,
+                        PLAIN, RED, Style, YELLOW)
 from panel.short_number import short
 from panel.tree import flatten
 from panel.values import UNKNOWN_AGENT_NAME, UNKNOWN_EFFORT
@@ -382,9 +382,9 @@ def _is_agent(row):
 
 
 def _project_line(text, width, marks, style):
-    """The project in the session's green, cut to the pane and to nothing
-    narrower."""
-    return style.paint(fit(Cell(text, text), width, marks).plain, GREEN)
+    """The project in a cyan no other line wears, so it parts from the green
+    session under it, cut to the pane and to nothing narrower."""
+    return style.paint(fit(Cell(text, text), width, marks).plain, CYAN)
 
 
 def _more_line(count, width, marks, style):

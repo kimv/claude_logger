@@ -882,7 +882,13 @@ def G_a_pane_narrower_than_the_project_W_a_frame_is_drawn_T_it_is_cut_with_an_el
     tree_drawn = in_worktrees()
     assert lines_for([tree_drawn], size=(14, 40))[0] == "harness/panel\u2026"
     painted = lines_for([tree_drawn], size=(14, 40), decorated=True)[0]
-    assert painted == ansi.paint("harness/panel\u2026", ansi.GREEN)
+    assert painted == ansi.paint("harness/panel\u2026", ansi.CYAN)
+
+
+def G_a_project_line_W_a_frame_is_painted_T_cyan_apart_from_the_green_session():
+    lines = lines_for([in_worktrees()], decorated=True)
+    assert lines[0] == ansi.paint("harness/panel-search", ansi.CYAN)
+    assert lines[1].startswith(ansi.paint("session 1111", ansi.GREEN))
 
 
 def G_an_agent_in_its_own_worktree_W_a_frame_is_drawn_T_a_line_under_it_inside_the_guides():
