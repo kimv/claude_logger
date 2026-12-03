@@ -11,7 +11,7 @@ A skill reaches the log by three roads, because Claude Code and this repo
 between them run one three ways. Two are in
 [[slashCommandIsSkill]]: the model calling the
 `Skill` tool, and Kim typing a slash command. The third is neither. The
-`SessionStart` hook `.claude/hooks/adhd-mode-session-start.py` reads a
+`SessionStart` hook `.claude/hooks/skill-loader-session-start.py` reads a
 `SKILL.md`, strips its frontmatter and prints the body on stdout, which Claude
 Code feeds into the model's context — see [[skills]]. Nobody invoked it, and
 until now nothing recorded that it happened.

@@ -47,12 +47,12 @@ SessionStart hook that loads a plugin skill without Kim invoking it.
   again. It carries `disable-model-invocation`, because a push leaves the
   machine and is Kim's to start; [[skillCannotCallHidden]] says what the flag
   costs. Why a code change needs a release at all is [[pluginRegistersHooks]].
-- `.claude/hooks/adhd-mode-session-start.py` — prints one or more skills'
+- `.claude/hooks/skill-loader-session-start.py` — prints one or more skills'
   rulesets into context at session start. Each name is looked up first as a
   plugin skill (`~/.claude/plugins/cache/<name>/<name>/*/skills/<name>/SKILL.md`),
   then as a project skill (`.claude/skills/<name>/SKILL.md`). The skills to
-  load are arguments; it currently runs with `i-have-adhd`. Wired in
-  `.claude/settings.json` alongside the [[hook]] logger hooks. It writes a
+  load are arguments, and it is wired by a `SessionStart` entry in
+  `.claude/settings.json`; nothing is wired today. It writes a
   `Skill Triggered` row per skill it loaded, because nothing else can see one:
   [[loaderLogsSkill]].
 

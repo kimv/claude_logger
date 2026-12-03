@@ -122,7 +122,7 @@ variables — is [[dataTypes]].
 | `hooks/hooks.json`                         | Which Claude Code hooks call `claude_hook.py` on a machine the plugin is installed on.                                               |
 | `skills/setup/SKILL.md`                    | The one skill the plugin ships, `/claude-panel:setup`: three steps around `panel/setup/set_up.py`. |
 | `~/.claude/settings.json`                  | The same registrations for a checkout run in place, and the status line command `status_line.py`, machine-wide — [[hooksAreUserWide]]. |
-| `.claude/hooks/adhd-mode-session-start.py` | Loads skills into every session, and writes each one's skill row through `claude_hook.log_skill`.                                    |
+| `.claude/hooks/skill-loader-session-start.py` | Loads the skills named on its command line into a session, and writes each one's skill row through `claude_hook.log_skill`. Wired to nothing today. |
 | `.claude/skills/`                          | Skills. `notes/SKILL.md` and `notes/vault.py` drive this vault; `release/cut_release.py` releases the plugin from `main`.              |
 | `notes/`                                   | This vault. The product owner: [[notesStandards]].                                                                                   |
 

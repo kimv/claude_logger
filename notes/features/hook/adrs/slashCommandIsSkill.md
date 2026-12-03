@@ -53,7 +53,7 @@ which is the same confusion behind
 
 ## The name is logged as it was typed
 
-`/i-have-adhd:i-have-adhd` logs `i-have-adhd:i-have-adhd`, the same rule the
+`/mattpocock-skills:tdd` logs `mattpocock-skills:tdd`, the same rule the
 tool call road follows in [[eventMessageContents]]. Only the lookup
 takes the part after the last colon, because that is the directory the
 `SKILL.md` sits in.

@@ -40,11 +40,11 @@ which is all the prefix was ever for.
 Hook entries merge across user, project and local settings, and identical
 handlers are deduplicated by their command string. A project copy carrying the
 old `git rev-parse` command is therefore a *different* handler, and both would
-fire — two rows per event. The project's `.claude/settings.json` keeps no panel
-hook at all.
+fire — two rows per event. The project registers no panel hook at all.
 
-It still registers the skill loader, which is project-scoped by design
-([[loaderLogsSkill]]) and keeps the repo-root prefix.
+The skill loader is the one hook the project's own `.claude/settings.json` may
+register: it is project-scoped by design ([[loaderLogsSkill]]) and keeps the
+repo-root prefix. Nothing is wired today.
 
 ## A worktree no longer has its own database
 

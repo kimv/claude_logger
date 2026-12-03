@@ -21,8 +21,8 @@ almost every prompt: it is registered for the one case with no other event at
 all, a skill Kim invokes by typing its slash command —
 [[slashCommandIsSkill]].
 
-One row a session carries is written by neither of these. The skill loader
-hook in `.claude/hooks/` prints a skill's ruleset straight into the model's
+One row a session can carry is written by neither of these. The skill loader
+hook in `.claude/hooks/`, when wired, prints a skill's ruleset straight into the model's
 context at `SessionStart`, which no registered event mentions, so it writes
 its own `Skill Triggered` row per skill it loaded —
 [[loaderLogsSkill]].

@@ -1,22 +1,23 @@
 #!/usr/bin/env python3
-# SessionStart hook: injects one or more skills' rulesets into context on
-# every session for this project, so they apply without the user typing
-# /<skill> first. Looks first for a plugin skill, then a project skill under
-# this repo's .claude/skills/. Frontmatter-stripping logic mirrors the
-# i-have-adhd plugin's own reference hook (hooks/always-on.sh).
-# Skill names to load are passed as argv, e.g. `... adhd-mode-session-start.py
-# i-have-adhd`. Never blocks session start: any failure exits 0 with no output.
-#
-# Every skill it actually loads also gets a skill events row of its own, the
-# same row the Skill tool and a typed slash command write. This script is
-# the only thing that can write those rows: a loaded skill reaches the model
-# through this one's stdout, so no tool call and no prompt ever names it and
-# panel/hook/claude_hook.py has nothing to see. See
-# notes/features/hook/adrs/loaderLogsSkill.md.
-#
-# stdout here is the ruleset itself, which Claude Code reads back into the
-# model's context, so unlike the logging hook nothing else may ever be printed
-# on it. A failure goes to stderr instead.
+"""SessionStart hook: prints the named skills' rulesets into the session.
+
+Each name on argv, e.g. `... skill-loader-session-start.py <skill>`, is looked
+up first as a plugin skill, then as a project skill under this repo's
+.claude/skills/, so it applies without the user typing /<skill> first. Wired
+in .claude/settings.json; nothing is wired today. Never blocks session start:
+any failure exits 0 with no output.
+
+Every skill it actually loads also gets a skill events row of its own, the
+same row the Skill tool and a typed slash command write. This script is the
+only thing that can write those rows: a loaded skill reaches the model through
+this one's stdout, so no tool call and no prompt ever names it and
+panel/hook/claude_hook.py has nothing to see. See
+notes/features/hook/adrs/loaderLogsSkill.md.
+
+stdout here is the ruleset itself, which Claude Code reads back into the
+model's context, so unlike the logging hook nothing else may ever be printed on
+it. A failure goes to stderr instead.
+"""
 
 import glob
 import json
