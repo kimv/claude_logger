@@ -1,11 +1,10 @@
-"""Tests for panel.session_picker: what the list says and what each answer to
-the question does."""
+"""Tests for panel.session_picker: what each answer to the question does."""
 
 import io
 
 import pytest
 
-from panel import clock, session_picker
+from panel import session_list, session_picker
 from panel.recent_sessions import RecentSession
 from panel.repository import event_repository
 from panel.values import MAIN_AGENT_ID
@@ -61,23 +60,11 @@ def picked(db_path, *typed):
         out.getvalue()
 
 
-def G_a_named_and_an_unnamed_session_W_lines_T_number_clock_and_the_frames_label():
-    assert session_picker.lines(SESSIONS, 100) == [
-        "  1  {}  0ccf/notes".format(clock.footer_clock(NEWER)),
-        "  2  {}  9b71".format(clock.footer_clock(OLDER))]
-
-
-def G_a_narrow_pane_W_lines_T_cut_to_its_width_in_marks_that_encode():
-    long = (RecentSession("sess-0ccf", "a name past the pane", NEWER),)
-    assert session_picker.lines(long, 30)[0].endswith("  0ccf/a na…")
-    assert session_picker.lines(long, 30, False)[0].endswith("  0ccf/a ...")
-
-
 def G_a_number_on_the_list_W_pick_T_that_session_after_the_whole_list(
         tmp_path):
     session_id, shown = picked(two_sessions(tmp_path), "2\n")
     assert session_id == "sess-9b71"
-    assert shown.splitlines()[:2] == session_picker.lines(SESSIONS, 100)
+    assert shown.splitlines()[:2] == session_list.lines(SESSIONS, 100)
     assert shown.endswith("Session to draw, 1 to 2 (Ctrl+C leaves): ")
 
 
@@ -100,8 +87,16 @@ def G_more_sessions_than_a_page_W_an_empty_line_T_the_older_ones_are_listed(
     assert session_id == "sess-0000"
     assert len(first.splitlines()) == session_picker.PAGE + 1
     assert "That is not a number from 1 to 20." in shown
-    assert older.splitlines()[0].endswith("  0000")
+    assert "  0000  " in older.splitlines()[0]
     assert older.endswith("1 to {} (Ctrl+C leaves): ".format(last))
+
+
+@pytest.mark.parametrize("is_a_terminal", (True, False))
+def G_a_screen_or_a_file_W_pick_T_the_list_is_painted_on_the_screen_alone(
+        tmp_path, is_a_terminal):
+    out = Person(is_a_terminal=is_a_terminal)
+    session_picker.pick(two_sessions(tmp_path), Person("1\n"), out, 100)
+    assert ("\033[" in out.getvalue()) is is_a_terminal
 
 
 @pytest.mark.parametrize("left", ("", KeyboardInterrupt()))

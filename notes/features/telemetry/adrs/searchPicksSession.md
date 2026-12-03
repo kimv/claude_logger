@@ -1,6 +1,6 @@
 ---
 type: decision
-description: What `claude-panel --search` does — the recorded sessions listed newest first, 20 at a time and whatever `--window` says, a number asked for on stderr, then that session drawn alone with every subagent instead of the five dearest — why only a searched session loses the cap, where the pane's height still cuts it, and why a session id beside the flag and a stdin that is not a terminal are refused.
+description: What `claude-panel --search` does — the recorded sessions listed newest first, 20 at a time and whatever `--window` says, each with its context, compactions and subagent count in colour, a number asked for on stderr, then that session drawn alone with every subagent instead of the five dearest — why only a searched session loses the cap, where the pane's height still cuts it, and why a session id beside the flag and a stdin that is not a terminal are refused.
 feature: telemetry
 status: active
 ---
@@ -8,15 +8,37 @@ status: active
 # `--search` picks one session and draws it whole
 
 ```
-  1  30Aug26-15:07  0ccf/notes
-  2  30Aug26-14:20  9b71
-  3  28Aug26-09:41  3f2a/old refactor
+  1  30Aug26-15:07  0ccf/notes         383.4k ctx   compacted 2×  12 subagents
+  2  30Aug26-14:20  9b71                 null ctx   compacted 0×   1 subagent
+  3  28Aug26-09:41  3f2a/old refactor    9.9k ctx  compacted 11×   0 subagents
 Session to draw, 1 to 3 (Ctrl+C leaves): 3
 ```
 
 A row says when the session last logged, then its id and name as its own line
 on a frame writes them. A session Claude Code never named has its id alone.
-`panel/recent_sessions.py` finds them and `panel/session_picker.py` asks.
+`panel/recent_sessions.py` finds them, `panel/session_list.py` writes the rows
+and `panel/session_picker.py` asks.
+
+## Three figures, read off the tree it would draw
+
+`recent_sessions` builds each session's tree and takes the figures from it, so
+a row cannot disagree with the frame it leads to:
+
+- **`ctx`** — the main thread's newest measured context, `null` when nothing
+  measured it ([[contextMeasuredReadsEstimated]]).
+- **`compacted 2×`** — the count on the session's line ([[cutAtTheCompaction]]).
+  A frame leaves a zero out; a row prints `0×`, since it is one column of many.
+- **`12 subagents`** — every one the tree holds, nested ones too and the main
+  thread not. An agent that says nothing is not drawn and not counted
+  ([[orphanAgentPlacement]]).
+
+The colours are the frame's: the id and name green, the subagent figure the
+darker green of a subagent's id, clocks, units, `null` and zeros grey. They are
+written only when stderr is a terminal.
+
+A narrow pane drops whole figures from the right, so `ctx` goes last as it does
+on a frame ([[contextOutlastsReads]]). A name is cut down to a 12-character
+label before a figure is dropped, and further once none is left.
 
 ## Every recorded session, 20 at a time
 

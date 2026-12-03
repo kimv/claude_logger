@@ -106,7 +106,7 @@ tree hangs on.
 - [[panelCountsEverySecond]] — a fresh connection and a full re-aggregate every poll, and why a NULL is never a zero
 - [[orphanAgentPlacement]] — the session as the root, and the five agents that do not hang under their named parent
 - [[foldInPython]] — why the skills under each agent are a second query and not a JOIN, and which kind of loaded skill it can and cannot see
-- [[dearestAgentsWhenOverCap]] — the five-agent cap, what ranks the survivors, why they are drawn flat, and how the cap's count and the pane's become one line; and [[searchPicksSession]] — `--search`: which sessions it lists, how it asks, why only a searched session is drawn with every agent, and when it refuses
+- [[dearestAgentsWhenOverCap]] — the five-agent cap, what ranks the survivors, why they are drawn flat, and how the cap's count and the pane's become one line; and [[searchPicksSession]] — `--search`: which sessions it lists, the figures and colours on each row, how it asks, why only a searched session is drawn with every agent, and when it refuses
 - [[oneTreePerSession]] — what the panel draws with no session id: the one minute window, why the sessions are stacked rather than merged, and why the window picks sessions and not agents; and [[projectAboveSession]] — the `<project>/<worktree>` line above each session, the `events.project` column behind it, and the `⌂` line under a subagent in a worktree of its own
 - [[costedByModelRan]] — why each line shows one token figure rather than both estimates, where the model comes from, and what an agent that never said what it ran prints
 - [[effortBesideModel]] — why the panel writes the effort into that same word as `So/low`, and why it is a query and a fold of its own

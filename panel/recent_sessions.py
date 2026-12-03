@@ -1,16 +1,20 @@
 """The recorded sessions, the one heard from last first, whatever the window:
 what `--search` lists.
 
-A row in either table is a session heard from, as it is for panel/poll.py;
+A row in either table is a session heard from, as it is for panel/poll.py, and
+each session's facts are read off the tree picking it would draw;
 notes/features/telemetry/adrs/searchPicksSession.md.
 """
 
 from collections import namedtuple
 
-from panel import claims
+from panel import claims, poll, tree
 from panel.repository import event_repository, file_read_repository, sqlite
 
-RecentSession = namedtuple("RecentSession", "session_id name last_at")
+RecentSession = namedtuple(
+    "RecentSession",
+    "session_id name last_at context compactions subagents",
+    defaults=(None, 0, 0))
 
 
 def newest(db_path):
@@ -19,8 +23,7 @@ def newest(db_path):
     connection = sqlite.read_connection(db_path)
     sqlite.hold_snapshot(connection)
     try:
-        return tuple(RecentSession(session_id, _name(connection, session_id),
-                                   last_at)
+        return tuple(_recent(connection, session_id, last_at)
                      for session_id, last_at in _last_heard(connection))
     finally:
         if connection is not None:
@@ -37,7 +40,10 @@ def _last_heard(connection):
     return sorted(last_at.items(), key=lambda heard: heard[1], reverse=True)
 
 
-def _name(connection, session_id):
-    """The name the session's own line on a frame carries, or None."""
-    return claims.session_name(
-        event_repository.names_by_agent(connection, session_id))
+def _recent(connection, session_id, last_at):
+    """One session as its own line on a frame has it: the name, the main
+    thread's context, the compactions, and a count of every subagent drawn."""
+    drawn = tree.build(session_id, poll.poll(connection, session_id))
+    return RecentSession(session_id, drawn.session_name, last_at,
+                         drawn.main_context, drawn.compactions,
+                         len(tree.flatten(drawn)))

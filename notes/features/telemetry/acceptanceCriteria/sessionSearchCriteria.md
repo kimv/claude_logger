@@ -1,6 +1,6 @@
 ---
 type: acceptance
-description: The numbered given-when-then scenarios for `claude-panel --search` — which sessions are listed and in what order, what each answer to the question does, what a searched session's frame holds in a tall pane, a short one and a pipe, and when the search is refused — and which test in `panel/` proves each.
+description: The numbered given-when-then scenarios for `claude-panel --search` — which sessions are listed and in what order, what a row says of each and in which colours, what each answer to the question does, what a searched session's frame holds in a tall pane, a short one and a pipe, and when the search is refused — and which test in `panel/` proves each.
 feature: telemetry
 status: active
 audience: kim
@@ -29,8 +29,9 @@ Test: `G_a_session_in_both_tables_W_newest_T_once_at_its_newest_row`
 Given a session Claude Code named and one it never did
 When the list is printed
 Then each row has a number, when it last logged and the last four of its id,
-and the first has its name after the id.
-Test: `G_a_named_and_an_unnamed_session_W_lines_T_number_clock_and_the_frames_label`
+and the first has its name after the id
+And each ends with its context, its compactions and its subagents, lined up.
+Test: `G_a_named_and_an_unnamed_session_W_lines_T_number_clock_label_and_figures`
 
 **4 — A session is picked**
 Given a quiet session of eight subagents, and a terminal to ask on
@@ -94,3 +95,29 @@ When an empty line is typed under the first 20
 Then the oldest is listed as number 21
 And 21, refused until then, picks it.
 Test: `G_more_sessions_than_a_page_W_an_empty_line_T_the_older_ones_are_listed`
+
+**14 — Where a row's figures come from**
+Given a session that compacted twice, was measured again after, and has a
+subagent that spawned another
+When the sessions to pick from are asked for
+Then it has its main thread's newest context, 2 compactions and 2 subagents.
+Test: `G_a_session_with_subagents_W_newest_T_its_context_compactions_and_count`
+
+**15 — An agent the tree does not draw**
+Given a session whose only other agent is a stop that names nothing
+When the sessions to pick from are asked for
+Then it has 0 subagents.
+Test: `G_a_stop_that_names_nothing_W_newest_T_not_counted_as_a_subagent`
+
+**16 — The list in a narrow pane**
+Given a pane too narrow for every figure
+When the list is printed
+Then the subagents go first, then the compactions, then the context
+And no row is wider than the pane.
+Test: `G_a_narrowing_pane_W_lines_T_figures_go_from_the_right`
+
+**17 — Colours on a screen alone**
+Given a stderr that is a terminal and one that is not
+When the list is printed
+Then only the terminal's holds colour escapes.
+Test: `G_a_screen_or_a_file_W_pick_T_the_list_is_painted_on_the_screen_alone`

@@ -71,7 +71,8 @@ variables — is [[dataTypes]].
 | `panel/cost.py`                            | Each agent's billed figure and the per-family sums the footer prints.                                                                |
 | `panel/tree.py`                            | The tree behind the panel: settled rows in, agents arranged. Where an orphan hangs and why.                                          |
 | `panel/top_agents.py`                      | Which agents a session tree draws when it holds more than five, and how many it left out.                                            |
-| `panel/recent_sessions.py`                 | Every recorded session with its name and when it last logged, newest first: what `--search` lists — [[searchPicksSession]].          |
+| `panel/recent_sessions.py`                 | Every recorded session, newest first, with its name, context, compactions and subagent count: what `--search` lists — [[searchPicksSession]]. |
+| `panel/session_list.py`                    | The rows of that list: each session's label and figures lined up, coloured, and cut to the pane.                                     |
 | `panel/session_picker.py`                  | The numbered list `--search` prints a page at a time, the question under it, and the session the answer picks.                       |
 | `panel/usage_row.py`                       | The frame's top row: each subscription limit's percentage and when it resets, and which reading of a window wins. |
 | `panel/other_versions.py`                  | Which databases of another schema version, beside the one watched, took a write inside the window — [[versionInFileName]]. |

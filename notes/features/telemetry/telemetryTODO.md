@@ -19,6 +19,7 @@ Answers live in: [[cutAtTheCompaction]] · [[compactionCriteria]] · [[compactio
 - [ ] [manual-and-automated-test] the Fable slot reads a stale figure after a manual reset, 30% where `/usage` says 58% — [[usageRowAfterReset]]
 - [ ] [manual-and-automated-test] the week slot keeps its figure from before a manual reset, 55% where `/usage` says 38% — [[usageRowAfterReset]]
 - [ ] [manual-and-automated-test] `claude-panel --search` lists the most recent sessions to pick one from, then draws that session alone with every subagent, not the five of [[dearestAgentsWhenOverCap]]
+- [ ] [manual-and-automated-test] the `--search` list shows each session's current context, compactions and subagent count, in colour — [[searchPicksSession]]
 - [ ] [manual-and-automated-test] show the project name above each session on the panel — [[projectAboveSession]]
 - [ ] [manual-and-automated-test] show the worktree's name for a main session, and for each subagent that runs in one — [[projectAboveSession]]
 

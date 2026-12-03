@@ -3,12 +3,10 @@ a page at a time, then a number off it;
 notes/features/telemetry/adrs/searchPicksSession.md.
 """
 
-from panel import clock, recent_sessions
-from panel.panel_format import PAIR_SEPARATOR, Cell, Marks, fit, last4
+from panel import recent_sessions, session_list
 
 PAGE = 20
 
-_ROW = "{:>3}  {}  {}"
 _QUESTION = "Session to draw, 1 to {} (Ctrl+C leaves): "
 _QUESTION_WITH_OLDER = ("Session to draw, 1 to {} (Enter lists older ones, "
                         "Ctrl+C leaves): ")
@@ -21,31 +19,16 @@ _NOTHING_RECORDED = "claude-panel: no session has been recorded in {} yet."
 
 def pick(db_path, answers, out, width, unicode_safe=True):
     """The id of the session picked, or None when the person left without one;
-    exits saying why when nobody can be asked or there is nothing to list."""
+    exits saying why when nobody can be asked or there is nothing to list. The
+    list is painted only when `out` is a terminal."""
     if answers is None or not answers.isatty():
         raise SystemExit(_NOBODY_TO_ASK)
     sessions = recent_sessions.newest(db_path)
     if not sessions:
         raise SystemExit(_NOTHING_RECORDED.format(db_path))
-    number = _asked(lines(sessions, width, unicode_safe), answers, out)
+    rows = session_list.lines(sessions, width, unicode_safe, out.isatty())
+    number = _asked(rows, answers, out)
     return None if number is None else sessions[number - 1].session_id
-
-
-def lines(sessions, width, unicode_safe=True):
-    """One line per RecentSession, numbered from 1: when it last logged, then
-    its id and name as its own line on a frame writes them, cut to `width`."""
-    marks = Marks(unicode_safe)
-    rows = [_ROW.format(number, clock.footer_clock(session.last_at),
-                        _label(session))
-            for number, session in enumerate(sessions, start=1)]
-    return [fit(Cell(row, row), width, marks).plain for row in rows]
-
-
-def _label(session):
-    """`0ccf/notes`, or the id's tail alone for a session with no name."""
-    if session.name is None:
-        return last4(session.session_id)
-    return last4(session.session_id) + PAIR_SEPARATOR + session.name
 
 
 def _asked(rows, answers, out):

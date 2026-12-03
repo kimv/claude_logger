@@ -20,10 +20,11 @@ def read(db_path, session_id, when):
         at=minutes_ago(when), session_id=session_id, agent_id=MAIN_AGENT_ID))
 
 
-def logged(db_path, session_id, when, name=None, agent_id=MAIN_AGENT_ID):
+def logged(db_path, session_id, when, name=None, agent_id=MAIN_AGENT_ID,
+           **columns):
     assert event_repository.append(db_path, event_repository.Entry(
         at=minutes_ago(when), session_id=session_id, agent_id=agent_id,
-        session_name=name))
+        session_name=name, **columns))
 
 
 def fresh(tmp_path):
@@ -77,6 +78,28 @@ def G_a_session_named_late_W_newest_T_the_name_the_frame_would_draw(tmp_path):
     logged(db_path, "s2", 99, UNKNOWN_SESSION_NAME)
     assert [session.name for session in recent_sessions.newest(db_path)] == [
         "notes", None]
+
+
+def G_a_session_with_subagents_W_newest_T_its_context_compactions_and_count(
+        tmp_path):
+    db_path = fresh(tmp_path)
+    logged(db_path, "s1", 9, context_tokens=200_000)
+    for when in (8, 7):
+        logged(db_path, "s1", when,
+               start_source=event_repository.COMPACT_SOURCE)
+    logged(db_path, "s1", 6, context_tokens=40_000)
+    logged(db_path, "s1", 5, agent_id="kid1", parent_agent_id=MAIN_AGENT_ID,
+           context_tokens=9_000)
+    logged(db_path, "s1", 4, agent_id="kid2", parent_agent_id="kid1")
+    assert recent_sessions.newest(db_path) == (
+        RecentSession("s1", None, minutes_ago(4), 40_000, 2, 2),)
+
+
+def G_a_stop_that_names_nothing_W_newest_T_not_counted_as_a_subagent(tmp_path):
+    db_path = fresh(tmp_path)
+    logged(db_path, "s1", 9)
+    logged(db_path, "s1", 8, agent_id="typeless")
+    assert recent_sessions.newest(db_path)[0].subagents == 0
 
 
 def G_no_database_yet_W_newest_T_empty_and_none_is_made(tmp_path):

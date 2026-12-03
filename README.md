@@ -81,8 +81,9 @@ claude-panel --hyperlink never        no links and no pages written
 | `517.5k+` | at least this much: some reads could not be measured |
 
 A session with more than five agents shows the five that cost the most.
-`--search` lists the last 20 sessions, `Enter` lists older ones, and the one
-you pick is drawn with every agent. If the pane is too short for them, stop
+`--search` lists the last 20 sessions, each with its context, compactions and
+number of subagents. `Enter` lists older ones, and the one you pick is drawn
+with every agent. If the pane is too short for them, stop
 the panel: it prints the whole tree as it ends.
 
 Every id is a link. Cmd+click it, or Ctrl+click in some terminals, and a
