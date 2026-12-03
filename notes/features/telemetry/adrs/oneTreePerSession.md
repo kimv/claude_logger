@@ -78,6 +78,7 @@ then drawn in full, exactly as the single-session panel draws it.
 A session named on the command line ignores the window entirely. A panel
 pointed at one session must keep showing its totals when that session goes
 quiet — that is precisely the question the footer's clock exists to answer.
+One picked off the `--search` list is named the same way — [[searchPicksSession]].
 
 ## Both tables decide "active", and any row counts
 

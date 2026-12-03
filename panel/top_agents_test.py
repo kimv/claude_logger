@@ -95,3 +95,8 @@ def G_agents_billed_in_two_families_W_drawn_T_the_printed_figure_ranks_them():
     models = [ran("sonnet", "sonnet"), ran("opus", "claude-opus-5", 2)]
     ids, _ = drawn(rows, models)
     assert ids[:2] == ["opus", "sonnet"]
+
+
+def G_no_cap_W_drawn_T_every_agent_comes_back_in_the_trees_own_order():
+    rows = flattened(cheap(top_agents.CAP + 3))
+    assert top_agents.drawn(rows, cap=None) == (rows, 0)

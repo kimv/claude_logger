@@ -4,7 +4,8 @@ the one the code and the manifests use."""
 import json
 import os
 
-from panel import config, launcher, private_folder
+from panel import (config, launcher, private_folder, session_picker,
+                   top_agents)
 from panel.hook import headless_usage, model_limits
 from panel.repository import schema_version
 from panel.setup import command_link, set_up
@@ -84,6 +85,14 @@ def G_the_readme_W_read_T_the_panel_is_started_as_the_setup_links_it():
     readme = _readme()
     assert "\n{}\n".format(command_link.NAME) in readme
     assert "`python3 {}{}`".format(_HOME, launcher.PANEL) in readme
+
+
+def G_the_readme_W_read_T_the_search_lists_and_draws_as_the_code_does():
+    readme = _readme()
+    assert "{} --search ".format(command_link.NAME) in readme
+    assert "the last {} sessions".format(session_picker.PAGE) in readme
+    assert top_agents.CAP == 5
+    assert "more than five agents" in readme
 
 
 def G_the_readme_W_read_T_the_data_is_where_the_code_keeps_it():

@@ -8,6 +8,7 @@ and drawing a frame is panel/panel_format.py's.
 """
 
 import argparse
+import math
 import os
 import shutil
 import signal
@@ -19,7 +20,8 @@ if _REPO_ROOT not in sys.path:
     sys.path.insert(0, _REPO_ROOT)
 
 from panel import (config, hyperlink, other_versions, page, panel_format,
-                   poll, tree, usage_row, version_notice)
+                   poll, session_picker, top_agents, tree, usage_row,
+                   version_notice)
 
 _DEFAULT_INTERVAL_SECONDS = 1.0
 _DEFAULT_WINDOW_MINUTES = 1.0
@@ -44,18 +46,18 @@ _WATCHING = "Watching for one that does."
 
 def render(polls, size, window_minutes=_DEFAULT_WINDOW_MINUTES,
            unicode_safe=True, decorated=True, page_dir=None, usage=None,
-           others=()):
+           others=(), cap=top_agents.CAP):
     """One frame's lines from one tick's polls, under the usage row whenever
     the tick's `usage` readings are given and a line for each database in
     `others`, the rest fitted to what is left.
 
     `page_dir` set writes each session's click-through page from this same
     tick and links the frame's ids into it, so a count and the rows behind it
-    can never disagree.
+    can never disagree. `cap` is how many agents a tree draws, None for all.
     """
     top = _top(usage, others, size[0], unicode_safe, decorated)
     return top + _body(polls, (size[0], size[1] - len(top)), window_minutes,
-                       unicode_safe, decorated, page_dir)
+                       unicode_safe, decorated, page_dir, cap)
 
 
 def _top(usage, others, width, unicode_safe, decorated):
@@ -66,7 +68,8 @@ def _top(usage, others, width, unicode_safe, decorated):
     return row + version_notice.lines(others, width, unicode_safe, decorated)
 
 
-def _body(polls, size, window_minutes, unicode_safe, decorated, page_dir):
+def _body(polls, size, window_minutes, unicode_safe, decorated, page_dir,
+          cap):
     """The frame under the usage row: every session's tree, or, with no
     sessions at all, reachable only with none named, why there are none."""
     if not polls:
@@ -75,7 +78,8 @@ def _body(polls, size, window_minutes, unicode_safe, decorated, page_dir):
              for session_id, session_poll in polls]
     return panel_format.frames(trees, size[0], size[1],
                                unicode_safe=unicode_safe, decorated=decorated,
-                               pages=write_pages(page_dir, polls, trees))
+                               pages=write_pages(page_dir, polls, trees),
+                               cap=cap)
 
 
 def write_pages(page_dir, polls, trees):
@@ -119,7 +123,7 @@ def paint_frame(lines):
 
 def follow(db_path, session_id, window_minutes=_DEFAULT_WINDOW_MINUTES,
            interval=_DEFAULT_INTERVAL_SECONDS, out=None, shown=None,
-           decorated=True, page_dir=None):
+           decorated=True, page_dir=None, cap=top_agents.CAP):
     """Poll until interrupted, writing a frame only when the polls, the usage
     readings, the pane's size or the other versions' databases being written
     differ from the last tick's: painted in place on a screen, or plain with a
@@ -137,8 +141,9 @@ def follow(db_path, session_id, window_minutes=_DEFAULT_WINDOW_MINUTES,
         tick = _tick(db_path, session_id, window_minutes, shown)
         if tick != last:
             polls, usage, size, others = tick
-            lines = render(polls, size, window_minutes, unicode_safe,
-                           decorated, page_dir, usage, others)
+            lines = render(polls, _room(size, cap, decorated), window_minutes,
+                           unicode_safe, decorated, page_dir, usage, others,
+                           cap)
             out.write(paint_frame(lines) if decorated else plain_frame(lines))
             out.flush()
             last = tick
@@ -168,6 +173,13 @@ def _terminal_size():
     return (columns, lines)
 
 
+def _room(size, cap, in_the_pane):
+    """The size a frame is fitted to: the pane's, or its width alone when
+    every agent is asked for and no pane holds the frame;
+    notes/features/telemetry/adrs/searchPicksSession.md."""
+    return size if in_the_pane or cap is not None else (size[0], math.inf)
+
+
 def _can_encode_box_drawing(out):
     """Whether this stream can write the tree connectors, asked once."""
     try:
@@ -183,7 +195,7 @@ def _on_terminate(signum, frame):
 
 
 def run(db_path, session_id, window_minutes, interval, out=None,
-        page_dir=None):
+        page_dir=None, cap=top_agents.CAP):
     """Take the pane, poll until interrupted, give the pane back, then print
     the last frame plainly on the normal screen."""
     out = sys.stdout if out is None else out
@@ -192,37 +204,39 @@ def run(db_path, session_id, window_minutes, interval, out=None,
     out.flush()
     try:
         follow(db_path, session_id, window_minutes, interval, out, shown,
-               page_dir=page_dir)
+               page_dir=page_dir, cap=cap)
     except KeyboardInterrupt:
         pass
     finally:
         out.write(_SHOW_CURSOR + _LEAVE_ALT_SCREEN)
         out.flush()
         _print_last_frame(db_path, session_id, window_minutes, out, shown,
-                          page_dir)
+                          page_dir, cap)
 
 
 def _print_last_frame(db_path, session_id, window_minutes, out, shown=None,
-                      page_dir=None):
+                      page_dir=None, cap=top_agents.CAP):
     """One frame on the way out, so the pane keeps the final numbers, its ids
     still linked into the pages that outlive the panel."""
     try:
         for line in _last_lines(db_path, session_id, window_minutes, out,
-                                shown, page_dir):
+                                shown, page_dir, cap):
             print(line, file=out)
     except Exception:
         return
 
 
-def _last_lines(db_path, session_id, window_minutes, out, shown, page_dir):
+def _last_lines(db_path, session_id, window_minutes, out, shown, page_dir,
+                cap):
     """The last frame's lines, or with nothing to draw why there is nothing,
     under what to do about the other versions' databases being written."""
     polls, usage, size, others = _tick(db_path, session_id, window_minutes,
                                        shown)
     drawn_as = (_can_encode_box_drawing(out), out.isatty())
     if any(any(session_poll) for _, session_poll in polls):
-        return render(polls, size, window_minutes, *drawn_as,
-                      page_dir=page_dir, usage=usage, others=others)
+        return render(polls, _room(size, cap, False), window_minutes,
+                      *drawn_as, page_dir=page_dir, usage=usage,
+                      others=others, cap=cap)
     return version_notice.lines(others, size[0], *drawn_as) + [
         _nothing_drawn(session_id, window_minutes)]
 
@@ -274,28 +288,56 @@ def _parser():
              "frame when no session is named; one already drawn stays drawn "
              "until the panel stops, and this is ignored when a session is "
              "named (default: %(default)s)")
+    parser.add_argument(
+        "--search", action="store_true",
+        help="list the sessions that logged last, {} at a time and whatever "
+             "--window says, ask which one to draw, then draw it alone with "
+             "every agent it holds rather than its dearest {}; takes no "
+             "session id and needs a terminal to ask on".format(
+                 session_picker.PAGE, top_agents.CAP))
     return parser
 
 
 def _checked(parser, arguments):
     """The parsed arguments, or the parser's own exit for a window of nothing,
-    which would draw nothing whatever is running, and for an interval of
-    nothing, which would poll without ever sleeping."""
+    which would draw nothing whatever is running, for an interval of nothing,
+    which would poll without ever sleeping, and for a session named beside
+    the flag that asks for one."""
     if arguments.window <= 0:
         parser.error("--window must be greater than zero")
     if arguments.interval <= 0:
         parser.error("--interval must be greater than zero")
+    if arguments.search and arguments.session_id is not None:
+        parser.error("--search asks which session to draw: name none with it")
     return arguments
 
 
 def main(argv=None):
     arguments = parse_arguments(argv)
     signal.signal(signal.SIGTERM, _on_terminate)
+    if arguments.search:
+        arguments.session_id = _picked(arguments.db)
+        if arguments.session_id is None:
+            return
     if not sys.stdout.isatty():
         _run_plainly(arguments)
         return
     run(arguments.db, arguments.session_id, arguments.window,
-        arguments.interval, page_dir=_page_dir(arguments, True))
+        arguments.interval, page_dir=_page_dir(arguments, True),
+        cap=_cap(arguments))
+
+
+def _picked(db_path):
+    """The session `--search` was answered with, asked on stderr so a run
+    whose frames are piped still asks on the screen; None for no answer."""
+    return session_picker.pick(db_path, sys.stdin, sys.stderr,
+                               _terminal_size()[0],
+                               _can_encode_box_drawing(sys.stderr))
+
+
+def _cap(arguments):
+    """How many agents a tree draws: every one of a session searched for."""
+    return None if arguments.search else top_agents.CAP
 
 
 def _page_dir(arguments, is_a_terminal):
@@ -312,7 +354,7 @@ def _run_plainly(arguments):
     try:
         follow(arguments.db, arguments.session_id, arguments.window,
                arguments.interval, shown=poll.ShownSessions(), decorated=False,
-               page_dir=_page_dir(arguments, False))
+               page_dir=_page_dir(arguments, False), cap=_cap(arguments))
     except KeyboardInterrupt:
         pass
     except BrokenPipeError:

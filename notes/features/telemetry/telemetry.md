@@ -65,10 +65,10 @@ at least this much because some reads were not measured, and `null` is none
 measured — never a zero ([[panelCountsEverySecond]]). The top line is the
 subscription's usage and when each window resets — [[usageFromStatusLine]].
 
-A session holding more than five agents draws its five dearest alone,
-flat under the session line and most expensive first, with a grey
-`… N more agents` under them — [[dearestAgentsWhenOverCap]]. The footer
-keeps counting and summing every agent, drawn or not.
+A session holding more than five agents draws its five dearest alone, flat and
+most expensive first, over a grey `… N more agents` — [[dearestAgentsWhenOverCap]].
+The footer counts and sums every agent, drawn or not. `--search` lists recent
+sessions to pick one from and draws all of its agents — [[searchPicksSession]].
 
 The yellow line under an agent names the skills it reached for, oldest first, a
 repeated skill named once. They come from the skill rows in `events`, folded onto
@@ -106,7 +106,7 @@ tree hangs on.
 - [[panelCountsEverySecond]] — a fresh connection and a full re-aggregate every poll, and why a NULL is never a zero
 - [[orphanAgentPlacement]] — the session as the root, and the five agents that do not hang under their named parent
 - [[foldInPython]] — why the skills under each agent are a second query and not a JOIN, and which kind of loaded skill it can and cannot see
-- [[dearestAgentsWhenOverCap]] — the five-agent cap, what ranks the survivors, why they are drawn flat, and how the cap's count and the pane's become one line
+- [[dearestAgentsWhenOverCap]] — the five-agent cap, what ranks the survivors, why they are drawn flat, and how the cap's count and the pane's become one line; and [[searchPicksSession]] — `--search`: which sessions it lists, how it asks, why only a searched session is drawn with every agent, and when it refuses
 - [[oneTreePerSession]] — what the panel draws with no session id: the one minute window, why the sessions are stacked rather than merged, and why the window picks sessions and not agents
 - [[costedByModelRan]] — why each line shows one token figure rather than both estimates, where the model comes from, and what an agent that never said what it ran prints
 - [[effortBesideModel]] — why the panel writes the effort into that same word as `So/low`, and why it is a query and a fold of its own

@@ -4,6 +4,7 @@ the command line. The database half is poll_test.py's."""
 
 import io
 import os
+import pty
 import select
 import subprocess
 import sys
@@ -13,7 +14,7 @@ from datetime import datetime, timedelta, timezone
 
 import pytest
 
-from panel import config, panel, poll
+from panel import config, panel, poll, session_picker, top_agents
 from panel.other_versions import OtherVersion
 from panel.repository import event_repository, file_read_repository
 from panel.repository.usage_limit_repository import LimitReading
@@ -62,6 +63,21 @@ def seeded(tmp_path):
     ran(db_path, SESSION, 1, "claude-opus-4-1", agent_id=CHILD,
         parent=MAIN_AGENT_ID)
     return db_path
+
+
+def eight_agents(tmp_path):
+    """A database holding one session, quiet for hours, of eight subagents."""
+    db_path = str(tmp_path / "panel.db")
+    ran(db_path, SESSION, 300, "claude-sonnet-4-5")
+    for index in range(8):
+        read(db_path, SESSION, 290 - index, parent=MAIN_AGENT_ID,
+             agent_id="agent-sub{}".format(index))
+    return db_path
+
+
+def agents_drawn(text):
+    """How many of eight_agents' subagents have a line in `text`."""
+    return sum("sub{}".format(index) in text for index in range(8))
 
 
 def two_sessions(tmp_path):
@@ -346,6 +362,94 @@ def G_an_interval_of_nothing_or_less_W_parse_arguments_T_refused(interval):
         panel.parse_arguments(["--interval", interval])
 
 
+def G_search_given_W_parse_arguments_T_kept_and_off_by_default():
+    assert panel.parse_arguments(["--search"]).search is True
+    assert panel.parse_arguments([]).search is False
+
+
+def G_a_session_named_beside_search_W_parse_arguments_T_refused(capsys):
+    with pytest.raises(SystemExit):
+        panel.parse_arguments(["abc123", "--search"])
+    assert "name none with it" in capsys.readouterr().err
+
+
+def G_more_agents_than_the_cap_W_follow_T_the_default_caps_and_no_cap_draws_all(
+        tmp_path, monkeypatch):
+    db_path = eight_agents(tmp_path)
+    polls = poll.poll_all(db_path, SESSION, 1.0)
+    monkeypatch.setattr(panel, "_terminal_size", lambda: ROOMY)
+    drawn = []
+    for given in ({}, {"cap": None}):
+        script(monkeypatch, [polls])
+        out = io.StringIO()
+        with pytest.raises(KeyboardInterrupt):
+            panel.follow(db_path, SESSION, 1.0, 0, out, **given)
+        drawn.append(agents_drawn(out.getvalue()))
+    assert drawn == [top_agents.CAP, 8]
+
+
+def G_every_agent_asked_for_in_a_short_pane_W_run_T_the_pane_cuts_and_the_last_frame_does_not(
+        tmp_path, monkeypatch):
+    db_path = eight_agents(tmp_path)
+    polls = poll.poll_all(db_path, SESSION, 1.0)
+    script(monkeypatch, [polls, KeyboardInterrupt, polls])
+    monkeypatch.setattr(panel, "_terminal_size", lambda: (110, 8))
+    out = io.StringIO()
+    panel.run(db_path, SESSION, 1.0, 0, out, cap=None)
+    live, last = out.getvalue().split("\033[?1049l")
+    assert agents_drawn(live) == 3
+    assert "5 more agents" in live
+    assert agents_drawn(last) == 8
+    assert "more agent" not in last
+
+
+def G_every_agent_asked_for_in_a_pipe_W_follow_T_no_height_cuts_the_frame(
+        tmp_path, monkeypatch):
+    db_path = eight_agents(tmp_path)
+    script(monkeypatch, [poll.poll_all(db_path, SESSION, 1.0)])
+    monkeypatch.setattr(panel, "_terminal_size", lambda: (110, 8))
+    out = io.StringIO()
+    with pytest.raises(KeyboardInterrupt):
+        panel.follow(db_path, SESSION, 1.0, 0, out, decorated=False, cap=None)
+    assert agents_drawn(out.getvalue()) == 8
+
+
+def G_nothing_picked_W_main_searches_T_no_panel_is_drawn(monkeypatch):
+    monkeypatch.setattr(session_picker, "pick", lambda *asked: None)
+    monkeypatch.setattr(panel.signal, "signal", lambda *handled: None)
+    monkeypatch.setattr(panel, "follow", lambda *given, **named: pytest.fail())
+    assert panel.main(["--search", "--db", "x.db"]) is None
+
+
+def G_a_session_searched_for_in_a_terminal_W_the_script_runs_T_it_is_drawn_whole(
+        tmp_path):
+    db_path = eight_agents(tmp_path)
+    ran(db_path, "sess-9999", 400, "claude-sonnet-4-5")
+    person, terminal = pty.openpty()
+    os.write(person, b"1\n")
+    try:
+        lines = _first_piped_frame(
+            [sys.executable, _SCRIPT, "--search", "--db", db_path,
+             "--interval", "0.05"], stdin=terminal, asked=b"1 to 2")
+    finally:
+        os.close(person)
+        os.close(terminal)
+    assert lines[1].startswith("session 0001")
+    assert agents_drawn("\n".join(lines)) == 8
+    assert lines[-1].startswith("9 agents")
+
+
+def G_stdin_is_not_a_terminal_W_the_script_searches_T_it_says_so_and_stops(
+        tmp_path):
+    ended = subprocess.run(
+        [sys.executable, _SCRIPT, "--search", "--db", eight_agents(tmp_path)],
+        input=b"1\n", capture_output=True, timeout=20)
+    assert ended.returncode == 1
+    assert ended.stdout == b""
+    assert ended.stderr.count(b"\n") == 1
+    assert b"stdin is not a terminal" in ended.stderr
+
+
 def G_usage_readings_W_render_T_the_usage_row_over_a_frame_one_line_shorter(
         tmp_path):
     db_path = seeded(tmp_path)
@@ -470,11 +574,12 @@ def G_a_seeded_database_W_the_script_runs_into_a_pipe_T_a_plain_frame_shows_the_
     assert all(ESCAPE not in line for line in lines)
 
 
-def _first_piped_frame(command, deadline_seconds=20.0):
+def _first_piped_frame(command, deadline_seconds=20.0, stdin=None, asked=b""):
     """The lines of the first frame a non-tty run prints, read up to the
-    footer, the process terminated afterwards."""
+    footer, the process terminated afterwards; `asked` is what it has to have
+    put on stderr, which is nothing for a run that asks nothing."""
     environment = dict(os.environ, PYTHONIOENCODING="utf-8")
-    process = subprocess.Popen(command, stdout=subprocess.PIPE,
+    process = subprocess.Popen(command, stdin=stdin, stdout=subprocess.PIPE,
                                stderr=subprocess.PIPE, bufsize=0,
                                env=environment)
     try:
@@ -482,7 +587,8 @@ def _first_piped_frame(command, deadline_seconds=20.0):
     finally:
         process.terminate()
         _, errors = process.communicate(timeout=10)
-    assert errors == b""
+    assert asked in errors
+    assert asked or errors == b""
     return lines
 
 

@@ -80,15 +80,16 @@ def number(value, unmeasured, style=PAINTED):
 
 
 def frames(trees, width, height, unicode_safe=True, decorated=True,
-           pages=None):
+           pages=None, cap=top_agents.CAP):
     """Several panel.tree.Trees as the lines of one frame: a tree each, a
     blank between neighbours, one footer summing all, columns measured across
     the whole frame; `unicode_safe` False draws ASCII marks, `decorated`
-    False no colour, and `pages` maps a session id to the page its ids open."""
+    False no colour, `pages` maps a session id to the page its ids open, and
+    `cap` is how many agents a tree draws, None for every one."""
     trees = list(trees)
     marks = Marks(unicode_safe)
     style = Style(decorated=decorated)
-    rows = _stacked(trees, marks, style, pages)
+    rows = _stacked(trees, marks, style, pages, cap)
     label_width, columns = _widths(
         [row for row in rows if _is_agent(row)], width)
     lines = [_drawn(row, label_width, columns, width, marks, style)
@@ -111,7 +112,7 @@ class Marks:
         self.times = _TIMES if unicode_safe else _ASCII_TIMES
 
 
-def _stacked(trees, marks, style, pages=None):
+def _stacked(trees, marks, style, pages=None, cap=top_agents.CAP):
     """Every tree's rows in order, a separator between neighbours and never
     after the last; each tree's ids link into its own session's page."""
     stacked = []
@@ -120,18 +121,18 @@ def _stacked(trees, marks, style, pages=None):
             stacked.append(_SEPARATOR)
         stacked.extend(_rows(tree, marks,
                              style.for_page((pages or {}).get(
-                                 tree.session_id))))
+                                 tree.session_id)), cap))
     return stacked
 
 
-def _rows(tree, marks, style):
+def _rows(tree, marks, style, cap):
     """The session row, then each agent's in drawing order, a SkillLine after
     any that reached for one; the tree's shape becomes connector text here."""
     rows = [(_session_label(tree, marks, style),
              _numbers(tree.main, tree.main_model, tree.main_effort,
                       tree.main_context, style))]
     _add_skills(rows, tree.main_skills, _SKILL_INDENT, style)
-    flattened, dropped = top_agents.drawn(flatten(tree))
+    flattened, dropped = top_agents.drawn(flatten(tree), cap)
     for index, (_, node) in enumerate(flattened):
         rows.append((_agent_label(node, _prefix(flattened, index, marks),
                                   marks, style),

@@ -63,6 +63,7 @@ reports each:
 ```
 claude-panel                          every session of the last minute
 claude-panel <session id>             one session
+claude-panel --search                 pick one off a list, all its agents drawn
 claude-panel --window 5 --interval 2  minutes back, seconds between polls
 claude-panel --hyperlink never        no links and no pages written
 ```
@@ -74,6 +75,11 @@ claude-panel --hyperlink never        no links and no pages written
 | a red `?` after an id | the agent's parent could not be worked out |
 | `null` | nothing measured it. Never shown as a zero |
 | `517.5k+` | at least this much: some reads could not be measured |
+
+A session with more than five agents shows the five that cost the most.
+`--search` lists the last 20 sessions, `Enter` lists older ones, and the one
+you pick is drawn with every agent. If the pane is too short for them, stop
+the panel: it prints the whole tree as it ends.
 
 Every id is a link. Cmd+click it, or Ctrl+click in some terminals, and a
 local page opens that lists every file that agent read and what each cost.

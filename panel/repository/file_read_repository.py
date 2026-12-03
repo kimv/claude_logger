@@ -9,6 +9,7 @@ panel/claims.py, per notes/features/telemetry/adrs/panelCountsEverySecond.md.
 from collections import namedtuple
 
 from panel.repository import sqlite
+from panel.repository.event_repository import SessionSeen
 from panel.repository.schema import TableSchema
 
 OUTPUT_ESTIMATE = "output"
@@ -66,6 +67,15 @@ HAVING MAX(at) >= ?
 ORDER BY MIN(id)
 """
 
+_SELECT_SESSIONS_LAST_SEEN = """
+SELECT session_id,
+       MAX(at)
+FROM file_reads
+WHERE session_id <> '' AND agent_id <> ''
+GROUP BY session_id
+ORDER BY MAX(at) DESC, MAX(id) DESC
+"""
+
 
 def append(db_path, entry):
     """One Entry as a row; `at` filled by the caller from panel.clock.now_iso().
@@ -105,6 +115,12 @@ def sessions_active_since(connection, cutoff_iso):
     over the group keeps the MIN(id) order stable as the window slides."""
     return sqlite.run_read(connection, _SELECT_SESSIONS_ACTIVE_SINCE,
                            (cutoff_iso,), _first_values, ())
+
+
+def sessions_last_seen(connection):
+    """Every session that read with its newest stamp, newest first."""
+    return sqlite.run_read(connection, _SELECT_SESSIONS_LAST_SEEN, (),
+                           _rows_as(SessionSeen), ())
 
 
 def _rows_as(record):

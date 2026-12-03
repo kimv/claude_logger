@@ -70,6 +70,8 @@ variables — is [[dataTypes]].
 | `panel/cost.py`                            | Each agent's billed figure and the per-family sums the footer prints.                                                                |
 | `panel/tree.py`                            | The tree behind the panel: settled rows in, agents arranged. Where an orphan hangs and why.                                          |
 | `panel/top_agents.py`                      | Which agents a session tree draws when it holds more than five, and how many it left out.                                            |
+| `panel/recent_sessions.py`                 | Every recorded session with its name and when it last logged, newest first: what `--search` lists — [[searchPicksSession]].          |
+| `panel/session_picker.py`                  | The numbered list `--search` prints a page at a time, the question under it, and the session the answer picks.                       |
 | `panel/usage_row.py`                       | The frame's top row: each subscription limit's percentage and when it resets, and which reading of a window wins. |
 | `panel/other_versions.py`                  | Which databases of another schema version, beside the one watched, took a write inside the window — [[versionInFileName]]. |
 | `panel/version_notice.py`                  | The yellow line under the usage row for each of those: restart the panel, or `/reload-plugins` in the sessions. |
@@ -157,12 +159,13 @@ there, every slot of the row prints `null`. The `Fable` slot fills once a
 minute from a headless `claude` on the `PATH` — [[fableWeekFromGetUsage]].
 
 The panel draws every session that has written anything in the last minute,
-one tree each, or one named session for as long as it runs —
-[[oneTreePerSession]], [[panelOwnsPane]]:
+one tree each, or one session, named or picked off a list, for as long as it
+runs — [[oneTreePerSession]], [[searchPicksSession]], [[panelOwnsPane]]:
 
 ```bash
 python3 panel/panel.py                            # Ctrl+C to stop
 python3 panel/panel.py <session id>               # just that one
+python3 panel/panel.py --search                   # pick a recent one, drawn with every subagent
 python3 panel/panel.py --window 5 --interval 2    # minutes back, seconds between polls
 python3 panel/panel.py --db /elsewhere/panel.db
 ```

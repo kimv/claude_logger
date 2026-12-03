@@ -35,6 +35,7 @@ AgentEffort = namedtuple("AgentEffort", "agent_id effort last_id")
 AgentName = namedtuple("AgentName", "agent_id agent_name session_name last_id")
 AgentContext = namedtuple("AgentContext", "agent_id context_tokens last_id")
 AgentSeen = namedtuple("AgentSeen", "agent_id parent_agent_id last_id")
+SessionSeen = namedtuple("SessionSeen", "session_id last_at")
 
 _SELECT_SKILLS_BY_AGENT = """
 SELECT agent_id,
@@ -121,6 +122,15 @@ HAVING MAX(at) >= ?
 ORDER BY MIN(id)
 """
 
+_SELECT_SESSIONS_LAST_SEEN = """
+SELECT session_id,
+       MAX(at)
+FROM events
+WHERE session_id <> '' AND agent_id <> ''
+GROUP BY session_id
+ORDER BY MAX(at) DESC, MAX(id) DESC
+"""
+
 
 def append(db_path, entry):
     """One Entry as a row; `at` filled by the caller from panel.clock.now_iso().
@@ -194,6 +204,12 @@ def sessions_active_since(connection, cutoff_iso):
     over the group keeps the MIN(id) order stable as the window slides."""
     return sqlite.run_read(connection, _SELECT_SESSIONS_ACTIVE_SINCE,
                            (cutoff_iso,), _first_values, ())
+
+
+def sessions_last_seen(connection):
+    """Every session heard from with its newest stamp, newest first."""
+    return sqlite.run_read(connection, _SELECT_SESSIONS_LAST_SEEN, (),
+                           _rows_as(SessionSeen), ())
 
 
 def _rows_as(record):

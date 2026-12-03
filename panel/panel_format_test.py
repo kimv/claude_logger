@@ -266,6 +266,21 @@ def G_a_tree_cut_where_box_drawing_cannot_encode_W_a_frame_is_drawn_T_ascii_mark
         == "... 3 more agents"
 
 
+def G_no_cap_W_a_frame_is_drawn_T_every_agent_has_a_line_and_nothing_is_counted():
+    lines = panel_format.frames([over_the_cap()], *ROOMY, decorated=False,
+                                cap=None)
+    assert [line.split()[1].split("/")[0] for line in lines[1:9]] \
+        == ["kid{}".format(index) for index in range(8)]
+    assert "more agent" not in "\n".join(lines)
+
+
+def G_no_cap_in_a_short_pane_W_a_frame_is_drawn_T_the_pane_still_cuts_and_counts():
+    lines = panel_format.frames([over_the_cap()], 110, 6, decorated=False,
+                                cap=None)
+    assert lines[-3] == "\u2026 6 more agents"
+    assert len(lines) == 6
+
+
 def G_no_sessions_at_all_W_a_frame_is_drawn_T_it_is_a_footer_and_nothing_raises():
     lines = lines_for([])
     assert lines[-1].startswith("0 sessions · 0 agents · 0 files")

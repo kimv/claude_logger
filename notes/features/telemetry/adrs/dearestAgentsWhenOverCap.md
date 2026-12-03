@@ -25,7 +25,8 @@ session 1111/notes            2 files  2,733,750 opus      null ctx
 ```
 
 A tree of five or fewer is untouched: it draws nested, in
-[[oneTreePerSession]]'s order, exactly as before.
+[[oneTreePerSession]]'s order, exactly as before. So does a tree of any size
+picked with `--search`, the one run with no cap — [[searchPicksSession]].
 
 ## The dearest, not the first
 

@@ -40,7 +40,7 @@ all. Jump to the section you need.
 | --- | --- |
 | The panel's tables → `events` table columns | Every column of the `events` table, its SQL type and what it holds |
 | The panel's tables → `file_reads` table columns | Every column of the `file_reads` table, its SQL type and what it holds |
-| The panel's tables → `events` read shapes | The six named tuples an `events` query reads back as, and the query behind each |
+| The panel's tables → `events` read shapes | The seven named tuples an `events` query reads back as, and the query behind each |
 | The panel's tables → `file_reads` read shapes | `Entry` and `AgentTotals` |
 | The panel's tables → `usage_limits` table columns | Every column of the `usage_limits` table, its SQL type and what it holds |
 | The panel's tables → `usage_limits` read shapes | `Entry` and `LimitReading` |
@@ -141,12 +141,14 @@ GROUP BY takes it. Which value wins when an agent's rows disagree is
 | `AgentName` | `agent_id`, `agent_name`, `session_name`, `last_id` | `names_by_agent` — one per distinct pair |
 | `AgentContext` | `agent_id`, `context_tokens`, `last_id` | `context_by_agent` — already one per agent: the newest measurement supersedes |
 | `AgentSeen` | `agent_id`, `parent_agent_id` | `agents_by_session` — what puts an agent on the tree before it has read anything |
+| `SessionSeen` | `session_id`, `last_at` | `sessions_last_seen` — one per session, with its newest row's `at`, newest first: what `--search` lists |
 
 `last_id` is the newest row carrying that value: an agent has one model and
 one name, so two values are one row being wrong rather than two facts, and the
 later row saw more. `sessions_active_since(connection, cutoff_iso)` returns the
 session ids whose newest row is at or after the cutoff, in first-seen order;
-`file_read_repository` answers the same question over its own table.
+`file_read_repository` answers the same question over its own table, and
+`sessions_last_seen` too, in the same `SessionSeen`.
 `compaction_boundary(connection, session_id)` returns the `at` of that
 session's newest `start_source = 'compact'` row, or None, and is what
 `skills_by_agent`'s and `totals_by_agent`'s optional `kept_from` is given —
@@ -294,7 +296,7 @@ naming code that is gone, is drift.
 
 | Feature | Code |
 | --- | --- |
-| `telemetry` | `panel/panel.py`, `poll.py`, `tree.py`, `claims.py`, `cost.py`, `model_family.py`, `panel_format.py`, `ansi.py`, `placement.py`, `panel/repository/file_read_repository.py`, `panel/hook/file_read.py`, `bash_read.py`, `read_window.py`, `status_line.py`, `model_limits.py`, `model_week_ask.py`, `headless_usage.py`, `compaction.py`, `launcher_install.py`, `panel/usage_row.py`, `panel/other_versions.py`, `panel/version_notice.py`, `panel/launcher.py`, `panel/release.py`, `panel/setup/`, `panel/repository/usage_limit_repository.py`, `compaction_repository.py` |
+| `telemetry` | `panel/panel.py`, `poll.py`, `tree.py`, `claims.py`, `cost.py`, `model_family.py`, `panel_format.py`, `ansi.py`, `placement.py`, `panel/repository/file_read_repository.py`, `panel/hook/file_read.py`, `bash_read.py`, `read_window.py`, `status_line.py`, `model_limits.py`, `model_week_ask.py`, `headless_usage.py`, `compaction.py`, `launcher_install.py`, `panel/usage_row.py`, `panel/recent_sessions.py`, `panel/session_picker.py`, `panel/other_versions.py`, `panel/version_notice.py`, `panel/launcher.py`, `panel/release.py`, `panel/setup/`, `panel/repository/usage_limit_repository.py`, `compaction_repository.py` |
 | `logger` | `panel/repository/sqlite.py`, `schema.py`, `schema_version.py`, `event_repository.py`, `panel/values.py`, `panel/clock.py`, `panel/config.py`, `panel/claude_config.py`, `panel/atomic_file.py`, `panel/private_folder.py` — the `events` table and the storage under both tables. The log line and its tailers that note describes are not on `v2` |
 | `hook` | `panel/hook/claude_hook.py`, `transcript.py`, `payload.py`, `tool_output.py`, `skill_command.py`, `.claude/hooks/adhd-mode-session-start.py` |
 | `agentIds` | `panel/hook/identity.py`, `spawns.py`, `effort.py`, `lineage_repository.py`, `lineage_record.py`, `lineage_fold.py` |

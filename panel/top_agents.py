@@ -12,13 +12,14 @@ CAP = 5
 _MEASURED, _UNMEASURED = 0, 1
 
 
-def drawn(flattened):
+def drawn(flattened, cap=CAP):
     """(the [(depth, Node)] rows a tree draws, how many agents it left out):
-    panel.tree.flatten's own order while it fits, the dearest flat when not."""
-    if len(flattened) <= CAP:
+    panel.tree.flatten's own order while it fits, the dearest flat when not;
+    a `cap` of None leaves none out."""
+    if cap is None or len(flattened) <= cap:
         return flattened, 0
-    dearest = sorted(flattened, key=_by_figure)[:CAP]
-    return [(0, node) for _, node in dearest], len(flattened) - CAP
+    dearest = sorted(flattened, key=_by_figure)[:cap]
+    return [(0, node) for _, node in dearest], len(flattened) - cap
 
 
 def _by_figure(row):

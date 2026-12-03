@@ -22,9 +22,13 @@ def _append(db, **fields):
 
 
 def _read(db, query, argument):
+    return _ask(db, query, argument)
+
+
+def _ask(db, query, *arguments):
     connection = sqlite.read_connection(str(db))
     try:
-        return query(connection, argument)
+        return query(connection, *arguments)
     finally:
         connection.close()
 
@@ -132,6 +136,29 @@ def G_sliding_window_W_sessions_active_since_T_order_stable_quiet_dropped(tmp_pa
     assert later == ("s-old",)
 
 
+def G_three_sessions_W_sessions_last_seen_T_each_once_newest_first(
+        tmp_path):
+    db = tmp_path / "panel.db"
+    _append(db, at=_T1, session_id="s-long")
+    _append(db, at=_T2, session_id="s-quiet")
+    _append(db, at=_T3, session_id="s-later")
+    _append(db, at=_T4, session_id="s-long")
+    assert _ask(db, event_repository.sessions_last_seen) == (
+        event_repository.SessionSeen("s-long", _T4),
+        event_repository.SessionSeen("s-later", _T3),
+        event_repository.SessionSeen("s-quiet", _T2))
+
+
+def G_rows_naming_no_session_or_no_agent_W_sessions_last_seen_T_left_out(
+        tmp_path):
+    db = tmp_path / "panel.db"
+    _append(db, at=_T1, session_id="s1")
+    _append(db, at=_T2, session_id="")
+    _append(db, at=_T3, session_id="s-agentless", agent_id="")
+    assert _ask(db, event_repository.sessions_last_seen) == (
+        event_repository.SessionSeen("s1", _T1),)
+
+
 def G_no_compaction_W_compaction_boundary_T_none(tmp_path):
     db = tmp_path / "panel.db"
     _append(db, at=_T1, start_source="startup")
@@ -198,3 +225,4 @@ def G_database_without_events_table_W_every_read_T_fallback_empty(tmp_path):
     assert _read(db, event_repository.sessions_active_since, _T1) == ()
     assert _read(db, event_repository.compaction_boundary, "s1") is None
     assert _read(db, event_repository.compaction_count, "s1") == 0
+    assert _ask(db, event_repository.sessions_last_seen) == ()
