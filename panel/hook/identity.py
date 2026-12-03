@@ -1,4 +1,4 @@
-"""Who an events row came from: the seven identity columns, settled in one place.
+"""Who an events row came from: the eight identity columns, settled in one place.
 
 Merges v1's agent_ids and agent_origin — the split served three writers, and
 one remains. Name sources per notes/features/hook/adrs/namesNotOnPayload.md;
@@ -8,6 +8,7 @@ semantics per notes/unknownLogValues.md. spawns.py writes the lineage this
 reads back; neither imports the other.
 """
 
+from panel import project_name
 from panel.hook import effort
 from panel.hook import lineage_record
 from panel.hook import lineage_repository
@@ -20,10 +21,10 @@ from panel.values import (MAIN_AGENT_ID, PARENT_CLAIM_CONTRADICTED,
 
 
 class Identity:
-    """The seven identity columns of one events row, already marked."""
+    """The eight identity columns of one events row, already marked."""
 
     def __init__(self, session_id, session_name, agent_id, agent_name,
-                 parent_agent_id, model, effort):
+                 parent_agent_id, model, effort, project):
         """Each one as it will be stored — no fallback is left to the caller."""
         self.session_id = session_id
         self.session_name = session_name
@@ -32,6 +33,7 @@ class Identity:
         self.parent_agent_id = parent_agent_id
         self.model = model
         self.effort = effort
+        self.project = project
 
     @classmethod
     def of(cls, payload, lineage_root_path):
@@ -47,18 +49,20 @@ class Identity:
             parent_agent_id=resolve_parent_agent_id(payload,
                                                     lineage_root_path),
             model=details.model or UNKNOWN_MODEL,
-            effort=details.effort or UNKNOWN_EFFORT)
+            effort=details.effort or UNKNOWN_EFFORT,
+            project=project_name.of(HookPayload(payload).cwd))
 
     @property
     def columns(self):
-        """The seven, keyed as the `events` table names them."""
+        """The eight, keyed as the `events` table names them."""
         return {"session_id": self.session_id,
                 "session_name": self.session_name,
                 "agent_id": self.agent_id,
                 "agent_name": self.agent_name,
                 "parent_agent_id": self.parent_agent_id,
                 "model": self.model,
-                "effort": self.effort}
+                "effort": self.effort,
+                "project": self.project}
 
 
 def resolve_agent_id(payload):

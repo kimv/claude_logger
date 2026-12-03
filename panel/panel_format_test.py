@@ -46,9 +46,11 @@ def at(agent_id, effort, last_id=1):
     return AgentEffort(agent_id=agent_id, effort=effort, last_id=last_id)
 
 
-def called(agent_id, agent_name=None, session_name=None, last_id=1):
+def called(agent_id, agent_name=None, session_name=None, last_id=1,
+           project=None):
     return AgentName(agent_id=agent_id, agent_name=agent_name,
-                     session_name=session_name, last_id=last_id)
+                     session_name=session_name, last_id=last_id,
+                     project=project, first_id=last_id)
 
 
 def triggered(agent_id, name):
@@ -80,7 +82,23 @@ def three_agents_with_skills(names=()):
                  names=names)
 
 
-def over_the_cap(session_id="aaaa1111", count=8, first_id=1, skills=()):
+def in_worktrees(session="harness/panel-search", agent="harness/agent-ae817c",
+                 skills=()):
+    """A session in one place whose first child, itself a parent, is in
+    another: what the project line and the worktree line are drawn from."""
+    return built("aaaa1111",
+                 [totals(MAIN_AGENT_ID, 1),
+                  totals("bbbb3f2a", 2, parent=MAIN_AGENT_ID),
+                  totals("cccc9b71", 3, parent="bbbb3f2a"),
+                  totals("dddd7e15", 4, parent=MAIN_AGENT_ID)],
+                 skills=skills,
+                 names=[called(MAIN_AGENT_ID, project=session),
+                        called("bbbb3f2a", "Explore", last_id=2,
+                               project=agent)])
+
+
+def over_the_cap(session_id="aaaa1111", count=8, first_id=1, skills=(),
+                 names=()):
     """A session whose main thread spawned `count` children, each dearer than
     the one before, so the cheapest are the ones the panel leaves out."""
     kids = ["kid{}".format(index) for index in range(count)]
@@ -91,13 +109,14 @@ def over_the_cap(session_id="aaaa1111", count=8, first_id=1, skills=()):
                     for index, agent_id in enumerate(kids)],
                  skills=skills,
                  models=[ran(agent_id, "sonnet")
-                         for agent_id in [MAIN_AGENT_ID] + kids])
+                         for agent_id in [MAIN_AGENT_ID] + kids],
+                 names=names)
 
 
 def every_decoration():
     """One session using every mark a frame can paint: `+`, red `?`, two
-    families, an effort, both names, a skills line, a measured context and a
-    compaction count."""
+    families, an effort, both names, a project, a worktree, a skills line, a
+    measured context and a compaction count."""
     return built("aaaa1111",
                  [totals(MAIN_AGENT_ID, 1, unmeasured=1),
                   totals("bbbb3f2a", 2, parent=UNKNOWN_PARENT_AGENT_ID),
@@ -106,8 +125,10 @@ def every_decoration():
                  models=[ran(MAIN_AGENT_ID, "claude-opus-5", 1),
                          ran("cccc9b71", "haiku", 3)],
                  efforts=[at(MAIN_AGENT_ID, "xhigh")],
-                 names=[called(MAIN_AGENT_ID, session_name="v2 panel"),
-                        called("bbbb3f2a", agent_name="Explore", last_id=2)],
+                 names=[called(MAIN_AGENT_ID, session_name="v2 panel",
+                               project="harness/panel-search"),
+                        called("bbbb3f2a", agent_name="Explore", last_id=2,
+                               project="harness/agent-ae817c")],
                  contexts=[measured(MAIN_AGENT_ID, 48210)],
                  compactions=1)
 
@@ -823,3 +844,99 @@ def G_a_linked_frame_W_its_plain_text_is_read_T_the_widths_are_unchanged():
     pages = {"aaaa1111": "/tmp/session-aaaa1111.html"}
     assert (stripped(unlinked(linked_lines(pages)))
             == stripped(linked_lines(None)))
+
+
+def G_a_session_in_a_worktree_W_a_frame_is_drawn_T_the_project_line_sits_above_its_tree():
+    lines = lines_for([in_worktrees()])
+    assert lines[0] == "harness/panel-search"
+    assert lines[1].startswith("session 1111")
+
+
+def G_a_session_outside_a_worktree_W_a_frame_is_drawn_T_the_project_alone():
+    assert lines_for([in_worktrees(session="harness")])[0] == "harness"
+
+
+def G_a_session_no_row_placed_W_a_frame_is_drawn_T_the_session_line_comes_first():
+    lines = lines_for([in_worktrees(session=None, agent=None)])
+    assert lines[0].startswith("session 1111")
+
+
+def G_two_sessions_with_projects_W_a_frame_is_drawn_T_each_heads_its_own_tree():
+    trees = [built(session_id, [totals(MAIN_AGENT_ID, 1)],
+                   names=[called(MAIN_AGENT_ID, project=project)])
+             for session_id, project in (("aaaa1111", "harness"),
+                                         ("bbbb2222", "trading"))]
+    lines = lines_for(trees)
+    assert [lines[0], lines[2], lines[3]] == ["harness", "", "trading"]
+    assert lines[4].startswith("session 2222")
+
+
+def G_a_project_longer_than_any_label_W_a_frame_is_drawn_T_it_is_whole_and_moves_no_column():
+    long_one = "harness/project-name-above-sessions-and-then-some"
+    lines = lines_for([in_worktrees(session=long_one)], size=(60, 40))
+    assert lines[0] == long_one
+    assert lines[1:] == lines_for([in_worktrees()], size=(60, 40))[1:]
+
+
+def G_a_pane_narrower_than_the_project_W_a_frame_is_drawn_T_it_is_cut_with_an_ellipsis():
+    tree_drawn = in_worktrees()
+    assert lines_for([tree_drawn], size=(14, 40))[0] == "harness/panel\u2026"
+    painted = lines_for([tree_drawn], size=(14, 40), decorated=True)[0]
+    assert painted == ansi.paint("harness/panel\u2026", ansi.GREEN)
+
+
+def G_an_agent_in_its_own_worktree_W_a_frame_is_drawn_T_a_line_under_it_inside_the_guides():
+    lines = lines_for([in_worktrees(
+        skills=[triggered("bbbb3f2a", "notes")])])
+    assert lines[2].startswith("├─ 3f2a/Explore")
+    assert lines[3] == "│    \u2302 agent-ae817c"
+    assert lines[4] == "│    notes"
+    assert lines[5].startswith("│  └─ 9b71")
+    assert lines[6].startswith("└─ 7e15")
+
+
+def G_an_agent_in_the_sessions_worktree_W_a_frame_is_drawn_T_no_line_of_its_own():
+    lines = lines_for([in_worktrees(agent="harness/panel-search")])
+    assert not [line for line in lines if "\u2302" in line]
+
+
+def G_a_worktree_longer_than_a_name_may_be_W_a_frame_is_drawn_T_it_is_not_cut_to_that():
+    name = "telemetry-worktree-name-and-more"
+    assert len(name) > panel_format.NAME_LIMIT
+    lines = lines_for([in_worktrees(agent="harness/" + name)])
+    assert lines[3] == "│    \u2302 " + name
+
+
+def G_an_agents_worktree_W_a_frame_is_painted_T_the_line_is_grey_after_its_guides():
+    line = lines_for([in_worktrees()], decorated=True)[3]
+    assert line == (ansi.paint("│    ", ansi.DARK_BROWN)
+                    + ansi.paint("\u2302 agent-ae817c", ansi.GRAY))
+
+
+def G_a_worktree_where_box_drawing_cannot_encode_W_a_frame_is_drawn_T_an_ascii_mark():
+    lines = lines_for([in_worktrees()], unicode_safe=False)
+    assert lines[3] == "|    ^ agent-ae817c"
+
+
+def G_project_and_worktree_lines_W_a_frame_is_drawn_T_no_pane_has_a_wider_one():
+    trees = [in_worktrees(), every_decoration()]
+    for width in range(1, 60):
+        for line in stripped(lines_for(trees, size=(width, 40),
+                                       decorated=True)):
+            assert len(line) <= width
+
+
+def G_a_pane_cut_below_a_project_line_W_a_frame_is_drawn_T_no_project_heads_nothing():
+    trees = [in_worktrees(), in_worktrees(session="trading")]
+    lines = lines_for(trees, size=(110, 11))
+    assert "trading" not in lines
+    assert lines[-3] == "\u2026 4 more agents"
+
+
+def G_more_agents_than_the_cap_W_one_is_in_its_own_worktree_T_its_line_is_still_under_it():
+    crowded = over_the_cap(names=[
+        called(MAIN_AGENT_ID, project="harness"),
+        called("kid7", last_id=2, project="harness/agent-7")])
+    lines = lines_for([crowded])
+    assert lines[2].startswith("├─ kid7")
+    assert lines[3] == "│    \u2302 agent-7"

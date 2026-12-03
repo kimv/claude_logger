@@ -66,7 +66,8 @@ variables — is [[dataTypes]].
 | `panel/model_family.py`                    | Which figure family a model id bills as, the family word the panel prints, and `tokens(chars, family)`.                              |
 | `panel/model_word.py`                      | The two letters and the colour a family prints as on a frame — `Ha`, `So`, `Op`, `Fa` — and the red `??` for one nothing recorded.    |
 | `panel/short_number.py`                    | `short()`: a figure above a thousand cut to one decimal and a scale letter — `1.0k`, `383.4k`, `2.0M`, `1.0B`.                        |
-| `panel/claims.py`                          | Which of an agent's disagreeing rows wins — one precedence rule over both tables — and the folded read totals.                       |
+| `panel/claims.py`                          | Which of an agent's disagreeing rows wins — one precedence rule over both tables — the folded read totals, and where a session and its agents run. |
+| `panel/project_name.py`                    | What the `project` column holds: a directory as `<project>` or `<project>/<worktree>`, off the path alone — [[projectAboveSession]]. |
 | `panel/cost.py`                            | Each agent's billed figure and the per-family sums the footer prints.                                                                |
 | `panel/tree.py`                            | The tree behind the panel: settled rows in, agents arranged. Where an orphan hangs and why.                                          |
 | `panel/top_agents.py`                      | Which agents a session tree draws when it holds more than five, and how many it left out.                                            |
@@ -94,7 +95,7 @@ variables — is [[dataTypes]].
 | `panel/hook/headless_usage.py`             | `claude -p --safe-mode` asked for `get_usage` over stream-json, and the `/usage` body read out of its reply. No module sends anything itself. |
 | `panel/hook/claude_hook.py`                | The single entry point every registered hook runs, and `log_skill` for the skill loader hook.                                        |
 | `panel/hook/launcher_install.py`           | What `SessionStart` keeps in `~/.claude-panel/`: the launcher and the `code_root` file, moved only to a copy that is not an earlier release. |
-| `panel/hook/identity.py`                   | `Identity` — the seven identity columns of a row, settled once.                                                                      |
+| `panel/hook/identity.py`                   | `Identity` — the eight identity columns of a row, settled once.                                                                      |
 | `panel/hook/effort.py`                     | What effort an agent ran at: payload, then record, then this event's own silence.                                                    |
 | `panel/hook/spawns.py`                     | Which event reveals which lineage edge, and the records that write it down.                                                          |
 | `panel/hook/lineage_repository.py`         | The append-only lineage file, one per session, read back folded — [[agentIds]].                                                      |
@@ -124,10 +125,10 @@ variables — is [[dataTypes]].
 | `.claude/skills/`                          | Skills. `notes/SKILL.md` and `notes/vault.py` drive this vault.                                                                      |
 | `notes/`                                   | This vault. The product owner: [[notesStandards]].                                                                                   |
 
-Written output is `db/panel.db` (plus the `-wal` and `-shm` files SQLite keeps
+Written output is `db/panel-v3.db` (plus the `-wal` and `-shm` files SQLite keeps
 beside it) and `lineage/<session id>.jsonl` for the records behind the parent
 agent id — see [[agentIds]]. The database's name changes with the schema
-version, `db/panel-v2.db` next. In this checkout both sit under `panel/`,
+version, `db/panel-v4.db` next. In this checkout both sit under `panel/`,
 gitignored; an installed copy keeps them in `~/.claude-panel/` —
 [[perUserDataFolder]]. Both roots move with `CLAUDE_HARNESS_LOGS_ROOT` and
 `CLAUDE_HARNESS_LINEAGE_ROOT`. Every stamp stored is UTC; only the footer clock

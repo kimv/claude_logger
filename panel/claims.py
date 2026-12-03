@@ -8,14 +8,15 @@ notes/unknownLogValues.md.
 
 from collections import namedtuple
 
-from panel import model_family, placement
+from panel import model_family, placement, project_name
 from panel.repository.file_read_repository import AgentTotals
 from panel.values import (MAIN_AGENT_ID, UNKNOWN_AGENT_NAME, UNKNOWN_EFFORT,
                           UNKNOWN_SESSION_NAME)
 
 AgentFacts = namedtuple(
     "AgentFacts",
-    "totals skills models efforts names contexts parents session_name")
+    "totals skills models efforts names contexts parents session_name "
+    "session_project worktrees")
 
 
 def settled(poll):
@@ -29,7 +30,9 @@ def settled(poll):
         names=names_by_agent(poll.names),
         contexts=contexts_by_agent(poll.contexts),
         parents=parents_by_agent(poll.agents),
-        session_name=session_name(poll.names))
+        session_name=session_name(poll.names),
+        session_project=session_project(poll.names),
+        worktrees=own_worktrees(poll.names))
 
 
 def split_main_thread(totals):
@@ -139,6 +142,39 @@ def session_name(name_rows):
                                                      UNKNOWN_SESSION_NAME)
 
 
+def session_project(name_rows):
+    """The `project` drawn above a session, or None: the first one any of its
+    rows carries, in the worktree its main thread's newest row is in while
+    that row is still in the same project;
+    notes/features/telemetry/adrs/projectAboveSession.md."""
+    placed = [row for row in name_rows if names_a_project(row)]
+    if not placed:
+        return None
+    started = project_name.base(
+        min(placed, key=lambda row: row.first_id).project)
+    newest = projects_by_agent(placed).get(MAIN_AGENT_ID, started)
+    return newest if project_name.base(newest) == started else started
+
+
+def own_worktrees(name_rows):
+    """{agent id: the worktree it is in} for each subagent in another one than
+    the main thread, and for no other."""
+    projects = projects_by_agent(name_rows)
+    shared = projects.pop(MAIN_AGENT_ID, None)
+    return {agent_id: project_name.worktree(project)
+            for agent_id, project in projects.items()
+            if project != shared and project_name.worktree(project)}
+
+
+def projects_by_agent(name_rows):
+    """{agent id: the `project` of its newest row carrying one}: where an agent
+    is moves, unlike what it is called, so the later row is simply right."""
+    return {agent_id: row.project
+            for agent_id, row in best_per_agent(name_rows,
+                                                names_a_project).items()
+            if names_a_project(row)}
+
+
 def read_totals(rows):
     """Several `file_reads` groups per agent folded to one, insertion ordered
     by first read; the repository splits by claimed parent, this merges."""
@@ -204,6 +240,10 @@ def names_an_agent(row):
 
 def names_a_session(row):
     return named_or_none(row.session_name, UNKNOWN_SESSION_NAME) is not None
+
+
+def names_a_project(row):
+    return row.project is not None
 
 
 def named_or_none(name, marker):

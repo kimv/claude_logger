@@ -37,7 +37,7 @@ _BEGIN_SYNC = "\033[?2026h"
 _END_SYNC = "\033[?2026l"
 
 _FALLBACK_SIZE = (80, 24)
-_BOX_DRAWING_PROBE = "├─└│…·↻×"
+_BOX_DRAWING_PROBE = "├─└│…·↻×⌂"
 
 _NOTHING_YET = "Nothing has been recorded for session {} yet."
 _NOTHING_ACTIVE = "No session has logged anything in the last {}."

@@ -20,6 +20,13 @@ def group(agent_id, parent, clock, files=1, chars=400, unmeasured=0,
                        last_read_at=None if clock is None else DAY + clock)
 
 
+def placed(agent_id, project, last_id, first_id=None):
+    """An agent's rows in one `project`, a single row unless `first_id` says
+    where an earlier one was."""
+    return AgentName(agent_id, None, None, last_id, project,
+                     last_id if first_id is None else first_id)
+
+
 def G_answered_row_then_silent_one_W_outranks_by_event_order_T_silence_never_replaces():
     named = AgentModel("kid", "claude-opus-5", 1)
     silent = AgentModel("kid", None, 2)
@@ -214,6 +221,81 @@ def G_no_rows_at_all_W_session_name_T_none():
     assert claims.session_name([]) is None
 
 
+def G_session_that_entered_a_worktree_W_session_project_T_the_worktree_follows_the_newest():
+    rows = [placed(MAIN_AGENT_ID, "harness", 1),
+            placed(MAIN_AGENT_ID, "harness/search", 2)]
+    assert claims.session_project(rows) == "harness/search"
+
+
+def G_session_that_left_its_worktree_W_session_project_T_the_project_alone_again():
+    rows = [placed(MAIN_AGENT_ID, "harness/search", 2),
+            placed(MAIN_AGENT_ID, "harness", 3, first_id=1)]
+    assert claims.session_project(rows) == "harness"
+
+
+def G_session_that_moved_to_another_project_W_session_project_T_the_one_it_started_in():
+    rows = [placed(MAIN_AGENT_ID, "harness", 1),
+            placed(MAIN_AGENT_ID, "trading", 2)]
+    assert claims.session_project(rows) == "harness"
+
+
+def G_session_in_another_projects_worktree_W_session_project_T_never_paired_with_its_own():
+    rows = [placed(MAIN_AGENT_ID, "harness/search", 1),
+            placed(MAIN_AGENT_ID, "trading/spike", 2)]
+    assert claims.session_project(rows) == "harness"
+
+
+def G_session_that_moved_away_and_came_back_W_session_project_T_the_worktree_it_is_in():
+    rows = [placed(MAIN_AGENT_ID, "harness", 1),
+            placed(MAIN_AGENT_ID, "trading", 2),
+            placed(MAIN_AGENT_ID, "harness/search", 3)]
+    assert claims.session_project(rows) == "harness/search"
+
+
+def G_subagent_in_a_worktree_of_its_own_W_session_project_T_its_session_is_not_renamed():
+    rows = [placed(MAIN_AGENT_ID, "harness", 1),
+            placed("kid", "harness/agent-1", 2)]
+    assert claims.session_project(rows) == "harness"
+
+
+def G_session_heard_from_through_a_subagent_alone_W_session_project_T_the_project_and_no_worktree():
+    assert claims.session_project(
+        [placed("kid", "harness/agent-1", 1)]) == "harness"
+
+
+def G_later_row_with_no_cwd_W_session_project_T_the_last_one_seen_stands():
+    rows = [placed(MAIN_AGENT_ID, None, 3, first_id=1),
+            placed(MAIN_AGENT_ID, "harness/search", 2)]
+    assert claims.session_project(rows) == "harness/search"
+
+
+def G_session_no_row_placed_W_session_project_T_none():
+    assert claims.session_project([placed(MAIN_AGENT_ID, None, 1)]) is None
+    assert claims.session_project([]) is None
+
+
+def G_subagents_in_and_out_of_the_sessions_worktree_W_own_worktrees_T_only_the_differing_one():
+    rows = [placed(MAIN_AGENT_ID, "harness/search", 1),
+            placed("shares", "harness/search", 2),
+            placed("isolated", "harness/agent-1", 3),
+            placed("outside", "harness", 4), placed("silent", None, 5)]
+    assert claims.own_worktrees(rows) == {"isolated": "agent-1"}
+
+
+def G_subagent_whose_session_left_the_worktree_W_own_worktrees_T_it_is_named_from_then_on():
+    rows = [placed(MAIN_AGENT_ID, "harness/search", 1),
+            placed("kid", "harness/search", 2)]
+    assert claims.own_worktrees(rows) == {}
+    assert claims.own_worktrees(
+        rows + [placed(MAIN_AGENT_ID, "harness", 3)]) == {"kid": "search"}
+
+
+def G_subagent_that_moved_worktree_W_own_worktrees_T_the_newest_one():
+    rows = [placed("kid", "harness/first", 1),
+            placed("kid", "harness/second", 2)]
+    assert claims.own_worktrees(rows) == {"kid": "second"}
+
+
 def G_agent_that_reached_for_two_skills_W_skills_by_agent_T_both_kept_in_first_use_order():
     rows = [AgentSkill("kid", "notes"), AgentSkill("kid", "todo")]
     assert claims.skills_by_agent(rows) == {"kid": ("notes", "todo")}
@@ -259,16 +341,19 @@ def G_one_tick_of_rows_W_settled_T_every_question_answered_in_one_record():
         skills=[AgentSkill("kid", "notes")],
         models=[AgentModel("kid", "claude-opus-5", 1)],
         efforts=[AgentEffort("kid", "low", 1)],
-        names=[AgentName("kid", "reviewer", "wave C", 1)],
+        names=[AgentName("kid", "reviewer", "wave C", 1, "harness/agent-1",
+                         1)],
         contexts=[AgentContext("kid", 12800, 1)],
         agents=[AgentSeen("kid", MAIN_AGENT_ID, 1)])
     assert claims.settled(poll) == claims.AgentFacts(
         totals={"kid": poll.read_totals[0]}, skills={"kid": ("notes",)},
         models={"kid": "claude-opus-5"}, efforts={"kid": "low"},
         names={"kid": "reviewer"}, contexts={"kid": 12800},
-        parents={"kid": MAIN_AGENT_ID}, session_name="wave C")
+        parents={"kid": MAIN_AGENT_ID}, session_name="wave C",
+        session_project="harness", worktrees={"kid": "agent-1"})
 
 
 def G_empty_tick_W_settled_T_every_lookup_empty_and_no_session_name():
     facts = claims.settled(Poll((), (), (), (), (), (), ()))
-    assert facts == claims.AgentFacts({}, {}, {}, {}, {}, {}, {}, None)
+    assert facts == claims.AgentFacts({}, {}, {}, {}, {}, {}, {}, None,
+                                       None, {})

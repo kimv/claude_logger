@@ -300,3 +300,14 @@ def G_silent_agent_another_names_as_its_parent_W_build_T_it_is_still_synthesised
                   agents=[AgentSeen("ghost", marker, 1)])
     assert ids(shape.children) == ["ghost"]
     assert ids(shape.children[0].children) == ["kid"]
+
+
+def G_a_session_and_an_agent_in_two_worktrees_W_build_T_the_tree_and_the_node_say_where():
+    built_tree = built(
+        read_totals=[group("kid", MAIN_AGENT_ID), group("near", MAIN_AGENT_ID)],
+        names=[AgentName(MAIN_AGENT_ID, None, None, 1, "harness", 1),
+               AgentName("kid", None, None, 2, "harness/agent-1", 2),
+               AgentName("near", None, None, 3, "harness", 3)])
+    assert built_tree.project == "harness"
+    assert node_for(built_tree, "kid").worktree == "agent-1"
+    assert node_for(built_tree, "near").worktree is None

@@ -6,9 +6,11 @@ what its file reads cost in tokens.
 
 ```
 session 23% ↻Sun 14:00 · week 41% ↻Thu 09:00 · Fable null
+claude_harness/panel-search
 session 0ccf/notes compacted 2×  3 files->2.0M Op/xhi        383.4k ctx
   notes
 ├─ 3f2a/Explore                  1 files->400.0k Ha/non       40.1k ctx
+│    ⌂ agent-ae817c5c6029dba2d
 │  └─ 9b71/helper                1 files->87.5k So/low          9.9k ctx
 └─ c04d ?/runner                 2 files->30.0k ??/hig           null ctx
      todo, notes
@@ -70,6 +72,8 @@ claude-panel --hyperlink never        no links and no pages written
 
 | On the panel | Means |
 | --- | --- |
+| `claude_harness/panel-search` | the project the session started in, and the git worktree it is in now |
+| `⌂ agent-ae81…` | the agent above is in a worktree of its own |
 | `3 files->2.0M Op/xhi` | 3 files read, about 2.0M tokens, run on Opus at effort `xhigh` |
 | `383.4k ctx` | how full that agent's context is, as Claude Code measured it |
 | a red `?` after an id | the agent's parent could not be worked out |
@@ -94,6 +98,7 @@ local page opens that lists every file that agent read and what each cost.
 | Session names: the title Claude Code gave the session, which can summarise what you asked | `db/` |
 | Agent names and agent types, the model and effort each ran at | `db/`, `lineage/` |
 | The names of the skills used | `db/` |
+| The name of the directory each event ran in, and of the worktree when it is one under `.claude/worktrees/` | `db/` |
 | The path of every file read through Read, Grep, Glob or a shell command such as `cat`, with how many characters came back and which lines | `db/` |
 | Context sizes and compaction counts, as numbers | `db/` |
 | Your subscription's usage percentages and reset times | `db/` |
@@ -165,7 +170,7 @@ claude-panel@claude-panel` does the same. After that:
 2. Restart the panel.
 
 An update that changes what is stored starts a database of its own, such as
-`db/panel-v3.db`, and leaves the earlier one as it was. A yellow line on the
+`db/panel-v4.db`, and leaves the earlier one as it was. A yellow line on the
 panel then says which of the two steps is still missing. The earlier file
 can be deleted once no session writes to it.
 

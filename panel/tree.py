@@ -16,11 +16,13 @@ from panel.values import MAIN_AGENT_ID, UNKNOWN_AGENT_NAME
 _UNORDERED = math.inf
 
 Node = namedtuple("Node", "agent_id totals children unresolved synthetic "
-                          "skills model effort name context claimed_parent")
+                          "skills model effort name context claimed_parent "
+                          "worktree")
 
 Tree = namedtuple("Tree",
                   "session_id main children totals main_skills main_model "
-                  "main_effort session_name main_context compactions")
+                  "main_effort session_name main_context compactions "
+                  "project")
 
 _Placed = namedtuple("_Placed", "folded children unresolved facts parents")
 
@@ -41,7 +43,8 @@ def build(session_id, poll):
                 main_effort=facts.efforts.get(MAIN_AGENT_ID),
                 session_name=facts.session_name,
                 main_context=facts.contexts.get(MAIN_AGENT_ID),
-                compactions=poll.compactions)
+                compactions=poll.compactions,
+                project=facts.session_project)
 
 
 def flatten(tree):
@@ -173,7 +176,8 @@ def _node_for(agent_id, placed):
         effort=facts.efforts.get(agent_id),
         name=facts.names.get(agent_id),
         context=facts.contexts.get(agent_id),
-        claimed_parent=placed.parents.get(agent_id))
+        claimed_parent=placed.parents.get(agent_id),
+        worktree=facts.worktrees.get(agent_id))
 
 
 def _ordered(agent_ids, folded, children):

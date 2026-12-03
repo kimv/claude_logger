@@ -22,7 +22,8 @@ SCHEMA = TableSchema(
              ("effort", "TEXT"),
              ("skill", "TEXT"),
              ("context_tokens", "INTEGER"),
-             ("start_source", "TEXT")),
+             ("start_source", "TEXT"),
+             ("project", "TEXT")),
     index=("events_by_session", "session_id"))
 
 COMPACT_SOURCE = "compact"
@@ -32,7 +33,9 @@ Entry = SCHEMA.row("Entry")
 AgentSkill = namedtuple("AgentSkill", "agent_id skill")
 AgentModel = namedtuple("AgentModel", "agent_id model last_id")
 AgentEffort = namedtuple("AgentEffort", "agent_id effort last_id")
-AgentName = namedtuple("AgentName", "agent_id agent_name session_name last_id")
+AgentName = namedtuple(
+    "AgentName", "agent_id agent_name session_name last_id project first_id",
+    defaults=(None, None))
 AgentContext = namedtuple("AgentContext", "agent_id context_tokens last_id")
 AgentSeen = namedtuple("AgentSeen", "agent_id parent_agent_id last_id")
 SessionSeen = namedtuple("SessionSeen", "session_id last_at")
@@ -82,10 +85,12 @@ _SELECT_NAMES_BY_AGENT = """
 SELECT agent_id,
        agent_name,
        session_name,
-       MAX(id)
+       MAX(id),
+       project,
+       MIN(id)
 FROM events
 WHERE session_id = ? AND agent_id <> ''
-GROUP BY agent_id, agent_name, session_name
+GROUP BY agent_id, agent_name, session_name, project
 ORDER BY MAX(id)
 """
 
@@ -179,8 +184,9 @@ def efforts_by_agent(connection, session_id):
 
 
 def names_by_agent(connection, session_id):
-    """One AgentName per (agent, distinct name pair), session_name riding
-    along; panel/claims.py settles disagreements by last_id."""
+    """One AgentName per (agent, distinct names and project), session_name and
+    project riding along; panel/claims.py settles disagreements by last_id, and
+    the project a session started in by first_id."""
     return sqlite.run_read(connection, _SELECT_NAMES_BY_AGENT,
                            (session_id,), _rows_as(AgentName), ())
 

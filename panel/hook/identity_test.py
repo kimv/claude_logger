@@ -1,4 +1,4 @@
-"""Tests for panel.hook.identity: the seven columns, marked as stored."""
+"""Tests for panel.hook.identity: the eight columns, marked as stored."""
 
 import json
 
@@ -27,12 +27,14 @@ def G_main_thread_with_transcript_W_of_T_columns_settled(tmp_path):
         tmp_path, [_assistant(), {"type": "ai-title", "aiTitle": "Generated"}])
     settled = identity.Identity.of(
         {"hook_event_name": "Stop", "session_id": "s1",
-         "transcript_path": transcript_path}, str(tmp_path / "lineage"))
+         "transcript_path": transcript_path,
+         "cwd": "/dev/claude_harness/.claude/worktrees/panel-search"},
+        str(tmp_path / "lineage"))
     assert settled.columns == {
         "session_id": "s1", "session_name": "Generated",
         "agent_id": MAIN_AGENT_ID, "agent_name": None,
         "parent_agent_id": None, "model": "claude-sonnet-4-5",
-        "effort": "high"}
+        "effort": "high", "project": "claude_harness/panel-search"}
 
 
 def G_bare_session_start_W_of_T_markers_not_blanks(tmp_path):
@@ -43,6 +45,12 @@ def G_bare_session_start_W_of_T_markers_not_blanks(tmp_path):
     assert settled.agent_name is None
     assert settled.model == UNKNOWN_MODEL
     assert settled.effort == UNKNOWN_EFFORT
+
+
+def G_a_payload_with_no_cwd_W_of_T_the_project_is_none(tmp_path):
+    settled = identity.Identity.of(
+        {"hook_event_name": "Stop", "session_id": "s1"}, str(tmp_path))
+    assert settled.columns["project"] is None
 
 
 def G_session_title_on_payload_W_resolve_session_name_T_beats_transcript(

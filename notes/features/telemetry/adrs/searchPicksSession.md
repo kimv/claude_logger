@@ -34,6 +34,9 @@ long enough for last week pushes the newest off a short pane.
 
 Only the watched database is listed. After a schema version is raised that is a
 new, empty file ([[versionInFileName]]), and `--db` names the earlier one.
+Sessions from a file older than version 3 are listed and drawn by id alone:
+the names query also asks for `events.project` ([[projectAboveSession]]), and
+a read of a column the file lacks comes back empty.
 
 ## Every agent, for a searched session alone
 

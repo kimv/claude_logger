@@ -51,8 +51,9 @@ It still registers the skill loader, which is project-scoped by design
 The prefix also meant that a session started inside a worktree ran that
 worktree's hook and wrote that worktree's `panel/db/panel.db`. An absolute path
 ends that: every session on the machine writes the main checkout's database.
-That is the intended shape — one panel, one database — but it is a reversal, and
-a worktree's rows are now indistinguishable from any other session's.
+That is the intended shape — one panel, one database — but it is a reversal.
+What tells a worktree's rows from any other session's is their `project` column
+— [[projectAboveSession]].
 
 No configuration follows. `panel/config.py` resolves its default `db` and
 `lineage` directories against the package directory of a checkout that keeps a

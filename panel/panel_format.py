@@ -20,6 +20,8 @@ from panel.values import UNKNOWN_AGENT_NAME, UNKNOWN_EFFORT
 Cell = namedtuple("Cell", "plain painted")
 Label = namedtuple("Label", "identity trailing color badge",
                    defaults=(Cell("", ""),))
+ProjectLine = namedtuple("ProjectLine", "text")
+WorktreeLine = namedtuple("WorktreeLine", "label")
 SkillLine = namedtuple("SkillLine", "label")
 MoreLine = namedtuple("MoreLine", "count")
 Figure = namedtuple("Figure", "cell unit")
@@ -39,6 +41,8 @@ _RESETS = "↻"
 _ASCII_RESETS = "@"
 _TIMES = "×"
 _ASCII_TIMES = "x"
+_WORKTREE = "⌂"
+_ASCII_WORKTREE = "^"
 
 _SESSION_LABEL = "session "
 _UNRESOLVED_MARK = " ?"
@@ -110,6 +114,7 @@ class Marks:
         self.separator = _MIDDOT if unicode_safe else _ASCII_MIDDOT
         self.resets = _RESETS if unicode_safe else _ASCII_RESETS
         self.times = _TIMES if unicode_safe else _ASCII_TIMES
+        self.worktree = _WORKTREE if unicode_safe else _ASCII_WORKTREE
 
 
 def _stacked(trees, marks, style, pages=None, cap=top_agents.CAP):
@@ -126,11 +131,10 @@ def _stacked(trees, marks, style, pages=None, cap=top_agents.CAP):
 
 
 def _rows(tree, marks, style, cap):
-    """The session row, then each agent's in drawing order, a SkillLine after
-    any that reached for one; the tree's shape becomes connector text here."""
-    rows = [(_session_label(tree, marks, style),
-             _numbers(tree.main, tree.main_model, tree.main_effort,
-                      tree.main_context, style))]
+    """The session's project and its row, then each agent's in drawing order, a
+    WorktreeLine after any in a worktree of its own and a SkillLine after any
+    that reached for one; the tree's shape becomes connector text here."""
+    rows = _project_rows(tree) + [_session_row(tree, marks, style)]
     _add_skills(rows, tree.main_skills, _SKILL_INDENT, style)
     flattened, dropped = top_agents.drawn(flatten(tree), cap)
     for index, (_, node) in enumerate(flattened):
@@ -138,11 +142,38 @@ def _rows(tree, marks, style, cap):
                                   marks, style),
                      _numbers(node.totals, node.model, node.effort,
                               node.context, style)))
-        _add_skills(rows, node.skills,
-                    _skill_prefix(flattened, index, marks), style)
+        under = _skill_prefix(flattened, index, marks)
+        _add_worktree(rows, node.worktree, under, marks, style)
+        _add_skills(rows, node.skills, under, style)
     if dropped:
         rows.append(MoreLine(dropped))
     return rows
+
+
+def _project_rows(tree):
+    """The line above the session's naming where it runs, none for a session
+    no row placed; notes/features/telemetry/adrs/projectAboveSession.md."""
+    return [ProjectLine(tree.project)] if tree.project else []
+
+
+def _session_row(tree, marks, style):
+    """The session's own row, its figures the main thread's."""
+    return (_session_label(tree, marks, style),
+            _numbers(tree.main, tree.main_model, tree.main_effort,
+                     tree.main_context, style))
+
+
+def _add_worktree(rows, name, prefix, marks, style):
+    """A grey `⌂ <worktree>` line under the row just added, no line for an
+    agent in the session's own; apart from the name, so NAME_LIMIT leaves it
+    whole."""
+    if not name:
+        return
+    text = marks.worktree + " " + name
+    rows.append(WorktreeLine(Label(
+        identity=Cell(prefix, style.paint(prefix, DARK_BROWN)),
+        trailing=Cell(text, style.paint(text, GRAY)),
+        color=GRAY)))
 
 
 def _add_skills(rows, names, prefix, style):
@@ -157,8 +188,9 @@ def _add_skills(rows, names, prefix, style):
 
 
 def _skill_prefix(flattened, index, marks):
-    """The bars leading to an agent's skills line, one level past _prefix and
-    then the indent, so the line sits inside its agent and breaks no tree."""
+    """The bars leading to an agent's worktree and skills lines, one level past
+    _prefix and then the indent, so each sits inside its agent and breaks no
+    tree."""
     depth, _ = flattened[index]
     parts = [marks.blank if _is_last(flattened, index, level)
              else marks.through for level in range(depth + 1)]
@@ -330,11 +362,13 @@ def _join(index):
 
 
 def _drawn(row, label_width, columns, width, marks, style):
-    """One row as its line: a gap, a skills line cut to the whole frame's
-    width since nothing sits right of it, or an agent's."""
+    """One row as its line: a gap, a project, worktree or skills line cut to
+    the whole frame's width since nothing sits right of it, or an agent's."""
     if row is _SEPARATOR:
         return ""
-    if isinstance(row, SkillLine):
+    if isinstance(row, ProjectLine):
+        return _project_line(row.text, width, marks, style)
+    if isinstance(row, (WorktreeLine, SkillLine)):
         return _fit_label(row.label, width, marks, style).painted.rstrip()
     if isinstance(row, MoreLine):
         return _more_line(row.count, width, marks, style)
@@ -343,8 +377,14 @@ def _drawn(row, label_width, columns, width, marks, style):
 
 def _is_agent(row):
     """Whether this row carries figures, and so sets widths and is counted."""
-    return row is not _SEPARATOR and not isinstance(row,
-                                                    (SkillLine, MoreLine))
+    return row is not _SEPARATOR and not isinstance(
+        row, (ProjectLine, WorktreeLine, SkillLine, MoreLine))
+
+
+def _project_line(text, width, marks, style):
+    """The project in the session's green, cut to the pane and to nothing
+    narrower."""
+    return style.paint(fit(Cell(text, text), width, marks).plain, GREEN)
 
 
 def _more_line(count, width, marks, style):
@@ -468,10 +508,11 @@ def _fit_height(lines, rows, footer, size, marks, style):
 
 
 def _kept(rows, room):
-    """How many rows survive the cut: neither a separator nor a count of
-    agents left dangling at the foot, since the cut's own line absorbs it."""
+    """How many rows survive the cut: no separator, project line or count of
+    agents left dangling at the foot, the first two heading nothing there and
+    the cut's own line absorbing the third."""
     while room and (rows[room - 1] is _SEPARATOR
-                    or isinstance(rows[room - 1], MoreLine)):
+                    or isinstance(rows[room - 1], (ProjectLine, MoreLine))):
         room -= 1
     return room
 

@@ -283,3 +283,47 @@ def G_garbage_stdin_W_script_T_exit_zero_stderr_only(tmp_path):
     assert result.stdout == b""
     assert result.stderr.startswith(b"claude-hook panel failed: ")
     assert _counts(tmp_path) == (0, 0)
+
+
+def G_payloads_from_a_project_its_worktree_and_nowhere_W_handle_T_each_row_says_where(
+        tmp_path, monkeypatch):
+    _point_env(monkeypatch, tmp_path)
+    for cwd in ({"cwd": "/dev/claude_harness"},
+                {"cwd": "/dev/claude_harness/.claude/worktrees/search/panel"},
+                {}):
+        claude_hook.handle({"hook_event_name": "Stop", "session_id": "s1",
+                            **cwd})
+    assert _rows(tmp_path, "SELECT project FROM events ORDER BY id") == [
+        ("claude_harness",), ("claude_harness/search",), (None,)]
+
+
+def G_a_subagent_isolated_in_a_worktree_W_handle_T_its_row_names_that_worktree(
+        tmp_path, monkeypatch):
+    _point_env(monkeypatch, tmp_path)
+    claude_hook.handle({"hook_event_name": "SubagentStart",
+                        "session_id": "s1", "agent_id": "ae81",
+                        "agent_type": "general-purpose",
+                        "cwd": "/dev/repo/.claude/worktrees/agent-ae81"})
+    assert _rows(tmp_path, "SELECT agent_id, project FROM events") == [
+        ("ae81", "repo/agent-ae81")]
+
+
+def G_a_cwd_that_is_no_path_W_script_run_T_the_row_lands_and_the_exit_is_zero(
+        tmp_path):
+    result = _run(_env(tmp_path), {"hook_event_name": "Stop",
+                                   "session_id": "s1", "cwd": ["not", "one"]})
+    assert (result.returncode, result.stdout, result.stderr) == (0, b"", b"")
+    assert _rows(tmp_path, "SELECT project FROM events") == [(None,)]
+
+
+def G_a_project_to_name_W_handle_T_no_process_is_started(tmp_path,
+                                                         monkeypatch):
+    _point_env(monkeypatch, tmp_path)
+    started = []
+    monkeypatch.setattr(subprocess, "Popen",
+                        lambda *given, **named: started.append(given))
+    claude_hook.handle({"hook_event_name": "Stop", "session_id": "s1",
+                        "cwd": "/dev/claude_harness"})
+    assert _rows(tmp_path, "SELECT project FROM events") == [
+        ("claude_harness",)]
+    assert started == []

@@ -28,7 +28,7 @@ What is left is to see it work on a machine that has no checkout.
 2. On a second machine: `/plugin marketplace add kimv/claude_logger`, then
    `/plugin install claude-panel@claude-panel`, then `/claude-panel:setup`,
    then start a session and run `claude-panel`. One `events` row per hook
-   event and one `file_reads` row per read, in `~/.claude-panel/db/panel-v2.db`,
+   event and one `file_reads` row per read, in `~/.claude-panel/db/panel-v3.db`,
    and the `session` and `week` slots filled in after the first reply.
    `ls -ld ~/.claude-panel ~/.claude-panel/*/` prints `drwx------` on every
    line — [[ownerOnlyFolder]].

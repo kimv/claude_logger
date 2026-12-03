@@ -28,8 +28,7 @@ nothing ([[measureWhatReachedContext]]). The token figure is derived at render,
 per model family, characters over a constant ([[tokensPerCharacter]]), and
 `read_range` names which part of the file the row is about.
 
-Every row also carries `parent_agent_id`, resolved the way the event row's is.
-That is the column the panel builds its tree from.
+Every row also carries `parent_agent_id`, what the panel builds its tree from.
 
 ## The session panel
 
@@ -42,9 +41,11 @@ started as `python3 ~/.claude-panel/panel.py` — [[launcherFollowsCode]].
 
 ```
 session 23% ↻Sun 14:00 · week 41% ↻Thu 09:00 · Fable 30% ↻Thu 09:00
+claude_harness/panel-search
 session 0ccf/notes compacted 2×  3 files->2.0M Op/xhi        383.4k ctx
   notes
 ├─ 3f2a/Explore                  1 files->400.0k Ha/non       40.1k ctx
+│    ⌂ agent-ae817c5c6029dba2d
 │  └─ 9b71/helper                1 files->87.5k So/low          9.9k ctx
 └─ c04d ?/runner                 2 files->30.0k ??/hig           null ctx
      todo, notes
@@ -70,10 +71,9 @@ most expensive first, over a grey `… N more agents` — [[dearestAgentsWhenOve
 The footer counts and sums every agent, drawn or not. `--search` lists recent
 sessions to pick one from and draws all of its agents — [[searchPicksSession]].
 
-The yellow line under an agent names the skills it reached for, oldest first, a
-repeated skill named once. They come from the skill rows in `events`, folded onto
-the reads by `agent_id` rather than joined — [[foldInPython]], which also covers
-the narrow-pane cut and which loaded skills the panel can and cannot see.
+The yellow line under an agent names the skills it reached for, oldest first,
+each once, folded onto the reads by `agent_id` — [[foldInPython]], which also
+covers the narrow-pane cut and which loaded skills the panel can and cannot see.
 
 The third column, `ctx`, is recorded rather than estimated, adds to nothing,
 and the footer never sums it ([[contextMeasuredReadsEstimated]]); a pane too
@@ -107,7 +107,7 @@ tree hangs on.
 - [[orphanAgentPlacement]] — the session as the root, and the five agents that do not hang under their named parent
 - [[foldInPython]] — why the skills under each agent are a second query and not a JOIN, and which kind of loaded skill it can and cannot see
 - [[dearestAgentsWhenOverCap]] — the five-agent cap, what ranks the survivors, why they are drawn flat, and how the cap's count and the pane's become one line; and [[searchPicksSession]] — `--search`: which sessions it lists, how it asks, why only a searched session is drawn with every agent, and when it refuses
-- [[oneTreePerSession]] — what the panel draws with no session id: the one minute window, why the sessions are stacked rather than merged, and why the window picks sessions and not agents
+- [[oneTreePerSession]] — what the panel draws with no session id: the one minute window, why the sessions are stacked rather than merged, and why the window picks sessions and not agents; and [[projectAboveSession]] — the `<project>/<worktree>` line above each session, the `events.project` column behind it, and the `⌂` line under a subagent in a worktree of its own
 - [[costedByModelRan]] — why each line shows one token figure rather than both estimates, where the model comes from, and what an agent that never said what it ran prints
 - [[effortBesideModel]] — why the panel writes the effort into that same word as `So/low`, and why it is a query and a fold of its own
 - [[shortFigures]] — why every figure past a thousand is cut to `1.0k`, `2.0M` or `1.0B`, and what keeps the whole number
@@ -119,7 +119,7 @@ tree hangs on.
 - [[cutAtTheCompaction]] — why the skills and the token figure are cut at a session's last compaction, where the boundary is stored, why the agent rows are not cut, and why the page still lists the dropped reads
 - [[compactionsInOwnTable]] — the page's `before -> after` context per compaction: why a `compactions` table fed from the transcript's boundary record rather than the `events` rows, what each figure measures, and which compactions get no row
 - [[usageFromStatusLine]] — the top usage row: why Claude Code's status line feeds it, which reading of a window wins across sessions and where the newest ask cuts it, why a spent window prints `null`, and why a headless Claude Code is asked for the Fable week and the session and week beside it; and [[fableWeekFromGetUsage]] — how that slot is asked of a headless Claude Code once a minute, so the panel reads no token and sends nothing itself, and why there is no opt-in
-- [[perUserDataFolder]] — where the database, the pages and the lineage files are kept: `~/.claude-panel/` for an installed copy, `panel/db` for a checkout that keeps one; [[ownerOnlyFolder]] — why that folder and every directory in it is made `0700`, and one already there keeps its mode; and [[versionInFileName]] — the schema version a changed column raises, the `panel-v2.db` it names, and the panel's line while another version is being written
+- [[perUserDataFolder]] — where the database, the pages and the lineage files are kept: `~/.claude-panel/` for an installed copy, `panel/db` for a checkout that keeps one; [[ownerOnlyFolder]] — why that folder and every directory in it is made `0700`, and one already there keeps its mode; and [[versionInFileName]] — the schema version a changed column raises, the `panel-v3.db` it names, and the panel's line while another version is being written
 - [[launcherFollowsCode]] — `python3 ~/.claude-panel/panel.py`: the launcher a session start copies in, the `code_root` file it follows, and why that pointer never moves back to an earlier release
 - [[setupKeepsStatusLine]] — `/claude-panel:setup`: the status line it registers in `settings.json` behind a copy, the `keep` or `skip` asked when another is registered, and the `claude-panel` command it links
 

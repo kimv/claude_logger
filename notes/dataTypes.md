@@ -57,7 +57,7 @@ All four tables are declared in `panel/repository/`, one `TableSchema` each,
 with the CREATE, the INSERT, the SELECT and the row type generated from it — so
 a column's name, type and position are stated once in the code, and the tables
 below are the only other place they appear. All four live in one database file,
-`panel.db` while the schema version is 1, kept where [[perUserDataFolder]]
+`panel-v3.db` while the schema version is 3, kept where [[perUserDataFolder]]
 says, go through `panel/repository/sqlite.py`,
 and are never joined: the panel folds `events` and `file_reads` in Python on `agent_id`
 ([[foldInPython]]), `usage_limits` names no agent at all, and `compactions` is
@@ -91,6 +91,7 @@ not stored: a row says who was heard from and what it cost, not what happened.
 | `skill` | TEXT | The skill this event reached for, on a skill row; NULL on every other row |
 | `context_tokens` | INTEGER | How full that agent's context was when the row was written. NULL when nothing measured it |
 | `start_source` | TEXT | Why the session started, off the `SessionStart` payload's `source` field: `startup`, `resume`, `clear`, `compact`, `fork` or `rewind`. NULL on every other row, and on the skill rows the loader writes beside it |
+| `project` | TEXT | Where that agent was, off the payload's `cwd`: `<project>`, or `<project>/<worktree>` inside `.claude/worktrees/`. NULL when the payload named no directory — [[projectAboveSession]] |
 
 `context_tokens` has no marker: every integer a reader might use for "nothing
 observed" is one an agent could genuinely be at, so an unmeasured row is NULL —
@@ -138,14 +139,16 @@ GROUP BY takes it. Which value wins when an agent's rows disagree is
 | `AgentSkill` | `agent_id`, `skill` | `skills_by_agent` — one per distinct skill, in first-use order, cut at `kept_from` |
 | `AgentModel` | `agent_id`, `model`, `last_id` | `models_by_agent` — one per distinct model |
 | `AgentEffort` | `agent_id`, `effort`, `last_id` | `efforts_by_agent` — one per distinct effort |
-| `AgentName` | `agent_id`, `agent_name`, `session_name`, `last_id` | `names_by_agent` — one per distinct pair |
+| `AgentName` | `agent_id`, `agent_name`, `session_name`, `last_id`, `project`, `first_id` | `names_by_agent` — one per distinct trio of names and project |
 | `AgentContext` | `agent_id`, `context_tokens`, `last_id` | `context_by_agent` — already one per agent: the newest measurement supersedes |
 | `AgentSeen` | `agent_id`, `parent_agent_id` | `agents_by_session` — what puts an agent on the tree before it has read anything |
 | `SessionSeen` | `session_id`, `last_at` | `sessions_last_seen` — one per session, with its newest row's `at`, newest first: what `--search` lists |
 
 `last_id` is the newest row carrying that value: an agent has one model and
 one name, so two values are one row being wrong rather than two facts, and the
-later row saw more. `sessions_active_since(connection, cutoff_iso)` returns the
+later row saw more. A `project` is the exception, since an agent moves:
+`first_id`, the oldest row carrying it, is what says where a session started.
+`sessions_active_since(connection, cutoff_iso)` returns the
 session ids whose newest row is at or after the cutoff, in first-seen order;
 `file_read_repository` answers the same question over its own table, and
 `sessions_last_seen` too, in the same `SessionSeen`.
@@ -296,7 +299,7 @@ naming code that is gone, is drift.
 
 | Feature | Code |
 | --- | --- |
-| `telemetry` | `panel/panel.py`, `poll.py`, `tree.py`, `claims.py`, `cost.py`, `model_family.py`, `panel_format.py`, `ansi.py`, `placement.py`, `panel/repository/file_read_repository.py`, `panel/hook/file_read.py`, `bash_read.py`, `read_window.py`, `status_line.py`, `model_limits.py`, `model_week_ask.py`, `headless_usage.py`, `compaction.py`, `launcher_install.py`, `panel/usage_row.py`, `panel/recent_sessions.py`, `panel/session_picker.py`, `panel/other_versions.py`, `panel/version_notice.py`, `panel/launcher.py`, `panel/release.py`, `panel/setup/`, `panel/repository/usage_limit_repository.py`, `compaction_repository.py` |
+| `telemetry` | `panel/panel.py`, `poll.py`, `tree.py`, `claims.py`, `cost.py`, `model_family.py`, `panel_format.py`, `ansi.py`, `placement.py`, `project_name.py`, `panel/repository/file_read_repository.py`, `panel/hook/file_read.py`, `bash_read.py`, `read_window.py`, `status_line.py`, `model_limits.py`, `model_week_ask.py`, `headless_usage.py`, `compaction.py`, `launcher_install.py`, `panel/usage_row.py`, `panel/recent_sessions.py`, `panel/session_picker.py`, `panel/other_versions.py`, `panel/version_notice.py`, `panel/launcher.py`, `panel/release.py`, `panel/setup/`, `panel/repository/usage_limit_repository.py`, `compaction_repository.py` |
 | `logger` | `panel/repository/sqlite.py`, `schema.py`, `schema_version.py`, `event_repository.py`, `panel/values.py`, `panel/clock.py`, `panel/config.py`, `panel/claude_config.py`, `panel/atomic_file.py`, `panel/private_folder.py` — the `events` table and the storage under both tables. The log line and its tailers that note describes are not on `v2` |
 | `hook` | `panel/hook/claude_hook.py`, `transcript.py`, `payload.py`, `tool_output.py`, `skill_command.py`, `.claude/hooks/adhd-mode-session-start.py` |
 | `agentIds` | `panel/hook/identity.py`, `spawns.py`, `effort.py`, `lineage_repository.py`, `lineage_record.py`, `lineage_fold.py` |

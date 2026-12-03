@@ -95,9 +95,20 @@ def G_session_named_partway_W_names_by_agent_T_pairs_carry_session_name(tmp_path
     _append(db, at=_T2, agent_name="planner", session_name="river")
     names = _read(db, event_repository.names_by_agent, "s1")
     assert names == (
-        event_repository.AgentName("a1", None, None, 1),
-        event_repository.AgentName("a1", "planner", "river", 2))
+        event_repository.AgentName("a1", None, None, 1, None, 1),
+        event_repository.AgentName("a1", "planner", "river", 2, None, 2))
     assert names[1].session_name == "river"
+
+
+def G_agent_seen_in_two_projects_W_names_by_agent_T_each_kept_with_its_first_and_last_row(
+        tmp_path):
+    db = tmp_path / "panel.db"
+    _append(db, at=_T1, project="harness")
+    _append(db, at=_T2, project="harness/search")
+    _append(db, at=_T3, project="harness")
+    assert _read(db, event_repository.names_by_agent, "s1") == (
+        event_repository.AgentName("a1", None, None, 2, "harness/search", 2),
+        event_repository.AgentName("a1", None, None, 3, "harness", 1))
 
 
 def G_newer_unmeasured_row_W_context_by_agent_T_last_measurement_stands(tmp_path):
