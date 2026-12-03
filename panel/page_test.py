@@ -102,6 +102,13 @@ def G_a_session_that_read_W_its_page_is_written_T_the_file_holds_every_field(
         assert field in text
 
 
+def G_a_named_session_W_its_page_is_written_T_the_heading_is_its_id_and_name(
+        tmp_path):
+    text = written(tmp_path, session_tick())
+    assert "{} · {}".format(SESSION_ID, SESSION.name) in text
+    assert "session " + SESSION_ID not in text
+
+
 def G_two_subagents_that_read_W_the_page_is_written_T_it_holds_both_agents_fields(
         tmp_path):
     text = written(tmp_path, subagent_tick())

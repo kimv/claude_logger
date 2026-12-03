@@ -293,8 +293,9 @@ def _number(value, unmeasured=0):
 
 
 def _title(tree):
+    """The session's full id and its name, with no word in front of either."""
     name = _name(tree.session_name)
-    return "session {}{}".format(tree.session_id, " · " + name if name else "")
+    return tree.session_id + (" · " + name if name else "")
 
 
 _STYLE = """

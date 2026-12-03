@@ -18,8 +18,9 @@ from panel.tree import flatten
 from panel.values import UNKNOWN_AGENT_NAME, UNKNOWN_EFFORT
 
 Cell = namedtuple("Cell", "plain painted")
-Label = namedtuple("Label", "identity trailing color badge",
-                   defaults=(Cell("", ""),))
+Label = namedtuple("Label", "identity trailing color badge link",
+                   defaults=(Cell("", ""), None))
+Link = namedtuple("Link", "style target anchor")
 ProjectLine = namedtuple("ProjectLine", "text")
 WorktreeLine = namedtuple("WorktreeLine", "label")
 SkillLine = namedtuple("SkillLine", "label")
@@ -217,15 +218,26 @@ def _is_last(flattened, index, level):
 
 def _session_label(tree, marks, style):
     """The id's tail, `0ccf`, as the identity with the session's name trailing
-    it, so a narrow pane cuts the name and never the id or its colour, and how
-    many times it compacted after both."""
+    it, both one link into the page, so a narrow pane cuts the name and never
+    the id or its colour, and how many times it compacted after both."""
     text = last4(tree.session_id)
-    linked = style.linked(style.paint(text, GREEN), tree.session_id,
-                          page.MAIN_ANCHOR)
-    return Label(identity=Cell(text, linked),
-                 trailing=_name(tree.session_name, GREEN, marks, style),
+    link = Link(style, tree.session_id, page.MAIN_ANCHOR)
+    name = _name(tree.session_name, GREEN, marks, style)
+    return Label(identity=Cell(text, _linked(style.paint(text, GREEN), link)),
+                 trailing=Cell(name.plain, _linked(name.painted, link)),
                  color=GREEN,
-                 badge=_compactions(tree.compactions, marks, style))
+                 badge=_compactions(tree.compactions, marks, style),
+                 link=link)
+
+
+def _linked(painted, link):
+    """`painted` made clickable to `link`, and left as it is with no link or
+    nothing to click; the link keeps the style of the page it opens, since a
+    cut is drawn later in the frame's own, and the full id it carries lets an
+    id and a name wrapped apart highlight as one run."""
+    if link is None or not painted:
+        return painted
+    return link.style.linked(painted, link.target, link.anchor)
 
 
 def _compactions(count, marks, style):
@@ -429,8 +441,8 @@ def _fit_label(label, width, marks, style):
 
 def _fit_named(label, width, marks, style):
     """The identity and its trailing half as one cell: the trailing half is
-    cut first and repainted in the label's colour; the identity is cut only
-    when it does not fit alone, the one cut that costs the colour."""
+    cut first and repainted in the label's colour and link; the identity is cut
+    only when it does not fit alone, the one cut that costs the colour."""
     whole = Cell(label.identity.plain + label.trailing.plain,
                  label.identity.painted + label.trailing.painted)
     if len(whole.plain) <= width:
@@ -442,7 +454,8 @@ def _fit_named(label, width, marks, style):
     cut = fit(Cell(label.trailing.plain, label.trailing.plain),
                room, marks).plain
     return Cell(label.identity.plain + cut,
-                label.identity.painted + style.paint(cut, label.color))
+                label.identity.painted
+                + _linked(style.paint(cut, label.color), label.link))
 
 
 def fit(cell, width, marks):

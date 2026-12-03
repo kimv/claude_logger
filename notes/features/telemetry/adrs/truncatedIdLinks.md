@@ -1,6 +1,6 @@
 ---
 type: decision
-description: Why the session panel makes each four-character id an OSC 8 hyperlink to a local HTML page rather than a server or a printed full id, the three details that make the escape sequence actually work, why the page lists an agent's reads dearest first, and why Terminator needs Ctrl+click.
+description: Why the session panel makes each four-character id, and the session line's name beside its id, an OSC 8 hyperlink to a local HTML page rather than a server or a printed full id, why the page is headed by the session's full id and name alone, the three details that make the escape sequence actually work, why the page lists an agent's reads dearest first, and why Terminator needs Ctrl+click.
 feature: telemetry
 status: active
 ---
@@ -56,6 +56,14 @@ prints, and under it one row per read naming the file, the part of it that was
 asked for and what that cost. The id's link carries the fragment naming that
 agent's section, so a four-character id on the panel opens straight into the
 list behind it.
+
+## The session line links its name too
+
+The session line is its id and name and nothing else, so both are the link: a
+four-character id alone is a small thing to aim a click at. The two are wrapped
+apart under one `id=`, so they highlight as one run, and a name cut to the pane
+is wrapped again after the cut. The page is headed by the session's full id and
+its name, with no word in front of either, as the line it opens from is.
 
 ## The dearest read first, not the first read
 

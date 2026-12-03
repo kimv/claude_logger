@@ -819,6 +819,35 @@ def G_a_page_for_the_session_W_a_frame_is_drawn_T_the_session_id_links_to_it():
     assert "\033]8;id=aaaa1111;file:///tmp/session-aaaa1111.html#main" in line
 
 
+_MAIN_LINK = "\033]8;id=aaaa1111;file:///tmp/session-aaaa1111.html#main\033\\"
+_CLOSE_LINK = "\033]8;;\033\\"
+
+
+def named_linked_line(width):
+    """A named session's line, its id and name pointing into its page."""
+    trees = [built("aaaa1111", [totals(MAIN_AGENT_ID, 1)],
+                   models=[ran(MAIN_AGENT_ID, "sonnet", 1)],
+                   names=[called(MAIN_AGENT_ID,
+                                 session_name="logger session 3")])]
+    return panel_format.frames(
+        trees, width, ROOMY[1], decorated=True,
+        pages={"aaaa1111": "/tmp/session-aaaa1111.html"})[0]
+
+
+def G_a_named_session_with_a_page_W_its_line_is_drawn_T_the_name_links_there_too():
+    line = named_linked_line(ROOMY[0])
+    assert (_MAIN_LINK + ansi.paint("1111", ansi.GREEN) + _CLOSE_LINK
+            + _MAIN_LINK + ansi.paint("/", ansi.DARK_BROWN)
+            + ansi.paint("logger session 3", ansi.GREEN) + _CLOSE_LINK
+            in line)
+
+
+def G_a_named_session_with_a_page_W_its_name_is_cut_T_the_cut_name_still_links():
+    line = named_linked_line(31)
+    assert (_MAIN_LINK + ansi.paint("/logger sessio…", ansi.GREEN)
+            + _CLOSE_LINK in line)
+
+
 def G_a_linked_id_W_the_line_is_drawn_T_the_link_is_closed_before_the_numbers():
     line = linked_lines({"aaaa1111": "/tmp/session-aaaa1111.html"})[0]
     assert line.index("\033]8;;") < line.index("files")
