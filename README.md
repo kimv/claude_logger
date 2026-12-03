@@ -209,6 +209,8 @@ decisions and the todo lists. Start with the
 
 - [/notes](.claude/skills/notes/SKILL.md) reads the notes
 - [/todo](.claude/skills/todo/SKILL.md) works on a todo item
+- [/orchestrator](.claude/skills/orchestrator/SKILL.md) works on several at
+  once, one agent each
 - [/crud-todo](.claude/skills/crud-todo/SKILL.md) changes the todo items
 - [/worktree](.claude/skills/worktree/SKILL.md) checks the notes when a
   branch is merged back

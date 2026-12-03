@@ -34,6 +34,11 @@ SessionStart hook that loads a plugin skill without Kim invoking it.
   notes/skills and overlapping-code conflicts, squashes the branch into a single
   commit, fast-forward merges, moves the finished [[TODO]] items to
   **To test**, then removes the worktree and keeps the branch.
+- `orchestrator` — `/orchestrator <tasks>`, or Kim saying "orchestrate". One
+  subagent per task, each in its own worktree off the checked-out branch; the
+  session itself settles open questions, writes the briefs, re-checks every
+  report and, only on Kim's word, merges the branches one at a time through
+  `worktree`'s Finish. `todo` is the skill for one item or one commit.
 - `.claude/hooks/adhd-mode-session-start.py` — prints one or more skills'
   rulesets into context at session start. Each name is looked up first as a
   plugin skill (`~/.claude/plugins/cache/<name>/<name>/*/skills/<name>/SKILL.md`),
