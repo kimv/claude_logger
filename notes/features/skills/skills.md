@@ -39,6 +39,14 @@ SessionStart hook that loads a plugin skill without Kim invoking it.
   session itself settles open questions, writes the briefs, re-checks every
   report and, only on Kim's word, merges the branches one at a time through
   `worktree`'s Finish. `todo` is the skill for one item or one commit.
+- `release` — `/release`, on `main` with no worktree. `cut_release.py` raises
+  the last number of the version in `.claude-plugin/plugin.json`, commits that
+  file alone, pushes, updates this machine's installed plugin and prints the
+  commits since the last release. A rerun after a failed push or update
+  finishes the release already committed rather than raising the version
+  again. It carries `disable-model-invocation`, because a push leaves the
+  machine and is Kim's to start; [[skillCannotCallHidden]] says what the flag
+  costs. Why a code change needs a release at all is [[pluginRegistersHooks]].
 - `.claude/hooks/adhd-mode-session-start.py` — prints one or more skills'
   rulesets into context at session start. Each name is looked up first as a
   plugin skill (`~/.claude/plugins/cache/<name>/<name>/*/skills/<name>/SKILL.md`),

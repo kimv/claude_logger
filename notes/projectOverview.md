@@ -123,7 +123,7 @@ variables — is [[dataTypes]].
 | `skills/setup/SKILL.md`                    | The one skill the plugin ships, `/claude-panel:setup`: three steps around `panel/setup/set_up.py`. |
 | `~/.claude/settings.json`                  | The same registrations for a checkout run in place, and the status line command `status_line.py`, machine-wide — [[hooksAreUserWide]]. |
 | `.claude/hooks/adhd-mode-session-start.py` | Loads skills into every session, and writes each one's skill row through `claude_hook.log_skill`.                                    |
-| `.claude/skills/`                          | Skills. `notes/SKILL.md` and `notes/vault.py` drive this vault.                                                                      |
+| `.claude/skills/`                          | Skills. `notes/SKILL.md` and `notes/vault.py` drive this vault; `release/cut_release.py` releases the plugin from `main`.              |
 | `notes/`                                   | This vault. The product owner: [[notesStandards]].                                                                                   |
 
 Written output is `db/panel-v3.db` (plus the `-wal` and `-shm` files SQLite keeps
