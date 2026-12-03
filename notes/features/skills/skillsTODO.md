@@ -19,7 +19,6 @@ note. See [[TODO]] for vault-wide and cross-feature items.
 	- [ ] [feat] the skill is currently suggesting to open all adrs -> this will increased token context unnecessarily
 	- [ ] [bug] the instructions are currently to move the todo item to # In test and delete the todo bug file -> it should not delete the bug file
 - [ ] [feat] clean up /worktree skill
-	- [ ] [chore] it's big and feels bloated given how many reference docs it has
 - [ ] [feat] clean up /crud-todo
 	- [x] [chore] /grill-with-docs is not callable -> it's mentioned in the skill but can't be used -> replace with grill-me instead
 
