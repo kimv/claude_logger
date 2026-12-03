@@ -146,9 +146,9 @@ def stripped(lines):
 def G_two_sessions_W_a_frame_is_drawn_T_a_blank_line_sits_between_them_and_not_after():
     trees = [one_agent("aaaa1111", 1), one_agent("bbbb2222", 2)]
     lines = lines_for(trees)
-    assert lines[0].startswith("session 1111")
+    assert lines[0].startswith("1111")
     assert lines[1] == ""
-    assert lines[2].startswith("session 2222")
+    assert lines[2].startswith("2222")
     assert lines[3] == ""
     assert lines[4].startswith("2 sessions")
     assert len(lines) == 5
@@ -156,7 +156,7 @@ def G_two_sessions_W_a_frame_is_drawn_T_a_blank_line_sits_between_them_and_not_a
 
 def G_one_session_W_a_frame_is_drawn_T_it_holds_no_separator_at_all():
     lines = lines_for([one_agent("aaaa1111", 1)])
-    assert lines[0].startswith("session 1111")
+    assert lines[0].startswith("1111")
     assert lines[1] == ""
     assert lines[2].startswith("1 agent · ")
     assert len(lines) == 3
@@ -218,9 +218,9 @@ def G_an_agent_that_never_said_what_it_ran_W_the_footer_is_drawn_T_the_family_is
 def G_more_sessions_than_the_pane_is_tall_W_a_frame_is_drawn_T_the_blank_lines_are_not_counted_as_agents():
     trees = [one_agent("aaaa{}".format(index), index) for index in range(6)]
     lines = lines_for(trees, size=(110, 5))
-    assert sum(1 for line in lines if line.startswith("session ")) == 1
+    assert sum(1 for line in lines if line.startswith("aaa")) == 1
     assert lines[-3].endswith("5 more agents")
-    assert lines[-4].startswith("session ")
+    assert lines[-4].startswith("aaa0")
     assert len(lines) <= 5
 
 
@@ -228,7 +228,7 @@ def G_exactly_one_agent_cut_W_a_frame_is_drawn_T_the_count_is_singular():
     trees = [one_agent("aaaa1111", 1), one_agent("bbbb2222", 2)]
     lines = lines_for(trees, size=(110, 4))
     assert lines == [lines[0], "… 1 more agent", "", lines[-1]]
-    assert lines[0].startswith("session 1111")
+    assert lines[0].startswith("1111")
 
 
 def G_a_pane_with_no_room_above_the_footer_W_a_frame_is_drawn_T_the_footer_alone_or_nothing():
@@ -432,14 +432,14 @@ def G_a_named_session_W_its_line_is_drawn_T_the_name_follows_the_session_id():
                    models=[ran(MAIN_AGENT_ID, "sonnet", 1)],
                    names=[called(MAIN_AGENT_ID,
                                  session_name="logger session 3")])]
-    assert lines_for(trees)[0].startswith("session 1111/logger session 3")
+    assert lines_for(trees)[0].startswith("1111/logger session 3")
 
 
 def G_an_agent_nothing_named_W_its_line_is_drawn_T_it_carries_no_separator():
     trees = [built("aaaa1111", [totals(MAIN_AGENT_ID, 1)],
                    models=[ran(MAIN_AGENT_ID, "sonnet", 1)])]
     line = lines_for(trees)[0]
-    assert line.startswith("session 1111 ")
+    assert line.startswith("1111 ")
     assert "/" not in line
 
 
@@ -447,7 +447,7 @@ def G_a_name_longer_than_the_limit_W_a_line_is_drawn_T_its_front_survives():
     trees = [built("aaaa1111", [totals(MAIN_AGENT_ID, 1)],
                    models=[ran(MAIN_AGENT_ID, "sonnet", 1)],
                    names=[called(MAIN_AGENT_ID, session_name="a" * 40)])]
-    assert lines_for(trees)[0].startswith("session 1111/" + "a" * 19 + "…")
+    assert lines_for(trees)[0].startswith("1111/" + "a" * 19 + "…")
 
 
 def G_an_unresolved_agent_W_its_line_is_drawn_T_a_red_mark_follows_the_id_before_the_name():
@@ -536,7 +536,7 @@ def G_a_pane_too_narrow_for_a_name_W_the_line_is_drawn_T_the_id_survives_it():
                    names=[called(MAIN_AGENT_ID,
                                  session_name="logger session 3")])]
     lines = lines_for(trees, size=(40, 20))
-    assert lines[0].startswith("session 1111")
+    assert lines[0].startswith("1111")
     assert all(len(line) <= 40 for line in lines)
 
 
@@ -547,9 +547,9 @@ def G_a_named_session_that_does_not_fit_W_the_line_is_drawn_T_the_name_is_cut_an
                                  session_name="logger session 3")])]
     plain = lines_for(trees, size=(31, 20))[0]
     painted = lines_for(trees, size=(31, 20), decorated=True)[0]
-    assert plain.startswith("session 1111/logge…")
-    assert painted.startswith(ansi.paint("session 1111", ansi.GREEN)
-                              + ansi.paint("/logge…", ansi.GREEN))
+    assert plain.startswith("1111/logger sessio…")
+    assert painted.startswith(ansi.paint("1111", ansi.GREEN)
+                              + ansi.paint("/logger sessio…", ansi.GREEN))
 
 
 def G_a_named_session_with_no_room_for_a_name_W_the_line_is_drawn_T_the_bare_id_stands():
@@ -557,9 +557,8 @@ def G_a_named_session_with_no_room_for_a_name_W_the_line_is_drawn_T_the_bare_id_
                    models=[ran(MAIN_AGENT_ID, "sonnet", 1)],
                    names=[called(MAIN_AGENT_ID,
                                  session_name="logger session 3")])]
-    painted = lines_for(trees, size=(27, 20), decorated=True)[0]
-    assert painted.startswith(ansi.paint("session 1111", ansi.GREEN) + " ")
-    assert "logge" not in painted
+    painted = lines_for(trees, size=(8, 20), decorated=True)[0]
+    assert painted == ansi.paint("1111", ansi.GREEN)
 
 
 def G_an_identity_that_does_not_fit_W_the_line_is_drawn_T_the_cut_drops_its_decoration():
@@ -568,9 +567,8 @@ def G_an_identity_that_does_not_fit_W_the_line_is_drawn_T_the_cut_drops_its_deco
                     totals("bbbb3f2a", 2, parent=MAIN_AGENT_ID)],
                    models=[ran(MAIN_AGENT_ID, "sonnet", 1),
                            ran("bbbb3f2a", "sonnet", 2)])]
-    lines = lines_for(trees, size=(6, 20), decorated=True)
-    assert lines[1] == "└─ 3f…"
-    assert lines[0] == "sessi…"
+    assert lines_for(trees, size=(6, 20), decorated=True)[1] == "└─ 3f…"
+    assert lines_for(trees, size=(3, 20), decorated=True)[0] == "11…"
 
 
 def compacted(session_name=None, count=2):
@@ -585,7 +583,7 @@ def compacted(session_name=None, count=2):
 def G_a_session_that_compacted_twice_W_its_line_is_drawn_T_the_count_follows_the_name():
     plain = lines_for([compacted("notes")])[0]
     painted = lines_for([compacted("notes")], decorated=True)[0]
-    assert plain.startswith("session 1111/notes compacted 2× ")
+    assert plain.startswith("1111/notes compacted 2× ")
     assert " " + ansi.paint("compacted", ansi.GRAY) + " 2× " in painted
 
 
@@ -595,19 +593,19 @@ def G_a_session_that_never_compacted_W_its_line_is_drawn_T_no_count_is_printed()
 
 def G_a_compacted_session_whose_name_does_not_fit_W_the_line_is_drawn_T_the_name_is_cut_and_the_count_kept():
     lines = lines_for([compacted("logger session 3")], size=(42, 20))
-    assert lines[0].startswith("session 1111/log… compacted 2× ")
+    assert lines[0].startswith("1111/logger sess… compacted 2× ")
     assert all(len(line) <= 42 for line in lines)
 
 
 def G_a_compacted_session_with_no_room_for_the_count_W_the_line_is_drawn_T_it_is_dropped_whole():
-    line = lines_for([compacted("logger session 3")], size=(31, 20))[0]
-    assert line.startswith("session 1111/logge… ")
+    line = lines_for([compacted("logger session 3")], size=(28, 20))[0]
+    assert line.startswith("1111/logger ses… ")
     assert "compact" not in line
 
 
 def G_a_compacted_session_where_box_drawing_cannot_encode_W_its_line_is_drawn_T_an_x_counts_it():
     line = lines_for([compacted()], unicode_safe=False)[0]
-    assert line.startswith("session 1111 compacted 2x ")
+    assert line.startswith("1111 compacted 2x ")
 
 
 def G_the_main_thread_was_measured_W_a_frame_is_drawn_T_the_figure_sits_after_the_tokens():
@@ -654,8 +652,8 @@ def G_a_pane_too_narrow_for_three_columns_W_a_frame_is_drawn_T_only_the_context_
     context_only = lines_for(trees, size=(47, 40))[0]
     assert "files" not in context_only
     assert "So" not in context_only
-    assert context_only.endswith("session 1111" + " " * 25 + "383.4k ctx")
-    assert lines_for(trees, size=(25, 40))[0] == "session 1111"
+    assert context_only.endswith("1111" + " " * 33 + "383.4k ctx")
+    assert lines_for(trees, size=(25, 40))[0] == "1111"
 
 
 def G_an_agent_that_logged_an_effort_W_a_frame_is_drawn_T_it_follows_the_model_after_a_slash():
@@ -724,8 +722,8 @@ def G_a_pane_narrower_than_the_label_floor_W_a_frame_is_drawn_T_nothing_is_wider
 
 def G_a_label_that_fits_the_floor_W_the_pane_has_room_for_no_columns_T_the_floor_holds():
     trees = [one_agent("aaaa1111", 1)]
-    assert lines_for(trees, size=(24, 40))[0] == "session 1111    null ctx"
-    assert lines_for(trees, size=(23, 40))[0] == "session 1111"
+    assert lines_for(trees, size=(24, 40))[0] == "1111" + " " * 12 + "null ctx"
+    assert lines_for(trees, size=(23, 40))[0] == "1111"
 
 
 def G_an_eighty_column_pane_W_the_footer_is_drawn_T_the_clock_is_not_what_is_cut():
@@ -849,7 +847,7 @@ def G_a_linked_frame_W_its_plain_text_is_read_T_the_widths_are_unchanged():
 def G_a_session_in_a_worktree_W_a_frame_is_drawn_T_the_project_line_sits_above_its_tree():
     lines = lines_for([in_worktrees()])
     assert lines[0] == "harness/panel-search"
-    assert lines[1].startswith("session 1111")
+    assert lines[1].startswith("1111")
 
 
 def G_a_session_outside_a_worktree_W_a_frame_is_drawn_T_the_project_alone():
@@ -858,7 +856,7 @@ def G_a_session_outside_a_worktree_W_a_frame_is_drawn_T_the_project_alone():
 
 def G_a_session_no_row_placed_W_a_frame_is_drawn_T_the_session_line_comes_first():
     lines = lines_for([in_worktrees(session=None, agent=None)])
-    assert lines[0].startswith("session 1111")
+    assert lines[0].startswith("1111")
 
 
 def G_two_sessions_with_projects_W_a_frame_is_drawn_T_each_heads_its_own_tree():
@@ -868,7 +866,7 @@ def G_two_sessions_with_projects_W_a_frame_is_drawn_T_each_heads_its_own_tree():
                                          ("bbbb2222", "trading"))]
     lines = lines_for(trees)
     assert [lines[0], lines[2], lines[3]] == ["harness", "", "trading"]
-    assert lines[4].startswith("session 2222")
+    assert lines[4].startswith("2222")
 
 
 def G_a_project_longer_than_any_label_W_a_frame_is_drawn_T_it_is_whole_and_moves_no_column():
@@ -888,7 +886,7 @@ def G_a_pane_narrower_than_the_project_W_a_frame_is_drawn_T_it_is_cut_with_an_el
 def G_a_project_line_W_a_frame_is_painted_T_cyan_apart_from_the_green_session():
     lines = lines_for([in_worktrees()], decorated=True)
     assert lines[0] == ansi.paint("harness/panel-search", ansi.CYAN)
-    assert lines[1].startswith(ansi.paint("session 1111", ansi.GREEN))
+    assert lines[1].startswith(ansi.paint("1111", ansi.GREEN))
 
 
 def G_an_agent_in_its_own_worktree_W_a_frame_is_drawn_T_a_line_under_it_inside_the_guides():

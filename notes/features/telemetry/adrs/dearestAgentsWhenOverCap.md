@@ -13,7 +13,7 @@ expensive first, and a grey `… N more agents` under them counts the rest.
 `panel/top_agents.py` makes the selection; `CAP` is the five.
 
 ```
-session 1111/notes            2 files  2,733,750 opus      null ctx
+1111/notes                    2 files  2,733,750 opus      null ctx
 ├─ 3f2a/Explore               2 files    400,000 sonnet    null ctx
 ├─ 5678/notes                 2 files    175,000 sonnet    null ctx
 ├─ 71bd/todo                  2 files     88,000 sonnet    null ctx

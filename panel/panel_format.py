@@ -44,7 +44,6 @@ _ASCII_TIMES = "x"
 _WORKTREE = "⌂"
 _ASCII_WORKTREE = "^"
 
-_SESSION_LABEL = "session "
 _UNRESOLVED_MARK = " ?"
 _COMPACTED = "compacted"
 _AT_LEAST = "+"
@@ -217,10 +216,10 @@ def _is_last(flattened, index, level):
 
 
 def _session_label(tree, marks, style):
-    """`session 0ccf` as the identity with the session's name trailing it, so
-    a narrow pane cuts the name and never the id or its colour, and how many
-    times it compacted after both."""
-    text = _SESSION_LABEL + last4(tree.session_id)
+    """The id's tail, `0ccf`, as the identity with the session's name trailing
+    it, so a narrow pane cuts the name and never the id or its colour, and how
+    many times it compacted after both."""
+    text = last4(tree.session_id)
     linked = style.linked(style.paint(text, GREEN), tree.session_id,
                           page.MAIN_ANCHOR)
     return Label(identity=Cell(text, linked),

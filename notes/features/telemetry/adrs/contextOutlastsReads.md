@@ -10,7 +10,7 @@ status: active
 When the label floor and all three columns do not fit, a line shows `ctx` alone:
 
 ```
-session 0ccf/notes            383.4k ctx
+0ccf/notes                    383.4k ctx
 └─ 9b71                        40.1k ctx
 ```
 

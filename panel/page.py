@@ -139,7 +139,7 @@ def anchor(agent_id):
 
 def _session_row(tree):
     """The session line's own row: the main thread's numbers shown under the
-    session id, which is what the panel's `session` line shows, while its
+    session id, whose tail is what the panel's session line shows, while its
     reads are still stored under the main thread's own id."""
     files, tokens, unmeasured = _figures(tree.main, tree.main_model)
     return Row(anchor=MAIN_ANCHOR, agent_id=tree.session_id,

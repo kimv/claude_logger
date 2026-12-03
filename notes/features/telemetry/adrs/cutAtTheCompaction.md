@@ -72,7 +72,7 @@ its read figures are cut.
 ## The session line counts the compactions
 
 A session that has compacted says so after its name —
-`session 0ccf/notes compacted 2×`, the word grey like every unit and `2x`
+`0ccf/notes compacted 2×`, the word grey like every unit and `2x`
 where box drawing cannot encode. The count is the session's `compact` rows:
 one per compaction, since the loader's rows never carry a source, so it needs
 no column of its own. A session that never compacted prints nothing.

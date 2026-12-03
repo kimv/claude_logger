@@ -5,6 +5,7 @@ the command line. The database half is poll_test.py's."""
 import io
 import os
 import pty
+import re
 import select
 import subprocess
 import sys
@@ -32,6 +33,7 @@ _SCRIPT = os.path.join(os.path.dirname(os.path.abspath(panel.__file__)),
                        "panel.py")
 
 FakeSize = namedtuple("FakeSize", "columns lines")
+_FOOTER = re.compile(r"\d\S* (agent|session)s? ")
 
 
 def minutes_ago(count):
@@ -118,9 +120,9 @@ def G_two_active_sessions_W_render_T_each_has_a_root_line_and_a_blank_between(
         tmp_path):
     lines = plain_frame(two_sessions(tmp_path), None)
     roots = [index for index, line in enumerate(lines)
-             if line.startswith("session ")]
-    assert lines[roots[0]].startswith("session 1111")
-    assert lines[roots[1]].startswith("session 2222")
+             if line.startswith(("1111", "2222"))]
+    assert lines[roots[0]].startswith("1111")
+    assert lines[roots[1]].startswith("2222")
     assert lines[roots[1] - 1] == ""
     assert lines[-1].startswith("2 sessions · 2 agents · 2 files")
 
@@ -183,7 +185,7 @@ def G_one_tick_W_follow_T_the_stream_holds_exactly_one_painted_frame(
     assert written == panel.paint_frame(lines)
     assert in_order(written, "\033[?2026h", "\033[H", lines[0], "\033[K\r\n",
                     lines[-1], "\033[J", "\033[?2026l")
-    assert "session 0001" in written and "kid1" in written
+    assert "0001" in written and "kid1" in written
 
 
 def G_unchanged_polls_and_size_W_follow_ticks_T_no_repaint_until_one_moves(
@@ -215,7 +217,7 @@ def G_a_run_interrupted_W_run_T_alt_screen_then_teardown_then_a_plain_frame(
     after = written[written.index("\033[?1049l") + len("\033[?1049l"):]
     assert ESCAPE not in after
     assert after.splitlines()[0] == "session null · week null · Fable null"
-    assert after.splitlines()[1].startswith("session 0001")
+    assert after.splitlines()[1].startswith("0001")
     assert after.splitlines()[-1].startswith("2 agents · 2 files")
 
 
@@ -244,7 +246,7 @@ def G_a_sigterm_W_run_T_the_teardown_still_happens(tmp_path, monkeypatch):
     written = out.getvalue()
     assert in_order(written, "\033[?25h", "\033[?1049l")
     after = written[written.index("\033[?1049l") + len("\033[?1049l"):]
-    assert after.splitlines()[1].startswith("session 0001")
+    assert after.splitlines()[1].startswith("0001")
 
 
 def G_a_signal_W_on_terminate_T_system_exit_zero():
@@ -294,8 +296,8 @@ def G_a_shown_record_W_last_frame_T_the_quiet_session_is_still_printed(
     shown.update(["aaaa1111", "bbbb2222"])
     out = io.StringIO()
     panel._print_last_frame(db_path, None, 15.0, out, shown)
-    assert "session 1111" in out.getvalue()
-    assert "session 2222" in out.getvalue()
+    assert "1111" in out.getvalue()
+    assert "2222" in out.getvalue()
 
 
 def G_a_terminal_answering_zero_W_terminal_size_T_the_fallback(monkeypatch):
@@ -434,7 +436,7 @@ def G_a_session_searched_for_in_a_terminal_W_the_script_runs_T_it_is_drawn_whole
     finally:
         os.close(person)
         os.close(terminal)
-    assert lines[1].startswith("session 0001")
+    assert lines[1].startswith("0001")
     assert agents_drawn("\n".join(lines)) == 8
     assert lines[-1].startswith("9 agents")
 
@@ -555,7 +557,7 @@ def G_a_session_drawn_and_another_version_written_W_last_frame_T_the_frame_says_
     out = io.StringIO()
     panel._print_last_frame(db_path, SESSION, 15.0, out)
     assert out.getvalue().splitlines()[1] == RESTART
-    assert out.getvalue().splitlines()[2].startswith("session 0001")
+    assert out.getvalue().splitlines()[2].startswith("0001")
 
 
 def G_a_seeded_database_W_the_script_runs_into_a_pipe_T_a_plain_frame_shows_the_tree(
@@ -565,7 +567,7 @@ def G_a_seeded_database_W_the_script_runs_into_a_pipe_T_a_plain_frame_shows_the_
         [sys.executable, _SCRIPT, SESSION, "--db", db_path,
          "--interval", "0.05"])
     assert lines[0] == "session null · week null · Fable null"
-    assert lines[1].startswith("session 0001")
+    assert lines[1].startswith("0001")
     assert "1 files->1.0k So" in lines[1]
     assert lines[2].startswith("└─ kid1")
     assert "1 files->270 Op" in lines[2]
@@ -594,7 +596,7 @@ def _first_piped_frame(command, deadline_seconds=20.0, stdin=None, asked=b""):
 
 def _lines_until_footer(stream, deadline_seconds):
     """Lines read while data keeps arriving, up to the footer, the line
-    that opens with a count."""
+    that opens with a count of agents or sessions."""
     lines = []
     deadline = time.monotonic() + deadline_seconds
     while time.monotonic() < deadline:
@@ -604,6 +606,6 @@ def _lines_until_footer(stream, deadline_seconds):
         if not line:
             break
         lines.append(line.decode("utf-8").rstrip("\n"))
-        if lines[-1][:1].isdigit():
+        if _FOOTER.match(lines[-1]):
             break
     return lines

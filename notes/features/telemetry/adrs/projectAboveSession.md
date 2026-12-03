@@ -14,7 +14,7 @@ grey line under a subagent names the worktree it has to itself:
 
 ```text
 claude_harness/panel-search
-session 0ccf/notes               3 files->2.0M Op/xhi   383.4k ctx
+0ccf/notes                       3 files->2.0M Op/xhi   383.4k ctx
 ├─ 3f2a/Explore                  1 files->400.0k Ha/non  40.1k ctx
 └─ c04d/builder                  2 files->30.0k So/hig   12.0k ctx
      ⌂ agent-ae817c5c6029dba2d

@@ -7,7 +7,7 @@ what its file reads cost in tokens.
 ```
 session 23% ↻Sun 14:00 · week 41% ↻Thu 09:00 · Fable null
 claude_harness/panel-search
-session 0ccf/notes compacted 2×  3 files->2.0M Op/xhi        383.4k ctx
+0ccf/notes compacted 2×          3 files->2.0M Op/xhi        383.4k ctx
   notes
 ├─ 3f2a/Explore                  1 files->400.0k Ha/non       40.1k ctx
 │    ⌂ agent-ae817c5c6029dba2d
