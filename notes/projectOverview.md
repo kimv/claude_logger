@@ -74,6 +74,8 @@ variables — is [[dataTypes]].
 | `panel/recent_sessions.py`                 | Every recorded session, newest first, with its name, context, compactions and subagent count: what `--search` lists — [[searchPicksSession]]. |
 | `panel/session_list.py`                    | The rows of that list: each session's label and figures lined up, coloured, and cut to the pane.                                     |
 | `panel/session_picker.py`                  | The numbered list `--search` prints a page at a time, the question under it, and the session the answer picks.                       |
+| `panel/scroll.py`                          | Which lines of a searched session's frame are on screen when it is taller than the pane, the footer kept at the foot — [[searchPicksSession]]. |
+| `panel/keys.py`                            | The keys that scroll it, read off the terminal unechoed while the panel waits between polls.                                         |
 | `panel/usage_row.py`                       | The frame's top row: each subscription limit's percentage and when it resets, and which reading of a window wins. |
 | `panel/other_versions.py`                  | Which databases of another schema version, beside the one watched, took a write inside the window — [[versionInFileName]]. |
 | `panel/version_notice.py`                  | The yellow line under the usage row for each of those: restart the panel, or `/reload-plugins` in the sessions. |

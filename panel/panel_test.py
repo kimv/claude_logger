@@ -33,6 +33,11 @@ _SCRIPT = os.path.join(os.path.dirname(os.path.abspath(panel.__file__)),
                        "panel.py")
 
 FakeSize = namedtuple("FakeSize", "columns lines")
+
+
+class FakeStdin:
+    def fileno(self):
+        return 7
 _FOOTER = re.compile(r"\d\S* (agent|session)s? ")
 
 
@@ -87,6 +92,21 @@ def two_sessions(tmp_path):
     read(db_path, "aaaa1111", 5)
     read(db_path, "bbbb2222", 1)
     return db_path
+
+
+def pressed_after_the_first_frame(monkeypatch, person, typed):
+    """`typed` into the terminal once the first frame is painted, as a person
+    would once they see it, and not before, when taking the terminal throws
+    away whatever is waiting."""
+    painted, waiting = panel.paint_frame, [typed]
+
+    def paint_then_press(lines):
+        frame = painted(lines)
+        if waiting:
+            os.write(person, waiting.pop())
+        return frame
+
+    monkeypatch.setattr(panel, "paint_frame", paint_then_press)
 
 
 def plain_frame(db_path, session_id, window=15.0, size=ROOMY):
@@ -390,19 +410,49 @@ def G_more_agents_than_the_cap_W_follow_T_the_default_caps_and_no_cap_draws_all(
     assert drawn == [top_agents.CAP, 8]
 
 
-def G_every_agent_asked_for_in_a_short_pane_W_run_T_the_pane_cuts_and_the_last_frame_does_not(
+def G_every_agent_asked_for_in_a_short_pane_W_end_is_pressed_T_scrolled_to_the_last_and_none_cut(
+        tmp_path, monkeypatch):
+    db_path = eight_agents(tmp_path)
+    polls = poll.poll_all(db_path, SESSION, 1.0)
+    script(monkeypatch, [polls, KeyboardInterrupt, polls])
+    monkeypatch.setattr(panel, "_terminal_size", lambda: (110, 8))
+    person, keyboard = pty.openpty()
+    pressed_after_the_first_frame(monkeypatch, person, b"\033[F")
+    out = io.StringIO()
+    try:
+        panel.run(db_path, SESSION, 1.0, 0.2, out, cap=None,
+                  keyboard=keyboard)
+    finally:
+        os.close(person)
+        os.close(keyboard)
+    live, last = out.getvalue().split("\033[?1049l")
+    first, scrolled = live.split("\033[?2026h")[1:]
+    assert agents_drawn(first) == 4 and "↓ 4 lines" in first
+    assert "sub7" in scrolled and "↑ 4 lines" in scrolled
+    assert all(_FOOTER.search(painted.splitlines()[-1])
+               for painted in (first, scrolled))
+    assert "more agent" not in live
+    assert agents_drawn(last) == 8
+
+
+def G_a_short_pane_and_no_keyboard_W_run_T_the_pane_cuts_and_counts_the_rest(
         tmp_path, monkeypatch):
     db_path = eight_agents(tmp_path)
     polls = poll.poll_all(db_path, SESSION, 1.0)
     script(monkeypatch, [polls, KeyboardInterrupt, polls])
     monkeypatch.setattr(panel, "_terminal_size", lambda: (110, 8))
     out = io.StringIO()
-    panel.run(db_path, SESSION, 1.0, 0, out, cap=None)
-    live, last = out.getvalue().split("\033[?1049l")
+    panel.run(db_path, SESSION, 1.0, 0, out)
+    live, _ = out.getvalue().split("\033[?1049l")
     assert agents_drawn(live) == 3
     assert "5 more agents" in live
-    assert agents_drawn(last) == 8
-    assert "more agent" not in last
+
+
+@pytest.mark.parametrize("argv, keyboard", ((["--search"], 7), ([], None)))
+def G_a_run_W_keyboard_T_stdin_for_a_search_alone(argv, keyboard,
+                                                  monkeypatch):
+    monkeypatch.setattr(panel.sys, "stdin", FakeStdin())
+    assert panel._keyboard(panel.parse_arguments(argv)) == keyboard
 
 
 def G_every_agent_asked_for_in_a_pipe_W_follow_T_no_height_cuts_the_frame(

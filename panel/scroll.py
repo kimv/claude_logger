@@ -1,0 +1,88 @@
+"""Which lines of a frame taller than the pane are on screen: the footer kept
+at the foot, a grey line over it counting the lines out of sight, the rest
+moved by the keys panel/keys.py reads;
+notes/features/telemetry/adrs/searchPicksSession.md.
+"""
+
+import math
+
+from panel import keys
+from panel.ansi import GRAY, Style
+from panel.panel_format import Cell, Marks, fit
+
+_ABOVE = "↑ {} line{}"
+_BELOW = "↓ {} line{}"
+_ASCII_ABOVE = "^ {} line{}"
+_ASCII_BELOW = "v {} line{}"
+_PINNED = 2
+
+
+class Scroll:
+    """How far down its frame the pane shows, kept from frame to frame so a
+    repaint leaves the person where they scrolled to."""
+
+    def __init__(self, unicode_safe=True, decorated=True):
+        self.top = 0
+        self.frame = []
+        self.size = (0, 0)
+        self._marks = Marks(unicode_safe)
+        self._words = ((_ABOVE, _BELOW) if unicode_safe
+                       else (_ASCII_ABOVE, _ASCII_BELOW))
+        self._style = Style(decorated=decorated)
+
+    def show(self, frame, size):
+        """The lines to paint of a new `frame`, every line of it ending in a
+        blank and the footer, for a pane of `size`."""
+        self.frame, self.size = frame, size
+        self.top = self._clamped(self.top)
+        return self.lines()
+
+    def press(self, typed):
+        """Moves by each key in `typed`; whether the lines on screen moved."""
+        before = self.top
+        for key in typed:
+            self.top = self._clamped(self.top + self._step(key))
+        return self.top != before
+
+    def lines(self):
+        """The frame as the pane shows it: whole when it fits, otherwise the
+        lines from `top`, the count of those out of sight, then the footer."""
+        room = self._room()
+        if len(self.frame) <= self.size[1]:
+            return self.frame
+        if room < 1:
+            return self.frame[-1:][:max(self.size[1], 0)]
+        return (self._body()[self.top:self.top + room]
+                + [self._out_of_sight(room), self.frame[-1]])
+
+    def _body(self):
+        return self.frame[:-_PINNED]
+
+    def _room(self):
+        """How many of the body's lines fit over the count and the footer."""
+        return self.size[1] - _PINNED
+
+    def _step(self, key):
+        """How far a key moves the window: a line, a pane or all the way."""
+        page = max(self._room(), 1)
+        return {keys.UP: -1, keys.DOWN: 1, keys.PAGE_UP: -page,
+                keys.PAGE_DOWN: page, keys.HOME: -math.inf,
+                keys.END: math.inf}.get(key, 0)
+
+    def _clamped(self, top):
+        """`top` held between the first line and the last window that fills
+        the room, so no key scrolls past either end."""
+        last = max(len(self._body()) - max(self._room(), 1), 0)
+        return max(0, min(top, last))
+
+    def _out_of_sight(self, room):
+        """The grey line counting the lines above the window and below it,
+        each only when there are some, cut to the pane."""
+        below = len(self._body()) - self.top - room
+        counts = [(words, count) for words, count
+                  in zip(self._words, (self.top, below)) if count > 0]
+        text = self._marks.separator.join(
+            words.format(count, "" if count == 1 else "s")
+            for words, count in counts)
+        cut = fit(Cell(text, text), self.size[0], self._marks).plain
+        return self._style.paint(cut, GRAY)

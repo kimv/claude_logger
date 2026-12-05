@@ -83,8 +83,9 @@ claude-panel --hyperlink never        no links and no pages written
 A session with more than five agents shows the five that cost the most.
 `--search` lists the last 20 sessions, each with its context, compactions and
 number of subagents. `Enter` lists older ones, and the one you pick is drawn
-with every agent. If the pane is too short for them, stop
-the panel: it prints the whole tree as it ends.
+with every agent. If the pane is too short for them, scroll with the arrow
+keys, PgUp, PgDn, Home and End, or the mouse wheel where the terminal turns it
+into arrow keys. The footer stays at the bottom.
 
 Every id is a link. Cmd+click it, or Ctrl+click in some terminals, and a
 local page opens that lists every file that agent read and what each cost.

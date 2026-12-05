@@ -19,9 +19,9 @@ _REPO_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 if _REPO_ROOT not in sys.path:
     sys.path.insert(0, _REPO_ROOT)
 
-from panel import (config, hyperlink, other_versions, page, panel_format,
-                   poll, session_picker, top_agents, tree, usage_row,
-                   version_notice)
+from panel import (config, hyperlink, keys, other_versions, page,
+                   panel_format, poll, scroll, session_picker, top_agents,
+                   tree, usage_row, version_notice)
 
 _DEFAULT_INTERVAL_SECONDS = 1.0
 _DEFAULT_WINDOW_MINUTES = 1.0
@@ -123,7 +123,7 @@ def paint_frame(lines):
 
 def follow(db_path, session_id, window_minutes=_DEFAULT_WINDOW_MINUTES,
            interval=_DEFAULT_INTERVAL_SECONDS, out=None, shown=None,
-           decorated=True, page_dir=None, cap=top_agents.CAP):
+           decorated=True, page_dir=None, cap=top_agents.CAP, keyboard=None):
     """Poll until interrupted, writing a frame only when the polls, the usage
     readings, the pane's size or the other versions' databases being written
     differ from the last tick's: painted in place on a screen, or plain with a
@@ -133,21 +133,47 @@ def follow(db_path, session_id, window_minutes=_DEFAULT_WINDOW_MINUTES,
     from the rows, so "the rows are equal" and "the pages are identical" are
     one statement. A usage window whose reset passes drops out of the
     readings, so that repaints too.
+
+    With a `keyboard`, the file descriptor of the terminal keys are read
+    from, the frame is drawn whole and scrolled in the pane rather than cut
+    to it; notes/features/telemetry/adrs/searchPicksSession.md.
     """
     out = sys.stdout if out is None else out
     unicode_safe = _can_encode_box_drawing(out)
+    view = None if keyboard is None else scroll.Scroll(unicode_safe, decorated)
     last = None
     while True:
         tick = _tick(db_path, session_id, window_minutes, shown)
         if tick != last:
             polls, usage, size, others = tick
-            lines = render(polls, _room(size, cap, decorated), window_minutes,
-                           unicode_safe, decorated, page_dir, usage, others,
-                           cap)
-            out.write(paint_frame(lines) if decorated else plain_frame(lines))
-            out.flush()
+            lines = render(polls, _room(size, cap, decorated and view is None),
+                           window_minutes, unicode_safe, decorated, page_dir,
+                           usage, others, cap)
+            _write(out, lines if view is None else view.show(lines, size),
+                   decorated)
             last = tick
+        _wait(out, interval, keyboard, view)
+
+
+def _write(out, lines, decorated):
+    """One frame out: painted in place on a screen, or plain with a blank line
+    after it for output that is not one."""
+    out.write(paint_frame(lines) if decorated else plain_frame(lines))
+    out.flush()
+
+
+def _wait(out, interval, keyboard, view):
+    """The interval slept out, or with a keyboard to read, spent repainting
+    the view each time a key moves it until the interval is up."""
+    if view is None:
         time.sleep(interval)
+        return
+    deadline = time.monotonic() + interval
+    left = interval
+    while left > 0:
+        if view.press(keys.typed(keyboard, left)):
+            _write(out, view.lines(), True)
+        left = deadline - time.monotonic()
 
 
 def _tick(db_path, session_id, window_minutes, shown):
@@ -173,11 +199,12 @@ def _terminal_size():
     return (columns, lines)
 
 
-def _room(size, cap, in_the_pane):
+def _room(size, cap, cut_to_the_pane):
     """The size a frame is fitted to: the pane's, or its width alone when
-    every agent is asked for and no pane holds the frame;
+    every agent is asked for and nothing cuts the frame to the pane, since
+    no pane holds it or it scrolls in one;
     notes/features/telemetry/adrs/searchPicksSession.md."""
-    return size if in_the_pane or cap is not None else (size[0], math.inf)
+    return size if cut_to_the_pane or cap is not None else (size[0], math.inf)
 
 
 def _can_encode_box_drawing(out):
@@ -195,16 +222,18 @@ def _on_terminate(signum, frame):
 
 
 def run(db_path, session_id, window_minutes, interval, out=None,
-        page_dir=None, cap=top_agents.CAP):
+        page_dir=None, cap=top_agents.CAP, keyboard=None):
     """Take the pane, poll until interrupted, give the pane back, then print
-    the last frame plainly on the normal screen."""
+    the last frame plainly on the normal screen; a `keyboard` to scroll with
+    stops echoing for as long as the pane is taken."""
     out = sys.stdout if out is None else out
     shown = poll.ShownSessions()
     out.write(_ENTER_ALT_SCREEN + _HIDE_CURSOR)
     out.flush()
     try:
-        follow(db_path, session_id, window_minutes, interval, out, shown,
-               page_dir=page_dir, cap=cap)
+        with keys.unechoed(keyboard):
+            follow(db_path, session_id, window_minutes, interval, out, shown,
+                   page_dir=page_dir, cap=cap, keyboard=keyboard)
     except KeyboardInterrupt:
         pass
     finally:
@@ -292,8 +321,10 @@ def _parser():
         "--search", action="store_true",
         help="list the sessions that logged last, {} at a time and whatever "
              "--window says, ask which one to draw, then draw it alone with "
-             "every agent it holds rather than its dearest {}; takes no "
-             "session id and needs a terminal to ask on".format(
+             "every agent it holds rather than its dearest {}, scrolled with "
+             "the arrow keys, PgUp, PgDn, Home and End when it is taller than "
+             "the pane; takes no session id and needs a terminal to ask "
+             "on".format(
                  session_picker.PAGE, top_agents.CAP))
     return parser
 
@@ -324,7 +355,7 @@ def main(argv=None):
         return
     run(arguments.db, arguments.session_id, arguments.window,
         arguments.interval, page_dir=_page_dir(arguments, True),
-        cap=_cap(arguments))
+        cap=_cap(arguments), keyboard=_keyboard(arguments))
 
 
 def _picked(db_path):
@@ -338,6 +369,12 @@ def _picked(db_path):
 def _cap(arguments):
     """How many agents a tree draws: every one of a session searched for."""
     return None if arguments.search else top_agents.CAP
+
+
+def _keyboard(arguments):
+    """Where the keys that scroll a searched session are read: stdin, which
+    the search has already found to be a terminal; None for any other run."""
+    return sys.stdin.fileno() if arguments.search else None
 
 
 def _page_dir(arguments, is_a_terminal):

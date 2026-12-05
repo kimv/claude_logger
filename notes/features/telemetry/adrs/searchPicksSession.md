@@ -1,6 +1,6 @@
 ---
 type: decision
-description: What `claude-panel --search` does — the recorded sessions listed newest first, 20 at a time and whatever `--window` says, each with its context, compactions and subagent count in colour, a number asked for on stderr, then that session drawn alone with every subagent instead of the five dearest — why only a searched session loses the cap, where the pane's height still cuts it, and why a session id beside the flag and a stdin that is not a terminal are refused.
+description: What `claude-panel --search` does — the recorded sessions listed newest first, 20 at a time and whatever `--window` says, each with its context, compactions and subagent count in colour, a number asked for on stderr, then that session drawn alone with every subagent instead of the five dearest — why only a searched session loses the cap, how a frame taller than the pane scrolls with the arrow keys, PgUp, PgDn, Home, End and the wheel while the footer stays, why keys are read off stdin for a search alone, and why a session id beside the flag and a stdin that is not a terminal are refused.
 feature: telemetry
 status: active
 ---
@@ -63,15 +63,56 @@ a read of a column the file lacks comes back empty.
 ## Every agent, for a searched session alone
 
 The tree is drawn nested, in its own order, with no agent left out and no
-`… N more agents`. The default panel and `claude-panel <session id>` keep the
-five of [[dearestAgentsWhenOverCap]]: they answer what is costing the most,
-and a search asks for one session in full.
+`… N more agents`, whatever the pane's height. The default panel and
+`claude-panel <session id>` keep the five of [[dearestAgentsWhenOverCap]]:
+they answer what is costing the most, and a search asks for one session in
+full. Those two still cut a frame taller than the pane, with a count of what
+they cut ([[panelOwnsPane]]).
 
-**The pane's height still cuts the live frame**, with its count of what it cut
-([[panelOwnsPane]]): a pane has no room for more lines than it is tall. Where
-no pane holds the frame there is nothing to fit, so the frame printed on the
-way out, and every frame of a piped run, holds every agent. The pages list
-every agent either way — [[truncatedIdLinks]].
+## Taller than the pane, it scrolls
+
+```
+├─ sb04                     1 files->500 ??     null ctx
+├─ sb05                     1 files->600 ??     null ctx
+├─ sb06                     1 files->700 ??     null ctx
+↑ 6 lines · ↓ 2 lines
+13 agents · 12 files · 7.8k ?? · 05Dec26-18:12
+```
+
+A searched session's frame is drawn whole and the pane shows a window of it
+(`panel/scroll.py`). The footer stays at the foot, so the totals are always
+on screen. The grey line over it takes the place of the blank one between a
+frame and its footer, and counts the lines above the window and below it,
+each only when there are some. Everything above the footer scrolls, the usage
+row included.
+
+| Key | Moves |
+| --- | --- |
+| `↑` `↓`, `k` `j` | a line |
+| `PgUp` `PgDn` | a window |
+| `Home` `End` | to the first line, to the last window |
+
+No key moves past either end. A new frame leaves the window where it was,
+held at the new last window when the frame got shorter.
+
+**The wheel scrolls where the terminal sends arrow keys for it** in the
+alternate screen, as VTE, Terminator's, does by default. The panel does not
+set xterm's alternate-scroll mode, `CSI ?1007h`: turning it off on the way
+out would switch it off for every program the pane runs after, in a terminal
+whose default was on.
+
+**Keys are read off stdin** with echo and line buffering off
+(`panel/keys.py`) for as long as the pane is taken, and the terminal's mode
+is put back as it was found however the panel ends. Only a search reads them:
+it has already refused a stdin that is not a terminal, and the default panel
+takes no keys. The signal keys stay on, so `Ctrl+C` still stops the panel.
+The panel waits for a key in place of sleeping out its interval, so a press
+repaints at once and polling keeps its pace. Taking the terminal throws away
+whatever was typed before the pane was drawn.
+
+Where no pane holds the frame there is nothing to scroll: the frame printed
+on the way out, and every frame of a piped run, holds every agent. The pages
+list every agent either way — [[truncatedIdLinks]].
 
 ## Asked on a terminal, or not at all
 

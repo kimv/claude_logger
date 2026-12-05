@@ -1,6 +1,6 @@
 ---
 type: acceptance
-description: The numbered given-when-then scenarios for `claude-panel --search` — which sessions are listed and in what order, what a row says of each and in which colours, what each answer to the question does, what a searched session's frame holds in a tall pane, a short one and a pipe, and when the search is refused — and which test in `panel/` proves each.
+description: The numbered given-when-then scenarios for `claude-panel --search` — which sessions are listed and in what order, what a row says of each and in which colours, what each answer to the question does, what a searched session's frame holds in a tall pane, a short one and a pipe, what each scroll key does to a frame taller than the pane, how the terminal is given back, and when the search is refused — and which test in `panel/` proves each.
 feature: telemetry
 status: active
 audience: kim
@@ -47,10 +47,12 @@ Test: `G_more_agents_than_the_cap_W_follow_T_the_default_caps_and_no_cap_draws_a
 
 **6 — More agents than the pane is tall**
 Given a searched session with more agents than the pane has lines
-When the panel is stopped with `Ctrl+C`
-Then the live frame counted the agents it cut
+When `End` is pressed, then the panel is stopped with `Ctrl+C`
+Then the live frame showed its first lines over a count of the lines below
+And after `End`, its last agent over a count of the lines above
+And the footer was the last line of both, with no agent counted as cut
 And the frame printed on the way out holds every one.
-Test: `G_every_agent_asked_for_in_a_short_pane_W_run_T_the_pane_cuts_and_the_last_frame_does_not`
+Test: `G_every_agent_asked_for_in_a_short_pane_W_end_is_pressed_T_scrolled_to_the_last_and_none_cut`
 
 **7 — The frames go down a pipe**
 Given a searched session and a stdout that is not a terminal
@@ -121,3 +123,34 @@ Given a stderr that is a terminal and one that is not
 When the list is printed
 Then only the terminal's holds colour escapes.
 Test: `G_a_screen_or_a_file_W_pick_T_the_list_is_painted_on_the_screen_alone`
+
+**18 — A key moves the window**
+Given a searched session's frame taller than the pane
+When `↓` is pressed
+Then the window moves down a line
+And the grey line over the footer counts the lines above it and below it.
+Test: `G_down_pressed_W_lines_T_one_further_and_counted_both_ways`
+
+**19 — Never past either end**
+Given the window at the first lines or the last
+When `↑`, `↓`, `PgUp`, `PgDn`, `Home` or `End` would move it further
+Then it stops at that end.
+Test: `G_keys_pressed_W_lines_T_never_past_either_end`
+
+**20 — A frame that fits**
+Given a searched session whose frame fits the pane
+When it is drawn and a key is pressed
+Then it is drawn as it is, with no count, and the key moves nothing.
+Test: `G_a_frame_that_fits_W_show_T_drawn_as_it_is`
+
+**21 — The terminal is given back**
+Given the panel reading keys with echo off
+When it ends, by `Ctrl+C` or by an error
+Then the terminal's mode is as it was found.
+Test: `G_the_block_raises_W_unechoed_T_the_terminal_is_still_put_back`
+
+**22 — The default panel does not scroll**
+Given a session drawn without `--search`, in a pane shorter than its tree
+When it is drawn
+Then the pane cuts it, with a count of the agents it cut.
+Test: `G_a_short_pane_and_no_keyboard_W_run_T_the_pane_cuts_and_counts_the_rest`

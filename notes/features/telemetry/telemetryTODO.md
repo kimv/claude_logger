@@ -20,6 +20,7 @@ Answers live in: [[cutAtTheCompaction]] · [[compactionCriteria]] · [[compactio
 - [ ] [manual-and-automated-test] the week slot keeps its figure from before a manual reset, 55% where `/usage` says 38% — [[usageRowAfterReset]]
 - [ ] [manual-and-automated-test] `claude-panel --search` lists the most recent sessions to pick one from, then draws that session alone with every subagent, not the five of [[dearestAgentsWhenOverCap]]
 - [ ] [manual-and-automated-test] the `--search` list shows each session's current context, compactions and subagent count, in colour — [[searchPicksSession]]
+- [ ] [manual-and-automated-test] a searched session taller than the pane scrolls with the arrow keys, PgUp, PgDn, Home, End and the wheel, every agent reachable and the footer kept at the foot — [[searchPicksSession]]
 - [ ] [manual-and-automated-test] show the project name above each session on the panel — [[projectAboveSession]]
 - [x] [manual-and-automated-test] show the worktree's name for a main session, and for each subagent that runs in one — [[projectAboveSession]]
 - [ ] [manual-and-automated-test] draw the project and worktree name on the panel in a colour of its own, so it stands apart from the green session line under it — [[projectAboveSession]]
