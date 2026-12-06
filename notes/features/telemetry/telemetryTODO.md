@@ -24,8 +24,8 @@ Answers live in: [[cutAtTheCompaction]] · [[compactionCriteria]] · [[compactio
 - [ ] [manual-and-automated-test] show the project name above each session on the panel — [[projectAboveSession]]
 - [x] [manual-and-automated-test] show the worktree's name for a main session, and for each subagent that runs in one — [[projectAboveSession]]
 - [ ] [manual-and-automated-test] draw the project and worktree name on the panel in a colour of its own, so it stands apart from the green session line under it — [[projectAboveSession]]
-- [ ] [manual-and-automated-test] label a subagent by its name, else its `Agent` call's `description`, else its agent type, cut at 30 characters — [[namesNotOnPayload]]
-- [ ] [manual-and-automated-test] raise the cap on the main thread's name from 20 to 30 characters, `NAME_LIMIT` in `panel/panel_format.py`
+- [x] [manual-and-automated-test] label a subagent by its name, else its `Agent` call's `description`, else its agent type, cut at 30 characters — [[namesNotOnPayload]]
+- [x] [manual-and-automated-test] raise the cap on the main thread's name from 20 to 30 characters, `NAME_LIMIT` in `panel/panel_format.py`
 
 ## Features
 Answers live in: [[telemetry]] · [[dataTypes]] · [[usageFromStatusLine]] · [[cutAtTheCompaction]] · [[namesNotOnPayload]]
