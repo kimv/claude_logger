@@ -26,7 +26,9 @@ Answers live in: [[cutAtTheCompaction]] · [[compactionCriteria]] · [[compactio
 - [ ] [manual-and-automated-test] draw the project and worktree name on the panel in a colour of its own, so it stands apart from the green session line under it — [[projectAboveSession]]
 
 ## Features
-Answers live in: [[telemetry]] · [[dataTypes]] · [[usageFromStatusLine]] · [[cutAtTheCompaction]]
+Answers live in: [[telemetry]] · [[dataTypes]] · [[usageFromStatusLine]] · [[cutAtTheCompaction]] · [[namesNotOnPayload]]
+- [ ] [feat] label a subagent by its name, else its `Agent` call's `description`, else its agent type, cut at 30 characters — [[namesNotOnPayload]]
+- [ ] [feat] raise the cap on the main thread's name from 20 to 30 characters, `NAME_LIMIT` in `panel/panel_format.py`
 - [ ] [feat] log what an mcp tool call costs the context — [[mcpContextCost]]
 - [ ] [feat] keep track of how many tokens Claude uses per feature build relative to complexity of feature
 - [ ] [feat] try to keep the context under 120k -> nothing active to do for now on this except log things
