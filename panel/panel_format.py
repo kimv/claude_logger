@@ -30,7 +30,7 @@ Column = namedtuple("Column", "index size unit")
 
 PAIR_SEPARATOR = "/"
 MISSING_VALUE = "null"
-NAME_LIMIT = 20
+NAME_LIMIT = 30
 
 _BRANCH, _LAST, _THROUGH, _BLANK = "├─ ", "└─ ", "│  ", "   "
 _ASCII_BRANCH, _ASCII_LAST, _ASCII_THROUGH = "+- ", "\\- ", "|  "

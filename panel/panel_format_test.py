@@ -447,7 +447,8 @@ def G_a_name_longer_than_the_limit_W_a_line_is_drawn_T_its_front_survives():
     trees = [built("aaaa1111", [totals(MAIN_AGENT_ID, 1)],
                    models=[ran(MAIN_AGENT_ID, "sonnet", 1)],
                    names=[called(MAIN_AGENT_ID, session_name="a" * 40)])]
-    assert lines_for(trees)[0].startswith("1111/" + "a" * 19 + "…")
+    assert lines_for(trees)[0].startswith(
+        "1111/" + "a" * (panel_format.NAME_LIMIT - 1) + "…")
 
 
 def G_an_unresolved_agent_W_its_line_is_drawn_T_a_red_mark_follows_the_id_before_the_name():
@@ -759,6 +760,21 @@ def G_an_agent_named_the_unknown_marker_W_its_line_is_drawn_T_the_marker_is_not_
     assert lines[1].startswith("└─ 3f2a ")
 
 
+def G_a_name_of_thirty_characters_W_a_line_is_drawn_T_it_stands_whole():
+    name = "b" * 30
+    trees = [built("aaaa1111", [totals(MAIN_AGENT_ID, 1)],
+                   models=[ran(MAIN_AGENT_ID, "sonnet", 1)],
+                   names=[called(MAIN_AGENT_ID, session_name=name)])]
+    assert lines_for(trees)[0].startswith("1111/" + name + " ")
+
+
+def G_a_subagent_described_past_thirty_characters_W_a_line_is_drawn_T_cut_at_thirty():
+    trees = [three_agents_with_skills(
+                 names=[called("cccc7e15", agent_name="c" * 40, last_id=3)])]
+    line = next(line for line in lines_for(trees) if "7e15/" in line)
+    assert "7e15/" + "c" * 29 + "… " in line
+
+
 def G_a_stdout_that_cannot_encode_box_drawing_W_a_frame_is_drawn_T_ascii_marks_stand_in():
     trees = [three_agents_with_skills(
                  names=[called("cccc7e15", agent_name="a" * 40, last_id=3)]),
@@ -766,7 +782,8 @@ def G_a_stdout_that_cannot_encode_box_drawing_W_a_frame_is_drawn_T_ascii_marks_s
     lines = lines_for(trees, size=(110, 7), unicode_safe=False)
     assert lines[1].startswith("+- 3f2a")
     assert lines[2] == "|    notes"
-    assert lines[3].startswith("\\- 7e15/" + "a" * 17 + "...")
+    assert lines[3].startswith(
+        "\\- 7e15/" + "a" * (panel_format.NAME_LIMIT - 3) + "...")
     assert lines[4] == "... 1 more agent"
     assert " | " in lines[-1]
     assert "·" not in "\n".join(lines)

@@ -22,7 +22,7 @@ the bundle and by dumping every payload of real driven sessions — the same way
 | --- | --- |
 | every event | `agent_type` — the agent's *type*, present whenever the hook fired inside a subagent, and on the main thread of a session started with `--agent` |
 | `SessionStart`, `UserPromptSubmit` | `session_title`, and no other event carries the field at all |
-| `PreToolUse` on `Agent` | `tool_input.name`, the name the call gave the child it is starting — the only place a subagent's own name is ever written, and absent from most sessions entirely |
+| `PreToolUse` on `Agent` | `tool_input.name`, the name the call gave the child it is starting — the only place a subagent's own name is ever written, and absent from most sessions entirely — and `tool_input.description`, the short summary of its task that every call writes |
 | `SubagentStart`, `SubagentStop` | `agent_id` and `agent_type`, and no name |
 | `PostToolUse` on `Agent` | `tool_response.agentId` and `agentType`, and no name |
 
@@ -47,8 +47,9 @@ the two events that carry it.
                    in. `session_title` wins on the two events that carry it,
                    being the more current of the two.
     agent name     for a subagent, `tool_input.name` off the `Agent` call,
-                   carried on the spawn record in the lineage map the way the
-                   model already is; for the main thread, the transcript's
+                   else that call's `tool_input.description`, carried on the
+                   spawn record in the lineage map the way the model already
+                   is; for the main thread, the transcript's
                    `agent-name` record, which only an `--agent` session has.
     agent type     the fallback for both, and the one of the three that is on
                    the payload.
@@ -61,7 +62,7 @@ same bounded tail [[mainThreadReadsTranscript]] already reads
 reaches them. A row asks that tail two questions now, so it is memoised for the
 life of the hook process, which handles one payload and exits.
 
-## In practice, `agent_name` is the agent type
+## In practice, a subagent is named by its task
 
 `name` is not on the `Agent` tool in every session. It exists so a running
 agent can be addressed with `SendMessage`, and a session that cannot address
@@ -70,12 +71,16 @@ many words to set it and answered that the tool's schema has no such field.
 
 So the spawn's name is a path worth carrying — it costs one optional field on a
 record that already exists, and there is nowhere else it could ever be read —
-but the value in the column will be the agent type on almost every row this
-project logs. That is the fallback working, not a gap, which is why it stores
-the type rather than a marker.
+but most spawns carry none. Every spawn carries a `description`, though, a few
+words on the task the call handed over, and that tells two agents of one type
+apart where the type cannot. So the column holds the description on almost
+every subagent row this project logs, and the agent type where no spawn was
+paired. That is the fallback working, not a gap, which is why it stores the
+type rather than a marker. The panel cuts whichever it draws at `NAME_LIMIT`,
+30 characters.
 
-A subagent's name is also on the spawn and nowhere else: the `Agent` tool hands
-back the child's id and type and never the name the call chose. So a spawn
+A subagent's name and description are also on the spawn and nowhere else: the
+`Agent` tool hands back the child's id and type and never either of them. So a spawn
 whose `PreToolUse` was never observed leaves that child known by its type, and
 nothing corrects it later the way a tool result corrects the model. Claude
 Code's own internal agents are the permanent case, the same ones that read

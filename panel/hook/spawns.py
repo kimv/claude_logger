@@ -59,7 +59,14 @@ def _record_pending_spawn(event, lineage_root_path, session_id):
         spawner=event.agent_id,
         agent_type=event.subagent_type or DEFAULT_AGENT_TYPE,
         model=event.requested_model,
-        name=event.agent_name)
+        name=_spawn_label(event))
+
+
+def _spawn_label(event):
+    """The child's given name, else the task the call described; the agent
+    type stays the reader's fallback, per
+    notes/features/hook/adrs/namesNotOnPayload.md."""
+    return event.agent_name or event.task_description
 
 
 def _claim_pending_spawn(event, lineage_root_path, session_id):

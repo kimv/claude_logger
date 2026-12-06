@@ -99,6 +99,7 @@ local page opens that lists every file that agent read and what each cost.
 | Session ids and agent ids, which agent spawned which, and when | `db/`, `lineage/` |
 | Session names: the title Claude Code gave the session, which can summarise what you asked | `db/` |
 | Agent names and agent types, the model and effort each ran at | `db/`, `lineage/` |
+| The short task description Claude gave each subagent it started, which can summarise what you asked | `db/`, `lineage/` |
 | The names of the skills used | `db/` |
 | The name of the directory each event ran in, and of the worktree when it is one under `.claude/worktrees/` | `db/` |
 | The path of every file read through Read, Grep, Glob or a shell command such as `cat`, with how many characters came back and which lines | `db/` |

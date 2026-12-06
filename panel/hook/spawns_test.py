@@ -1,5 +1,7 @@
-"""Tests for panel.hook.spawns: the four branches, and the shrinking pool."""
+"""Tests for panel.hook.spawns: the four branches, the shrinking pool, and
+the name a spawn leaves its child."""
 
+from panel.hook import identity
 from panel.hook import lineage_fold
 from panel.hook import lineage_record
 from panel.hook import lineage_repository
@@ -7,12 +9,12 @@ from panel.hook import spawns
 
 
 def _spawn_payload(tool_use_id, agent_id=None, agent_type="helper",
-                   model=None, name=None):
+                   model=None, name=None, description=None):
     return {"hook_event_name": "PreToolUse", "session_id": "s1",
             "tool_name": "Agent", "tool_use_id": tool_use_id,
             "agent_id": agent_id,
             "tool_input": {"subagent_type": agent_type, "model": model,
-                           "name": name}}
+                           "name": name, "description": description}}
 
 
 def _start_payload(agent_id, agent_type="helper"):
@@ -100,3 +102,27 @@ def G_any_payload_W_observe_T_returns_nothing(tmp_path):
     assert spawns.observe(_start_payload("c1"), root) is None
     assert spawns.observe(None, root) is None
     assert spawns.observe({"hook_event_name": "SubagentStart"}, None) is None
+
+
+def _named_child(root, **spawn):
+    """One `Agent` call observed, its child started, and the name it stores."""
+    spawns.observe(_spawn_payload("t1", **spawn), root)
+    spawns.observe(_start_payload("c1"), root)
+    return identity.Identity.of(_start_payload("c1"), root).agent_name
+
+
+def G_a_spawn_with_a_name_and_a_description_W_the_child_starts_T_the_name_wins(
+        tmp_path):
+    assert _named_child(str(tmp_path), name="kid",
+                        description="Read the logs") == "kid"
+
+
+def G_a_spawn_with_only_a_description_W_the_child_starts_T_the_description_names_it(
+        tmp_path):
+    assert _named_child(str(tmp_path),
+                        description="Read the logs") == "Read the logs"
+
+
+def G_a_spawn_with_neither_W_the_child_starts_T_its_agent_type_names_it(
+        tmp_path):
+    assert _named_child(str(tmp_path)) == "helper"

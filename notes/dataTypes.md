@@ -84,7 +84,7 @@ not stored: a row says who was heard from and what it cost, not what happened.
 | `session_id` | TEXT NOT NULL | The Claude Code session |
 | `session_name` | TEXT | What that session is called. A marker until Claude Code has named it |
 | `agent_id` | TEXT NOT NULL | The agent that fired the event. `MAIN_AGENT_ID` for the main thread |
-| `agent_name` | TEXT | Its given name, else its agent type. NULL for an ordinary main thread, which has none |
+| `agent_name` | TEXT | Its given name, else its spawn's task `description`, else its agent type. NULL for an ordinary main thread, which has none |
 | `parent_agent_id` | TEXT | The spawner. NULL for a genuine root, a marker when unresolved |
 | `model` | TEXT | What the agent in `agent_id` ran as |
 | `effort` | TEXT | The effort it ran at: a level, `none`, or `UNKNOWN_EFFORT` |

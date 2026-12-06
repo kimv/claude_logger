@@ -58,7 +58,7 @@ again on a `cd`. `panel/claims.py` therefore settles the two halves apart:
 ## The line is the whole width of the frame
 
 It is cut to the pane and to nothing narrower. A name trailing the session label
-would be cut at `NAME_LIMIT`, 20 characters. Where a pane is too short for the
+would be cut at `NAME_LIMIT`, 30 characters. Where a pane is too short for the
 session under it, the line goes too.
 
 ## It is cyan, a colour no other line wears

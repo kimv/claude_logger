@@ -50,12 +50,14 @@ def G_full_payload_W_read_top_level_T_values_returned():
 def G_tool_input_fields_W_read_nested_T_values_returned():
     payload = HookPayload({"tool_input": {
         "command": "ls", "skill": "notes", "subagent_type": "general",
-        "model": "opus", "name": "child", "offset": 5, "limit": 100}})
+        "model": "opus", "name": "child", "description": "Read the logs",
+        "offset": 5, "limit": 100}})
     assert payload.command == "ls"
     assert payload.skill_name == "notes"
     assert payload.subagent_type == "general"
     assert payload.requested_model == "opus"
     assert payload.agent_name == "child"
+    assert payload.task_description == "Read the logs"
     assert payload.offset == 5
     assert payload.limit == 100
 

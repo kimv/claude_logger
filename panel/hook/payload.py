@@ -24,6 +24,7 @@ _SKILL = "skill"
 _SUBAGENT_TYPE = "subagent_type"
 _MODEL = "model"
 _NAME = "name"
+_DESCRIPTION = "description"
 _OFFSET = "offset"
 _LIMIT = "limit"
 
@@ -133,6 +134,11 @@ class HookPayload:
     def agent_name(self):
         """The name an `Agent` call gave its child, which is usually none."""
         return self.tool_input.get(_NAME)
+
+    @property
+    def task_description(self):
+        """The short summary of its task an `Agent` call gave its child."""
+        return self.tool_input.get(_DESCRIPTION)
 
     @property
     def offset(self):
