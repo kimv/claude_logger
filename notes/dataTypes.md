@@ -142,6 +142,7 @@ GROUP BY takes it. Which value wins when an agent's rows disagree is
 | `AgentName` | `agent_id`, `agent_name`, `session_name`, `last_id`, `project`, `first_id` | `names_by_agent` — one per distinct trio of names and project |
 | `AgentContext` | `agent_id`, `context_tokens`, `last_id` | `context_by_agent` — already one per agent: the newest measurement supersedes |
 | `AgentSeen` | `agent_id`, `parent_agent_id` | `agents_by_session` — what puts an agent on the tree before it has read anything |
+| `AgentCompactions` | `agent_id`, `count` | `compactions_by_agent` — one per agent that compacted, in the order each first did |
 | `SessionSeen` | `session_id`, `last_at` | `sessions_last_seen` — one per session, with its newest row's `at`, newest first: what `--search` lists |
 
 `last_id` is the newest row carrying that value: an agent has one model and
@@ -155,9 +156,10 @@ session ids whose newest row is at or after the cutoff, in first-seen order;
 `compaction_boundary(connection, session_id)` returns the `at` of that
 session's newest `start_source = 'compact'` row, or None, and is what
 `skills_by_agent`'s and `totals_by_agent`'s optional `kept_from` is given —
-[[cutAtTheCompaction]]. `compaction_count(connection, session_id)` counts
-those rows, 0 for a session that never compacted, and is what the session
-line's `compacted 2×` prints.
+[[cutAtTheCompaction]]. `compactions_by_agent(connection, session_id)`
+counts the session's `compact` rows per agent, none for a session that never
+compacted: the main thread's count is what the session line's `compacted 2×`
+prints, and each subagent's is what its own line prints.
 
 ### `file_reads` read shapes
 

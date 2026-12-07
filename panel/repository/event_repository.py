@@ -38,6 +38,7 @@ AgentName = namedtuple(
     defaults=(None, None))
 AgentContext = namedtuple("AgentContext", "agent_id context_tokens last_id")
 AgentSeen = namedtuple("AgentSeen", "agent_id parent_agent_id last_id")
+AgentCompactions = namedtuple("AgentCompactions", "agent_id count")
 SessionSeen = namedtuple("SessionSeen", "session_id last_at")
 
 _SELECT_SKILLS_BY_AGENT = """
@@ -55,10 +56,13 @@ FROM events
 WHERE session_id = ? AND start_source = ?
 """
 
-_SELECT_COMPACTION_COUNT = """
-SELECT COUNT(*)
+_SELECT_COMPACTIONS_BY_AGENT = """
+SELECT agent_id,
+       COUNT(*)
 FROM events
 WHERE session_id = ? AND start_source = ?
+GROUP BY agent_id
+ORDER BY MIN(id)
 """
 
 _SELECT_MODELS_BY_AGENT = """
@@ -162,11 +166,13 @@ def compaction_boundary(connection, session_id):
                            (session_id, COMPACT_SOURCE), _one_value, None)
 
 
-def compaction_count(connection, session_id):
-    """How many times this session has compacted: one `compact` row per
-    compaction, since the loader's rows never carry the source."""
-    return sqlite.run_read(connection, _SELECT_COMPACTION_COUNT,
-                           (session_id, COMPACT_SOURCE), _one_value, 0)
+def compactions_by_agent(connection, session_id):
+    """One AgentCompactions per agent of this session that compacted: one
+    `compact` row per compaction, since the loader's rows never carry the
+    source, filed under the agent whose context it was."""
+    return sqlite.run_read(connection, _SELECT_COMPACTIONS_BY_AGENT,
+                           (session_id, COMPACT_SOURCE),
+                           _rows_as(AgentCompactions), ())
 
 
 def models_by_agent(connection, session_id):

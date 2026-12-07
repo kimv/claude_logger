@@ -9,7 +9,7 @@ session 23% ↻Sun 14:00 · week 41% ↻Thu 09:00 · Fable null
 claude_harness/panel-search
 0ccf/notes compacted 2×          3 files->2.0M Op/xhi        383.4k ctx
   notes
-├─ 3f2a/Explore                  1 files->400.0k Ha/non       40.1k ctx
+├─ 3f2a/Explore compacted 1×     1 files->400.0k Ha/non       40.1k ctx
 │    ⌂ agent-ae817c5c6029dba2d
 │  └─ 9b71/helper                1 files->87.5k So/low          9.9k ctx
 └─ c04d ?/runner                 2 files->30.0k ??/hig           null ctx

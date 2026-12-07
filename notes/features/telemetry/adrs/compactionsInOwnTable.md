@@ -85,16 +85,8 @@ The frame's `compacted 2×` count and its cut still come from
   furthest measured was 2,070,824 bytes.
 - **Every compaction before this change.** Nothing backfills them.
 
-## What is still open
-
-- **The frame's count and the page can disagree.** 3 of the 37 `compact` rows
-  in the live database are a subagent's compaction filed under the main agent,
-  because the `SessionStart` payload names no agent. They inflate
-  `compacted N×` and can move the cut; the page files the same compaction under
-  the subagent.
-
 ## Related
-- [[cutAtTheCompaction]] — the frame's cut and its `compacted 2×` count, which still read `events`
+- [[cutAtTheCompaction]] — the frame's cut and its per-agent `compacted 2×` count, which still read `events`
 - [[compactionCriteria]] — scenarios 17 to 28, and the test in `panel/` proving each
 - [[contextMeasuredReadsEstimated]] — the measure the figure after the arrow shares with `ctx`
 - [[truncatedIdLinks]] — the page these lines are written on

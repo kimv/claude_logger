@@ -1,6 +1,6 @@
 ---
 type: decision
-description: Why the panel's skills and `N files->tokens` figure are cut at a session's last compaction, how the `events.start_source` column stores that boundary from the `SessionStart` payload's `source` field, why a re-loaded skill returns on its own, why the agent rows are not cut, why the session line prints a grey `compacted 2×` after the session's name and what gives way to it, and why the click-through page still lists the dropped reads.
+description: Why the panel's skills and `N files->tokens` figure are cut at a session's last compaction, how the `events.start_source` column stores that boundary from the `SessionStart` payload's `source` field, why a re-loaded skill returns on its own, why the agent rows are not cut, why the session line and each subagent's line print a grey `compacted 2×` counting that agent's own `compact` rows and what gives way to it, why the cut is still the session's, and why the click-through page still lists the dropped reads.
 feature: telemetry
 status: active
 ---
@@ -69,19 +69,26 @@ session tree is a record of who ran or of who is still loaded is a separate
 question nobody has answered. The tree keeps every agent; only its skills and
 its read figures are cut.
 
-## The session line counts the compactions
+## Each line counts its own agent's compactions
 
-A session that has compacted says so after its name —
-`0ccf/notes compacted 2×`, the word grey like every unit and `2x`
-where box drawing cannot encode. The count is the session's `compact` rows:
-one per compaction, since the loader's rows never carry a source, so it needs
-no column of its own. A session that never compacted prints nothing.
+An agent that has compacted says so after its name —
+`0ccf/notes compacted 2×` on the session line, `3f2a/Explore compacted 1×`
+on a subagent's — the word grey like every unit and `2x` where box drawing
+cannot encode. The count is that agent's `compact` rows: one per compaction,
+since the loader's rows never carry a source, so it needs no column of its
+own. An agent that never compacted prints nothing.
 
-It sits on the session line because that line's figures are the main
-thread's, and the main thread's context is what compacts; it is also the line
-whose skills and `N files->tokens` the cut has just shortened. The name gives
-way to it: the name is cut to make room, and the count is dropped whole only
-when it does not fit beside the id, since a cut count reads as a different one.
+A subagent's compaction fires `SessionStart` too, and its row is filed under
+the subagent: in the live database every one of the 107 rows of the
+`compactions` table names the same agent as the `compact` row beside it. So
+the rows are counted per `agent_id`. The session line's figures are the main
+thread's, and so is its count — a session whose subagents alone compacted
+prints none there. The `--search` list prints the session line's count
+([[searchPicksSession]]).
+
+The name gives way to the count on every line: the name is cut to make room,
+and the count is dropped whole only when it does not fit beside the id, since
+a cut count reads as a different one.
 
 ## The page keeps what the frame drops
 
@@ -95,6 +102,10 @@ on the page too, from a table of its own — [[compactionsInOwnTable]].
 
 ## What is still open
 
+- **The cut is the session's, not the agent's.** The boundary is the newest
+  `compact` row whoever it names, so a subagent's compaction cuts the main
+  thread's skills and `N files->tokens`, and every sibling's, though none of
+  them compacted.
 - **`cumulativeDroppedTokens`.** The `compact_boundary` record carries a
   session's running total of what compaction discarded — the one figure here
   that is measured rather than derived from a cut, and that no query produces.

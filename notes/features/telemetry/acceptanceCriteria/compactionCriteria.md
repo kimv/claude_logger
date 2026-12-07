@@ -1,6 +1,6 @@
 ---
 type: acceptance
-description: The numbered given-when-then scenarios for cutting the panel's skills and `N files->tokens` figure at a session's last compaction — what a compacted frame shows, what the loader's re-injected skill restores, what stays uncut, how the session line's `compacted 2×` count is made and fitted, which `before -> after` context pair the click-through page lists per compaction and when its `compactions` row is written, and which test in `panel/` proves each.
+description: The numbered given-when-then scenarios for cutting the panel's skills and `N files->tokens` figure at a session's last compaction — what a compacted frame shows, what the loader's re-injected skill restores, what stays uncut, how each agent's `compacted 2×` count is made, kept to its own line and fitted, which `before -> after` context pair the click-through page lists per compaction and when its `compactions` row is written, and which test in `panel/` proves each.
 feature: telemetry
 status: active
 audience: kim
@@ -89,7 +89,7 @@ Given a session whose rows name `startup`, `clear` and `compact` twice, beside
 a skill row the loader wrote at a compaction
 When its compactions are counted
 Then the count is 2.
-Test: `G_compactions_among_other_rows_W_compaction_count_T_only_they_count`
+Test: `G_compactions_among_other_rows_W_compactions_by_agent_T_only_they_count`
 
 **13 — The session line says how many times**
 Given a session that has compacted twice
@@ -189,3 +189,39 @@ Given a call whose input names `compact_boundary`, and no boundary
 When the compactions are read
 Then there are none.
 Test: `G_a_call_quoting_the_boundary_subtype_W_resolve_compactions_T_not_a_boundary`
+
+**29 — A subagent's line says how many times**
+Given a subagent that has compacted twice
+When its line is drawn
+Then a grey `compacted 2×` follows its name, and the session line prints none.
+Test: `G_a_subagent_that_compacted_twice_W_its_line_is_drawn_T_the_count_follows_its_name`
+
+**30 — A subagent that never compacted prints no count**
+Given a subagent with no `compact` row of its own
+When its line is drawn
+Then no count is on it.
+Test: `G_a_subagent_that_never_compacted_W_its_line_is_drawn_T_no_count_is_printed`
+
+**31 — A subagent's name gives way to its count**
+Given a compacted subagent whose name and count do not both fit the pane
+When its line is drawn
+Then the name is cut and the count is printed whole.
+Test: `G_a_compacted_subagent_whose_name_does_not_fit_W_the_line_is_drawn_T_the_name_is_cut_and_the_count_kept`
+
+**32 — A subagent's count with no room beside its id is dropped whole**
+Given a pane too narrow for the subagent's id and its count together
+When its line is drawn
+Then no part of the count is on it.
+Test: `G_a_compacted_subagent_with_no_room_for_the_count_W_the_line_is_drawn_T_it_is_dropped_whole`
+
+**33 — Each agent counts its own**
+Given `compact` rows filed under two agents of one session
+When its compactions are counted
+Then each agent gets a count of its own rows alone.
+Test: `G_two_agents_compacted_W_compactions_by_agent_T_each_counts_its_own`
+
+**34 — A subagent's compaction is not the session's**
+Given a session whose only `compact` rows are a subagent's
+When its tree is built
+Then the session line counts none and the subagent's node carries the count.
+Test: `G_only_a_subagent_compacted_W_build_T_the_session_counts_none_of_it`

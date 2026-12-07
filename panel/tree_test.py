@@ -2,7 +2,8 @@
 
 from panel import tree
 from panel.poll import SessionPoll as Poll
-from panel.repository.event_repository import (AgentContext, AgentEffort,
+from panel.repository.event_repository import (AgentCompactions,
+                                               AgentContext, AgentEffort,
                                                AgentModel, AgentName,
                                                AgentSeen, AgentSkill)
 from panel.repository.file_read_repository import AgentTotals
@@ -269,7 +270,25 @@ def G_empty_tick_W_build_T_empty_tree():
 
 
 def G_a_session_that_compacted_W_build_T_the_tree_carries_the_count():
-    assert tree.build("s1", Poll((), compactions=3)).compactions == 3
+    assert tree.build("s1", Poll((), compactions=(
+        AgentCompactions(MAIN_AGENT_ID, 3),))).compactions == 3
+
+
+def G_a_subagent_that_compacted_twice_W_build_T_its_node_carries_its_own_count():
+    shape = tree.build("s1", Poll(
+        [group("kid", MAIN_AGENT_ID, first_id=1),
+         group("calm", MAIN_AGENT_ID, first_id=2)],
+        compactions=(AgentCompactions("kid", 2),)))
+    assert node_for(shape, "kid").compactions == 2
+    assert node_for(shape, "calm").compactions == 0
+
+
+def G_only_a_subagent_compacted_W_build_T_the_session_counts_none_of_it():
+    shape = tree.build("s1", Poll(
+        [group("kid", MAIN_AGENT_ID)],
+        compactions=(AgentCompactions("kid", 3),)))
+    assert shape.compactions == 0
+    assert node_for(shape, "kid").compactions == 3
 
 
 def G_agent_whose_only_row_is_a_typeless_stop_W_build_T_it_gets_no_line_and_is_not_counted():

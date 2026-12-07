@@ -8,7 +8,8 @@ import re
 
 from panel import ansi, clock, panel_format, tree
 from panel.poll import SessionPoll as Poll
-from panel.repository.event_repository import (AgentContext, AgentEffort,
+from panel.repository.event_repository import (AgentCompactions,
+                                               AgentContext, AgentEffort,
                                                AgentModel, AgentName,
                                                AgentSeen, AgentSkill)
 from panel.repository.file_read_repository import AgentTotals
@@ -27,10 +28,14 @@ def totals(agent_id, first_id, files=1, chars=400, parent=None, unmeasured=0):
 
 
 def built(session_id, rows, skills=(), models=(), efforts=(), names=(),
-          contexts=(), agents=(), compactions=0):
-    return tree.build(session_id, Poll(rows, skills, models, efforts, names,
-                                       contexts, agents,
-                                       compactions=compactions))
+          contexts=(), agents=(), compactions=0, compacted_agents=None):
+    """A Tree off the lists a poll carries; `compactions` is the main
+    thread's count and `compacted_agents` maps a subagent to its own."""
+    counted = dict(compacted_agents or {}, **{MAIN_AGENT_ID: compactions})
+    return tree.build(session_id, Poll(
+        rows, skills, models, efforts, names, contexts, agents,
+        compactions=tuple(AgentCompactions(agent_id, count)
+                          for agent_id, count in counted.items())))
 
 
 def measured(agent_id, tokens, last_id=1):
@@ -116,7 +121,7 @@ def over_the_cap(session_id="aaaa1111", count=8, first_id=1, skills=(),
 def every_decoration():
     """One session using every mark a frame can paint: `+`, red `?`, two
     families, an effort, both names, a project, a worktree, a skills line, a
-    measured context and a compaction count."""
+    measured context and a compaction count on the session and a subagent."""
     return built("aaaa1111",
                  [totals(MAIN_AGENT_ID, 1, unmeasured=1),
                   totals("bbbb3f2a", 2, parent=UNKNOWN_PARENT_AGENT_ID),
@@ -130,7 +135,7 @@ def every_decoration():
                         called("bbbb3f2a", agent_name="Explore", last_id=2,
                                project="harness/agent-ae817c")],
                  contexts=[measured(MAIN_AGENT_ID, 48210)],
-                 compactions=1)
+                 compactions=1, compacted_agents={"bbbb3f2a": 1})
 
 
 def lines_for(trees, size=ROOMY, decorated=False, unicode_safe=True):
@@ -607,6 +612,46 @@ def G_a_compacted_session_with_no_room_for_the_count_W_the_line_is_drawn_T_it_is
 def G_a_compacted_session_where_box_drawing_cannot_encode_W_its_line_is_drawn_T_an_x_counts_it():
     line = lines_for([compacted()], unicode_safe=False)[0]
     assert line.startswith("1111 compacted 2x ")
+
+
+def compacted_subagent(name="Explore", count=2):
+    """A session whose first child compacted `count` times and whose second
+    never did, both named."""
+    return built("aaaa1111",
+                 [totals(MAIN_AGENT_ID, 1),
+                  totals("bbbb3f2a", 2, parent=MAIN_AGENT_ID),
+                  totals("cccc7e15", 3, parent=MAIN_AGENT_ID)],
+                 models=[ran(agent_id, "sonnet")
+                         for agent_id in (MAIN_AGENT_ID, "bbbb3f2a",
+                                          "cccc7e15")],
+                 names=[called("bbbb3f2a", name, last_id=2),
+                        called("cccc7e15", "runner", last_id=3)],
+                 compacted_agents={"bbbb3f2a": count})
+
+
+def G_a_subagent_that_compacted_twice_W_its_line_is_drawn_T_the_count_follows_its_name():
+    plain = lines_for([compacted_subagent()])
+    painted = lines_for([compacted_subagent()], decorated=True)
+    assert plain[1].startswith("├─ 3f2a/Explore compacted 2× ")
+    assert " " + ansi.paint("compacted", ansi.GRAY) + " 2× " in painted[1]
+    assert "compacted" not in plain[0]
+
+
+def G_a_subagent_that_never_compacted_W_its_line_is_drawn_T_no_count_is_printed():
+    assert "compacted" not in lines_for([compacted_subagent()])[2]
+
+
+def G_a_compacted_subagent_whose_name_does_not_fit_W_the_line_is_drawn_T_the_name_is_cut_and_the_count_kept():
+    lines = lines_for([compacted_subagent("logger session 3")], size=(60, 20))
+    assert lines[1].startswith("├─ 3f2a/logger … compacted 2× ")
+    assert all(len(line) <= 60 for line in lines)
+
+
+def G_a_compacted_subagent_with_no_room_for_the_count_W_the_line_is_drawn_T_it_is_dropped_whole():
+    line = lines_for([compacted_subagent("logger session 3")],
+                     size=(50, 20))[1]
+    assert line.startswith("├─ 3f2a/logger ses… ")
+    assert "compact" not in line
 
 
 def G_the_main_thread_was_measured_W_a_frame_is_drawn_T_the_figure_sits_after_the_tokens():

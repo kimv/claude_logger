@@ -242,7 +242,7 @@ def _linked(painted, link):
 
 def _compactions(count, marks, style):
     """` compacted 2×`, the word grey like every unit, or an empty Cell for a
-    session that never compacted;
+    session or subagent that never compacted;
     notes/features/telemetry/adrs/cutAtTheCompaction.md."""
     if not count:
         return Cell("", "")
@@ -252,6 +252,8 @@ def _compactions(count, marks, style):
 
 
 def _agent_label(node, prefix, marks, style):
+    """A subagent's connectors and id tail, its name trailing them and how
+    many times it compacted after both, as the session's label is drawn."""
     boxed = last4(node.agent_id)
     text = prefix + boxed
     painted = style.paint(prefix, DARK_BROWN) + style.linked(
@@ -262,7 +264,8 @@ def _agent_label(node, prefix, marks, style):
         painted += style.paint(_UNRESOLVED_MARK, RED)
     return Label(identity=Cell(text, painted),
                  trailing=_name(node.name, DARK_GREEN, marks, style),
-                 color=DARK_GREEN)
+                 color=DARK_GREEN,
+                 badge=_compactions(node.compactions, marks, style))
 
 
 def _name(name, color, marks, style):

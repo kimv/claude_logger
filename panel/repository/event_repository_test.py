@@ -186,14 +186,14 @@ def G_two_compactions_W_compaction_boundary_T_the_newer_stamp(tmp_path):
     assert _read(db, event_repository.compaction_boundary, "s1") == _T4
 
 
-def G_no_compaction_W_compaction_count_T_zero(tmp_path):
+def G_no_compaction_W_compactions_by_agent_T_none(tmp_path):
     db = tmp_path / "panel.db"
     _append(db, at=_T1, start_source="startup")
     _append(db, at=_T2, session_id="s2", start_source="compact")
-    assert _read(db, event_repository.compaction_count, "s1") == 0
+    assert _read(db, event_repository.compactions_by_agent, "s1") == ()
 
 
-def G_compactions_among_other_rows_W_compaction_count_T_only_they_count(
+def G_compactions_among_other_rows_W_compactions_by_agent_T_only_they_count(
         tmp_path):
     db = tmp_path / "panel.db"
     _append(db, at=_T1, start_source="startup")
@@ -202,7 +202,19 @@ def G_compactions_among_other_rows_W_compaction_count_T_only_they_count(
     _append(db, at=_T3, start_source="clear")
     _append(db, at=_T4, start_source="compact")
     _append(db, at=_T4, session_id="s2", start_source="compact")
-    assert _read(db, event_repository.compaction_count, "s1") == 2
+    assert _read(db, event_repository.compactions_by_agent, "s1") == (
+        event_repository.AgentCompactions("a1", 2),)
+
+
+def G_two_agents_compacted_W_compactions_by_agent_T_each_counts_its_own(
+        tmp_path):
+    db = tmp_path / "panel.db"
+    _append(db, at=_T1, agent_id="kid", start_source="compact")
+    _append(db, at=_T2, start_source="compact")
+    _append(db, at=_T3, agent_id="kid", start_source="compact")
+    assert _read(db, event_repository.compactions_by_agent, "s1") == (
+        event_repository.AgentCompactions("kid", 2),
+        event_repository.AgentCompactions("a1", 1))
 
 
 def G_a_boundary_W_skills_by_agent_T_only_those_named_at_or_after_it(tmp_path):
@@ -235,5 +247,5 @@ def G_database_without_events_table_W_every_read_T_fallback_empty(tmp_path):
         assert _read(db, query, "s1") == ()
     assert _read(db, event_repository.sessions_active_since, _T1) == ()
     assert _read(db, event_repository.compaction_boundary, "s1") is None
-    assert _read(db, event_repository.compaction_count, "s1") == 0
+    assert _read(db, event_repository.compactions_by_agent, "s1") == ()
     assert _ask(db, event_repository.sessions_last_seen) == ()

@@ -17,23 +17,26 @@ _UNORDERED = math.inf
 
 Node = namedtuple("Node", "agent_id totals children unresolved synthetic "
                           "skills model effort name context claimed_parent "
-                          "worktree")
+                          "worktree compactions")
 
 Tree = namedtuple("Tree",
                   "session_id main children totals main_skills main_model "
                   "main_effort session_name main_context compactions "
                   "project")
 
-_Placed = namedtuple("_Placed", "folded children unresolved facts parents")
+_Placed = namedtuple("_Placed",
+                     "folded children unresolved facts parents compacted")
 
 
 def build(session_id, poll):
     """One session's tick as a Tree; `poll` carries the seven lists
-    panel.poll.SessionPoll names, settled first by panel.claims, and the
-    session's compaction count, carried through as counted."""
+    panel.poll.SessionPoll names, settled first by panel.claims, and each
+    agent's compaction count, the main thread's on the Tree and every
+    subagent's on its own Node."""
     facts = claims.settled(poll)
+    compacted = _compactions_by_agent(poll.compactions)
     main, folded = claims.split_main_thread(facts.totals)
-    children = _attach(folded, facts)
+    children = _attach(folded, facts, compacted)
     return Tree(session_id=session_id, main=main, children=children,
                 totals=cost.of_agents(main, folded, facts.models,
                                       _agents_drawn(children, main,
@@ -43,7 +46,7 @@ def build(session_id, poll):
                 main_effort=facts.efforts.get(MAIN_AGENT_ID),
                 session_name=facts.session_name,
                 main_context=facts.contexts.get(MAIN_AGENT_ID),
-                compactions=poll.compactions,
+                compactions=compacted.get(MAIN_AGENT_ID, 0),
                 project=facts.session_project)
 
 
@@ -56,7 +59,13 @@ def flatten(tree):
     return lines
 
 
-def _attach(folded, facts):
+def _compactions_by_agent(rows):
+    """{agent id: how many times it compacted}, off the poll's counted rows;
+    notes/features/telemetry/adrs/cutAtTheCompaction.md."""
+    return {row.agent_id: row.count for row in rows}
+
+
+def _attach(folded, facts, compacted):
     """Every subagent hung under its parent; the session's own children back.
 
     Placement is one pass over the merged claims, `children` seeded from all
@@ -76,7 +85,7 @@ def _attach(folded, facts):
             children[parent_id].append(agent_id)
     _ensure_skill_only(children, facts.skills, roots)
     return _nodes_for(roots, _Placed(folded, children, unresolved, facts,
-                                     parent_of))
+                                     parent_of, compacted))
 
 
 def _claimed_parents(folded, facts):
@@ -177,7 +186,8 @@ def _node_for(agent_id, placed):
         name=facts.names.get(agent_id),
         context=facts.contexts.get(agent_id),
         claimed_parent=placed.parents.get(agent_id),
-        worktree=facts.worktrees.get(agent_id))
+        worktree=facts.worktrees.get(agent_id),
+        compactions=placed.compacted.get(agent_id, 0))
 
 
 def _ordered(agent_ids, folded, children):

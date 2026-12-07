@@ -26,6 +26,7 @@ Answers live in: [[cutAtTheCompaction]] · [[compactionCriteria]] · [[compactio
 - [ ] [manual-and-automated-test] draw the project and worktree name on the panel in a colour of its own, so it stands apart from the green session line under it — [[projectAboveSession]]
 - [x] [manual-and-automated-test] label a subagent by its name, else its `Agent` call's `description`, else its agent type, cut at 30 characters — [[namesNotOnPayload]]
 - [x] [manual-and-automated-test] raise the cap on the main thread's name from 20 to 30 characters, `NAME_LIMIT` in `panel/panel_format.py`
+- [ ] [manual-and-automated-test] show how many times each subagent has compacted on its own line, and only the main thread's on the session line — [[cutAtTheCompaction]]
 
 ## Features
 Answers live in: [[telemetry]] · [[dataTypes]] · [[usageFromStatusLine]] · [[cutAtTheCompaction]] · [[namesNotOnPayload]]

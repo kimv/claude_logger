@@ -11,6 +11,7 @@ from panel.repository import (compaction_repository, event_repository,
                               file_read_repository, sqlite,
                               usage_limit_repository)
 from panel.repository.compaction_repository import Compaction
+from panel.repository.event_repository import AgentCompactions
 from panel.repository.usage_limit_repository import LimitReading
 from panel.values import MAIN_AGENT_ID
 
@@ -257,7 +258,7 @@ def G_only_read_totals_given_W_a_SessionPoll_is_made_T_the_rest_default_empty():
     assert tick.skills == tick.models == tick.efforts == ()
     assert tick.names == tick.contexts == tick.agents == tick.reads == ()
     assert tick.kept_from is None
-    assert tick.compactions == 0
+    assert tick.compactions == ()
     assert tick.compaction_contexts == ()
     assert tick._fields == ("read_totals", "skills", "models", "efforts",
                             "names", "contexts", "agents", "reads",
@@ -271,7 +272,7 @@ def G_a_session_that_compacted_twice_W_poll_T_the_tick_counts_both(tmp_path):
     logged(db_path, "s1", 10, start_source="compact")
     logged(db_path, "s1", 10, skill="notes")
     tick = poll.poll_all(db_path, "s1", 60.0, now=NOW)[0][1]
-    assert tick.compactions == 2
+    assert tick.compactions == (AgentCompactions(MAIN_AGENT_ID, 2),)
     assert tick.kept_from == minutes_ago(10)
 
 
@@ -300,7 +301,7 @@ def G_a_database_from_before_the_table_W_poll_T_no_compactions_and_no_error(
     db_path = fresh(tmp_path)
     logged(db_path, "s1", 30, start_source="compact")
     tick = poll.poll_all(db_path, "s1", 60.0, now=NOW)[0][1]
-    assert tick.compactions == 1
+    assert tick.compactions == (AgentCompactions(MAIN_AGENT_ID, 1),)
     assert tick.compaction_contexts == ()
 
 
