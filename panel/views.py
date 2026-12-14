@@ -29,13 +29,15 @@ class Views:
         return self.lines()
 
     def lines(self):
-        """What the pane shows now: the picked session's stats, otherwise
-        the frame's window."""
+        """What the pane shows now: the picked session's stats, their read
+        shares over every read the poll carries, uncut by a compaction as the
+        frame's totals are, otherwise the frame's window."""
         if self.picked is None:
             return self._scroll.lines()
-        return stats_format.lines(tree.build(self.picked,
-                                             self._polls[self.picked]),
-                                  *self._scroll.size, *self._drawn_as)
+        poll = self._polls[self.picked]
+        return stats_format.lines(tree.build(self.picked, poll),
+                                  *self._scroll.size, *self._drawn_as,
+                                  reads=poll.reads)
 
     def press(self, typed):
         """Acts on each key and click in `typed`; whether the lines on

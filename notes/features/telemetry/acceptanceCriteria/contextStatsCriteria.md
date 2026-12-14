@@ -1,6 +1,6 @@
 ---
 type: acceptance
-description: The numbered given-when-then scenarios for clicking a session line's `ctx` figure — which cells open the subagent stats and which do not, how `← back to the panel` returns, what the view counts, groups and draws as a box plot, how its header labels the scale at 0, the midpoint and the maximum, and which five figures it prints (one measured context once, under `med`), how a row ends with a grey count of its subagents that compacted, what a narrow, short or empty view shows, how the mouse report is turned on and off and which presses it ignores — and which test in `panel/` proves each.
+description: The numbered given-when-then scenarios for clicking a session line's `ctx` figure — which cells open the subagent stats and which do not, how `← back to the panel` returns, what the view counts, groups and draws as a box plot, how its header labels the scale at 0, the midpoint and the maximum, and which five figures it prints (one measured context once, under `med`), each group's share of the characters every read of the session handed back under a `read` column and what it prints at its edges, how a row ends with a grey count of its subagents that compacted, what a narrow, short or empty view shows, how the mouse report is turned on and off and which presses it ignores — and which test in `panel/` proves each.
 feature: telemetry
 status: active
 audience: kim
@@ -276,3 +276,57 @@ Given a pane a cell too narrow for the figures, the nulls and the compacted coun
 When compacted groups are drawn
 Then `N compacted` drops with the figures and the nulls while the bar stays, and the pane a cell wider holds all of them.
 Test: `G_a_pane_too_narrow_for_the_figures_W_compacted_groups_are_drawn_T_the_count_drops_with_them`
+
+**45 — Each group's share of the reads**
+Given subagents of three families, one nested two deep, and a main thread that read too
+When they are grouped with the session's reads
+Then each group's share is its own subagents' characters over every agent's, the main thread's included, a nested subagent's reads counted once in its own group, and the shares and the main thread's add up to the whole.
+Test: `G_nested_subagents_and_a_main_thread_that_read_W_grouped_T_each_subagents_reads_count_once_in_its_own_group`
+
+**46 — Characters, not tokens**
+Given an opus group and a sonnet group whose reads handed back as many characters
+When they are grouped
+Then their shares are equal, though their token estimates are not.
+Test: `G_opus_and_sonnet_groups_that_read_alike_W_grouped_T_equal_shares_in_characters_not_tokens`
+
+**47 — The read column**
+Given a pane with room for the figures and a session whose reads were measured
+When the view is drawn, painted or not
+Then a grey `read` heads a column after `max`, each group's share a plain whole percent right-aligned under it, and its `N null` and its `N compacted` follow, each in a column of its own.
+Test: `G_reads_measured_W_the_view_is_drawn_T_read_heads_a_column_after_max_each_share_right_aligned_under_it`, `G_a_read_column_W_the_view_is_drawn_T_the_nulls_and_compacted_counts_follow_in_their_own_columns`, `G_a_read_column_W_painted_T_its_head_and_null_grey_and_each_share_plain`
+
+**48 — A share at its edges**
+Given shares under half a percent, within half a percent of the whole, exactly the whole and exactly nothing
+When the view is drawn
+Then they print `<1%`, `>99%`, `100%` and `0%`, and any other share its nearest whole percent.
+Test: `G_shares_at_the_edges_W_the_view_is_drawn_T_lt_1_gt_99_0_and_100_say_which`
+
+**49 — A group that read nothing**
+Given a group whose subagents made no read, and one whose reads were measured at nothing
+When they are grouped
+Then each has a share of exactly 0.
+Test: `G_a_group_that_read_nothing_W_grouped_T_a_share_of_exactly_zero`
+
+**50 — Unmeasured reads**
+Given a group whose every read went unmeasured, and groups with only some of their reads unmeasured
+When they are grouped and drawn
+Then the first has no share and prints grey `null`, never `0%`, and the rest a share of the measured characters alone.
+Test: `G_a_group_whose_every_read_went_unmeasured_W_grouped_T_no_share_never_zero`, `G_some_reads_unmeasured_W_grouped_T_shares_of_the_measured_characters_alone`, `G_a_read_column_W_painted_T_its_head_and_null_grey_and_each_share_plain`
+
+**51 — No measured characters**
+Given a session whose reads handed back no measured character, every one unmeasured or measured at nothing
+When the view is drawn
+Then no group has a share and there is no `read` column, the view as it is drawn without reads.
+Test: `G_a_session_with_no_measured_characters_W_grouped_T_no_group_has_a_share`, `G_a_session_with_no_measured_characters_W_the_view_is_drawn_T_no_read_column`
+
+**52 — A narrow pane drops the share**
+Given a pane a cell too narrow for the figures, the share and the counts
+When the view is drawn
+Then the share drops with the figures and the counts while the bar stays, and the pane that holds them all is wider by the head `read` and its gutter.
+Test: `G_a_pane_too_narrow_for_the_figures_W_shares_are_drawn_T_the_read_column_drops_with_them`
+
+**53 — Every read, uncut by a compaction**
+Given a session that compacted after some of its agents read
+When its stats show
+Then the shares are taken over every read the poll carries, the ones the compaction dropped included.
+Test: `G_a_compacted_session_W_its_stats_shown_T_shares_over_every_read_the_poll_carries_uncut`

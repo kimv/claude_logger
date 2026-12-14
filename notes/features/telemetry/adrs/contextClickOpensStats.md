@@ -1,6 +1,6 @@
 ---
 type: decision
-description: What a click on a session line's `ctx` figure does — the pane swaps to that session's subagents counted by model family and effort, each group's contexts drawn as a box plot (whiskers to the smallest and largest, the box from quartile to quartile, the median marked) on one shared scale, labelled at 0, its midpoint and its maximum, beside its five figures, a group with one measured context printing it once under `med`, a row ending in grey `N compacted` for the group's subagents that compacted, whose contexts understate how full they ran, with `← back to the panel` on line 0 to return — how the click reaches the panel through xterm's mouse report (modes 1000 and 1006, `panel/mouse.py`), why only a plain left press counts and Ctrl+click is left to the terminal's links, why the wheel is read off the same report, and what a narrow or short pane drops.
+description: What a click on a session line's `ctx` figure does — the pane swaps to that session's subagents counted by model family and effort, each group's contexts drawn as a box plot (whiskers to the smallest and largest, the box from quartile to quartile, the median marked) on one shared scale, labelled at 0, its midpoint and its maximum, beside its five figures, a group with one measured context printing it once under `med`, a `read` column after `max` giving the group's share of the characters the session's reads handed back, the main thread's in the whole and none cut by a compaction, `<1%`, `>99%`, `0%` and grey `null` at its edges, a row ending in grey `N compacted` for the group's subagents that compacted, whose contexts understate how full they ran, with `← back to the panel` on line 0 to return — how the click reaches the panel through xterm's mouse report (modes 1000 and 1006, `panel/mouse.py`), why only a plain left press counts and Ctrl+click is left to the terminal's links, why the wheel is read off the same report, and what a narrow or short pane drops.
 feature: telemetry
 status: active
 ---
@@ -9,21 +9,22 @@ status: active
 
 The session line's `ctx` is the main agent's own context. Clicking it
 swaps the pane for that session's subagents, grouped by model and effort.
-The question it answers is what the main agent's delegation looked like and
-how full each kind of subagent ran. Clicking the first line goes back.
+The question it answers is what the main agent's delegation looked like,
+how full each kind of subagent ran and how much of the session's reading
+each kind did. Clicking the first line goes back.
 
 ```
 ← back to the panel
 0bf3/MozartRun1  171.7k ctx
 294 subagents
 
-             0               126.6k           253.2k     min      q1     med      q3     max
-Op/max  131        ├────███┃██───────────────┤         42.2k   75.9k   95.8k  109.9k  213.0k
-Op/xhi   19          ├───██┃██───────┤                 55.8k   78.5k   95.3k  103.9k  160.1k
-Op/hig   28       ├──███┃█────┤                        35.6k   53.3k   71.2k   79.5k  110.7k
-Op        1  null                                                                             1 null
-Fa/xhi   32           ├─────█┃███────┤                 62.9k   99.8k  109.9k  126.6k  156.9k
-Fa/hig   83         ├────██┃███────────────────────┤   48.3k   78.2k   92.2k  114.5k  253.2k          4 compacted
+             0               126.6k           253.2k     min      q1     med      q3     max  read
+Op/max  131        ├────███┃██───────────────┤         42.2k   75.9k   95.8k  109.9k  213.0k   28%
+Op/xhi   19          ├───██┃██───────┤                 55.8k   78.5k   95.3k  103.9k  160.1k    7%
+Op/hig   28       ├──███┃█────┤                        35.6k   53.3k   71.2k   79.5k  110.7k    9%
+Op        1  null                                                                               0%  1 null
+Fa/xhi   32           ├─────█┃███────┤                 62.9k   99.8k  109.9k  126.6k  156.9k   14%
+Fa/hig   83         ├────██┃███────────────────────┤   48.3k   78.2k   92.2k  114.5k  253.2k   40%          4 compacted
 ```
 
 `panel/subagent_stats.py` groups the subagents, `panel/stats_format.py`
@@ -90,12 +91,37 @@ does nothing.
 - **One measured context prints once.** A group with a single measured
   context, a lone subagent or one beside unmeasured ones, has five equal
   figures, so the row prints that context once, right-aligned under `med`,
-  and leaves the `min`, `q1`, `q3` and `max` cells blank. Its `N null`,
-  its `N compacted` and every other row keep their columns.
+  and leaves the `min`, `q1`, `q3` and `max` cells blank. Its share,
+  its `N null`, its `N compacted` and every other row keep their columns.
+- **Each group's share of the session's reading** is right-aligned under
+  a grey `read` head after `max`, a whole percent: the characters its
+  subagents' reads handed back ([[measureWhatReachedContext]]) over the
+  characters every agent of the session read, the main thread included.
+  The main thread is in no group, so the shares add up to less than 100%
+  and the rest is the main thread's. A subagent's reads count once, in its
+  own group, and a nested subagent's are never added to its parent's.
+  Characters add across model families where token estimates do not, so
+  one share is taken over opus and sonnet reads alike, and the rule of
+  [[costedByModelRan]] that the two estimates are never added still holds.
+- **The share counts every read the session made**, the ones its last
+  compaction dropped included, unlike the frame's figures
+  ([[cutAtTheCompaction]]). The view counts every subagent the session ran,
+  so its reading is every read they made: taken after the cut, a group
+  whose subagents all ran before it would read `0%`.
+- **A share's edges.** A share that rounds to 0% or 100% without being it
+  prints `<1%` or `>99%`, so a `0%` or a `100%` is exact. A group whose
+  subagents read nothing, or read only responses measured at nothing,
+  prints `0%`. A group whose every read went unmeasured prints grey
+  `null`, never `0%` ([[panelCountsEverySecond]]). A group with only some
+  reads unmeasured is given its share of the measured characters, unmarked:
+  the unmeasured reads sit on both sides of the fraction, so they could move
+  it either way, and a `+` would claim a direction. A view where no group
+  has a share to print, because the session's reads handed back no measured
+  character or every group's reads went unmeasured, has no `read` column.
 - **Unmeasured contexts** count toward the group but stay out of all five
-  figures, and a grey `N null` follows the figures. A group with nothing
-  measured draws grey `null` where its bar would be. A NULL is never a zero
-  ([[panelCountsEverySecond]]).
+  figures, and a grey `N null` follows the figures and the share. A group
+  with nothing measured draws grey `null` where its bar would be. A NULL is
+  never a zero ([[panelCountsEverySecond]]).
 - **Compacted subagents are counted** at the end of the row, in a grey
   `N compacted` after any `N null`: how many of the group's subagents
   compacted at least once, each counted once however often it compacted. A
@@ -113,9 +139,9 @@ The view is drawn again from each tick's poll, as the frame is, so it
 follows the session while it runs. If the session drops out of the polls,
 the pane shows the panel again.
 
-A narrow pane drops the figure columns and the grey counts after them
-first, then the bar once it would be under ten cells, leaving the label and
-the count. A bar too narrow to leave a blank between the midpoint label and
+A narrow pane drops the figure columns, the share and the grey counts
+after them first, then the bar once it would be under ten cells, leaving
+the label and the count. A bar too narrow to leave a blank between the midpoint label and
 each end label goes without it, its header `0` and the maximum alone. A
 short pane cuts rows from the foot. The view does not scroll, and the scroll
 keys do nothing while it shows.
@@ -159,5 +185,7 @@ the program that printed it.
 - [[telemetry]]: the feature this belongs to
 - [[contextStatsCriteria]]: the scenarios, and the test proving each
 - [[cutAtTheCompaction]]: where each subagent's own compaction count comes
-  from
+  from, and the cut the read share does not take
+- [[costedByModelRan]]: why token estimates are never added across model
+  families, which the share, counted in characters, leaves standing
 - [[panelOwnsPane]]: the teardown that also ends the mouse report

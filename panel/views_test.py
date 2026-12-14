@@ -7,7 +7,7 @@ from panel import keys, panel_format, stats_format, tree, views
 from panel.mouse import Click
 from panel.poll import SessionPoll as Poll
 from panel.repository.event_repository import AgentContext
-from panel.repository.file_read_repository import AgentTotals
+from panel.repository.file_read_repository import AgentTotals, Read
 from panel.values import MAIN_AGENT_ID
 
 SESSION = "aaaa1111"
@@ -50,7 +50,12 @@ def on(target):
 
 def stats_of(session_id, poll, size=SIZE):
     return stats_format.lines(tree.build(session_id, poll), *size,
-                              decorated=False)
+                              decorated=False, reads=poll.reads)
+
+
+def read(agent_id, chars, at):
+    return Read(agent_id=agent_id, tool_name="Read", file_path="/a.py",
+                chars=chars, read_range=None, estimate_of=None, at=at)
 
 
 def G_the_session_ctx_clicked_W_press_T_its_stats_in_the_pane():
@@ -127,3 +132,19 @@ def G_a_scrolled_frame_W_a_click_T_the_line_on_that_row_is_the_one_hit():
     assert not view.press([on(target)])
     view.press([keys.UP])
     assert view.press([on(target)])
+
+
+def G_a_compacted_session_W_its_stats_shown_T_shares_over_every_read_the_poll_carries_uncut():
+    before, cut, after = ("2026-12-14T09:00:00.000000+00:00",
+                          "2026-12-14T10:00:00.000000+00:00",
+                          "2026-12-14T11:00:00.000000+00:00")
+    poll = polled()._replace(
+        kept_from=cut,
+        reads=[read(MAIN_AGENT_ID, 100, before), read("kid0", 300, before),
+               read("kid1", 600, after)])
+    view, frame = shown([(SESSION, poll)])
+    view.press([on(frame.targets[0])])
+    lines = view.lines()
+    assert lines == stats_of(SESSION, poll)
+    assert lines[4].split()[-1] == "read"
+    assert lines[5].split()[-1] == "90%"

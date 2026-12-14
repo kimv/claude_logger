@@ -5,10 +5,12 @@ No database; every Tree is built directly from panel.tree's named types.
 """
 
 import statistics
+from fractions import Fraction
 
 from panel import subagent_stats, tree
+from panel.repository.file_read_repository import Read
 from panel.subagent_stats import Group
-from panel.values import UNKNOWN_EFFORT, UNKNOWN_MODEL
+from panel.values import MAIN_AGENT_ID, UNKNOWN_EFFORT, UNKNOWN_MODEL
 
 OPUS = "claude-opus-5"
 SONNET = "claude-sonnet-5"
@@ -34,6 +36,16 @@ def session(*children, main_context=None):
 
 def keys(found):
     return [(group.family, group.effort) for group in found]
+
+
+def read(agent_id, chars):
+    return Read(agent_id=agent_id, tool_name="Read", file_path="/a.py",
+                chars=chars, read_range=None, estimate_of=None,
+                at="2026-12-14T10:00:00.000000+00:00")
+
+
+def shares(found):
+    return [group.read_share for group in found]
 
 
 def G_subagents_of_every_family_W_grouped_T_opus_sonnet_haiku_fable_then_unknown():
@@ -157,3 +169,57 @@ def G_subagents_compacted_once_twice_and_never_W_grouped_T_each_that_compacted_c
         == [("opus", 4), ("sonnet", 0)]
     assert found[0] == Group("opus", "max", 5, 1, 4, 40000, 62500, 80000,
                              97500, 120000)
+
+
+def G_nested_subagents_and_a_main_thread_that_read_W_grouped_T_each_subagents_reads_count_once_in_its_own_group():
+    nested = session(
+        node("a", OPUS, "high", 10,
+             [node("b", OPUS, "high", 20, [node("c", HAIKU, None, 5)])]),
+        node("d", SONNET, "low", 7))
+    found = subagent_stats.groups(nested, [
+        read(MAIN_AGENT_ID, 300), read("a", 100), read("a", 50),
+        read("b", 150), read("c", 250), read("d", 150)])
+    assert keys(found) == [("opus", "high"), ("sonnet", "low"),
+                           ("haiku", None)]
+    assert shares(found) == [Fraction(3, 10), Fraction(3, 20),
+                             Fraction(1, 4)]
+    assert sum(shares(found)) + Fraction(300, 1000) == 1
+
+
+def G_opus_and_sonnet_groups_that_read_alike_W_grouped_T_equal_shares_in_characters_not_tokens():
+    found = subagent_stats.groups(
+        session(node("a", OPUS), node("b", SONNET)),
+        [read("a", 1000), read("b", 1000)])
+    assert shares(found) == [Fraction(1, 2), Fraction(1, 2)]
+
+
+def G_a_group_whose_every_read_went_unmeasured_W_grouped_T_no_share_never_zero():
+    found = subagent_stats.groups(
+        session(node("a", OPUS), node("b", SONNET), node("c", SONNET)),
+        [read(MAIN_AGENT_ID, 100), read("a", None), read("a", None),
+         read("b", None)])
+    assert shares(found) == [None, None]
+
+
+def G_a_group_that_read_nothing_W_grouped_T_a_share_of_exactly_zero():
+    found = subagent_stats.groups(
+        session(node("a", OPUS), node("b", SONNET)),
+        [read(MAIN_AGENT_ID, 100), read("b", 0)])
+    assert shares(found) == [0, 0]
+    assert all(share is not None for share in shares(found))
+
+
+def G_some_reads_unmeasured_W_grouped_T_shares_of_the_measured_characters_alone():
+    found = subagent_stats.groups(
+        session(node("a", OPUS), node("b", SONNET)),
+        [read(MAIN_AGENT_ID, 100), read(MAIN_AGENT_ID, None),
+         read("a", 300), read("a", None), read("b", 100)])
+    assert shares(found) == [Fraction(3, 5), Fraction(1, 5)]
+
+
+def G_a_session_with_no_measured_characters_W_grouped_T_no_group_has_a_share():
+    for reads in ((), [read(MAIN_AGENT_ID, None), read("a", None)],
+                  [read(MAIN_AGENT_ID, 0), read("a", 0)]):
+        found = subagent_stats.groups(
+            session(node("a", OPUS), node("b", SONNET)), reads)
+        assert shares(found) == [None, None]

@@ -1,7 +1,8 @@
 """The stats view of one session: the way back to the panel, the session's own
 line, how many subagents it ran, and a row per model family and effort with a
-box plot of their contexts on one scale shared by every row, ending with how
-many of them went unmeasured and how many compacted.
+box plot of their contexts on one scale shared by every row, ending with the
+group's share of the session's read characters, how many of its contexts went
+unmeasured and how many of its subagents compacted.
 
 Never wider or taller than the pane; measured on plain text and painted
 afterwards, as panel/panel_format.py draws a frame. Row BACK_ROW is always the
@@ -26,11 +27,13 @@ GLYPHS = Glyphs(BACK_LINE, "├", "─", "┤", "█", "┃")
 ASCII_GLYPHS = Glyphs(ASCII_BACK_LINE, "|", "-", "|", "=", "#")
 
 _View = namedtuple("_View", "width marks glyphs style")
-_Row = namedtuple("_Row", "group label count figures ends")
-_Layout = namedtuple("_Layout", "label count bar figure ends scale")
+_Row = namedtuple("_Row", "group label count figures read ends")
+_Tail = namedtuple("_Tail", "figure read ends")
+_Layout = namedtuple("_Layout", "label count bar tail scale")
 
 _EMPTY = Cell("", "")
 _GUTTER = Cell("  ", "  ")
+_NO_TAIL = _Tail(0, 0, ())
 _MIN_BAR = 10
 _MAX_BAR = 60
 _FIGURE_HEADS = ("min", "q1", "med", "q3", "max")
@@ -42,17 +45,21 @@ _SUBAGENTS = "{} subagent{}"
 _NO_SUBAGENTS = "no subagents"
 _NULLS = "{} " + MISSING_VALUE
 _COMPACTED = "{} compacted"
+_READ = "read"
+_PERCENT = "{}%"
+_EDGES = {0: "<1%", 100: ">99%"}
 
 
-def lines(tree, width, height, unicode_safe=True, decorated=True):
+def lines(tree, width, height, unicode_safe=True, decorated=True, reads=()):
     """The view of one panel.tree.Tree as at most `height` lines no wider
     than `width`, the back line first even at a height of one; `unicode_safe`
-    False draws ASCII marks, `decorated` False no colour."""
+    False draws ASCII marks, `decorated` False no colour, and `reads`, every
+    read the session made, give each group its share of their characters."""
     view = _View(width, Marks(unicode_safe),
                  GLYPHS if unicode_safe else ASCII_GLYPHS,
                  Style(decorated=decorated))
     drawn = [_grey(view.glyphs.back, view.style), _session(tree, view)]
-    drawn.extend(_body(tree, view))
+    drawn.extend(_body(tree, reads, view))
     return [fit(cell, width, view.marks).painted
             for cell in drawn[:max(height, 0)]]
 
@@ -106,14 +113,15 @@ def _name(name, view):
                 + view.style.paint(cut, GREEN))
 
 
-def _body(tree, view):
+def _body(tree, reads, view):
     """The subagent count and the table under it, or a grey `no subagents`
     in place of both."""
     total = subagent_stats.total(tree)
     if not total:
         return [_grey(_NO_SUBAGENTS, view.style)]
     text = _SUBAGENTS.format(short(total), "" if total == 1 else "s")
-    return [Cell(text, text)] + _table(subagent_stats.groups(tree), view)
+    return [Cell(text, text)] + _table(subagent_stats.groups(tree, reads),
+                                       view)
 
 
 def _table(groups, view):
@@ -139,7 +147,7 @@ def _row(group, style):
     ends = (_counted(_NULLS, group.unmeasured, style),
             _counted(_COMPACTED, group.compacted, style))
     return _Row(group, _label(group, style), Cell(count, count),
-                _figures(group), ends)
+                _figures(group), _share(group.read_share, style), ends)
 
 
 def _figures(group):
@@ -168,6 +176,19 @@ def _figure(value):
     return _EMPTY if value is None else Cell(short(value), short(value))
 
 
+def _share(share, style):
+    """A share of the session's read characters as a whole percent, rounded
+    as the figures are, `<1%` or `>99%` where that would print 0% or 100%
+    for a share that is neither; grey `null` for no share."""
+    if share is None:
+        return _grey(MISSING_VALUE, style)
+    percent = round(share * 100)
+    text = _PERCENT.format(percent)
+    if percent in _EDGES and percent != share * 100:
+        text = _EDGES[percent]
+    return Cell(text, text)
+
+
 def _counted(template, count, style):
     """Grey `N null` or `N compacted` as `template` words it; nothing for
     a count of 0."""
@@ -178,28 +199,35 @@ def _counted(template, count, style):
 
 def _layout(rows, scale, width):
     """Column widths inside `width`, the bar taking the room left up to
-    _MAX_BAR; the figures and the counts after them drop first, then the bar
-    once under _MIN_BAR."""
+    _MAX_BAR; the tail of figures, share and counts drops whole first, then
+    the bar once under _MIN_BAR."""
     label = _widest(row.label for row in rows)
     count = _widest(row.count for row in rows)
+    head = label + count + 2 * len(_GUTTER.plain)
+    for tail in (_tail_layout(rows), _NO_TAIL):
+        room = width - head - _tail_width(tail)
+        if room >= _MIN_BAR:
+            return _Layout(label, count, min(room, _MAX_BAR), tail, scale)
+    return _Layout(label, count, 0, _NO_TAIL, scale)
+
+
+def _tail_layout(rows):
+    """The widths of the figure columns, of the share's, 0 where no group
+    has a share to print, and of each count's column."""
     figure = max(_widest(cell for row in rows for cell in row.figures),
                  max(len(head) for head in _FIGURE_HEADS))
+    shared = any(row.group.read_share is not None for row in rows)
+    read = max(_widest(row.read for row in rows), len(_READ)) if shared else 0
     ends = tuple(_widest(column)
                  for column in zip(*(row.ends for row in rows)))
-    head = label + count + 2 * len(_GUTTER.plain)
-    for kept in (_tail_width(figure, ends), 0):
-        if width - head - kept >= _MIN_BAR:
-            return _Layout(label, count, min(width - head - kept, _MAX_BAR),
-                           figure if kept else 0, ends if kept else (), scale)
-    return _Layout(label, count, 0, 0, (), scale)
+    return _Tail(figure, read, ends)
 
 
-def _tail_width(figure, ends):
-    """What the figure columns and the counts ending a row take, gutters in;
-    a count no row has takes nothing."""
-    gutter = len(_GUTTER.plain)
-    return (len(_FIGURE_HEADS) * (gutter + figure)
-            + sum(gutter + end for end in ends if end))
+def _tail_width(tail):
+    """What a _Tail's columns take, gutters in; a column of 0 takes
+    nothing, so _NO_TAIL takes nothing at all."""
+    columns = (tail.figure,) * len(_FIGURE_HEADS) + (tail.read,) + tail.ends
+    return sum(len(_GUTTER.plain) + size for size in columns if size)
 
 
 def _header(layout, style):
@@ -208,9 +236,9 @@ def _header(layout, style):
     bar = _grey(_scale_labels(layout.scale, layout.bar), style)
     cells = [_left(_EMPTY, layout.label), _GUTTER,
              _left(_EMPTY, layout.count), _GUTTER, bar]
-    if layout.figure:
-        cells += _tail([_grey(head, style) for head in _FIGURE_HEADS], (),
-                       layout)
+    if layout.tail.figure:
+        cells += _tail([_grey(head, style) for head in _FIGURE_HEADS],
+                       _grey(_READ, style), (), layout.tail)
     return _joined(cells)
 
 
@@ -235,25 +263,28 @@ def _placed(text, label, cell):
 
 def _group_line(row, layout, view):
     """One group's row: its label, its count, then its box plot and its
-    figures wherever the layout kept them."""
+    tail wherever the layout kept them."""
     cells = [_left(row.label, layout.label), _GUTTER,
              _right(row.count, layout.count)]
     if layout.bar:
         cells += [_GUTTER, _left(box_plot(row.group, layout.scale,
                                           layout.bar, view.glyphs,
                                           view.style), layout.bar)]
-    if layout.figure:
-        cells += _tail(row.figures, row.ends, layout)
+    if layout.tail.figure:
+        cells += _tail(row.figures, row.read, row.ends, layout.tail)
     return _joined(cells)
 
 
-def _tail(figures, ends, layout):
-    """The figures right-aligned in their fixed columns, then each count
+def _tail(figures, read, ends, tail):
+    """The figures right-aligned in their fixed columns, the share
+    right-aligned in its own wherever a group has one, then each count
     left-aligned in a column of its own wherever any row has one."""
     cells = []
     for figure in figures:
-        cells += [_GUTTER, _right(figure, layout.figure)]
-    for end, size in zip(ends, layout.ends):
+        cells += [_GUTTER, _right(figure, tail.figure)]
+    if tail.read:
+        cells += [_GUTTER, _right(read, tail.read)]
+    for end, size in zip(ends, tail.ends):
         if size:
             cells += [_GUTTER, _left(end, size)]
     return cells

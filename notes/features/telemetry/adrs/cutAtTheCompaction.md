@@ -100,6 +100,8 @@ dimmed rather than left out, under a sentence saying the summary above does not
 count it. The summary itself is the frame's cut figure, so the page states the
 difference instead of hiding it. Each compaction's context before and after is
 on the page too, from a table of its own — [[compactionsInOwnTable]].
+The stats view's read shares are taken over every read as well, since that
+view counts every subagent the session ran ([[contextClickOpensStats]]).
 
 ## What is still open
 

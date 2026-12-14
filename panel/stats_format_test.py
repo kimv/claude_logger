@@ -9,9 +9,10 @@ import re
 
 from panel import ansi, stats_format, tree
 from panel.panel_format import Cell, Marks, fit
+from panel.repository.file_read_repository import Read
 from panel.stats_format import ASCII_BACK_LINE, BACK_LINE, box_plot
 from panel.subagent_stats import Group
-from panel.values import UNKNOWN_EFFORT
+from panel.values import MAIN_AGENT_ID, UNKNOWN_EFFORT
 
 OPUS = "claude-opus-5"
 SONNET = "claude-sonnet-5"
@@ -81,10 +82,25 @@ def with_compactions():
         node("g", HAIKU, None, None, compactions=2))
 
 
+def read(agent_id, chars):
+    return Read(agent_id=agent_id, tool_name="Read", file_path="/a.py",
+                chars=chars, read_range=None, estimate_of=None,
+                at="2026-12-14T10:00:00.000000+00:00")
+
+
+def reads_of_compactions():
+    """10,000 characters read beside with_compactions: the main thread's
+    1,000, Op/max 41%, Op/hig 0.4%, sonnet 48.6% and haiku's one read
+    unmeasured."""
+    return [read(MAIN_AGENT_ID, 1000), read("a", 3000), read("b", 1100),
+            read("d", 40), read("f", 4860), read("g", None)]
+
+
 def drawn(session_tree, width=100, height=40, decorated=False,
-          unicode_safe=True):
+          unicode_safe=True, reads=()):
     return stats_format.lines(session_tree, width, height,
-                              unicode_safe=unicode_safe, decorated=decorated)
+                              unicode_safe=unicode_safe, decorated=decorated,
+                              reads=reads)
 
 
 def stripped(lines):
@@ -99,16 +115,18 @@ def bar_span(header, top):
 
 
 def every_drawing():
-    for session_tree in (every_kind(), session(), on_a_hundred_scale(),
-                         with_compactions(),
-                         session(node("a", OPUS, "max", 5),
-                                 name="x" * 80)):
+    for session_tree, reads in (
+            (every_kind(), ()), (session(), ()), (on_a_hundred_scale(), ()),
+            (with_compactions(), ()),
+            (with_compactions(), reads_of_compactions()),
+            (session(node("a", OPUS, "max", 5), name="x" * 80), ())):
         for width in WIDTHS:
             for height in HEIGHTS:
                 for unicode_safe in (True, False):
                     yield (width, height, unicode_safe, stats_format.lines(
                         session_tree, width, height,
-                        unicode_safe=unicode_safe, decorated=True))
+                        unicode_safe=unicode_safe, decorated=True,
+                        reads=reads))
 
 
 def G_any_size_W_the_view_is_drawn_T_line_zero_is_the_back_line():
@@ -454,3 +472,75 @@ def G_a_pane_too_narrow_for_the_figures_W_compacted_groups_are_drawn_T_the_count
     without = session(*[one._replace(compactions=0)
                         for one in with_compactions().children])
     assert width - narrowest(without) == len("  1 compacted")
+
+
+def G_reads_measured_W_the_view_is_drawn_T_read_heads_a_column_after_max_each_share_right_aligned_under_it():
+    lines = drawn(with_compactions(), 140, reads=reads_of_compactions())
+    header, rows = lines[4], lines[5:]
+    assert header.split()[-6:] == ["min", "q1", "med", "q3", "max", "read"]
+    read_end = column_end(header, "read")
+    assert read_end == column_end(header, "max") + len("  read")
+    assert [row[read_end - 4:read_end] for row in rows] \
+        == [" 41%", " <1%", " 49%", "null"]
+    assert rows[0].endswith("150.0k   41%  1 null   2 compacted")
+
+
+def G_a_read_column_W_the_view_is_drawn_T_the_nulls_and_compacted_counts_follow_in_their_own_columns():
+    lines = drawn(with_compactions(), 140, reads=reads_of_compactions())
+    header, rows = lines[4], lines[5:]
+    nulls = column_end(header, "read") + len("  ")
+    compacted = nulls + len("10 null  ")
+    assert [row[nulls:] for row in rows] == [
+        "1 null   2 compacted", " " * len("10 null  ") + "1 compacted",
+        "10 null", "1 null   1 compacted"]
+    assert [row[compacted:] for row in rows] \
+        == ["2 compacted", "1 compacted", "", "1 compacted"]
+
+
+def G_a_read_column_W_painted_T_its_head_and_null_grey_and_each_share_plain():
+    painted = drawn(with_compactions(), 140, decorated=True,
+                    reads=reads_of_compactions())
+    assert ansi.paint("read", ansi.GRAY) in painted[4]
+    assert "150.0k   41%  " + ansi.paint("1 null", ansi.GRAY) in painted[5]
+    assert painted[8].count(ansi.paint("null", ansi.GRAY)) == 2
+
+
+def G_shares_at_the_edges_W_the_view_is_drawn_T_lt_1_gt_99_0_and_100_say_which():
+    two = session(node("a", OPUS, None, 10), node("b", SONNET, None, 20))
+    for reads, shown in (
+            ([read(MAIN_AGENT_ID, 4), read("a", 9996)], [">99%", "0%"]),
+            ([read(MAIN_AGENT_ID, 5), read("a", 9950), read("b", 45)],
+             [">99%", "<1%"]),
+            ([read("a", 10000)], ["100%", "0%"]),
+            ([read(MAIN_AGENT_ID, 585), read("a", 4160), read("b", 5255)],
+             ["42%", "53%"])):
+        rows = drawn(two, 140, reads=reads)[5:]
+        assert [row.split()[-1] for row in rows] == shown
+
+
+def G_a_session_with_no_measured_characters_W_the_view_is_drawn_T_no_read_column():
+    without = drawn(with_compactions(), 140)
+    for reads in ([read(MAIN_AGENT_ID, None), read("a", None)],
+                  [read(MAIN_AGENT_ID, 0), read("a", 0)]):
+        lines = drawn(with_compactions(), 140, reads=reads)
+        assert lines == without
+        assert "read" not in lines[4].split()
+
+
+def G_a_pane_too_narrow_for_the_figures_W_shares_are_drawn_T_the_read_column_drops_with_them():
+    def narrowest(reads):
+        return min(width for width in range(200)
+                   if "med" in drawn(with_compactions(), width,
+                                     reads=reads)[4])
+    width = narrowest(reads_of_compactions())
+    lines = drawn(with_compactions(), width, reads=reads_of_compactions())
+    assert all(len(line) <= width for line in lines)
+    assert lines[4].split()[-1] == "read"
+    assert "41%" in lines[5]
+    tighter = drawn(with_compactions(), width - 1,
+                    reads=reads_of_compactions())
+    assert "read" not in tighter[4].split()
+    assert not any("%" in line or "compacted" in line or "150.0k" in line
+                   for line in tighter[5:])
+    assert "┃" in tighter[5]
+    assert width - narrowest(()) == len("  read")
