@@ -1,6 +1,6 @@
 ---
 type: decision
-description: What a click on a session line's `ctx` figure does — the pane swaps to that session's subagents counted by model family and effort, each group's contexts drawn as a box plot (whiskers to the smallest and largest, the box from quartile to quartile, the median marked) on one shared scale, labelled at 0, its midpoint and its maximum, beside its five figures, a group with one measured context printing it once under `med`, a `read` column after `max` giving the group's share of the characters the session's reads handed back, the main thread's in the whole and none cut by a compaction, `<1%`, `>99%`, `0%` and grey `null` at its edges, a row ending in grey `N compacted` for the group's subagents that compacted, whose contexts understate how full they ran, with `← back to the panel` on line 0 to return — how the click reaches the panel through xterm's mouse report (modes 1000 and 1006, `panel/mouse.py`), why only a plain left press counts and Ctrl+click is left to the terminal's links, why the wheel is read off the same report, and what a narrow or short pane drops.
+description: What a click on a session line's `ctx` figure does — the pane swaps to that session's subagents counted by model family and effort, each group's contexts drawn as a box plot (whiskers to the smallest and largest, the box from quartile to quartile, the median marked) on one shared scale, labelled at 0, its midpoint and its maximum, a grey tick wherever 200k or 1M tokens fall inside that scale and the box plot leaves the cell blank, labelled in the header too, since no subagent's context window is recorded, beside its five figures, a group with one measured context printing it once under `med`, a `read` column after `max` giving the group's share of the characters the session's reads handed back, the main thread's in the whole and none cut by a compaction, `<1%`, `>99%`, `0%` and grey `null` at its edges, a row ending in grey `N compacted` for the group's subagents that compacted, whose contexts understate how full they ran, with `← back to the panel` on line 0 to return — how the click reaches the panel through xterm's mouse report (modes 1000 and 1006, `panel/mouse.py`), why only a plain left press counts and Ctrl+click is left to the terminal's links, why the wheel is read off the same report, and what a narrow or short pane drops.
 feature: telemetry
 status: active
 ---
@@ -18,18 +18,19 @@ each kind did. Clicking the first line goes back.
 0bf3/MozartRun1  171.7k ctx
 294 subagents
 
-             0               126.6k           253.2k     min      q1     med      q3     max  read
-Op/max  131        ├────███┃██───────────────┤         42.2k   75.9k   95.8k  109.9k  213.0k   28%
-Op/xhi   19          ├───██┃██───────┤                 55.8k   78.5k   95.3k  103.9k  160.1k    7%
-Op/hig   28       ├──███┃█────┤                        35.6k   53.3k   71.2k   79.5k  110.7k    9%
-Op        1  null                                                                               0%  1 null
-Fa/xhi   32           ├─────█┃███────┤                 62.9k   99.8k  109.9k  126.6k  156.9k   14%
-Fa/hig   83         ├────██┃███────────────────────┤   48.3k   78.2k   92.2k  114.5k  253.2k   40%          4 compacted
+             0                 126.6k     200.0k 253.2k     min      q1     med      q3     max  read
+Op/max  131         ├────████┃██───────────────┤          42.2k   75.9k   95.8k  109.9k  213.0k   28%
+Op/xhi   19           ├───██┃██────────┤     ┊            55.8k   78.5k   95.3k  103.9k  160.1k    7%
+Op/hig   28        ├──███┃█────┤             ┊            35.6k   53.3k   71.2k   79.5k  110.7k    9%
+Op        1  null                                                                                  0%  1 null
+Fa/xhi   32            ├─────██┃███───┤      ┊            62.9k   99.8k  109.9k  126.6k  156.9k   14%
+Fa/hig   83          ├────██┃████─────────────────────┤   48.3k   78.2k   92.2k  114.5k  253.2k   40%          4 compacted
 ```
 
 `panel/subagent_stats.py` groups the subagents, `panel/stats_format.py`
-draws the view and `panel/views.py` decides which of the two displays the
-pane shows.
+draws the view, `panel/stats_bar.py` draws each group's bar and the labels
+over it, and `panel/views.py` decides which of the two displays the pane
+shows.
 
 ## What is clicked, and what goes back
 
@@ -75,13 +76,28 @@ does nothing.
   one nearest the context limit, so it stays on the whisker, where it
   cannot be mistaken for a stray cell.
 - **The header labels the scale** in grey: `0` over the bar's first cell,
-  the largest context ending over its last, and half of it, rounded to a
+  the largest context ending over its last, the figure of each context
+  window inside the scale centred over its tick, and half the largest
+  context, rounded to a
   whole token as the figures are, centred over the cell a context of that
-  size is drawn in. That cell is the box plot's own, so the label and the
-  rows cannot disagree about where the middle is. A scale of 0, every
+  size is drawn in. That cell is the box plot's own, so the labels and the
+  rows cannot disagree about where the middle or a window is. A scale of 0, every
   context measured at nothing or none measured at all, has no midpoint
   label: the box plot draws every context in the first cell, which the `0`
   already labels.
+- **The context windows are ticked.** A grey `┊`, `:` in ASCII, marks
+  where 200,000 and 1,000,000 tokens fall on every drawn bar, in the cell a
+  context of that size is drawn in, for each of the two the scale reaches.
+  The box plot's marks win: a tick shows only in a cell the box plot leaves
+  blank, before its low whisker or after its high one, and a row drawn as
+  grey `null` has none. A window on the bar's last cell, a scale of exactly
+  200k, still ticks every row that ends short of it.
+- **The windows are fixed, not each model's own**, because no subagent's
+  window is recorded anywhere. A model is stored as `claude-opus-5-5`, the
+  `[1m]` suffix that names a 1M window turned up only in an older database
+  and never in `panel-v3.db`, and subagents have run past 200k, up to 265k,
+  so no 200k limit can be assumed either. Kim chose the two fixed ticks over
+  a per-model window the panel cannot know.
 - **The five figures** are `min`, `q1`, `med`, `q3` and `max`, in columns
   under those heads. A quartile is read on the straight line between the
   two contexts it falls between, as `statistics.quantiles` does with
@@ -141,9 +157,13 @@ the pane shows the panel again.
 
 A narrow pane drops the figure columns, the share and the grey counts
 after them first, then the bar once it would be under ten cells, leaving
-the label and the count. A bar too narrow to leave a blank between the midpoint label and
-each end label goes without it, its header `0` and the maximum alone. A
-short pane cuts rows from the foot. The view does not scroll, and the scroll
+the label and the count. A label over the bar needs a blank between it and
+each label already placed: the two ends go first, then each window's
+figure, then the midpoint. A bar too narrow for a window's figure or the
+midpoint goes without it, a window's figure wins where it and the midpoint
+would collide, and the narrowest bars read `0` and the maximum alone. A
+window's tick stays on the rows when its figure goes. A short pane cuts
+rows from the foot. The view does not scroll, and the scroll
 keys do nothing while it shows.
 
 ## How a click reaches the panel

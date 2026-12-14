@@ -7,10 +7,11 @@ every width decision is asserted on plain text.
 
 import re
 
-from panel import ansi, stats_format, tree
+from panel import ansi, stats_bar, stats_format, tree
 from panel.panel_format import Cell, Marks, fit
 from panel.repository.file_read_repository import Read
-from panel.stats_format import ASCII_BACK_LINE, BACK_LINE, box_plot
+from panel.stats_bar import box_plot
+from panel.stats_format import ASCII_BACK_LINE, BACK_LINE
 from panel.subagent_stats import Group
 from panel.values import MAIN_AGENT_ID, UNKNOWN_EFFORT
 
@@ -82,6 +83,31 @@ def with_compactions():
         node("g", HAIKU, None, None, compactions=2))
 
 
+def past_a_window():
+    """A scale of 250k: opus at 10k..100k ends before the cell of 200k at
+    every bar width, sonnet at 180k..250k spans it, haiku at 230k..240k
+    starts after it, and fable is measured not at all."""
+    return session(node("a", OPUS, None, 10000),
+                   node("b", OPUS, None, 100000),
+                   node("c", SONNET, None, 180000),
+                   node("d", SONNET, None, 250000),
+                   node("e", HAIKU, None, 230000),
+                   node("f", HAIKU, None, 240000), node("g", FABLE, None, None))
+
+
+def past_both_windows():
+    """A scale of 1.2M: opus at 20k..60k ends before 200k, sonnet at
+    400k..600k falls between the windows, haiku at 1.15M..1.2M starts after
+    1M and fable at 100k..1.2M spans both, at every bar width."""
+    return session(node("a", OPUS, None, 20000), node("b", OPUS, None, 60000),
+                   node("c", SONNET, None, 400000),
+                   node("d", SONNET, None, 600000),
+                   node("e", HAIKU, None, 1150000),
+                   node("f", HAIKU, None, 1200000),
+                   node("g", FABLE, None, 100000),
+                   node("h", FABLE, None, 1200000))
+
+
 def read(agent_id, chars):
     return Read(agent_id=agent_id, tool_name="Read", file_path="/a.py",
                 chars=chars, read_range=None, estimate_of=None,
@@ -119,7 +145,8 @@ def every_drawing():
             (every_kind(), ()), (session(), ()), (on_a_hundred_scale(), ()),
             (with_compactions(), ()),
             (with_compactions(), reads_of_compactions()),
-            (session(node("a", OPUS, "max", 5), name="x" * 80), ())):
+            (session(node("a", OPUS, "max", 5), name="x" * 80), ()),
+            (past_a_window(), ()), (past_both_windows(), ())):
         for width in WIDTHS:
             for height in HEIGHTS:
                 for unicode_safe in (True, False):
@@ -161,7 +188,8 @@ def G_a_short_pane_W_the_view_is_drawn_T_it_is_cut_from_the_bottom():
 
 
 def G_undecorated_W_the_view_is_drawn_T_no_escape_at_all():
-    for session_tree in (every_kind(), session()):
+    for session_tree in (every_kind(), session(), past_a_window(),
+                         past_both_windows()):
         for width in WIDTHS:
             assert not any("\033" in line
                            for line in drawn(session_tree, width))
@@ -289,20 +317,6 @@ def G_a_group_with_nothing_measured_W_the_view_is_drawn_T_grey_null_fills_the_ba
     assert unknown.split() == ["??", "1", "null", "1", "null"]
     assert ansi.paint("null", ansi.GRAY) in drawn(every_kind(),
                                                   decorated=True)[9]
-
-
-def G_scale_max_100_over_a_20_cell_bar_W_a_group_spans_50_to_100_T_its_box_plot_starts_mid_bar():
-    group = Group("sonnet", None, 3, 0, 0, 50, 60, 75, 90, 100)
-    assert box_plot(group, 100, 20).plain == " " * 10 + "├███┃███─┤"
-    assert box_plot(group, 100, 20, stats_format.ASCII_GLYPHS).plain \
-        == " " * 10 + "|===#===-|"
-
-
-def G_a_quartile_in_the_cell_of_an_extreme_W_its_box_plot_is_drawn_T_the_box_covers_that_whisker_end():
-    group = Group("sonnet", None, 3, 0, 0, 50, 50, 75, 90, 100)
-    assert box_plot(group, 100, 20).plain == " " * 10 + "████┃███─┤"
-    group = Group("sonnet", None, 3, 0, 0, 50, 60, 75, 100, 100)
-    assert box_plot(group, 100, 20).plain == " " * 10 + "├███┃█████"
 
 
 def G_two_groups_on_one_scale_W_the_view_is_drawn_T_each_box_plot_spans_its_own_cells_of_the_shared_bar():
@@ -544,3 +558,114 @@ def G_a_pane_too_narrow_for_the_figures_W_shares_are_drawn_T_the_read_column_dro
                    for line in tighter[5:])
     assert "┃" in tighter[5]
     assert width - narrowest(()) == len("  read")
+
+
+def window_columns(header, top, scale):
+    """The column each window inside `scale` is drawn in, read off the bar
+    the header spans."""
+    start, end = bar_span(header, top)
+    return [start + stats_bar.cell_of(window, scale, end - start)
+            for window in stats_bar.WINDOWS if window <= scale]
+
+
+def ticked_drawings(session_tree, top):
+    """Every drawing of `session_tree` that keeps the bar, in Unicode and
+    ASCII, as plain text with the tick its glyph set draws."""
+    for width in range(200):
+        for glyphs in (stats_bar.GLYPHS, stats_bar.ASCII_GLYPHS):
+            lines = stripped(drawn(session_tree, width, decorated=True,
+                                   unicode_safe=glyphs is stats_bar.GLYPHS))
+            if top in lines[4]:
+                yield width, glyphs.tick, lines
+
+
+def G_a_largest_context_over_200k_W_the_view_is_drawn_T_every_bar_ticks_200k_where_its_box_plot_leaves_it_blank():
+    widths = set()
+    for width, tick, lines in ticked_drawings(past_a_window(), "250.0k"):
+        widths.add(width)
+        assert lines == drawn(past_a_window(), width,
+                              unicode_safe=tick == "┊")
+        [column] = window_columns(lines[4], "250.0k", 250000)
+        opus, sonnet, haiku, fable = lines[5:9]
+        assert opus[column] == haiku[column] == tick
+        assert sonnet[column] not in (tick, " ")
+        assert [row.count(tick) for row in (opus, sonnet, haiku)] \
+            == [1, 0, 1]
+        assert "null" in fable and tick not in fable
+    assert min(widths) == min(width for width in range(200)
+                              if "250.0k" in drawn(past_a_window(), width)[4])
+
+
+def G_a_largest_context_over_200k_W_the_view_is_painted_T_each_tick_grey():
+    rows = drawn(past_a_window(), 100, decorated=True)[5:9]
+    tick = ansi.paint("┊", ansi.GRAY)
+    assert [row.count(tick) for row in rows] == [1, 0, 1, 0]
+    assert [row.count("┊") for row in rows] == [1, 0, 1, 0]
+    assert ansi.PURPLE + "├" in rows[0] and ansi.ORANGE + "├" in rows[2]
+
+
+def G_the_200k_tick_W_the_header_is_drawn_T_200k_centred_over_it_or_absent():
+    shown = set()
+    for width, tick, lines in ticked_drawings(past_a_window(), "250.0k"):
+        header = lines[4]
+        [column] = window_columns(header, "250.0k", 250000)
+        start, end = bar_span(header, "250.0k")
+        if "200.0k" in header:
+            shown.add(width)
+            assert header.index("200.0k") + len("200.0k") // 2 == column
+            assert header[start:end].split()[-2:] == ["200.0k", "250.0k"]
+    assert shown and min(shown) > min(width for width, _, _ in
+                                      ticked_drawings(past_a_window(),
+                                                      "250.0k"))
+    header = drawn(past_a_window(), 100)[4]
+    start, end = bar_span(header, "250.0k")
+    assert header[start:end].split() == ["0", "125.0k", "200.0k", "250.0k"]
+    painted = drawn(past_a_window(), 100, decorated=True)[4]
+    assert ansi.paint(header[start:end], ansi.GRAY) in painted
+
+
+def G_every_context_under_200k_W_the_view_is_drawn_T_no_tick_and_no_window_label():
+    just_under = session(node("a", OPUS, None, 10000),
+                         node("b", SONNET, None, 199000))
+    for session_tree in (every_kind(), with_compactions(), just_under):
+        for width in WIDTHS:
+            for unicode_safe, tick in ((True, "┊"), (False, ":")):
+                lines = drawn(session_tree, width, unicode_safe=unicode_safe)
+                assert not any(tick in line for line in lines[2:])
+                assert not any("200.0k" in line for line in lines)
+
+
+def G_a_largest_context_over_1m_W_the_view_is_drawn_T_both_windows_ticked_where_blank_and_labelled():
+    for _, tick, lines in ticked_drawings(past_both_windows(), "1.2M"):
+        columns = window_columns(lines[4], "1.2M", 1200000)
+        opus, sonnet, haiku, fable = lines[5:9]
+        for row in (opus, sonnet, haiku):
+            assert [row[column] for column in columns] == [tick, tick]
+            assert row.count(tick) == 2
+        assert tick not in fable
+        start, end = bar_span(lines[4], "1.2M")
+        plotted = [index for index in range(start, min(end, len(sonnet)))
+                   if sonnet[index] not in (tick, " ")]
+        assert columns[0] < plotted[0] <= plotted[-1] < columns[1]
+    header = drawn(past_both_windows(), 140)[4]
+    start, end = bar_span(header, "1.2M")
+    assert header[start:end].split() == ["0", "200.0k", "600.0k", "1.0M",
+                                         "1.2M"]
+    columns = window_columns(header, "1.2M", 1200000)
+    for label, column in zip(("200.0k", "1.0M"), columns):
+        assert header.index(label) + len(label) // 2 == column
+
+
+def G_a_largest_context_of_exactly_200k_W_the_view_is_drawn_T_a_tick_on_the_last_cell_and_no_label_of_its_own():
+    at_the_window = session(node("a", OPUS, None, 10000),
+                            node("b", OPUS, None, 100000),
+                            node("c", SONNET, None, 150000),
+                            node("d", SONNET, None, 200000))
+    for width in (40, 52, 100, 140):
+        lines = drawn(at_the_window, width)
+        header, opus, sonnet = lines[4], lines[5], lines[6]
+        start, end = bar_span(header, "200.0k")
+        assert opus[start:end].endswith("┊")
+        assert sonnet[start:end].endswith("┤")
+        assert "┊" not in sonnet
+        assert header.count("200.0k") == 1

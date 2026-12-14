@@ -1,8 +1,8 @@
 """The stats view of one session: the way back to the panel, the session's own
-line, how many subagents it ran, and a row per model family and effort with a
-box plot of their contexts on one scale shared by every row, ending with the
-group's share of the session's read characters, how many of its contexts went
-unmeasured and how many of its subagents compacted.
+line, how many subagents it ran, and a row per model family and effort with
+its bar on one scale shared by every row, as panel/stats_bar.py draws it,
+ending with the group's share of the session's read characters, how many of
+its contexts went unmeasured and how many of its subagents compacted.
 
 Never wider or taller than the pane; measured on plain text and painted
 afterwards, as panel/panel_format.py draws a frame. Row BACK_ROW is always the
@@ -11,8 +11,8 @@ way back, since a click there is what leaves the view.
 
 from collections import namedtuple
 
-from panel import model_word, subagent_stats
-from panel.ansi import DARK_BROWN, GRAY, GREEN, PLAIN, Style
+from panel import model_word, stats_bar, subagent_stats
+from panel.ansi import DARK_BROWN, GRAY, GREEN, Style
 from panel.panel_format import (MISSING_VALUE, NAME_LIMIT, PAIR_SEPARATOR,
                                 Cell, Marks, fit, last4, number)
 from panel.short_number import short
@@ -21,10 +21,6 @@ from panel.values import UNKNOWN_AGENT_NAME
 BACK_ROW = 0
 BACK_LINE = "← back to the panel"
 ASCII_BACK_LINE = "<- back to the panel"
-
-Glyphs = namedtuple("Glyphs", "back low whisker high box median")
-GLYPHS = Glyphs(BACK_LINE, "├", "─", "┤", "█", "┃")
-ASCII_GLYPHS = Glyphs(ASCII_BACK_LINE, "|", "-", "|", "=", "#")
 
 _View = namedtuple("_View", "width marks glyphs style")
 _Row = namedtuple("_Row", "group label count figures read ends")
@@ -38,7 +34,6 @@ _MIN_BAR = 10
 _MAX_BAR = 60
 _FIGURE_HEADS = ("min", "q1", "med", "q3", "max")
 _MEDIAN = _FIGURE_HEADS.index("med")
-_ZERO = "0"
 _CONTEXT = "ctx"
 _EFFORT_LETTERS = 3
 _SUBAGENTS = "{} subagent{}"
@@ -56,39 +51,13 @@ def lines(tree, width, height, unicode_safe=True, decorated=True, reads=()):
     False draws ASCII marks, `decorated` False no colour, and `reads`, every
     read the session made, give each group its share of their characters."""
     view = _View(width, Marks(unicode_safe),
-                 GLYPHS if unicode_safe else ASCII_GLYPHS,
+                 stats_bar.GLYPHS if unicode_safe else stats_bar.ASCII_GLYPHS,
                  Style(decorated=decorated))
-    drawn = [_grey(view.glyphs.back, view.style), _session(tree, view)]
+    back = BACK_LINE if unicode_safe else ASCII_BACK_LINE
+    drawn = [_grey(back, view.style), _session(tree, view)]
     drawn.extend(_body(tree, reads, view))
     return [fit(cell, width, view.marks).painted
             for cell in drawn[:max(height, 0)]]
-
-
-def box_plot(group, scale, cells, glyphs=GLYPHS, style=PLAIN):
-    """One subagent_stats.Group on a bar `cells` wide running from 0 to
-    `scale`, in the family's colour: whiskers out to its smallest and largest
-    context, the box over them from quartile to quartile, the median marked
-    in the box, and grey `null` when nothing was measured."""
-    if group.median is None:
-        return _grey(MISSING_VALUE, style)
-    low, lower, median, upper, high = (
-        _cell_of(value, scale, cells)
-        for value in subagent_stats.figures(group))
-    marks = [glyphs.whisker] * (high - low + 1)
-    marks[0], marks[-1] = glyphs.low, glyphs.high
-    marks[lower - low:upper - low + 1] = [glyphs.box] * (upper - lower + 1)
-    marks[median - low] = glyphs.median
-    drawn = "".join(marks)
-    color = model_word.of(group.family)[1]
-    return Cell(" " * low + drawn, " " * low + style.paint(drawn, color))
-
-
-def _cell_of(value, scale, cells):
-    """Which of `cells` a context falls in, 0 at the first and `scale` at the
-    last; a scale of 0 puts everything in the first."""
-    if scale <= 0:
-        return 0
-    return min(cells - 1, int(value * (cells - 1) / scale + 0.5))
 
 
 def _session(tree, view):
@@ -233,7 +202,7 @@ def _tail_width(tail):
 def _header(layout, style):
     """The scale's labels in grey over the bar and the figure columns' names
     over them, nothing over the label and the count."""
-    bar = _grey(_scale_labels(layout.scale, layout.bar), style)
+    bar = _grey(stats_bar.scale_labels(layout.scale, layout.bar), style)
     cells = [_left(_EMPTY, layout.label), _GUTTER,
              _left(_EMPTY, layout.count), _GUTTER, bar]
     if layout.tail.figure:
@@ -242,34 +211,15 @@ def _header(layout, style):
     return _joined(cells)
 
 
-def _scale_labels(scale, cells):
-    """The text over a bar `cells` wide: `0` at its first cell, the scale's
-    maximum ending at its last, and half the scale, rounded as the figures
-    are, centred over the cell box_plot draws a context of that size in."""
-    text = _ZERO + short(scale).rjust(cells - len(_ZERO))
-    half = round(scale / 2)
-    return _placed(text, short(half), _cell_of(half, scale, cells))
-
-
-def _placed(text, label, cell):
-    """`text` with `label` centred over `cell`, or unchanged where a blank
-    would not stand between it and a label already there."""
-    start = cell - len(label) // 2
-    end = start + len(label)
-    if start < 1 or text[start - 1:end + 1] != " " * (len(label) + 2):
-        return text
-    return text[:start] + label + text[end:]
-
-
 def _group_line(row, layout, view):
-    """One group's row: its label, its count, then its box plot and its
-    tail wherever the layout kept them."""
+    """One group's row: its label, its count, then its bar and its tail
+    wherever the layout kept them."""
     cells = [_left(row.label, layout.label), _GUTTER,
              _right(row.count, layout.count)]
     if layout.bar:
-        cells += [_GUTTER, _left(box_plot(row.group, layout.scale,
-                                          layout.bar, view.glyphs,
-                                          view.style), layout.bar)]
+        cells += [_GUTTER, _left(stats_bar.bar(row.group, layout.scale,
+                                               layout.bar, view.glyphs,
+                                               view.style), layout.bar)]
     if layout.tail.figure:
         cells += _tail(row.figures, row.read, row.ends, layout.tail)
     return _joined(cells)

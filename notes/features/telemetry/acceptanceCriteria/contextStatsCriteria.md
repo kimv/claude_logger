@@ -1,6 +1,6 @@
 ---
 type: acceptance
-description: The numbered given-when-then scenarios for clicking a session line's `ctx` figure — which cells open the subagent stats and which do not, how `← back to the panel` returns, what the view counts, groups and draws as a box plot, how its header labels the scale at 0, the midpoint and the maximum, and which five figures it prints (one measured context once, under `med`), each group's share of the characters every read of the session handed back under a `read` column and what it prints at its edges, how a row ends with a grey count of its subagents that compacted, what a narrow, short or empty view shows, how the mouse report is turned on and off and which presses it ignores — and which test in `panel/` proves each.
+description: The numbered given-when-then scenarios for clicking a session line's `ctx` figure — which cells open the subagent stats and which do not, how `← back to the panel` returns, what the view counts, groups and draws as a box plot, how its header labels the scale at 0, the midpoint and the maximum, where a grey tick marks 200k and 1M on each bar and how the header labels them, and which five figures it prints (one measured context once, under `med`), each group's share of the characters every read of the session handed back under a `read` column and what it prints at its edges, how a row ends with a grey count of its subagents that compacted, what a narrow, short or empty view shows, how the mouse report is turned on and off and which presses it ignores — and which test in `panel/` proves each.
 feature: telemetry
 status: active
 audience: kim
@@ -242,7 +242,7 @@ Then that context prints once, right-aligned under `med`, the `min`, `q1`, `q3` 
 Test: `G_a_group_of_one_measured_context_W_its_row_is_drawn_T_the_figure_once_under_med_the_other_four_blank`, `G_one_measured_context_beside_unmeasured_ones_W_its_row_is_drawn_T_the_figure_once_and_the_rest_in_their_columns`, `G_the_narrowest_pane_with_figures_W_a_group_of_one_is_drawn_T_once_under_med_and_dropped_a_cell_narrower`
 
 **39 — The scale labelled at its midpoint**
-Given a bar wide enough to leave a blank between half the scale and each end label
+Given a scale no context window falls inside (54), and a bar wide enough to leave a blank between half the scale and each end label
 When the view is drawn, in Unicode or ASCII, painted or not
 Then the header reads grey `0`, half the scale rounded to a whole token, and the maximum, the half centred over the cell a context of that size is drawn in; a bar too narrow for those blanks, or a scale of 0, reads `0` and the maximum alone, as before.
 Test: `G_a_bar_with_room_for_the_midpoint_W_the_view_is_drawn_T_half_the_scale_centred_over_a_context_of_half`, `G_the_midpoint_labelled_W_the_header_is_painted_T_all_three_labels_grey`, `G_the_narrowest_bar_with_a_midpoint_W_a_cell_narrower_T_the_header_as_before`, `G_a_sweep_of_widths_W_the_header_is_drawn_T_the_midpoint_a_blank_clear_of_both_ends_or_absent`, `G_a_scale_of_zero_W_the_header_is_drawn_T_zero_at_both_ends_and_no_midpoint`
@@ -330,3 +330,45 @@ Given a session that compacted after some of its agents read
 When its stats show
 Then the shares are taken over every read the poll carries, the ones the compaction dropped included.
 Test: `G_a_compacted_session_W_its_stats_shown_T_shares_over_every_read_the_poll_carries_uncut`
+
+**54 — The 200k window ticked on every bar**
+Given a session whose largest subagent context is over 200k, one group's box plot ending before the cell a 200k context is drawn in, one spanning it, one starting after it and one measured not at all
+When the view is drawn at any width that keeps the bar, in Unicode or ASCII, painted or not
+Then the first and third bars show a grey `┊`, `:` in ASCII, in that cell and nowhere else, the second keeps its box plot's mark there, the grey `null` has no tick, and the box plots keep their family's colour.
+Test: `G_a_largest_context_over_200k_W_the_view_is_drawn_T_every_bar_ticks_200k_where_its_box_plot_leaves_it_blank`, `G_a_largest_context_over_200k_W_the_view_is_painted_T_each_tick_grey`, `G_a_scale_over_200k_W_bars_are_drawn_T_a_tick_in_the_200k_cell_wherever_the_box_plot_leaves_it_blank`, `G_a_tick_W_painted_T_grey_beside_the_box_plot_in_the_familys_colour`, `G_nothing_measured_W_a_bar_is_drawn_past_a_window_T_grey_null_and_no_tick`
+
+**55 — The header labels the window**
+Given a scale over 200k
+When the view is drawn at every width that keeps the bar
+Then wherever a blank can stand between it and the labels beside it, the header reads grey `200.0k` centred over the tick, beside `0`, the midpoint and the maximum, and a narrower bar goes without it.
+Test: `G_the_200k_tick_W_the_header_is_drawn_T_200k_centred_over_it_or_absent`, `G_a_window_inside_the_scale_W_labelled_T_its_figure_centred_over_its_tick`
+
+**56 — Every context under 200k**
+Given every subagent context under 200k, the largest just under it included
+When the view is drawn at any width, in Unicode or ASCII
+Then no bar has a tick and the header has no window label.
+Test: `G_every_context_under_200k_W_the_view_is_drawn_T_no_tick_and_no_window_label`, `G_a_scale_under_200k_W_a_bar_is_drawn_T_the_box_plot_alone`
+
+**57 — Past 1M**
+Given a session whose largest subagent context is over 1M, its groups ending before 200k, falling between the two windows, starting after 1M and spanning both
+When the view is drawn at any width that keeps the bar, in Unicode or ASCII
+Then each of the first three bars ticks both windows' cells, the spanning one neither, and a bar wide enough labels `200.0k` and `1.0M`, each centred over its tick.
+Test: `G_a_largest_context_over_1m_W_the_view_is_drawn_T_both_windows_ticked_where_blank_and_labelled`, `G_a_scale_over_1m_W_a_bar_is_drawn_T_ticks_at_200k_and_1m`
+
+**58 — A window's label wins over the midpoint**
+Given a bar where a window's label and the midpoint's would stand with no blank between them
+When the header is drawn
+Then the window's label is placed and the midpoint's drops.
+Test: `G_a_window_label_and_the_midpoint_colliding_W_labelled_T_the_window_wins`
+
+**59 — A window on the bar's last cell**
+Given a largest subagent context of exactly 200k
+When the view is drawn
+Then every bar ending short of it ticks the bar's last cell, the bar that reaches it ends in its own whisker there, and the header holds `200.0k` once, as the maximum, with no room for the window's own label.
+Test: `G_a_largest_context_of_exactly_200k_W_the_view_is_drawn_T_a_tick_on_the_last_cell_and_no_label_of_its_own`, `G_a_window_on_the_last_cell_W_a_bar_is_drawn_T_the_tick_still_draws_and_its_label_goes_without`
+
+**60 — Ticks stay inside the pane**
+Given sessions past one window and past both
+When the view is drawn at every width and height, in Unicode or ASCII, painted or not
+Then no line is wider or taller than the pane, the ASCII set draws nothing past ASCII, and the uncoloured draw has no escape.
+Test: `G_a_sweep_of_sizes_W_the_view_is_drawn_T_never_wider_or_taller_than_the_pane`, `G_the_ascii_set_W_the_view_is_drawn_T_no_character_past_ascii`, `G_undecorated_W_the_view_is_drawn_T_no_escape_at_all`
