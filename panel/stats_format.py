@@ -33,6 +33,7 @@ _GUTTER = Cell("  ", "  ")
 _MIN_BAR = 10
 _MAX_BAR = 60
 _FIGURE_HEADS = ("min", "q1", "med", "q3", "max")
+_MEDIAN = _FIGURE_HEADS.index("med")
 _ZERO = "0"
 _CONTEXT = "ctx"
 _EFFORT_LETTERS = 3
@@ -133,9 +134,17 @@ def _row(group, style):
     """A group's cells that do not depend on the layout."""
     count = short(group.count)
     return _Row(group, _label(group, style), Cell(count, count),
-                [_figure(value)
-                 for value in subagent_stats.figures(group)],
-                _nulls(group.unmeasured, style))
+                _figures(group), _nulls(group.unmeasured, style))
+
+
+def _figures(group):
+    """A group's five figure cells; one measured context, all five figures
+    alike, prints once under `med`, the other four cells blank."""
+    cells = [_figure(value) for value in subagent_stats.figures(group)]
+    if group.count - group.unmeasured != 1:
+        return cells
+    return [cell if index == _MEDIAN else _EMPTY
+            for index, cell in enumerate(cells)]
 
 
 def _label(group, style):

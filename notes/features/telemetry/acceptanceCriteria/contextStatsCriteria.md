@@ -1,6 +1,6 @@
 ---
 type: acceptance
-description: The numbered given-when-then scenarios for clicking a session line's `ctx` figure — which cells open the subagent stats and which do not, how `← back to the panel` returns, what the view counts, groups and draws as a box plot and which five figures it prints, what a narrow, short or empty view shows, how the mouse report is turned on and off and which presses it ignores — and which test in `panel/` proves each.
+description: The numbered given-when-then scenarios for clicking a session line's `ctx` figure — which cells open the subagent stats and which do not, how `← back to the panel` returns, what the view counts, groups and draws as a box plot and which five figures it prints (one measured context once, under `med`), what a narrow, short or empty view shows, how the mouse report is turned on and off and which presses it ignores — and which test in `panel/` proves each.
 feature: telemetry
 status: active
 audience: kim
@@ -112,7 +112,7 @@ Test: `G_two_groups_on_one_scale_W_the_view_is_drawn_T_each_box_plot_spans_its_o
 **17 — A group of one**
 Given a group holding one subagent
 When its box plot is drawn
-Then it is the median mark alone, and all five figures are its context.
+Then it is the median mark alone, and grouping makes all five of its figures that context, which its row prints once (38).
 Test: `G_a_single_subagent_W_its_box_plot_is_drawn_T_only_the_median_mark`, `G_one_measured_context_W_grouped_T_all_five_figures_are_that_context`
 
 **18 — No subagents**
@@ -234,3 +234,9 @@ Given a pane roomy enough for the figures
 When the view is drawn
 Then `min`, `q1`, `med`, `q3` and `max` head five columns, each figure right-aligned under its head.
 Test: `G_a_measured_group_W_its_row_is_drawn_T_its_five_figures_line_up_under_their_heads`
+
+**38 — One measured context prints once**
+Given a group with one measured context, a lone subagent or one beside unmeasured ones
+When its row is drawn in a pane with room for the figures, the narrowest such pane included
+Then that context prints once, right-aligned under `med`, the `min`, `q1`, `q3` and `max` cells blank, and its `N null` and every other row keep their columns.
+Test: `G_a_group_of_one_measured_context_W_its_row_is_drawn_T_the_figure_once_under_med_the_other_four_blank`, `G_one_measured_context_beside_unmeasured_ones_W_its_row_is_drawn_T_the_figure_once_and_the_rest_in_their_columns`, `G_the_narrowest_pane_with_figures_W_a_group_of_one_is_drawn_T_once_under_med_and_dropped_a_cell_narrower`

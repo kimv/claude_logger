@@ -186,6 +186,48 @@ def G_a_measured_group_W_its_row_is_drawn_T_its_five_figures_line_up_under_their
     assert header.index("max") + len("max") == len(opus)
 
 
+def column_end(header, head):
+    """One past the last cell of a figure column, read off its head."""
+    return header.index(" " + head) + len(head) + 1
+
+
+def G_a_group_of_one_measured_context_W_its_row_is_drawn_T_the_figure_once_under_med_the_other_four_blank():
+    lines = drawn(every_kind())
+    header, fable = lines[4], lines[8]
+    assert fable.split() == ["Fa/hig", "1", "┃", "120.5k"]
+    assert fable.index("120.5k") + len("120.5k") == column_end(header, "med")
+    assert fable.endswith("120.5k")
+
+
+def G_one_measured_context_beside_unmeasured_ones_W_its_row_is_drawn_T_the_figure_once_and_the_rest_in_their_columns():
+    lines = drawn(session(node("a", OPUS, "high", 40000),
+                          node("b", OPUS, "high", None),
+                          node("c", OPUS, "high", None),
+                          node("d", SONNET, None, 50000),
+                          node("e", SONNET, None, 100000)))
+    header, opus, sonnet = lines[4], lines[5], lines[6]
+    assert opus.split()[-4:] == ["┃", "40.0k", "2", "null"]
+    assert opus.index("40.0k") + len("40.0k") == column_end(header, "med")
+    assert opus.index("2 null") == column_end(header, "max") + 2
+    assert sonnet.split()[-5:] == ["50.0k", "62.5k", "75.0k", "87.5k",
+                                   "100.0k"]
+    for head, figure in zip(("min", "q1", "med", "q3", "max"),
+                            sonnet.split()[-5:]):
+        assert sonnet.index(figure) + len(figure) == column_end(header, head)
+
+
+def G_the_narrowest_pane_with_figures_W_a_group_of_one_is_drawn_T_once_under_med_and_dropped_a_cell_narrower():
+    narrowest = min(width for width in range(200)
+                    if "med" in drawn(every_kind(), width)[4])
+    lines = drawn(every_kind(), narrowest)
+    header, fable = lines[4], lines[8]
+    assert len(fable) <= narrowest
+    assert fable.count("120.5k") == 1
+    assert fable.index("120.5k") + len("120.5k") == column_end(header, "med")
+    tighter = drawn(every_kind(), narrowest - 1)[8]
+    assert tighter.split() == ["Fa/hig", "1", "┃"]
+
+
 def G_some_contexts_unmeasured_W_the_view_is_drawn_T_the_row_ends_with_a_grey_null_count():
     rows = drawn(every_kind())[5:]
     assert rows[1].endswith("61.9k  1 null")
