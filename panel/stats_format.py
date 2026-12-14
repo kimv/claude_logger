@@ -1,6 +1,6 @@
 """The stats view of one session: the way back to the panel, the session's own
 line, how many subagents it ran, and a row per model family and effort with a
-candlestick of their contexts on one scale shared by every row.
+box plot of their contexts on one scale shared by every row.
 
 Never wider or taller than the pane; measured on plain text and painted
 afterwards, as panel/panel_format.py draws a frame. Row BACK_ROW is always the
@@ -20,9 +20,9 @@ BACK_ROW = 0
 BACK_LINE = "← back to the panel"
 ASCII_BACK_LINE = "<- back to the panel"
 
-Glyphs = namedtuple("Glyphs", "back low wick high mean")
-GLYPHS = Glyphs(BACK_LINE, "├", "─", "┤", "●")
-ASCII_GLYPHS = Glyphs(ASCII_BACK_LINE, "|", "-", "|", "o")
+Glyphs = namedtuple("Glyphs", "back low whisker high box median")
+GLYPHS = Glyphs(BACK_LINE, "├", "─", "┤", "█", "┃")
+ASCII_GLYPHS = Glyphs(ASCII_BACK_LINE, "|", "-", "|", "=", "#")
 
 _View = namedtuple("_View", "width marks glyphs style")
 _Row = namedtuple("_Row", "group label count figures nulls")
@@ -32,7 +32,7 @@ _EMPTY = Cell("", "")
 _GUTTER = Cell("  ", "  ")
 _MIN_BAR = 10
 _MAX_BAR = 60
-_FIGURE_HEADS = ("min", "avg", "max")
+_FIGURE_HEADS = ("min", "q1", "med", "q3", "max")
 _ZERO = "0"
 _CONTEXT = "ctx"
 _EFFORT_LETTERS = 3
@@ -54,20 +54,20 @@ def lines(tree, width, height, unicode_safe=True, decorated=True):
             for cell in drawn[:max(height, 0)]]
 
 
-def candlestick(group, scale, cells, glyphs=GLYPHS, style=PLAIN):
+def box_plot(group, scale, cells, glyphs=GLYPHS, style=PLAIN):
     """One subagent_stats.Group on a bar `cells` wide running from 0 to
-    `scale`: a wick from its smallest context to its largest in the family's
-    colour with the mean marked on it, the mark alone when the range takes
-    one cell, and grey `null` when nothing was measured."""
-    if group.mean is None:
+    `scale`, in the family's colour: whiskers out to its smallest and largest
+    context, the box over them from quartile to quartile, the median marked
+    in the box, and grey `null` when nothing was measured."""
+    if group.median is None:
         return _grey(MISSING_VALUE, style)
-    low, mean, high = (_cell_of(value, scale, cells)
-                       for value in (group.smallest, group.mean,
-                                     group.largest))
-    marks = [glyphs.wick] * (high - low + 1)
-    if high > low:
-        marks[0], marks[-1] = glyphs.low, glyphs.high
-    marks[mean - low] = glyphs.mean
+    low, lower, median, upper, high = (
+        _cell_of(value, scale, cells)
+        for value in subagent_stats.figures(group))
+    marks = [glyphs.whisker] * (high - low + 1)
+    marks[0], marks[-1] = glyphs.low, glyphs.high
+    marks[lower - low:upper - low + 1] = [glyphs.box] * (upper - lower + 1)
+    marks[median - low] = glyphs.median
     drawn = "".join(marks)
     color = model_word.of(group.family)[1]
     return Cell(" " * low + drawn, " " * low + style.paint(drawn, color))
@@ -133,8 +133,8 @@ def _row(group, style):
     """A group's cells that do not depend on the layout."""
     count = short(group.count)
     return _Row(group, _label(group, style), Cell(count, count),
-                [_figure(value) for value in
-                 (group.smallest, group.mean, group.largest)],
+                [_figure(value)
+                 for value in subagent_stats.figures(group)],
                 _nulls(group.unmeasured, style))
 
 
@@ -179,9 +179,9 @@ def _layout(rows, scale, width):
 
 
 def _tail_width(figure, nulls):
-    """What the three figure columns and the null count take, gutters in."""
+    """What the figure columns and the null count take, gutters in."""
     gutter = len(_GUTTER.plain)
-    return 3 * (gutter + figure) + (gutter + nulls if nulls else 0)
+    return len(_FIGURE_HEADS) * (gutter + figure) + (gutter + nulls if nulls else 0)
 
 
 def _header(layout, style):
@@ -198,21 +198,21 @@ def _header(layout, style):
 
 
 def _group_line(row, layout, view):
-    """One group's row: its label, its count, then its candlestick and its
+    """One group's row: its label, its count, then its box plot and its
     figures wherever the layout kept them."""
     cells = [_left(row.label, layout.label), _GUTTER,
              _right(row.count, layout.count)]
     if layout.bar:
-        cells += [_GUTTER, _left(candlestick(row.group, layout.scale,
-                                             layout.bar, view.glyphs,
-                                             view.style), layout.bar)]
+        cells += [_GUTTER, _left(box_plot(row.group, layout.scale,
+                                          layout.bar, view.glyphs,
+                                          view.style), layout.bar)]
     if layout.figure:
         cells += _tail(row.figures, row.nulls, layout)
     return _joined(cells)
 
 
 def _tail(figures, nulls, layout):
-    """The three figures right-aligned in their fixed columns, then the null
+    """The figures right-aligned in their fixed columns, then the null
     count wherever any row has one."""
     cells = []
     for figure in figures:

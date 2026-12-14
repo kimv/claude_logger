@@ -88,9 +88,10 @@ keys, PgUp, PgDn, Home and End, or the mouse wheel. The footer stays at the
 bottom.
 
 Click a session's `ctx` figure and the pane shows that session's subagents
-instead, counted by model and effort, with the smallest, average and largest
-context of each group drawn as a candlestick. Click `← back to the panel` on
-the first line to return. While the panel runs, hold Shift to select text
+instead, counted by model and effort, with the context of each group drawn
+as a box plot: whiskers out to the smallest and largest, the box from the
+lower to the upper quartile, and the median marked inside it. Click
+`← back to the panel` on the first line to return. While the panel runs, hold Shift to select text
 with the mouse.
 
 Every id is a link. Cmd+click it, or Ctrl+click in some terminals, and a

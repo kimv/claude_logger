@@ -1,6 +1,6 @@
 ---
 type: acceptance
-description: The numbered given-when-then scenarios for clicking a session line's `ctx` figure — which cells open the subagent stats and which do not, how `← back to the panel` returns, what the view counts, groups and draws as a candlestick, what a narrow, short or empty view shows, how the mouse report is turned on and off and which presses it ignores — and which test in `panel/` proves each.
+description: The numbered given-when-then scenarios for clicking a session line's `ctx` figure — which cells open the subagent stats and which do not, how `← back to the panel` returns, what the view counts, groups and draws as a box plot and which five figures it prints, what a narrow, short or empty view shows, how the mouse report is turned on and off and which presses it ignores — and which test in `panel/` proves each.
 feature: telemetry
 status: active
 audience: kim
@@ -94,7 +94,7 @@ Test: `G_an_unknown_effort_marker_and_no_effort_W_grouped_T_they_share_one_group
 **14 — An unmeasured context**
 Given a group with one subagent whose context was never measured
 When it is grouped
-Then that subagent counts, and is left out of the smallest, mean and largest.
+Then that subagent counts, and is left out of all five figures.
 Test: `G_an_unmeasured_subagent_W_grouped_T_it_is_counted_but_left_out_of_every_figure`
 
 **15 — Nothing measured in a group**
@@ -106,14 +106,14 @@ Test: `G_a_group_with_nothing_measured_W_the_view_is_drawn_T_grey_null_fills_the
 **16 — One scale for every row**
 Given two groups of different ranges
 When the view is drawn
-Then each wick covers its own cells of one bar scaled to the largest context.
-Test: `G_two_groups_on_one_scale_W_the_view_is_drawn_T_each_wick_spans_its_own_cells_of_the_shared_bar`
+Then each box plot covers its own cells of one bar scaled to the largest context.
+Test: `G_two_groups_on_one_scale_W_the_view_is_drawn_T_each_box_plot_spans_its_own_cells_of_the_shared_bar`
 
 **17 — A group of one**
 Given a group holding one subagent
-When its candlestick is drawn
-Then it is the marker alone.
-Test: `G_a_single_subagent_W_its_candlestick_is_drawn_T_only_the_marker`
+When its box plot is drawn
+Then it is the median mark alone, and all five figures are its context.
+Test: `G_a_single_subagent_W_its_box_plot_is_drawn_T_only_the_median_mark`, `G_one_measured_context_W_grouped_T_all_five_figures_are_that_context`
 
 **18 — No subagents**
 Given a session that spawned none
@@ -210,3 +210,27 @@ Given a report in the older `ESC [ M` format, three raw bytes after it
 When it is parsed
 Then it yields nothing, and none of its bytes reads as a key.
 Test: `G_a_report_in_the_format_before_sgr_W_parse_T_nothing_and_no_key_from_its_bytes`
+
+**34 — The five figures**
+Given a group's measured contexts
+When they are grouped
+Then the figures are the smallest, the lower quartile, the median, the upper quartile and the largest, the quartiles as `statistics.quantiles` reads them with `method="inclusive"`, each rounded to a whole token.
+Test: `G_any_measured_contexts_W_grouped_T_quartiles_are_the_inclusive_method`, `G_four_measured_contexts_W_grouped_T_figures_read_between_them_and_rounded_to_whole_tokens`
+
+**35 — The box plot's parts**
+Given a group whose quartiles fall inside its range
+When its box plot is drawn
+Then whiskers run out to the smallest and the largest, the box spans the quartiles, and the median is marked in the box.
+Test: `G_scale_max_100_over_a_20_cell_bar_W_a_group_spans_50_to_100_T_its_box_plot_starts_mid_bar`
+
+**36 — A quartile on an extreme**
+Given a quartile falling in the same cell as the smallest or the largest
+When the box plot is drawn
+Then the box covers that whisker's end.
+Test: `G_a_quartile_in_the_cell_of_an_extreme_W_its_box_plot_is_drawn_T_the_box_covers_that_whisker_end`
+
+**37 — The figure columns**
+Given a pane roomy enough for the figures
+When the view is drawn
+Then `min`, `q1`, `med`, `q3` and `max` head five columns, each figure right-aligned under its head.
+Test: `G_a_measured_group_W_its_row_is_drawn_T_its_five_figures_line_up_under_their_heads`

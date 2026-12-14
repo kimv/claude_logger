@@ -4,6 +4,8 @@ family and effort, and the figures each group's measured contexts give.
 No database; every Tree is built directly from panel.tree's named types.
 """
 
+import statistics
+
 from panel import subagent_stats, tree
 from panel.subagent_stats import Group
 from panel.values import UNKNOWN_EFFORT, UNKNOWN_MODEL
@@ -63,33 +65,58 @@ def G_families_and_efforts_mixed_W_grouped_T_family_orders_before_effort():
 def G_an_unknown_effort_marker_and_no_effort_W_grouped_T_they_share_one_group():
     found = subagent_stats.groups(session(
         node("a", HAIKU, UNKNOWN_EFFORT, 10), node("b", HAIKU, None, 30)))
-    assert found == [Group("haiku", None, 2, 0, 10, 30, 20)]
+    assert found == [Group("haiku", None, 2, 0, 10, 15, 20, 25, 30)]
 
 
-def G_three_measured_contexts_W_grouped_T_smallest_largest_and_whole_token_mean():
+def G_three_measured_contexts_W_grouped_T_smallest_quartiles_median_and_largest():
     found = subagent_stats.groups(session(
-        node("a", OPUS, "high", 100), node("b", OPUS, "high", 200),
-        node("c", OPUS, "high", 400)))
-    assert found == [Group("opus", "high", 3, 0, 100, 400, 233)]
+        node("a", OPUS, "high", 400), node("b", OPUS, "high", 100),
+        node("c", OPUS, "high", 200)))
+    assert found == [Group("opus", "high", 3, 0, 100, 150, 200, 300, 400)]
+
+
+def G_four_measured_contexts_W_grouped_T_figures_read_between_them_and_rounded_to_whole_tokens():
+    found = subagent_stats.groups(session(
+        node("a", OPUS, None, 10), node("b", OPUS, None, 11),
+        node("c", OPUS, None, 13), node("d", OPUS, None, 20)))
+    assert subagent_stats.figures(found[0]) == (10, 11, 12, 15, 20)
+
+
+def G_any_measured_contexts_W_grouped_T_quartiles_are_the_inclusive_method():
+    for contexts in ([5, 9], [3, 8, 1], [41200, 152300, 88000, 9800],
+                     [7, 7, 7, 90, 120, 4000, 4001]):
+        found = subagent_stats.groups(session(
+            *[node(str(index), SONNET, "low", context)
+              for index, context in enumerate(contexts)]))
+        lower, median, upper = statistics.quantiles(
+            contexts, n=4, method="inclusive")
+        assert subagent_stats.figures(found[0]) == (
+            min(contexts), round(lower), round(median), round(upper),
+            max(contexts))
+
+
+def G_one_measured_context_W_grouped_T_all_five_figures_are_that_context():
+    found = subagent_stats.groups(session(node("a", HAIKU, None, 4321)))
+    assert subagent_stats.figures(found[0]) == (4321,) * 5
 
 
 def G_an_unmeasured_subagent_W_grouped_T_it_is_counted_but_left_out_of_every_figure():
     found = subagent_stats.groups(session(
         node("a", SONNET, "low", 40), node("b", SONNET, "low", None),
         node("c", SONNET, "low", 60)))
-    assert found == [Group("sonnet", "low", 3, 1, 40, 60, 50)]
+    assert found == [Group("sonnet", "low", 3, 1, 40, 45, 50, 55, 60)]
 
 
 def G_every_subagent_in_a_group_unmeasured_W_grouped_T_its_figures_are_none_never_zero():
     found = subagent_stats.groups(session(
         node("a", FABLE, "max"), node("b", FABLE, "max")))
-    assert found == [Group("fable", "max", 2, 2, None, None, None)]
+    assert found == [Group("fable", "max", 2, 2, *(None,) * 5)]
 
 
 def G_a_context_of_zero_W_grouped_T_it_is_measured_and_counts_toward_the_figures():
     found = subagent_stats.groups(session(
-        node("a", OPUS, None, 0), node("b", OPUS, None, 10)))
-    assert found == [Group("opus", None, 2, 0, 0, 10, 5)]
+        node("a", OPUS, None, 0), node("b", OPUS, None, 20)))
+    assert found == [Group("opus", None, 2, 0, 0, 5, 10, 15, 20)]
 
 
 def G_nested_subagents_W_counted_T_every_level_counts_and_the_main_thread_does_not():

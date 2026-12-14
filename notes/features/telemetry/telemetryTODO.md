@@ -27,7 +27,7 @@ Answers live in: [[cutAtTheCompaction]] · [[compactionCriteria]] · [[compactio
 - [x] [manual-and-automated-test] label a subagent by its name, else its `Agent` call's `description`, else its agent type, cut at 30 characters — [[namesNotOnPayload]]
 - [x] [manual-and-automated-test] raise the cap on the main thread's name from 20 to 30 characters, `NAME_LIMIT` in `panel/panel_format.py`
 - [ ] [manual-and-automated-test] show how many times each subagent has compacted on its own line, and only the main thread's on the session line — [[cutAtTheCompaction]]
-- [ ] [manual-and-automated-test] click a session's `ctx` to swap the pane for its subagents counted by model and effort, each group's smallest, average and largest context drawn as a candlestick, and click `← back to the panel` to return — [[contextClickOpensStats]]
+- [ ] [manual-and-automated-test] click a session's `ctx` to swap the pane for its subagents counted by model and effort, each group's contexts drawn as a box plot with its min, q1, median, q3 and max beside it, and click `← back to the panel` to return — [[contextClickOpensStats]]
 
 ## Features
 Answers live in: [[telemetry]] · [[dataTypes]] · [[usageFromStatusLine]] · [[cutAtTheCompaction]] · [[namesNotOnPayload]]

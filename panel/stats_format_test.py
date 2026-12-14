@@ -1,5 +1,5 @@
 """Tests for panel.stats_format: the stats view of one session, its back line,
-its session line and its table of candlesticks on one shared scale.
+its session line and its table of box plots on one shared scale.
 
 No database; every Tree is built directly from panel.tree's named types, and
 every width decision is asserted on plain text.
@@ -9,7 +9,7 @@ import re
 
 from panel import ansi, stats_format, tree
 from panel.panel_format import Cell, Marks, fit
-from panel.stats_format import ASCII_BACK_LINE, BACK_LINE, candlestick
+from panel.stats_format import ASCII_BACK_LINE, BACK_LINE, box_plot
 from panel.subagent_stats import Group
 from panel.values import UNKNOWN_EFFORT
 
@@ -50,7 +50,7 @@ def every_kind():
 
 
 def on_a_hundred_scale():
-    """Opus at 10..20 and sonnet at 50..100: a scale of 100 that a pane 42
+    """Opus at 10..20 and sonnet at 50..100: a scale of 100 that a pane 52
     wide draws over a bar of 20 cells."""
     return session(node("a", OPUS, None, 10), node("b", OPUS, None, 20),
                    node("c", SONNET, None, 50), node("d", SONNET, None, 100))
@@ -169,15 +169,19 @@ def G_a_group_W_its_row_is_painted_T_the_model_word_in_its_colour_and_the_effort
 
 def G_a_roomy_pane_W_the_view_is_drawn_T_the_header_names_the_scale_and_the_figure_columns():
     header = drawn(every_kind())[4]
-    assert header.split() == ["0", "152.3k", "min", "avg", "max"]
+    assert header.split() == ["0", "152.3k", "min", "q1", "med", "q3", "max"]
     painted = drawn(every_kind(), decorated=True)[4]
     assert ansi.paint("min", ansi.GRAY) in painted
 
 
-def G_a_measured_group_W_its_row_is_drawn_T_min_avg_max_line_up_under_their_heads():
+def G_a_measured_group_W_its_row_is_drawn_T_its_five_figures_line_up_under_their_heads():
     lines = drawn(every_kind())
     header, opus = lines[4], lines[5]
-    assert opus.split()[-3:] == ["41.2k", "93.8k", "152.3k"]
+    assert opus.split()[-5:] == ["41.2k", "64.6k", "88.0k", "120.2k",
+                                 "152.3k"]
+    for head, figure in zip(("min", "q1", "med", "q3"), opus.split()[-5:]):
+        assert header.index(" " + head + " ") + len(head) + 1 \
+            == opus.index(figure) + len(figure)
     assert opus.endswith("152.3k")
     assert header.index("max") + len("max") == len(opus)
 
@@ -200,53 +204,58 @@ def G_a_group_with_nothing_measured_W_the_view_is_drawn_T_grey_null_fills_the_ba
                                                   decorated=True)[9]
 
 
-def G_scale_max_100_over_a_20_cell_bar_W_a_group_spans_50_to_100_T_its_wick_starts_mid_bar():
-    group = Group("sonnet", None, 2, 0, 50, 100, 75)
-    assert candlestick(group, 100, 20).plain == " " * 10 + "├───●────┤"
-    assert candlestick(group, 100, 20, stats_format.ASCII_GLYPHS).plain \
-        == " " * 10 + "|---o----|"
+def G_scale_max_100_over_a_20_cell_bar_W_a_group_spans_50_to_100_T_its_box_plot_starts_mid_bar():
+    group = Group("sonnet", None, 3, 0, 50, 60, 75, 90, 100)
+    assert box_plot(group, 100, 20).plain == " " * 10 + "├███┃███─┤"
+    assert box_plot(group, 100, 20, stats_format.ASCII_GLYPHS).plain \
+        == " " * 10 + "|===#===-|"
 
 
-def G_two_groups_on_one_scale_W_the_view_is_drawn_T_each_wick_spans_its_own_cells_of_the_shared_bar():
-    lines = drawn(on_a_hundred_scale(), width=42)
+def G_a_quartile_in_the_cell_of_an_extreme_W_its_box_plot_is_drawn_T_the_box_covers_that_whisker_end():
+    group = Group("sonnet", None, 3, 0, 50, 50, 75, 90, 100)
+    assert box_plot(group, 100, 20).plain == " " * 10 + "████┃███─┤"
+    group = Group("sonnet", None, 3, 0, 50, 60, 75, 100, 100)
+    assert box_plot(group, 100, 20).plain == " " * 10 + "├███┃█████"
+
+
+def G_two_groups_on_one_scale_W_the_view_is_drawn_T_each_box_plot_spans_its_own_cells_of_the_shared_bar():
+    lines = drawn(on_a_hundred_scale(), width=52)
     start, end = bar_span(lines[4], "100")
     opus, sonnet = lines[5], lines[6]
     assert end - start == 20
-    assert (opus.index("├") - start, opus.index("●") - start,
-            opus.index("┤") - start) == (2, 3, 4)
-    assert (sonnet.index("├") - start, sonnet.index("●") - start,
-            sonnet.index("┤") - start) == (10, 14, 19)
+    assert opus[start:end] == "  █┃┤" + " " * 15
+    assert sonnet[start:end] == " " * 10 + "├─██┃███─┤"
 
 
-def G_a_single_subagent_W_its_candlestick_is_drawn_T_only_the_marker():
-    assert candlestick(Group("opus", "high", 1, 0, 40, 40, 40), 100,
-                       20).plain == " " * 8 + "●"
+def G_a_single_subagent_W_its_box_plot_is_drawn_T_only_the_median_mark():
+    assert box_plot(Group("opus", "high", 1, 0, *(40,) * 5), 100,
+                    20).plain == " " * 8 + "┃"
     row = drawn(session(node("a", OPUS, "high", 40),
                         node("b", SONNET, None, 100)))[5]
-    assert "●" in row
-    assert "├" not in row and "┤" not in row
+    assert "┃" in row
+    assert not set("├┤█") & set(row)
 
 
-def G_a_family_W_its_candlestick_is_painted_T_wick_and_marker_wear_the_family_colour():
-    group = Group("opus", None, 2, 0, 50, 100, 75)
-    painted = candlestick(group, 100, 20, style=ansi.PAINTED).painted
-    assert painted == " " * 10 + ansi.paint("├───●────┤", ansi.PURPLE)
-    row = drawn(on_a_hundred_scale(), width=42, decorated=True)[6]
-    assert ansi.paint("├───●────┤", ansi.BLUE) in row
+def G_a_family_W_its_box_plot_is_painted_T_whiskers_box_and_median_wear_the_family_colour():
+    group = Group("opus", None, 3, 0, 50, 60, 75, 90, 100)
+    painted = box_plot(group, 100, 20, style=ansi.PAINTED).painted
+    assert painted == " " * 10 + ansi.paint("├███┃███─┤", ansi.PURPLE)
+    row = drawn(on_a_hundred_scale(), width=52, decorated=True)[6]
+    assert ansi.paint("├─██┃███─┤", ansi.BLUE) in row
 
 
 def G_every_context_zero_W_the_view_is_drawn_T_a_zero_scale_puts_the_marker_at_the_left():
     lines = drawn(session(node("a", OPUS, None, 0), node("b", OPUS, None, 0)))
     start, _ = bar_span(lines[4], "0")
-    assert lines[5].index("●") == start
-    assert candlestick(Group("opus", None, 2, 0, 0, 0, 0), 0, 20).plain \
-        == "●"
+    assert lines[5].index("┃") == start
+    assert box_plot(Group("opus", None, 2, 0, *(0,) * 5), 0, 20).plain \
+        == "┃"
 
 
 def G_a_narrow_pane_W_the_view_is_drawn_T_the_figures_drop_before_the_bar():
     lines = drawn(every_kind(), width=40)
     assert lines[4].split() == ["0", "152.3k"]
-    assert "●" in lines[5]
+    assert "┃" in lines[5]
     assert "41.2k" not in lines[5]
     assert "null" not in lines[6]
 
@@ -255,7 +264,7 @@ def G_a_pane_too_narrow_for_a_ten_cell_bar_W_the_view_is_drawn_T_the_bar_drops_t
     lines = drawn(every_kind(), width=20)
     assert lines[3:] == ["", "Op/xhi  3", "So/low  3", "Ha      2",
                          "Fa/hig  1", "??      1"]
-    assert "●" in drawn(every_kind(), width=21)[6]
+    assert "┃" in drawn(every_kind(), width=21)[6]
 
 
 def G_a_sweep_of_sizes_W_a_bar_is_drawn_T_it_is_never_narrower_than_ten_cells():

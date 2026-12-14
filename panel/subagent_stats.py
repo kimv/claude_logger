@@ -1,6 +1,6 @@
 """A session's subagents grouped by the model family and the effort they ran
-at: how many, how many went unmeasured, and the smallest, largest and mean
-context of the rest.
+at: how many, how many went unmeasured, and the five figures of a box plot
+for the rest, smallest, lower quartile, median, upper quartile and largest.
 
 No I/O and no formatting. A context nobody measured is counted and left out
 of every figure, never read as a zero;
@@ -13,12 +13,13 @@ from panel import model_family
 from panel.tree import flatten
 from panel.values import UNKNOWN_EFFORT
 
-Group = namedtuple("Group",
-                   "family effort count unmeasured smallest largest mean")
+Group = namedtuple("Group", "family effort count unmeasured smallest "
+                   "lower_quartile median upper_quartile largest")
 
 FAMILIES = (model_family.OPUS, model_family.SONNET, "haiku", "fable",
             model_family.UNKNOWN)
 EFFORTS = ("max", "xhigh", "high", "medium", "low", "none")
+QUARTERS = (0, 0.25, 0.5, 0.75, 1)
 
 _NAMED, _OTHER, _UNSAID = 0, 1, 2
 
@@ -39,6 +40,12 @@ def groups(tree):
             for found in sorted(contexts, key=_rank)]
 
 
+def figures(group):
+    """A Group's five figures, smallest to largest."""
+    return (group.smallest, group.lower_quartile, group.median,
+            group.upper_quartile, group.largest)
+
+
 def key(node):
     """(family word, effort) for one panel.tree.Node; an effort nobody said
     and UNKNOWN_EFFORT are the same key, None."""
@@ -49,17 +56,30 @@ def key(node):
 
 
 def _group(found, contexts):
-    """One key's Group; the figures are the measured contexts' alone, the
-    mean rounded to a whole token, and None for all three when none is."""
+    """One key's Group; the figures are the measured contexts' alone."""
     family, effort = found
-    measured = [context for context in contexts if context is not None]
-    unmeasured = len(contexts) - len(measured)
-    if not measured:
-        return Group(family, effort, len(contexts), unmeasured,
-                     None, None, None)
-    return Group(family, effort, len(contexts), unmeasured,
-                 min(measured), max(measured),
-                 round(sum(measured) / len(measured)))
+    measured = sorted(context for context in contexts if context is not None)
+    return Group(family, effort, len(contexts), len(contexts) - len(measured),
+                 *_five_numbers(measured))
+
+
+def _five_numbers(ordered):
+    """Each of QUARTERS of the way through sorted contexts, rounded to a
+    whole token; five Nones when there are none."""
+    if not ordered:
+        return (None,) * len(QUARTERS)
+    return tuple(round(_quantile(ordered, fraction)) for fraction in QUARTERS)
+
+
+def _quantile(ordered, fraction):
+    """The value `fraction` of the way through sorted values, read on the
+    straight line between the two it falls between, as statistics.quantiles
+    does with method="inclusive"."""
+    position = fraction * (len(ordered) - 1)
+    below = int(position)
+    above = min(below + 1, len(ordered) - 1)
+    return ordered[below] + (ordered[above] - ordered[below]) \
+        * (position - below)
 
 
 def _rank(found):

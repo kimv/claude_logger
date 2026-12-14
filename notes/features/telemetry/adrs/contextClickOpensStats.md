@@ -1,6 +1,6 @@
 ---
 type: decision
-description: What a click on a session line's `ctx` figure does — the pane swaps to that session's subagents counted by model family and effort, each group's smallest, mean and largest context drawn as a candlestick on one shared scale, with `← back to the panel` on line 0 to return — how the click reaches the panel through xterm's mouse report (modes 1000 and 1006, `panel/mouse.py`), why only a plain left press counts and Ctrl+click is left to the terminal's links, why the wheel is read off the same report, and what a narrow or short pane drops.
+description: What a click on a session line's `ctx` figure does — the pane swaps to that session's subagents counted by model family and effort, each group's contexts drawn as a box plot (whiskers to the smallest and largest, the box from quartile to quartile, the median marked) on one shared scale, with `← back to the panel` on line 0 to return — how the click reaches the panel through xterm's mouse report (modes 1000 and 1006, `panel/mouse.py`), why only a plain left press counts and Ctrl+click is left to the terminal's links, why the wheel is read off the same report, and what a narrow or short pane drops.
 feature: telemetry
 status: active
 ---
@@ -17,13 +17,13 @@ how full each kind of subagent ran. Clicking the first line goes back.
 0bf3/MozartRun1  171.7k ctx
 294 subagents
 
-             0                                  253.2k     min     avg     max
-Op/max  131         ├───────●──────────────────┤         42.2k   96.6k  213.0k
-Op/xhi   19           ├─────●─────────┤                  55.8k   93.3k  160.1k
-Op/hig   28        ├───●──────┤                          35.6k   66.5k  110.7k
-Op        1  null                                                               1 null
-Fa/xhi   32            ├───────●──────┤                  62.9k  112.2k  156.9k
-Fa/hig   83          ├────────●──────────────────────┤   48.3k  104.6k  253.2k
+             0                                253.2k     min      q1     med      q3     max
+Op/max  131        ├────███┃██───────────────┤         42.2k   75.9k   95.8k  109.9k  213.0k
+Op/xhi   19          ├───██┃██───────┤                 55.8k   78.5k   95.3k  103.9k  160.1k
+Op/hig   28       ├──███┃█────┤                        35.6k   53.3k   71.2k   79.5k  110.7k
+Op        1  null                                                                             1 null
+Fa/xhi   32           ├─────█┃███────┤                 62.9k   99.8k  109.9k  126.6k  156.9k
+Fa/hig   83         ├────██┃███────────────────────┤   48.3k   78.2k   92.2k  114.5k  253.2k
 ```
 
 `panel/subagent_stats.py` groups the subagents, `panel/stats_format.py`
@@ -60,16 +60,29 @@ does nothing.
   unknown, and within a family from the highest effort down, with no effort
   last. Labels and colours are the frame's own `Op/xhi`
   ([[effortBesideModel]]).
-- **The candlestick** is a wick from the smallest subagent context to the
-  largest, with `●` at the mean. Every row shares one scale, from 0 at the
-  left to the largest subagent context in the view at the right, so the
-  rows compare by length. The main agent's own context does not set the
-  scale, since it is not one of the subagents being compared. A group of one
-  draws the marker alone.
-- **Unmeasured contexts** count toward the group but stay out of the
-  smallest, mean and largest, and the row ends with a grey `N null`. A
-  group with nothing measured draws grey `null` where its bar would be. A
-  NULL is never a zero ([[panelCountsEverySecond]]).
+- **The box plot** draws the group's five figures. The whiskers `├─` and
+  `─┤` reach the smallest and the largest subagent context, the box `█`
+  runs from the lower quartile to the upper, and `┃` marks the median in
+  it. A quartile in the same cell as an extreme covers that whisker's end,
+  and a group of one draws the median mark alone. The ASCII set draws `|-`,
+  `=` and `#`. Every row shares one scale, from 0 at the left to the
+  largest subagent context in the view at the right, so the rows compare
+  by length. The main agent's own context does not set the scale, since it
+  is not one of the subagents being compared.
+- **The whiskers reach the extremes.** They are not cut at 1.5 times the
+  box's length with the rest drawn as outliers. The largest subagent is the
+  one nearest the context limit, so it stays on the whisker, where it
+  cannot be mistaken for a stray cell.
+- **The five figures** are `min`, `q1`, `med`, `q3` and `max`, in columns
+  under those heads. A quartile is read on the straight line between the
+  two contexts it falls between, as `statistics.quantiles` does with
+  `method="inclusive"`, and each figure is rounded to a whole token. There
+  is no mean: one very large subagent drags a mean away from the middle of
+  its group, and the median stays there.
+- **Unmeasured contexts** count toward the group but stay out of all five
+  figures, and the row ends with a grey `N null`. A group with nothing
+  measured draws grey `null` where its bar would be. A NULL is never a zero
+  ([[panelCountsEverySecond]]).
 
 The view is drawn again from each tick's poll, as the frame is, so it
 follows the session while it runs. If the session drops out of the polls,
