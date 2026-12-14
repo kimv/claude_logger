@@ -125,6 +125,13 @@ with a single click"* is turned on. There is no right-click "Open link" for
 these — Terminator's popup menu is built from its regex matcher and never
 consults the hyperlink — so Ctrl+click is otherwise the only gesture.
 
+The panel's own mouse report ([[contextClickOpensStats]]) leaves this as it
+was. Terminator opens the link on Ctrl+click before VTE sees the press, then
+VTE reports it with the Ctrl bit set, and the panel ignores every press with
+a modifier held. A plain click on an id reaches the panel and does nothing.
+What the report does change is selection: while the panel runs, dragging
+selects text only with Shift held.
+
 No terminal can be asked whether it understands OSC 8; the specification says
 so outright. So `--hyperlink` follows `ls --hyperlink`: `auto` means whenever
 stdout is a terminal, `always` for the cases that guess gets wrong, and `never`

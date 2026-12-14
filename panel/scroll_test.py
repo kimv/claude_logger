@@ -93,3 +93,17 @@ def G_a_pane_too_short_for_a_line_of_body_W_lines_T_the_footer_alone():
 def G_a_screen_W_lines_T_the_count_painted_grey():
     view = scroll.Scroll()
     assert "\033[" in view.show(frame(10), (80, 6))[4]
+
+
+def G_a_frame_that_fits_W_line_at_T_the_row_itself_and_none_past_it():
+    view = scroll.Scroll(decorated=False)
+    view.show(frame(3), (80, 8))
+    assert [view.line_at(row) for row in (0, 4, 5, -1)] == [0, 4, None, None]
+
+
+def G_a_scrolled_window_W_line_at_T_the_line_on_that_row_and_none_for_the_count_or_footer():
+    view = scroll.Scroll(decorated=False)
+    view.show(frame(10), (80, 6))
+    view.press([keys.DOWN, keys.DOWN])
+    assert [view.line_at(row) for row in range(6)] == [2, 3, 4, 5, None,
+                                                       None]

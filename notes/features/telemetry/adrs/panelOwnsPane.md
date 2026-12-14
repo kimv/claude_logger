@@ -61,8 +61,11 @@ tear-free for free.
 The cursor is hidden once at startup and shown once at teardown, not per frame.
 The teardown sits in a `finally`, so Ctrl+C, an unexpected exception and a
 normal end all restore it; `SIGTERM` is turned into a `SystemExit` so that it
-runs for that too. `SIGKILL` cannot be helped and the docstring says so: the
-answer is `reset`.
+runs for that too. The mouse report a panel reading clicks turns on
+([[contextClickOpensStats]]) is turned off in the same teardown, before the
+keyboard's mode is put back, or every later click in the pane would type its
+escape at the shell. `SIGKILL` cannot be helped and the docstring says so:
+the answer is `reset`, which ends the mouse report too.
 
 ## Resize by asking, not by being told
 

@@ -1,0 +1,212 @@
+---
+type: acceptance
+description: The numbered given-when-then scenarios for clicking a session line's `ctx` figure — which cells open the subagent stats and which do not, how `← back to the panel` returns, what the view counts, groups and draws as a candlestick, what a narrow, short or empty view shows, how the mouse report is turned on and off and which presses it ignores — and which test in `panel/` proves each.
+feature: telemetry
+status: active
+audience: kim
+---
+
+# Context stats acceptance criteria
+
+The scenarios a click on a session's context has to satisfy. Decision:
+[[contextClickOpensStats]]. Numbers are append-only.
+
+## Scenarios
+
+**1 — The session's context clicked**
+Given the panel drawn in a terminal
+When the `ctx` figure on a session's own line is clicked
+Then the pane shows that session's subagent stats.
+Test: `G_the_session_ctx_clicked_W_press_T_its_stats_in_the_pane`
+
+**2 — Then back**
+Given the stats view showing
+When its first line, `← back to the panel`, is clicked
+Then the pane shows the panel again, as it was.
+Test: `G_the_stats_shown_W_the_back_line_clicked_T_the_frame_again`
+
+**3 — Both, through a real terminal**
+Given the panel running with its keyboard on a pseudo-terminal
+When the session's `ctx` is clicked, then the back line
+Then the stats are painted, then the panel again.
+Test: `G_the_session_ctx_clicked_then_the_back_line_W_run_T_the_stats_then_the_panel_again`
+
+**4 — A click beside the figure**
+Given the panel drawn
+When a cell left or right of the `ctx` column, or on the line under it, is clicked
+Then the panel stays.
+Test: `G_a_cell_beside_the_ctx_figure_W_press_T_the_frame_stays`
+
+**5 — A click elsewhere in the stats**
+Given the stats view showing
+When any line but the first is clicked
+Then the stats stay.
+Test: `G_the_stats_shown_W_any_other_row_clicked_T_the_stats_stay`
+
+**6 — Two sessions on the panel**
+Given two sessions drawn
+When the second session's `ctx` is clicked
+Then the stats are the second session's.
+Test: `G_two_sessions_W_the_second_ctx_clicked_T_the_second_sessions_stats`
+
+**7 — The target is the figure and its unit**
+Given a session line with a measured context
+When the frame is laid out
+Then its one target spans the `ctx` figure and unit, at the end of the line.
+Test: `G_a_session_line_W_laid_out_T_one_target_on_its_ctx_figure_and_unit`
+
+**8 — No column, no target**
+Given a pane too narrow to print the `ctx` column
+When the frame is laid out
+Then it has no target.
+Test: `G_a_pane_too_narrow_for_ctx_W_laid_out_T_no_target`
+
+**9 — A session line the pane cut**
+Given a pane too short for the second session's line
+When the frame is laid out
+Then only the first session has a target.
+Test: `G_a_session_line_cut_off_the_foot_W_laid_out_T_no_target_for_it`
+
+**10 — A scrolled `--search` frame**
+Given a searched session scrolled down a line
+When a screen row is clicked
+Then the frame line shown on that row is the one hit.
+Test: `G_a_scrolled_frame_W_a_click_T_the_line_on_that_row_is_the_one_hit`
+
+**11 — The count and the groups**
+Given subagents nested at several levels
+When the stats are counted
+Then every subagent counts and the main thread does not.
+Test: `G_nested_subagents_W_counted_T_every_level_counts_and_the_main_thread_does_not`
+
+**12 — Group order**
+Given subagents of several families and efforts
+When they are grouped
+Then the families are ordered Opus, Sonnet, Haiku, Fable, unknown, with the highest effort first within each.
+Test: `G_families_and_efforts_mixed_W_grouped_T_family_orders_before_effort`
+
+**13 — No effort said**
+Given one subagent with no effort and one with `UNKNOWN_EFFORT`
+When they are grouped
+Then they share one group.
+Test: `G_an_unknown_effort_marker_and_no_effort_W_grouped_T_they_share_one_group`
+
+**14 — An unmeasured context**
+Given a group with one subagent whose context was never measured
+When it is grouped
+Then that subagent counts, and is left out of the smallest, mean and largest.
+Test: `G_an_unmeasured_subagent_W_grouped_T_it_is_counted_but_left_out_of_every_figure`
+
+**15 — Nothing measured in a group**
+Given a group none of whose contexts were measured
+When the view is drawn
+Then grey `null` fills its bar and it prints no figures.
+Test: `G_a_group_with_nothing_measured_W_the_view_is_drawn_T_grey_null_fills_the_bar_and_no_figures`
+
+**16 — One scale for every row**
+Given two groups of different ranges
+When the view is drawn
+Then each wick covers its own cells of one bar scaled to the largest context.
+Test: `G_two_groups_on_one_scale_W_the_view_is_drawn_T_each_wick_spans_its_own_cells_of_the_shared_bar`
+
+**17 — A group of one**
+Given a group holding one subagent
+When its candlestick is drawn
+Then it is the marker alone.
+Test: `G_a_single_subagent_W_its_candlestick_is_drawn_T_only_the_marker`
+
+**18 — No subagents**
+Given a session that spawned none
+When the view is drawn
+Then a grey `no subagents` follows the session line.
+Test: `G_no_subagents_W_the_view_is_drawn_T_a_grey_no_subagents_line_follows_the_session_line`
+
+**19 — The pane's size**
+Given any width and height
+When the view is drawn
+Then it is never wider or taller than the pane, and line 0 is the back line.
+Test: `G_a_sweep_of_sizes_W_the_view_is_drawn_T_never_wider_or_taller_than_the_pane`, `G_any_size_W_the_view_is_drawn_T_line_zero_is_the_back_line`
+
+**20 — A narrow pane**
+Given a pane too narrow for the figures and the bar
+When the view is drawn
+Then the figures drop before the bar does.
+Test: `G_a_narrow_pane_W_the_view_is_drawn_T_the_figures_drop_before_the_bar`
+
+**21 — The stats follow the session**
+Given the stats view showing
+When a new tick polls more subagents
+Then the view is drawn from the new tick.
+Test: `G_the_stats_shown_W_a_new_tick_T_the_stats_drawn_from_it`
+
+**22 — The session gone**
+Given the stats view showing
+When a tick no longer holds that session
+Then the pane shows the panel.
+Test: `G_the_picked_session_no_longer_polled_W_a_new_tick_T_the_frame`
+
+**23 — Scroll keys in the stats**
+Given the stats view showing over a `--search` frame
+When a scroll key is pressed
+Then nothing moves.
+Test: `G_the_stats_shown_W_a_scroll_key_T_nothing_moves`
+
+**24 — Ctrl+click is the terminal's**
+Given a press reported with the Ctrl bit set
+When it is parsed
+Then it yields nothing, so an id's link opens and the panel does not switch.
+Test: `G_a_ctrl_click_on_a_link_W_parse_T_nothing`
+
+**25 — A release**
+Given a button release reported
+When it is parsed
+Then it yields nothing.
+Test: `G_a_button_released_W_parse_T_nothing`
+
+**26 — The wheel**
+Given the mouse report on
+When the wheel turns a notch up or down
+Then it reads as `↑` or `↓`.
+Test: `G_a_wheel_notch_with_reporting_on_W_parse_T_the_arrow_it_scrolls`
+
+**27 — Reporting on and off**
+Given the panel run with a keyboard
+When it takes the pane and gives it back
+Then the report is turned on after the alternate screen is entered and off before it is left, once each.
+Test: `G_a_run_with_a_keyboard_W_run_T_clicks_reported_inside_the_pane_and_off_before_it_is_given_back`
+
+**28 — No keyboard, no reporting**
+Given the panel run with no keyboard
+When it runs
+Then it never asks for the mouse report.
+Test: `G_a_run_with_no_keyboard_W_run_T_no_click_reported`
+
+**29 — Which runs read the keyboard**
+Given a run with or without `--search`
+When the keyboard is chosen
+Then it is stdin for a search, and for any other run only when stdin is the terminal the frames are painted on.
+Test: `G_a_run_W_keyboard_T_stdin_for_a_search_or_the_terminal_painted_on`
+
+**30 — A stdin that is not the pane's**
+Given stdin closed, a pipe, or a terminal other than the one painted on
+When the panel asks whether it can read clicks there
+Then it cannot, so the panel runs as before, without clicks.
+Test: `G_stdin_closed_a_pipe_or_another_terminal_W_painted_on_T_false`
+
+**31 — A panel started in the background**
+Given stdin the terminal painted on, but this process not in its foreground
+When the panel asks whether it can read clicks there
+Then it cannot, so taking the terminal never stops the job.
+Test: `G_the_terminal_painted_on_W_painted_on_T_true_in_the_foreground_alone`
+
+**32 — Reports left unread at the end**
+Given a mouse report the terminal sent just before reporting was turned off
+When the panel gives the keyboard back
+Then the report is thrown away, so the shell never prints it.
+Test: `G_reports_still_unread_W_unechoed_ends_T_thrown_away_not_left_for_the_shell`
+
+**33 — A terminal without mode 1006**
+Given a report in the older `ESC [ M` format, three raw bytes after it
+When it is parsed
+Then it yields nothing, and none of its bytes reads as a key.
+Test: `G_a_report_in_the_format_before_sgr_W_parse_T_nothing_and_no_key_from_its_bytes`

@@ -1,0 +1,246 @@
+"""The stats view of one session: the way back to the panel, the session's own
+line, how many subagents it ran, and a row per model family and effort with a
+candlestick of their contexts on one scale shared by every row.
+
+Never wider or taller than the pane; measured on plain text and painted
+afterwards, as panel/panel_format.py draws a frame. Row BACK_ROW is always the
+way back, since a click there is what leaves the view.
+"""
+
+from collections import namedtuple
+
+from panel import model_word, subagent_stats
+from panel.ansi import DARK_BROWN, GRAY, GREEN, PLAIN, Style
+from panel.panel_format import (MISSING_VALUE, NAME_LIMIT, PAIR_SEPARATOR,
+                                Cell, Marks, fit, last4, number)
+from panel.short_number import short
+from panel.values import UNKNOWN_AGENT_NAME
+
+BACK_ROW = 0
+BACK_LINE = "← back to the panel"
+ASCII_BACK_LINE = "<- back to the panel"
+
+Glyphs = namedtuple("Glyphs", "back low wick high mean")
+GLYPHS = Glyphs(BACK_LINE, "├", "─", "┤", "●")
+ASCII_GLYPHS = Glyphs(ASCII_BACK_LINE, "|", "-", "|", "o")
+
+_View = namedtuple("_View", "width marks glyphs style")
+_Row = namedtuple("_Row", "group label count figures nulls")
+_Layout = namedtuple("_Layout", "label count bar figure nulls scale")
+
+_EMPTY = Cell("", "")
+_GUTTER = Cell("  ", "  ")
+_MIN_BAR = 10
+_MAX_BAR = 60
+_FIGURE_HEADS = ("min", "avg", "max")
+_ZERO = "0"
+_CONTEXT = "ctx"
+_EFFORT_LETTERS = 3
+_SUBAGENTS = "{} subagent{}"
+_NO_SUBAGENTS = "no subagents"
+_NULLS = "{} " + MISSING_VALUE
+
+
+def lines(tree, width, height, unicode_safe=True, decorated=True):
+    """The view of one panel.tree.Tree as at most `height` lines no wider
+    than `width`, the back line first even at a height of one; `unicode_safe`
+    False draws ASCII marks, `decorated` False no colour."""
+    view = _View(width, Marks(unicode_safe),
+                 GLYPHS if unicode_safe else ASCII_GLYPHS,
+                 Style(decorated=decorated))
+    drawn = [_grey(view.glyphs.back, view.style), _session(tree, view)]
+    drawn.extend(_body(tree, view))
+    return [fit(cell, width, view.marks).painted
+            for cell in drawn[:max(height, 0)]]
+
+
+def candlestick(group, scale, cells, glyphs=GLYPHS, style=PLAIN):
+    """One subagent_stats.Group on a bar `cells` wide running from 0 to
+    `scale`: a wick from its smallest context to its largest in the family's
+    colour with the mean marked on it, the mark alone when the range takes
+    one cell, and grey `null` when nothing was measured."""
+    if group.mean is None:
+        return _grey(MISSING_VALUE, style)
+    low, mean, high = (_cell_of(value, scale, cells)
+                       for value in (group.smallest, group.mean,
+                                     group.largest))
+    marks = [glyphs.wick] * (high - low + 1)
+    if high > low:
+        marks[0], marks[-1] = glyphs.low, glyphs.high
+    marks[mean - low] = glyphs.mean
+    drawn = "".join(marks)
+    color = model_word.of(group.family)[1]
+    return Cell(" " * low + drawn, " " * low + style.paint(drawn, color))
+
+
+def _cell_of(value, scale, cells):
+    """Which of `cells` a context falls in, 0 at the first and `scale` at the
+    last; a scale of 0 puts everything in the first."""
+    if scale <= 0:
+        return 0
+    return min(cells - 1, int(value * (cells - 1) / scale + 0.5))
+
+
+def _session(tree, view):
+    """The session as the frame names it, id tail and name in green, then the
+    main agent's own context and its grey unit."""
+    text = last4(tree.session_id)
+    style = view.style
+    return _joined([Cell(text, style.paint(text, GREEN)),
+                    _name(tree.session_name, view), _GUTTER,
+                    number(tree.main_context, 0, style), Cell(" ", " "),
+                    _grey(_CONTEXT, style)])
+
+
+def _name(name, view):
+    """`/name` after the id as panel_format draws it, cut to NAME_LIMIT;
+    nothing for a NULL and for UNKNOWN_AGENT_NAME alike."""
+    if not name or name == UNKNOWN_AGENT_NAME:
+        return _EMPTY
+    cut = fit(Cell(name, name), NAME_LIMIT, view.marks).plain
+    return Cell(PAIR_SEPARATOR + cut,
+                view.style.paint(PAIR_SEPARATOR, DARK_BROWN)
+                + view.style.paint(cut, GREEN))
+
+
+def _body(tree, view):
+    """The subagent count and the table under it, or a grey `no subagents`
+    in place of both."""
+    total = subagent_stats.total(tree)
+    if not total:
+        return [_grey(_NO_SUBAGENTS, view.style)]
+    text = _SUBAGENTS.format(short(total), "" if total == 1 else "s")
+    return [Cell(text, text)] + _table(subagent_stats.groups(tree), view)
+
+
+def _table(groups, view):
+    """A blank line, the scale's header wherever a bar is drawn, and a row
+    per group, every row laid out alike."""
+    rows = [_row(group, view.style) for group in groups]
+    layout = _layout(rows, _scale(groups), view.width)
+    header = [_header(layout, view.style)] if layout.bar else []
+    return [_EMPTY] + header + [_group_line(row, layout, view)
+                                for row in rows]
+
+
+def _scale(groups):
+    """The largest context any group measured: the bar's right edge."""
+    return max((group.largest for group in groups
+                if group.largest is not None), default=0)
+
+
+def _row(group, style):
+    """A group's cells that do not depend on the layout."""
+    count = short(group.count)
+    return _Row(group, _label(group, style), Cell(count, count),
+                [_figure(value) for value in
+                 (group.smallest, group.mean, group.largest)],
+                _nulls(group.unmeasured, style))
+
+
+def _label(group, style):
+    """The family's two letters in its colour, then grey `/eff` cut to three
+    letters as the frame writes it, and nothing for no effort."""
+    word, color = model_word.of(group.family)
+    painted = style.paint(word, color)
+    if not group.effort:
+        return Cell(word, painted)
+    text = PAIR_SEPARATOR + group.effort[:_EFFORT_LETTERS]
+    return Cell(word + text, painted + style.paint(text, GRAY))
+
+
+def _figure(value):
+    """A context figure in short form; nothing for one never measured."""
+    return _EMPTY if value is None else Cell(short(value), short(value))
+
+
+def _nulls(unmeasured, style):
+    """Grey `N null` for the subagents whose context went unmeasured;
+    nothing when every one was measured."""
+    if not unmeasured:
+        return _EMPTY
+    return _grey(_NULLS.format(short(unmeasured)), style)
+
+
+def _layout(rows, scale, width):
+    """Column widths inside `width`, the bar taking the room left up to
+    _MAX_BAR; the figures drop first, then the bar once under _MIN_BAR."""
+    label = _widest(row.label for row in rows)
+    count = _widest(row.count for row in rows)
+    figure = max(_widest(cell for row in rows for cell in row.figures),
+                 max(len(head) for head in _FIGURE_HEADS))
+    nulls = _widest(row.nulls for row in rows)
+    head = label + count + 2 * len(_GUTTER.plain)
+    for kept in (_tail_width(figure, nulls), 0):
+        if width - head - kept >= _MIN_BAR:
+            return _Layout(label, count, min(width - head - kept, _MAX_BAR),
+                           figure if kept else 0, nulls if kept else 0, scale)
+    return _Layout(label, count, 0, 0, 0, scale)
+
+
+def _tail_width(figure, nulls):
+    """What the three figure columns and the null count take, gutters in."""
+    gutter = len(_GUTTER.plain)
+    return 3 * (gutter + figure) + (gutter + nulls if nulls else 0)
+
+
+def _header(layout, style):
+    """Grey `0` and the scale's maximum at the bar's two ends and the figure
+    columns' names over them, nothing over the label and the count."""
+    top = short(layout.scale)
+    bar = _grey(_ZERO + top.rjust(layout.bar - len(_ZERO)), style)
+    cells = [_left(_EMPTY, layout.label), _GUTTER,
+             _left(_EMPTY, layout.count), _GUTTER, bar]
+    if layout.figure:
+        cells += _tail([_grey(head, style) for head in _FIGURE_HEADS],
+                       _EMPTY, layout)
+    return _joined(cells)
+
+
+def _group_line(row, layout, view):
+    """One group's row: its label, its count, then its candlestick and its
+    figures wherever the layout kept them."""
+    cells = [_left(row.label, layout.label), _GUTTER,
+             _right(row.count, layout.count)]
+    if layout.bar:
+        cells += [_GUTTER, _left(candlestick(row.group, layout.scale,
+                                             layout.bar, view.glyphs,
+                                             view.style), layout.bar)]
+    if layout.figure:
+        cells += _tail(row.figures, row.nulls, layout)
+    return _joined(cells)
+
+
+def _tail(figures, nulls, layout):
+    """The three figures right-aligned in their fixed columns, then the null
+    count wherever any row has one."""
+    cells = []
+    for figure in figures:
+        cells += [_GUTTER, _right(figure, layout.figure)]
+    if layout.nulls:
+        cells += [_GUTTER, nulls]
+    return cells
+
+
+def _left(cell, size):
+    pad = " " * (size - len(cell.plain))
+    return Cell(cell.plain + pad, cell.painted + pad)
+
+
+def _right(cell, size):
+    pad = " " * (size - len(cell.plain))
+    return Cell(pad + cell.plain, pad + cell.painted)
+
+
+def _joined(cells):
+    """Cells as one line, the padding trailing it stripped."""
+    return Cell("".join(cell.plain for cell in cells).rstrip(),
+                "".join(cell.painted for cell in cells).rstrip())
+
+
+def _widest(cells):
+    return max((len(cell.plain) for cell in cells), default=0)
+
+
+def _grey(text, style):
+    return Cell(text, style.paint(text, GRAY))

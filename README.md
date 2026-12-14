@@ -84,8 +84,14 @@ A session with more than five agents shows the five that cost the most.
 `--search` lists the last 20 sessions, each with its context, compactions and
 number of subagents. `Enter` lists older ones, and the one you pick is drawn
 with every agent. If the pane is too short for them, scroll with the arrow
-keys, PgUp, PgDn, Home and End, or the mouse wheel where the terminal turns it
-into arrow keys. The footer stays at the bottom.
+keys, PgUp, PgDn, Home and End, or the mouse wheel. The footer stays at the
+bottom.
+
+Click a session's `ctx` figure and the pane shows that session's subagents
+instead, counted by model and effort, with the smallest, average and largest
+context of each group drawn as a candlestick. Click `← back to the panel` on
+the first line to return. While the panel runs, hold Shift to select text
+with the mouse.
 
 Every id is a link. Cmd+click it, or Ctrl+click in some terminals, and a
 local page opens that lists every file that agent read and what each cost.

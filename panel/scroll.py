@@ -55,6 +55,16 @@ class Scroll:
         return (self._body()[self.top:self.top + room]
                 + [self._out_of_sight(room), self.frame[-1]])
 
+    def line_at(self, row):
+        """Which line of the frame the pane shows on screen row `row`: the
+        row itself when the frame fits, a line of the window otherwise, and
+        None for the count, the footer and anything past them."""
+        if len(self.frame) <= self.size[1]:
+            return row if 0 <= row < len(self.frame) else None
+        if not 0 <= row < self._room():
+            return None
+        return self.top + row
+
     def _body(self):
         return self.frame[:-_PINNED]
 

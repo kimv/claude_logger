@@ -12,7 +12,7 @@ Titles only, each tagged `[bug]` `[feat]` `[chore]` `[spike]` `[manual-test]`
 note. See [[TODO]] for vault-wide and cross-feature items.
 
 ## To test
-Answers live in: [[cutAtTheCompaction]] · [[compactionCriteria]] · [[compactionsInOwnTable]] · [[fableWeekFromGetUsage]] · [[usageFromStatusLine]] · [[usageRowAfterReset]] · [[usageRowCriteria]] · [[searchPicksSession]] · [[sessionSearchCriteria]] · [[projectAboveSession]] · [[projectLineCriteria]] · [[namesNotOnPayload]]
+Answers live in: [[cutAtTheCompaction]] · [[compactionCriteria]] · [[compactionsInOwnTable]] · [[fableWeekFromGetUsage]] · [[usageFromStatusLine]] · [[usageRowAfterReset]] · [[usageRowCriteria]] · [[searchPicksSession]] · [[sessionSearchCriteria]] · [[projectAboveSession]] · [[projectLineCriteria]] · [[namesNotOnPayload]] · [[contextClickOpensStats]] · [[contextStatsCriteria]]
 - [ ] [manual-and-automated-test] show how many times a session has compacted — [[cutAtTheCompaction]]
 - [ ] [manual-and-automated-test] webpage shows the context size before and after each compaction, e.g. `343k -> 35k` — [[cutAtTheCompaction]] 
 - [ ] [manual-and-automated-test] fill the Fable week by asking a headless Claude Code for its `/usage` data, with no `/usage` run by anyone and no OAuth token read by the panel — [[fableWeekFromGetUsage]]
@@ -27,6 +27,7 @@ Answers live in: [[cutAtTheCompaction]] · [[compactionCriteria]] · [[compactio
 - [x] [manual-and-automated-test] label a subagent by its name, else its `Agent` call's `description`, else its agent type, cut at 30 characters — [[namesNotOnPayload]]
 - [x] [manual-and-automated-test] raise the cap on the main thread's name from 20 to 30 characters, `NAME_LIMIT` in `panel/panel_format.py`
 - [ ] [manual-and-automated-test] show how many times each subagent has compacted on its own line, and only the main thread's on the session line — [[cutAtTheCompaction]]
+- [ ] [manual-and-automated-test] click a session's `ctx` to swap the pane for its subagents counted by model and effort, each group's smallest, average and largest context drawn as a candlestick, and click `← back to the panel` to return — [[contextClickOpensStats]]
 
 ## Features
 Answers live in: [[telemetry]] · [[dataTypes]] · [[usageFromStatusLine]] · [[cutAtTheCompaction]] · [[namesNotOnPayload]]

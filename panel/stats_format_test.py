@@ -1,0 +1,267 @@
+"""Tests for panel.stats_format: the stats view of one session, its back line,
+its session line and its table of candlesticks on one shared scale.
+
+No database; every Tree is built directly from panel.tree's named types, and
+every width decision is asserted on plain text.
+"""
+
+import re
+
+from panel import ansi, stats_format, tree
+from panel.panel_format import Cell, Marks, fit
+from panel.stats_format import ASCII_BACK_LINE, BACK_LINE, candlestick
+from panel.subagent_stats import Group
+from panel.values import UNKNOWN_EFFORT
+
+OPUS = "claude-opus-5"
+SONNET = "claude-sonnet-5"
+HAIKU = "claude-haiku-4"
+FABLE = "claude-fable-1"
+ESCAPE = re.compile("\033\\[[0-9;]*m")
+WIDTHS = (0, 1, 2, 3, 5, 8, 12, 16, 20, 21, 25, 30, 40, 52, 53, 60, 80,
+          100, 140, 250)
+HEIGHTS = (1, 2, 3, 4, 5, 8, 12, 40)
+
+
+def node(agent_id, model=None, effort=None, context=None, children=()):
+    return tree.Node(agent_id=agent_id, totals=None, children=list(children),
+                     unresolved=False, synthetic=True, skills=(), model=model,
+                     effort=effort, name=None, context=context,
+                     claimed_parent=None, worktree=None, compactions=0)
+
+
+def session(*children, name="notes", main_context=383412):
+    return tree.Tree(session_id="5f1e0ccf", main=None, children=list(children),
+                     totals=None, main_skills=(), main_model=OPUS,
+                     main_effort="xhigh", session_name=name,
+                     main_context=main_context, compactions=0, project=None)
+
+
+def every_kind():
+    """Four families at three efforts, one subagent nested, one unmeasured
+    beside measured ones and one group measured not at all."""
+    return session(
+        node("a1", OPUS, "xhigh", 41200, [node("a2", HAIKU, None, 9800)]),
+        node("a3", OPUS, "xhigh", 152300), node("a4", OPUS, "xhigh", 88000),
+        node("a5", SONNET, "low", 23100), node("a6", SONNET, "low", None),
+        node("a7", SONNET, "low", 61900),
+        node("a8", HAIKU, UNKNOWN_EFFORT, 12400),
+        node("a9", None, None, None), node("b1", FABLE, "high", 120500))
+
+
+def on_a_hundred_scale():
+    """Opus at 10..20 and sonnet at 50..100: a scale of 100 that a pane 42
+    wide draws over a bar of 20 cells."""
+    return session(node("a", OPUS, None, 10), node("b", OPUS, None, 20),
+                   node("c", SONNET, None, 50), node("d", SONNET, None, 100))
+
+
+def drawn(session_tree, width=100, height=40, decorated=False,
+          unicode_safe=True):
+    return stats_format.lines(session_tree, width, height,
+                              unicode_safe=unicode_safe, decorated=decorated)
+
+
+def stripped(lines):
+    return [ESCAPE.sub("", line) for line in lines]
+
+
+def bar_span(header, top):
+    """(first cell, one past the last) of the bar, read off the header's grey
+    `0` and the scale's maximum."""
+    start = len(header) - len(header.lstrip())
+    return start, header.index(top, start + 1) + len(top)
+
+
+def every_drawing():
+    for session_tree in (every_kind(), session(), on_a_hundred_scale(),
+                         session(node("a", OPUS, "max", 5),
+                                 name="x" * 80)):
+        for width in WIDTHS:
+            for height in HEIGHTS:
+                for unicode_safe in (True, False):
+                    yield (width, height, unicode_safe, stats_format.lines(
+                        session_tree, width, height,
+                        unicode_safe=unicode_safe, decorated=True))
+
+
+def G_any_size_W_the_view_is_drawn_T_line_zero_is_the_back_line():
+    for width in WIDTHS:
+        for height in HEIGHTS:
+            for unicode_safe, text in ((True, BACK_LINE),
+                                       (False, ASCII_BACK_LINE)):
+                lines = drawn(every_kind(), width, height,
+                              unicode_safe=unicode_safe, decorated=True)
+                assert stripped(lines)[0] == fit(
+                    Cell(text, text), width, Marks(unicode_safe)).plain
+
+
+def G_a_height_of_one_W_the_view_is_drawn_T_only_the_back_line():
+    assert drawn(every_kind(), height=1) == [BACK_LINE]
+    assert drawn(session(), height=1, unicode_safe=False) \
+        == [ASCII_BACK_LINE]
+    assert stripped(drawn(every_kind(), height=1, decorated=True)) \
+        == [BACK_LINE]
+
+
+def G_a_sweep_of_sizes_W_the_view_is_drawn_T_never_wider_or_taller_than_the_pane():
+    for width, height, _, lines in every_drawing():
+        assert len(lines) <= height
+        assert all(len(line) <= width for line in stripped(lines))
+
+
+def G_a_short_pane_W_the_view_is_drawn_T_it_is_cut_from_the_bottom():
+    whole = drawn(every_kind())
+    assert drawn(every_kind(), height=4) == whole[:4]
+    assert len(whole) == 10
+
+
+def G_undecorated_W_the_view_is_drawn_T_no_escape_at_all():
+    for session_tree in (every_kind(), session()):
+        for width in WIDTHS:
+            assert not any("\033" in line
+                           for line in drawn(session_tree, width))
+
+
+def G_the_ascii_set_W_the_view_is_drawn_T_no_character_past_ascii():
+    for _, _, unicode_safe, lines in every_drawing():
+        if not unicode_safe:
+            assert all(ord(char) < 128 for line in lines for char in line)
+    assert drawn(every_kind(), unicode_safe=False)[0] == ASCII_BACK_LINE
+
+
+def G_a_session_W_the_view_is_drawn_T_line_one_is_its_id_name_and_main_context():
+    assert drawn(every_kind())[1] == "0ccf/notes  383.4k ctx"
+    assert drawn(session(name=None, main_context=None))[1] \
+        == "0ccf  null ctx"
+    painted = drawn(every_kind(), decorated=True)[1]
+    assert ansi.paint("0ccf", ansi.GREEN) in painted
+    assert ansi.paint("notes", ansi.GREEN) in painted
+    assert ansi.paint("ctx", ansi.GRAY) in painted
+
+
+def G_no_subagents_W_the_view_is_drawn_T_a_grey_no_subagents_line_follows_the_session_line():
+    assert drawn(session(main_context=5000)) \
+        == [BACK_LINE, "0ccf/notes  5.0k ctx", "no subagents"]
+    assert drawn(session(), decorated=True)[2] \
+        == ansi.paint("no subagents", ansi.GRAY)
+
+
+def G_subagents_W_the_view_is_drawn_T_their_count_follows_the_session_line_then_a_blank():
+    assert drawn(every_kind())[2:4] == ["10 subagents", ""]
+    assert drawn(session(node("a", OPUS, None, 5)))[2] == "1 subagent"
+
+
+def G_every_kind_of_group_W_the_view_is_drawn_T_one_row_each_labelled_by_model_and_cut_effort():
+    rows = drawn(every_kind())[5:]
+    assert [row.split()[:2] for row in rows] == [
+        ["Op/xhi", "3"], ["So/low", "3"], ["Ha", "2"], ["Fa/hig", "1"],
+        ["??", "1"]]
+
+
+def G_a_group_W_its_row_is_painted_T_the_model_word_in_its_colour_and_the_effort_grey():
+    rows = drawn(every_kind(), decorated=True)[5:]
+    assert rows[0].startswith(ansi.paint("Op", ansi.PURPLE)
+                              + ansi.paint("/xhi", ansi.GRAY))
+    assert rows[1].startswith(ansi.paint("So", ansi.BLUE))
+    assert rows[4].startswith(ansi.paint("??", ansi.RED))
+
+
+def G_a_roomy_pane_W_the_view_is_drawn_T_the_header_names_the_scale_and_the_figure_columns():
+    header = drawn(every_kind())[4]
+    assert header.split() == ["0", "152.3k", "min", "avg", "max"]
+    painted = drawn(every_kind(), decorated=True)[4]
+    assert ansi.paint("min", ansi.GRAY) in painted
+
+
+def G_a_measured_group_W_its_row_is_drawn_T_min_avg_max_line_up_under_their_heads():
+    lines = drawn(every_kind())
+    header, opus = lines[4], lines[5]
+    assert opus.split()[-3:] == ["41.2k", "93.8k", "152.3k"]
+    assert opus.endswith("152.3k")
+    assert header.index("max") + len("max") == len(opus)
+
+
+def G_some_contexts_unmeasured_W_the_view_is_drawn_T_the_row_ends_with_a_grey_null_count():
+    rows = drawn(every_kind())[5:]
+    assert rows[1].endswith("61.9k  1 null")
+    assert not rows[0].endswith("null")
+    painted = drawn(every_kind(), decorated=True)[6]
+    assert painted.endswith(ansi.paint("1 null", ansi.GRAY))
+
+
+def G_a_group_with_nothing_measured_W_the_view_is_drawn_T_grey_null_fills_the_bar_and_no_figures():
+    lines = drawn(every_kind())
+    start, _ = bar_span(lines[4], "152.3k")
+    unknown = lines[9]
+    assert unknown[start:start + 4] == "null"
+    assert unknown.split() == ["??", "1", "null", "1", "null"]
+    assert ansi.paint("null", ansi.GRAY) in drawn(every_kind(),
+                                                  decorated=True)[9]
+
+
+def G_scale_max_100_over_a_20_cell_bar_W_a_group_spans_50_to_100_T_its_wick_starts_mid_bar():
+    group = Group("sonnet", None, 2, 0, 50, 100, 75)
+    assert candlestick(group, 100, 20).plain == " " * 10 + "├───●────┤"
+    assert candlestick(group, 100, 20, stats_format.ASCII_GLYPHS).plain \
+        == " " * 10 + "|---o----|"
+
+
+def G_two_groups_on_one_scale_W_the_view_is_drawn_T_each_wick_spans_its_own_cells_of_the_shared_bar():
+    lines = drawn(on_a_hundred_scale(), width=42)
+    start, end = bar_span(lines[4], "100")
+    opus, sonnet = lines[5], lines[6]
+    assert end - start == 20
+    assert (opus.index("├") - start, opus.index("●") - start,
+            opus.index("┤") - start) == (2, 3, 4)
+    assert (sonnet.index("├") - start, sonnet.index("●") - start,
+            sonnet.index("┤") - start) == (10, 14, 19)
+
+
+def G_a_single_subagent_W_its_candlestick_is_drawn_T_only_the_marker():
+    assert candlestick(Group("opus", "high", 1, 0, 40, 40, 40), 100,
+                       20).plain == " " * 8 + "●"
+    row = drawn(session(node("a", OPUS, "high", 40),
+                        node("b", SONNET, None, 100)))[5]
+    assert "●" in row
+    assert "├" not in row and "┤" not in row
+
+
+def G_a_family_W_its_candlestick_is_painted_T_wick_and_marker_wear_the_family_colour():
+    group = Group("opus", None, 2, 0, 50, 100, 75)
+    painted = candlestick(group, 100, 20, style=ansi.PAINTED).painted
+    assert painted == " " * 10 + ansi.paint("├───●────┤", ansi.PURPLE)
+    row = drawn(on_a_hundred_scale(), width=42, decorated=True)[6]
+    assert ansi.paint("├───●────┤", ansi.BLUE) in row
+
+
+def G_every_context_zero_W_the_view_is_drawn_T_a_zero_scale_puts_the_marker_at_the_left():
+    lines = drawn(session(node("a", OPUS, None, 0), node("b", OPUS, None, 0)))
+    start, _ = bar_span(lines[4], "0")
+    assert lines[5].index("●") == start
+    assert candlestick(Group("opus", None, 2, 0, 0, 0, 0), 0, 20).plain \
+        == "●"
+
+
+def G_a_narrow_pane_W_the_view_is_drawn_T_the_figures_drop_before_the_bar():
+    lines = drawn(every_kind(), width=40)
+    assert lines[4].split() == ["0", "152.3k"]
+    assert "●" in lines[5]
+    assert "41.2k" not in lines[5]
+    assert "null" not in lines[6]
+
+
+def G_a_pane_too_narrow_for_a_ten_cell_bar_W_the_view_is_drawn_T_the_bar_drops_too():
+    lines = drawn(every_kind(), width=20)
+    assert lines[3:] == ["", "Op/xhi  3", "So/low  3", "Ha      2",
+                         "Fa/hig  1", "??      1"]
+    assert "●" in drawn(every_kind(), width=21)[6]
+
+
+def G_a_sweep_of_sizes_W_a_bar_is_drawn_T_it_is_never_narrower_than_ten_cells():
+    for width in WIDTHS:
+        lines = drawn(every_kind(), width)
+        headers = [line for line in lines if line.lstrip().startswith("0 ")]
+        for header in headers:
+            start, end = bar_span(header, "152.3k")
+            assert end - start >= 10

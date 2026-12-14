@@ -1035,3 +1035,40 @@ def G_more_agents_than_the_cap_W_one_is_in_its_own_worktree_T_its_line_is_still_
     lines = lines_for([crowded])
     assert lines[2].startswith("├─ kid7")
     assert lines[3] == "│    \u2302 agent-7"
+
+
+def laid_out(trees, size=ROOMY):
+    return panel_format.laid_out(trees, size[0], size[1], decorated=False)
+
+
+def G_a_session_line_W_laid_out_T_one_target_on_its_ctx_figure_and_unit():
+    frame = laid_out([every_decoration()])
+    [target] = frame.targets
+    line = frame.lines[target.line]
+    assert line.startswith("1111")
+    assert line[target.start:target.end].strip() == "48.2k ctx"
+    assert line[target.end:] == ""
+    assert target.session_id == "aaaa1111"
+
+
+def G_two_sessions_W_laid_out_T_a_target_each_on_its_own_session_line():
+    frame = laid_out([three_agents_with_skills(), one_agent("bbbb2222", 9)])
+    assert [(frame.lines[target.line][:4], target.session_id)
+            for target in frame.targets] == [("1111", "aaaa1111"),
+                                             ("2222", "bbbb2222")]
+    assert all(frame.lines[target.line][target.start:target.end].strip()
+               == "null ctx" for target in frame.targets)
+
+
+def G_a_pane_too_narrow_for_ctx_W_laid_out_T_no_target():
+    frame = laid_out([every_decoration()], (14, 40))
+    assert "ctx" not in "".join(frame.lines)
+    assert frame.targets == []
+
+
+def G_a_session_line_cut_off_the_foot_W_laid_out_T_no_target_for_it():
+    frame = laid_out([over_the_cap("aaaa1111"), one_agent("bbbb2222", 99)],
+                     (110, 10))
+    assert [target.session_id for target in frame.targets] == ["aaaa1111"]
+    assert frame.lines == lines_for(
+        [over_the_cap("aaaa1111"), one_agent("bbbb2222", 99)], (110, 10))

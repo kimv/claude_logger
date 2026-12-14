@@ -15,7 +15,8 @@ from datetime import datetime, timedelta, timezone
 
 import pytest
 
-from panel import config, panel, poll, session_picker, top_agents
+from panel import (config, mouse, panel, poll, session_picker,
+                   stats_format, top_agents)
 from panel.other_versions import OtherVersion
 from panel.repository import event_repository, file_read_repository
 from panel.repository.usage_limit_repository import LimitReading
@@ -38,6 +39,7 @@ FakeSize = namedtuple("FakeSize", "columns lines")
 class FakeStdin:
     def fileno(self):
         return 7
+
 _FOOTER = re.compile(r"\d\S* (agent|session)s? ")
 
 
@@ -107,6 +109,32 @@ def pressed_after_the_first_frame(monkeypatch, person, typed):
         return frame
 
     monkeypatch.setattr(panel, "paint_frame", paint_then_press)
+
+
+def pressed_after_each_frame(monkeypatch, person, *typed):
+    """Each of `typed` written into the terminal after the frame before it
+    is painted, the first after the first frame."""
+    painted, waiting = panel.paint_frame, list(typed)
+
+    def paint_then_press(lines):
+        frame = painted(lines)
+        if waiting:
+            os.write(person, waiting.pop(0))
+        return frame
+
+    monkeypatch.setattr(panel, "paint_frame", paint_then_press)
+
+
+def clicked(column, row):
+    """The SGR report a plain left press on this zero-based cell sends."""
+    return "\033[<0;{};{}M".format(column + 1, row + 1).encode()
+
+
+def painted_frames(text):
+    """The frames a live run painted, each as its plain lines."""
+    return [[re.sub("\033\\[[0-9;?]*[A-Za-z]", "", line)
+             for line in frame.split("\r\n")]
+            for frame in text.split("\033[?2026h")[1:]]
 
 
 def plain_frame(db_path, session_id, window=15.0, size=ROOMY):
@@ -448,10 +476,12 @@ def G_a_short_pane_and_no_keyboard_W_run_T_the_pane_cuts_and_counts_the_rest(
     assert "5 more agents" in live
 
 
-@pytest.mark.parametrize("argv, keyboard", ((["--search"], 7), ([], None)))
-def G_a_run_W_keyboard_T_stdin_for_a_search_alone(argv, keyboard,
-                                                  monkeypatch):
+@pytest.mark.parametrize("argv, painted_on, keyboard", (
+    (["--search"], False, 7), ([], True, 7), ([], False, None)))
+def G_a_run_W_keyboard_T_stdin_for_a_search_or_the_terminal_painted_on(
+        argv, painted_on, keyboard, monkeypatch):
     monkeypatch.setattr(panel.sys, "stdin", FakeStdin())
+    monkeypatch.setattr(panel, "_painted_on", lambda *streams: painted_on)
     assert panel._keyboard(panel.parse_arguments(argv)) == keyboard
 
 
@@ -659,3 +689,111 @@ def _lines_until_footer(stream, deadline_seconds):
         if _FOOTER.match(lines[-1]):
             break
     return lines
+
+
+def G_a_run_with_a_keyboard_W_run_T_clicks_reported_inside_the_pane_and_off_before_it_is_given_back(
+        tmp_path, monkeypatch):
+    db_path = seeded(tmp_path)
+    polls = poll.poll_all(db_path, SESSION, 15.0, now=NOW)
+    script(monkeypatch, [polls, KeyboardInterrupt, polls])
+    monkeypatch.setattr(panel, "_terminal_size", lambda: ROOMY)
+    person, keyboard = pty.openpty()
+    out = io.StringIO()
+    try:
+        panel.run(db_path, SESSION, 15.0, 0, out, keyboard=keyboard)
+    finally:
+        os.close(person)
+        os.close(keyboard)
+    text = out.getvalue()
+    assert in_order(text, "\033[?1049h", mouse.ON, "\033[?2026h", mouse.OFF,
+                    "\033[?1049l")
+    assert text.count(mouse.ON) == text.count(mouse.OFF) == 1
+
+
+def G_a_run_with_no_keyboard_W_run_T_no_click_reported(tmp_path,
+                                                       monkeypatch):
+    db_path = seeded(tmp_path)
+    polls = poll.poll_all(db_path, SESSION, 15.0, now=NOW)
+    script(monkeypatch, [polls, KeyboardInterrupt, polls])
+    monkeypatch.setattr(panel, "_terminal_size", lambda: ROOMY)
+    out = io.StringIO()
+    panel.run(db_path, SESSION, 15.0, 0, out)
+    assert mouse.ON not in out.getvalue()
+    assert mouse.OFF not in out.getvalue()
+
+
+def clicked_through(tmp_path, monkeypatch, *presses):
+    """The frames eight_agents' panel paints on a pseudo-terminal when each
+    of `presses`, a function of the session's ctx Target to the click it
+    makes, lands after the frame before it."""
+    db_path = eight_agents(tmp_path)
+    polls = poll.poll_all(db_path, SESSION, 1.0)
+    script(monkeypatch, [polls] * 3 + [KeyboardInterrupt, polls])
+    monkeypatch.setattr(panel, "_terminal_size", lambda: ROOMY)
+    [target] = panel.drawn(polls, ROOMY, 1.0,
+                           usage=poll.usage_readings(db_path)).targets
+    person, keyboard = pty.openpty()
+    pressed_after_each_frame(monkeypatch, person,
+                             *[press(target) for press in presses])
+    out = io.StringIO()
+    try:
+        panel.run(db_path, SESSION, 1.0, 0.3, out, keyboard=keyboard)
+    finally:
+        os.close(person)
+        os.close(keyboard)
+    return painted_frames(out.getvalue().split("\033[?1049l")[0])
+
+
+def G_the_session_ctx_clicked_then_the_back_line_W_run_T_the_stats_then_the_panel_again(
+        tmp_path, monkeypatch):
+    first, stats, back = clicked_through(
+        tmp_path, monkeypatch,
+        lambda target: clicked(target.start, target.line),
+        lambda target: clicked(0, 0))[:3]
+    assert stats[0] == stats_format.BACK_LINE
+    assert any("8 subagents" in line for line in stats)
+    assert stats_format.BACK_LINE not in first + back
+    assert agents_drawn("\n".join(back)) == agents_drawn("\n".join(first))
+
+
+def G_a_click_off_the_ctx_figure_W_run_T_the_panel_stays(tmp_path,
+                                                        monkeypatch):
+    frames = clicked_through(
+        tmp_path, monkeypatch,
+        lambda target: clicked(target.start - 2, target.line))
+    assert all(stats_format.BACK_LINE not in frame for frame in frames)
+
+
+class FakeStdout:
+    def __init__(self, fd):
+        self.fd = fd
+
+    def fileno(self):
+        return self.fd
+
+
+def G_stdin_closed_a_pipe_or_another_terminal_W_painted_on_T_false():
+    person, terminal = pty.openpty()
+    other_person, other = pty.openpty()
+    read_end, write_end = os.pipe()
+    try:
+        assert not panel._painted_on(None, FakeStdout(terminal))
+        assert not panel._painted_on(FakeStdout(read_end), FakeStdout(terminal))
+        assert not panel._painted_on(FakeStdout(terminal), FakeStdout(other))
+    finally:
+        for fd in (person, terminal, other_person, other, read_end, write_end):
+            os.close(fd)
+
+
+@pytest.mark.parametrize("foreground", (True, False))
+def G_the_terminal_painted_on_W_painted_on_T_true_in_the_foreground_alone(
+        foreground, monkeypatch):
+    person, terminal = pty.openpty()
+    monkeypatch.setattr(panel.os, "tcgetpgrp", lambda fd: os.getpgrp()
+                        if foreground else os.getpgrp() + 1)
+    try:
+        assert panel._painted_on(FakeStdout(terminal),
+                                 FakeStdout(terminal)) == foreground
+    finally:
+        os.close(person)
+        os.close(terminal)

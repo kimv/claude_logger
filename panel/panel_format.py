@@ -27,6 +27,8 @@ SkillLine = namedtuple("SkillLine", "label")
 MoreLine = namedtuple("MoreLine", "count")
 Figure = namedtuple("Figure", "cell unit")
 Column = namedtuple("Column", "index size unit")
+Frame = namedtuple("Frame", "lines targets")
+Target = namedtuple("Target", "line start end session_id")
 
 PAIR_SEPARATOR = "/"
 MISSING_VALUE = "null"
@@ -56,6 +58,7 @@ _MIN_TRAILING = 4
 _FILES = "files"
 _CONTEXT = "ctx"
 _TOKEN_COLUMN = 1
+_CONTEXT_COLUMN = 2
 _COLUMN_SETS = ((0, 1, 2), (2,), ())
 _GUTTER = "    "
 _FILES_JOIN = "->"
@@ -90,6 +93,16 @@ def frames(trees, width, height, unicode_safe=True, decorated=True,
     the whole frame; `unicode_safe` False draws ASCII marks, `decorated`
     False no colour, `pages` maps a session id to the page its ids open, and
     `cap` is how many agents a tree draws, None for every one."""
+    return laid_out(trees, width, height, unicode_safe, decorated, pages,
+                    cap).lines
+
+
+def laid_out(trees, width, height, unicode_safe=True, decorated=True,
+             pages=None, cap=top_agents.CAP):
+    """The Frame `frames` draws, with a Target for each session line left on
+    it naming the cells its `ctx` figure fills, where a click opens that
+    session's subagent stats;
+    notes/features/telemetry/adrs/contextClickOpensStats.md."""
     trees = list(trees)
     marks = Marks(unicode_safe)
     style = Style(decorated=decorated)
@@ -99,7 +112,10 @@ def frames(trees, width, height, unicode_safe=True, decorated=True,
     lines = [_drawn(row, label_width, columns, width, marks, style)
              for row in rows]
     footer = _footer(trees, marks, width, style)
-    return _fit_height(lines, rows, footer, (width, height), marks, style)
+    kept = _kept_count(lines, rows, height)
+    return Frame(_fit_height(lines, rows, footer, (width, height), marks,
+                             style),
+                 _context_targets(rows[:kept], label_width, columns))
 
 
 class Marks:
@@ -365,8 +381,7 @@ def _widest(rows, index, part):
 
 def _fixed_width(columns):
     """What the number columns and their units take, joins included."""
-    return sum(column.size + column.unit + 1 + len(_join(column.index))
-               for column in columns)
+    return sum(_column_width(column) for column in columns)
 
 
 def _join(index):
@@ -511,15 +526,26 @@ def _fit_height(lines, rows, footer, size, marks, style):
     """The frame cut to the height of `size` keeping the footer and one
     `… N more agents` at the foot, counting every agent no line was left for."""
     width, height = size
-    room = height - _BLANK_AND_FOOTER
-    if room < 1:
+    if height - _BLANK_AND_FOOTER < 1:
         return [footer][:max(height, 0)]
-    if len(lines) <= room:
+    kept = _kept_count(lines, rows, height)
+    if kept == len(lines):
         return lines + ["", footer]
-    kept = _kept(rows, room - 1)
     dropped = sum(_dropped_by(row) for row in rows[kept:])
     return lines[:kept] + [_more_line(dropped, width, marks, style), "",
                            footer]
+
+
+def _kept_count(lines, rows, height):
+    """How many of the rows' lines a pane of `height` keeps over the blank
+    and the footer: all of them when they fit, none when only the footer
+    does, otherwise what _kept leaves beside the cut's own line."""
+    room = height - _BLANK_AND_FOOTER
+    if room < 1:
+        return 0
+    if len(lines) <= room:
+        return len(lines)
+    return _kept(rows, room - 1)
 
 
 def _kept(rows, room):
@@ -538,6 +564,34 @@ def _dropped_by(row):
     if isinstance(row, MoreLine):
         return row.count
     return 1 if _is_agent(row) else 0
+
+
+def _context_targets(rows, label_width, columns):
+    """A Target per session line among `rows`, spanning its `ctx` figure and
+    unit; none at all when the pane is too narrow to print the column."""
+    context = next((column for column in columns
+                    if column.index == _CONTEXT_COLUMN), None)
+    if context is None:
+        return []
+    start = label_width + len(_GUTTER) + sum(
+        _column_width(column) for column in columns[:columns.index(context)])
+    end = start + context.size + 1 + context.unit
+    return [Target(line, start, end, _session_of(row))
+            for line, row in enumerate(rows)
+            if _is_agent(row) and _session_of(row) is not None]
+
+
+def _session_of(row):
+    """The session an agent row is the own line of, None for a subagent's:
+    only the session's label carries a Link of its own, since its id and name
+    are wrapped apart and must open as one."""
+    link = row[0].link
+    return None if link is None else link.target
+
+
+def _column_width(column):
+    """What one number column takes on a line, its join included."""
+    return column.size + column.unit + 1 + len(_join(column.index))
 
 
 def _plural(count):

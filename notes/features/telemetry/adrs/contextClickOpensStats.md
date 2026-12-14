@@ -1,0 +1,121 @@
+---
+type: decision
+description: What a click on a session line's `ctx` figure does — the pane swaps to that session's subagents counted by model family and effort, each group's smallest, mean and largest context drawn as a candlestick on one shared scale, with `← back to the panel` on line 0 to return — how the click reaches the panel through xterm's mouse report (modes 1000 and 1006, `panel/mouse.py`), why only a plain left press counts and Ctrl+click is left to the terminal's links, why the wheel is read off the same report, and what a narrow or short pane drops.
+feature: telemetry
+status: active
+---
+
+# A click on a session's context opens its subagent stats
+
+The session line's `ctx` is the main agent's own context. Clicking it
+swaps the pane for that session's subagents, grouped by model and effort.
+The question it answers is what the main agent's delegation looked like and
+how full each kind of subagent ran. Clicking the first line goes back.
+
+```
+← back to the panel
+0bf3/MozartRun1  171.7k ctx
+294 subagents
+
+             0                                  253.2k     min     avg     max
+Op/max  131         ├───────●──────────────────┤         42.2k   96.6k  213.0k
+Op/xhi   19           ├─────●─────────┤                  55.8k   93.3k  160.1k
+Op/hig   28        ├───●──────┤                          35.6k   66.5k  110.7k
+Op        1  null                                                               1 null
+Fa/xhi   32            ├───────●──────┤                  62.9k  112.2k  156.9k
+Fa/hig   83          ├────────●──────────────────────┤   48.3k  104.6k  253.2k
+```
+
+`panel/subagent_stats.py` groups the subagents, `panel/stats_format.py`
+draws the view and `panel/views.py` decides which of the two displays the
+pane shows.
+
+## What is clicked, and what goes back
+
+The target is the `ctx` figure and its unit on a session's own line, every
+cell of the column, its padding included. It is not the whole line, because
+the id and the name are already the links into the page
+([[truncatedIdLinks]]). A subagent's `ctx` opens nothing. A session line the
+pane cut off, or a pane too narrow to print the column
+([[contextOutlastsReads]]), has no target.
+
+`panel_format.laid_out` returns the frame with a `Target` per session line
+naming those cells. They are measured from the same column widths the line
+is drawn with, so the click and the drawing cannot disagree. `panel.drawn`
+moves them down past the usage row and the version notices, and on a
+`--search` frame taller than the pane `Scroll.line_at` says which frame line
+a screen row shows.
+
+In the stats view, line 0 is always `← back to the panel`, at every height.
+A click anywhere on that line goes back. A click anywhere else in the view
+does nothing.
+
+## What the view shows
+
+- **The count** is every subagent the tree holds, nested ones included and
+  the main thread not: the same count `--search` lists ([[searchPicksSession]]).
+- **A group** is a model family, as `model_family.name` words it, plus the
+  effort. No effort and `UNKNOWN_EFFORT` are one group, whose label is the
+  model word alone. Groups are ordered Opus, Sonnet, Haiku, Fable, then
+  unknown, and within a family from the highest effort down, with no effort
+  last. Labels and colours are the frame's own `Op/xhi`
+  ([[effortBesideModel]]).
+- **The candlestick** is a wick from the smallest subagent context to the
+  largest, with `●` at the mean. Every row shares one scale, from 0 at the
+  left to the largest subagent context in the view at the right, so the
+  rows compare by length. The main agent's own context does not set the
+  scale, since it is not one of the subagents being compared. A group of one
+  draws the marker alone.
+- **Unmeasured contexts** count toward the group but stay out of the
+  smallest, mean and largest, and the row ends with a grey `N null`. A
+  group with nothing measured draws grey `null` where its bar would be. A
+  NULL is never a zero ([[panelCountsEverySecond]]).
+
+The view is drawn again from each tick's poll, as the frame is, so it
+follows the session while it runs. If the session drops out of the polls,
+the pane shows the panel again.
+
+A narrow pane drops the figure columns first, then the bar once it would be
+under ten cells, leaving the label and the count. A short pane cuts rows
+from the foot. The view does not scroll, and the scroll keys do nothing
+while it shows.
+
+## How a click reaches the panel
+
+xterm's mouse report: `CSI ?1000h` has the terminal report each press and
+release, and `CSI ?1006h` writes each report as decimal
+`ESC [ < button ; column ; row M`, so a cell past column 223 still arrives.
+VTE, and so Terminator, speaks both. `panel/mouse.py` reads a report out of
+whatever `panel/keys.py` read off stdin.
+
+- **Only a plain left press counts.** Releases, the middle and right
+  buttons, drags, and any press with Shift, Alt or Ctrl held are consumed
+  and ignored. Terminator opens an OSC 8 link on Ctrl+click and then still
+  passes the press on, so VTE reports it with the Ctrl bit set. Ignoring
+  modifiers keeps Ctrl+click on an id opening its page and nothing else.
+- **The wheel comes through the same report.** A terminal reporting the
+  mouse stops turning the wheel into arrow keys, so a notch up or down is
+  read as `↑` or `↓`, and `--search` still scrolls ([[searchPicksSession]]).
+- **Reporting is on only while someone can click.** The panel turns it on
+  whenever it reads the keyboard: for `--search`, and for the default panel
+  when stdin is the terminal the frames are painted on and the panel holds
+  its foreground. A panel started with `&` would otherwise be stopped by
+  `SIGTTOU` as it took the terminal, and one painting on another terminal
+  would leave that terminal reporting clicks nobody reads. Reporting goes off
+  in the teardown before the keyboard's mode is put back, however the panel
+  ends ([[panelOwnsPane]]), and any report still unread is thrown away then,
+  so none reaches the shell. A piped run neither reads keys nor asks for
+  reports.
+- **The older report format is swallowed.** A terminal without mode 1006
+  sends `ESC [ M` and three raw bytes. That report is taken whole and means
+  nothing: no click registers there, and its bytes never read as `j` or `k`.
+- **Selecting text takes Shift** while the panel runs. That is the cost of
+  any program that reads the mouse.
+
+An OSC 8 link cannot do this. Its URI goes to the browser, never back to
+the program that printed it.
+
+## Related
+- [[telemetry]]: the feature this belongs to
+- [[contextStatsCriteria]]: the scenarios, and the test proving each
+- [[panelOwnsPane]]: the teardown that also ends the mouse report

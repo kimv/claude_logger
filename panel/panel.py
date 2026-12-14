@@ -8,6 +8,7 @@ and drawing a frame is panel/panel_format.py's.
 """
 
 import argparse
+import contextlib
 import math
 import os
 import shutil
@@ -19,9 +20,9 @@ _REPO_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 if _REPO_ROOT not in sys.path:
     sys.path.insert(0, _REPO_ROOT)
 
-from panel import (config, hyperlink, keys, other_versions, page,
-                   panel_format, poll, scroll, session_picker, top_agents,
-                   tree, usage_row, version_notice)
+from panel import (config, hyperlink, keys, mouse, other_versions, page,
+                   panel_format, poll, session_picker, top_agents, tree,
+                   usage_row, version_notice, views)
 
 _DEFAULT_INTERVAL_SECONDS = 1.0
 _DEFAULT_WINDOW_MINUTES = 1.0
@@ -55,9 +56,22 @@ def render(polls, size, window_minutes=_DEFAULT_WINDOW_MINUTES,
     tick and links the frame's ids into it, so a count and the rows behind it
     can never disagree. `cap` is how many agents a tree draws, None for all.
     """
+    return drawn(polls, size, window_minutes, unicode_safe, decorated,
+                 page_dir, usage, others, cap).lines
+
+
+def drawn(polls, size, window_minutes=_DEFAULT_WINDOW_MINUTES,
+          unicode_safe=True, decorated=True, page_dir=None, usage=None,
+          others=(), cap=top_agents.CAP):
+    """The panel_format.Frame `render` draws: its lines, and where on them
+    each session's own `ctx` figure sits, counted from the frame's top."""
     top = _top(usage, others, size[0], unicode_safe, decorated)
-    return top + _body(polls, (size[0], size[1] - len(top)), window_minutes,
-                       unicode_safe, decorated, page_dir, cap)
+    body = _body(polls, (size[0], size[1] - len(top)), window_minutes,
+                 unicode_safe, decorated, page_dir, cap)
+    return panel_format.Frame(
+        top + body.lines,
+        [target._replace(line=target.line + len(top))
+         for target in body.targets])
 
 
 def _top(usage, others, width, unicode_safe, decorated):
@@ -73,13 +87,14 @@ def _body(polls, size, window_minutes, unicode_safe, decorated, page_dir,
     """The frame under the usage row: every session's tree, or, with no
     sessions at all, reachable only with none named, why there are none."""
     if not polls:
-        return _idle_lines(window_minutes, size)
+        return panel_format.Frame(_idle_lines(window_minutes, size), [])
     trees = [tree.build(session_id, session_poll)
              for session_id, session_poll in polls]
-    return panel_format.frames(trees, size[0], size[1],
-                               unicode_safe=unicode_safe, decorated=decorated,
-                               pages=write_pages(page_dir, polls, trees),
-                               cap=cap)
+    return panel_format.laid_out(trees, size[0], size[1],
+                                 unicode_safe=unicode_safe,
+                                 decorated=decorated,
+                                 pages=write_pages(page_dir, polls, trees),
+                                 cap=cap)
 
 
 def write_pages(page_dir, polls, trees):
@@ -134,23 +149,26 @@ def follow(db_path, session_id, window_minutes=_DEFAULT_WINDOW_MINUTES,
     one statement. A usage window whose reset passes drops out of the
     readings, so that repaints too.
 
-    With a `keyboard`, the file descriptor of the terminal keys are read
-    from, the frame is drawn whole and scrolled in the pane rather than cut
-    to it; notes/features/telemetry/adrs/searchPicksSession.md.
+    With a `keyboard`, the file descriptor of the terminal keys and clicks
+    are read from, a frame with every agent is drawn whole and scrolled in
+    the pane rather than cut to it, and a click on a session's `ctx` swaps
+    the frame for that session's subagent stats;
+    notes/features/telemetry/adrs/searchPicksSession.md and
+    contextClickOpensStats.md.
     """
     out = sys.stdout if out is None else out
     unicode_safe = _can_encode_box_drawing(out)
-    view = None if keyboard is None else scroll.Scroll(unicode_safe, decorated)
+    view = None if keyboard is None else views.Views(unicode_safe, decorated)
     last = None
     while True:
         tick = _tick(db_path, session_id, window_minutes, shown)
         if tick != last:
             polls, usage, size, others = tick
-            lines = render(polls, _room(size, cap, decorated and view is None),
-                           window_minutes, unicode_safe, decorated, page_dir,
-                           usage, others, cap)
-            _write(out, lines if view is None else view.show(lines, size),
-                   decorated)
+            frame = drawn(polls, _room(size, cap, decorated and view is None),
+                          window_minutes, unicode_safe, decorated, page_dir,
+                          usage, others, cap)
+            _write(out, frame.lines if view is None
+                   else view.show(frame, polls, size), decorated)
             last = tick
         _wait(out, interval, keyboard, view)
 
@@ -164,7 +182,8 @@ def _write(out, lines, decorated):
 
 def _wait(out, interval, keyboard, view):
     """The interval slept out, or with a keyboard to read, spent repainting
-    the view each time a key moves it until the interval is up."""
+    the view each time a key or a click changes it until the interval is
+    up."""
     if view is None:
         time.sleep(interval)
         return
@@ -224,14 +243,15 @@ def _on_terminate(signum, frame):
 def run(db_path, session_id, window_minutes, interval, out=None,
         page_dir=None, cap=top_agents.CAP, keyboard=None):
     """Take the pane, poll until interrupted, give the pane back, then print
-    the last frame plainly on the normal screen; a `keyboard` to scroll with
-    stops echoing for as long as the pane is taken."""
+    the last frame plainly on the normal screen; a `keyboard` to scroll and
+    click with stops echoing and has clicks reported for as long as the pane
+    is taken."""
     out = sys.stdout if out is None else out
     shown = poll.ShownSessions()
     out.write(_ENTER_ALT_SCREEN + _HIDE_CURSOR)
     out.flush()
     try:
-        with keys.unechoed(keyboard):
+        with keys.unechoed(keyboard), _clicks_reported(out, keyboard):
             follow(db_path, session_id, window_minutes, interval, out, shown,
                    page_dir=page_dir, cap=cap, keyboard=keyboard)
     except KeyboardInterrupt:
@@ -241,6 +261,23 @@ def run(db_path, session_id, window_minutes, interval, out=None,
         out.flush()
         _print_last_frame(db_path, session_id, window_minutes, out, shown,
                           page_dir, cap)
+
+
+@contextlib.contextmanager
+def _clicks_reported(out, keyboard):
+    """The terminal reporting clicks for as long as the block runs, turned
+    off again however it ends, and before the keyboard's mode is put back;
+    nothing is asked of a run with no `keyboard` to read them off."""
+    if keyboard is None:
+        yield
+        return
+    out.write(mouse.ON)
+    out.flush()
+    try:
+        yield
+    finally:
+        out.write(mouse.OFF)
+        out.flush()
 
 
 def _print_last_frame(db_path, session_id, window_minutes, out, shown=None,
@@ -372,9 +409,25 @@ def _cap(arguments):
 
 
 def _keyboard(arguments):
-    """Where the keys that scroll a searched session are read: stdin, which
-    the search has already found to be a terminal; None for any other run."""
-    return sys.stdin.fileno() if arguments.search else None
+    """Where keys and clicks are read: stdin for a search, which has already
+    found it a terminal, and for any other run only when it is the terminal
+    the frames are painted on, with this process in its foreground; None
+    otherwise, since taking it would stop a background job or leave another
+    terminal reporting clicks nobody reads."""
+    if arguments.search or _painted_on(sys.stdin, sys.stdout):
+        return sys.stdin.fileno()
+    return None
+
+
+def _painted_on(stdin, stdout):
+    """Whether `stdin` is the terminal `stdout` writes to and this process
+    holds its foreground; False for a closed stdin, a pipe or a file."""
+    try:
+        keyboard = stdin.fileno()
+        return (os.ttyname(keyboard) == os.ttyname(stdout.fileno())
+                and os.tcgetpgrp(keyboard) == os.getpgrp())
+    except (AttributeError, OSError, ValueError):
+        return False
 
 
 def _page_dir(arguments, is_a_terminal):

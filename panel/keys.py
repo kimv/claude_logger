@@ -1,6 +1,6 @@
-"""The keys typed into the pane while the panel waits between polls, read as
-they are pressed and never echoed;
-notes/features/telemetry/adrs/searchPicksSession.md.
+"""The keys typed and the clicks made in the pane while the panel waits
+between polls, read as they arrive and never echoed, a wheel notch read as the
+arrow it scrolls by; notes/features/telemetry/adrs/searchPicksSession.md.
 """
 
 import contextlib
@@ -9,6 +9,8 @@ import select
 import termios
 import time
 import tty
+
+from panel import mouse
 
 UP = "up"
 DOWN = "down"
@@ -25,14 +27,16 @@ _SEQUENCES = {
     b"\033[F": END, b"\033OF": END, b"\033[4~": END, b"\033[8~": END,
 }
 _LONGEST = max(len(sequence) for sequence in _SEQUENCES)
+_WHEEL = {mouse.WHEEL_UP: UP, mouse.WHEEL_DOWN: DOWN}
 _READ_SIZE = 1024
 
 
 @contextlib.contextmanager
 def unechoed(fd):
     """The terminal on `fd` handing over each key as it is pressed and echoing
-    none, put back as it was found however the block ends; nothing is touched
-    for a `fd` of None."""
+    none, put back as it was found however the block ends, with whatever is
+    still unread thrown away so no key or mouse report reaches the shell;
+    nothing is touched for a `fd` of None."""
     if fd is None:
         yield
         return
@@ -41,13 +45,13 @@ def unechoed(fd):
     try:
         yield
     finally:
-        termios.tcsetattr(fd, termios.TCSADRAIN, saved)
+        termios.tcsetattr(fd, termios.TCSAFLUSH, saved)
 
 
 def typed(fd, timeout):
-    """The keys pressed on `fd` within `timeout` seconds, returned as soon as
-    any are; an empty list once the time is up, and for a terminal that has
-    gone, after the time it would have waited."""
+    """The keys pressed and the clicks made on `fd` within `timeout` seconds,
+    returned as soon as any are; an empty list once the time is up, and for a
+    terminal that has gone, after the time it would have waited."""
     readable, _, _ = select.select([fd], [], [], timeout)
     if not readable:
         return []
@@ -58,15 +62,26 @@ def typed(fd, timeout):
 
 
 def parse(data):
-    """The keys in `data`, read left to right, the longest sequence first; a
-    byte that starts no known sequence is skipped."""
-    keys, at = [], 0
+    """The keys and the mouse.Click values in `data`, read left to right, the
+    longest sequence first; a byte that starts no known sequence is skipped,
+    and a mouse report that is not a click or a wheel notch is skipped whole."""
+    events, at = [], 0
     while at < len(data):
-        size = _matched(data, at)
-        if size:
-            keys.append(_SEQUENCES[data[at:at + size]])
+        size, event = _next(data, at)
+        if event is not None:
+            events.append(event)
         at += size or 1
-    return keys
+    return events
+
+
+def _next(data, at):
+    """(how many bytes the sequence starting at `at` takes, the key or click it
+    is, None for neither), a mouse report looked for before any key."""
+    size, meaning = mouse.report(data, at)
+    if size:
+        return size, _WHEEL.get(meaning, meaning)
+    size = _matched(data, at)
+    return size, _SEQUENCES.get(data[at:at + size])
 
 
 def _matched(data, at):

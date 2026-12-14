@@ -1,6 +1,6 @@
 ---
 type: decision
-description: What `claude-panel --search` does — the recorded sessions listed newest first, 20 at a time and whatever `--window` says, each with its context, compactions and subagent count in colour, a number asked for on stderr, then that session drawn alone with every subagent instead of the five dearest — why only a searched session loses the cap, how a frame taller than the pane scrolls with the arrow keys, PgUp, PgDn, Home, End and the wheel while the footer stays, why keys are read off stdin for a search alone, and why a session id beside the flag and a stdin that is not a terminal are refused.
+description: What `claude-panel --search` does — the recorded sessions listed newest first, 20 at a time and whatever `--window` says, each with its context, compactions and subagent count in colour, a number asked for on stderr, then that session drawn alone with every subagent instead of the five dearest — why only a searched session loses the cap, how a frame taller than the pane scrolls with the arrow keys, PgUp, PgDn, Home, End and the wheel while the footer stays, why the wheel arrives as the terminal's mouse report rather than as arrow keys, and why a session id beside the flag and a stdin that is not a terminal are refused.
 feature: telemetry
 status: active
 ---
@@ -95,17 +95,22 @@ row included.
 No key moves past either end. A new frame leaves the window where it was,
 held at the new last window when the frame got shorter.
 
-**The wheel scrolls where the terminal sends arrow keys for it** in the
-alternate screen, as VTE, Terminator's, does by default. The panel does not
-set xterm's alternate-scroll mode, `CSI ?1007h`: turning it off on the way
-out would switch it off for every program the pane runs after, in a terminal
-whose default was on.
+**The wheel scrolls a line a notch**, read off the terminal's mouse report
+(`panel/mouse.py`): the panel turns reporting on to take clicks
+([[contextClickOpensStats]]), and a terminal reporting the mouse stops
+turning the wheel into arrow keys. That makes it work in every terminal that
+reports, not only where VTE's alternate-scroll default does it. The panel
+still never sets xterm's alternate-scroll mode, `CSI ?1007h`: turning it off
+on the way out would switch it off for every program the pane runs after, in
+a terminal whose default was on.
 
 **Keys are read off stdin** with echo and line buffering off
 (`panel/keys.py`) for as long as the pane is taken, and the terminal's mode
-is put back as it was found however the panel ends. Only a search reads them:
-it has already refused a stdin that is not a terminal, and the default panel
-takes no keys. The signal keys stay on, so `Ctrl+C` still stops the panel.
+is put back as it was found however the panel ends. A search reads them, and
+so does the default panel when stdin is the terminal it paints on, for the
+clicks of [[contextClickOpensStats]]; the default panel's frame is cut to the pane, so
+a scroll key moves nothing there. The signal keys stay on, so `Ctrl+C` still
+stops the panel.
 The panel waits for a key in place of sleeping out its interval, so a press
 repaints at once and polling keeps its pace. Taking the terminal throws away
 whatever was typed before the pane was drawn.
