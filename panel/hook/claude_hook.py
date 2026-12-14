@@ -173,8 +173,7 @@ def _start_source(payload, skill):
 
 
 def log_skill(payload, skill_name):
-    """One skill events row for the session-start loader; returns whether it
-    landed.
+    """One skill events row for the skill loader; returns whether it landed.
 
     The loader is the only writer for an auto-loaded skill, per
     notes/features/hook/adrs/loaderLogsSkill.md. A payload naming no session

@@ -84,22 +84,26 @@ At `SubagentStart` the child looked for an unclaimed spawn of its own
    marker lands for a reason the heading above does not name: the lineage holds
    no edge for that agent, which `resolve_parent_agent_id` answers the same way
    as a claim that found nothing.
-2. Every matching spawn is already claimed, or the `agent_type` on the start
+2. **The skill loader's row beat the claim.** The loader hook and the logging
+   hook both run at `SubagentStart`, in parallel, and a skill row written
+   before the claim lands finds no edge. The agent's own `SubagentStart` row
+   names the parent, so the panel still places it — [[loaderLogsSkill]].
+3. Every matching spawn is already claimed, or the `agent_type` on the start
    payload differs from the `subagent_type` the `Agent` call named (a call
    naming none is recorded as `general-purpose`).
-3. **The spawn was seen but not recorded.** `PreToolUse` carried no
+4. **The spawn was seen but not recorded.** `PreToolUse` carried no
    `tool_use_id`, or the record did not fit the 1024-byte cap, or the append
    failed.
-4. **The map was not readable.** No `session_id` on the payload, the session's
+5. **The map was not readable.** No `session_id` on the payload, the session's
    `.jsonl` pruned after two days, a half-written tail line skipped by the
    reader, or the writing and reading hooks disagreeing about the lineage root —
    `CLAUDE_HARNESS_LINEAGE_ROOT`, or a hook that never ran at all —
    [[hooksAreUserWide]].
 
 These are not distinguished from each other in the marker: whatever the reason,
-`panel/hook/spawns.py` found no candidate to claim, so
+the lineage held no edge for the agent when its row was written, so
 `resolve_parent_agent_id` reports the same "no match" rather than guessing
-which of the four applies.
+which of the five applies.
 
 ### PARENT_CLAIM_CONTRADICTED — "The claim was contradicted"
 

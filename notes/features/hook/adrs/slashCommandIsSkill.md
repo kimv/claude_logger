@@ -65,6 +65,6 @@ parameter.
 
 ## A third road, outside Claude Code
 
-A skill this repo's own `SessionStart` hook loads goes through neither of
+A skill this repo's own loader hook puts into an agent's context goes through neither of
 these, and is logged by that hook rather than by `claude_hook.py` at all —
 [[loaderLogsSkill]].

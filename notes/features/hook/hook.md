@@ -22,8 +22,9 @@ all, a skill Kim invokes by typing its slash command —
 [[slashCommandIsSkill]].
 
 One row a session can carry is written by neither of these. The skill loader
-hook in `.claude/hooks/` prints a skill's ruleset straight into the model's
-context at `SessionStart`, which no registered event mentions, so it writes
+hook in `.claude/hooks/` prints a skill's ruleset straight into every agent's
+context at `SessionStart` and `SubagentStart`, which no payload the logging
+hook receives mentions, so it writes
 its own `Skill Triggered` row per skill it loaded —
 [[loaderLogsSkill]].
 

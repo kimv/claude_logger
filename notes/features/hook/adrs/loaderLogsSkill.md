@@ -1,6 +1,6 @@
 ---
 type: decision
-description: Why a skill the SessionStart loader hook puts into a session's context writes its own Skill Triggered row from inside that hook rather than from claude_hook.py, and what the row's subtitle is for.
+description: Why a skill the loader hook puts into an agent's context at SessionStart or SubagentStart writes its own Skill Triggered row from inside that hook rather than from claude_hook.py, and what the row's subtitle is for.
 feature: hook
 status: active
 ---
@@ -11,9 +11,11 @@ A skill reaches the log by three roads, because Claude Code and this repo
 between them run one three ways. Two are in
 [[slashCommandIsSkill]]: the model calling the
 `Skill` tool, and Kim typing a slash command. The third is neither. The
-`SessionStart` hook `.claude/hooks/skill-loader-session-start.py` reads a
-`SKILL.md`, strips its frontmatter and prints the body on stdout, which Claude
-Code feeds into the model's context — see [[skills]]. Nobody invoked it, and
+hook `.claude/hooks/skill-loader.py` reads a `SKILL.md`, strips its
+frontmatter and prints the body on stdout, which Claude Code feeds into the
+model's context — see [[skills]]. It fires at `SessionStart` for the main
+thread and at `SubagentStart` for each subagent, because a subagent starts
+with a context of its own that `SessionStart` never reaches. Nobody invoked it, and
 until now nothing recorded that it happened.
 
 ## Only the loader can see it
@@ -53,13 +55,15 @@ the settings say so.
 - **A skill named in the settings and not found on disk.** `load_skill` returns
   nothing, so nothing entered the context and no row is written — the same rule
   `skill_command.py` follows for a typed slash command.
-- **A run by hand.** With no `SessionStart` payload on stdin there is no session
+- **A run by hand.** With no payload on stdin there is no session
   for a row to belong to, so the hook prints its rulesets and writes nothing.
   This is what keeps the replay in [[projectOverview]] free of junk rows.
 
 ## Two constraints this hook does not share
 
-**stdout is the ruleset.** Claude Code reads it back into the model's context,
+**stdout is the ruleset.** Claude Code reads it back into the model's context —
+as plain text at `SessionStart`, and at `SubagentStart` only as the JSON
+`hookSpecificOutput.additionalContext`, so that is the form it takes there —
 which is exactly what the loader wants and exactly what the logging hook spends
 a whole decision avoiding — see [[hook]]. So nothing else
 may ever be printed there, and a failure goes to stderr.
@@ -71,7 +75,11 @@ the top of the file it would cost both.
 
 ## The columns are always unknown
 
-Both rows are written from `SessionStart`, before the session's first turn has
-been written down, so the model comes off an empty transcript and there is no
-effort to read. `UNKNOWN_MODEL` and `UNKNOWN_EFFORT` on these lines are by
+Every row is written at an agent's start, before its first turn has been
+written down, so the model comes off an empty transcript and there is no effort
+to read. A subagent's row can carry `PARENT_CLAIM_NOT_FOUND` too: hooks on one
+event run in parallel, and a row that lands before the logging hook's own
+`SubagentStart` has claimed the spawn finds no edge. The panel still places
+that agent, because a marker never wins its parent over a row that names one.
+`UNKNOWN_MODEL`, `UNKNOWN_EFFORT` and that marker on these lines are by
 construction, catalogued with every other cause in [[unknownLogValues]].

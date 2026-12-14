@@ -1,10 +1,11 @@
 #!/usr/bin/env python3
-"""SessionStart hook: prints the named skills' rulesets into the session.
+"""SessionStart and SubagentStart hook: puts the named skills' rulesets into
+every agent's context, the main thread's and each subagent's.
 
-Each name on argv, e.g. `... skill-loader-session-start.py <skill>`, is looked
-up first as a plugin skill, then as a project skill under this repo's
-.claude/skills/, so it applies without the user typing /<skill> first. Wired
-by a SessionStart entry in .claude/settings.json. Never blocks session start:
+Each name on argv, e.g. `... skill-loader.py <skill>`, is looked up first as a
+plugin skill, then as a project skill under this repo's .claude/skills/, so it
+applies without the user typing /<skill> first. Wired by a SessionStart and a
+SubagentStart entry in .claude/settings.json. Never blocks an agent's start:
 any failure exits 0 with no output.
 
 Every skill it actually loads also gets a skill events row of its own, the
@@ -15,8 +16,10 @@ panel/hook/claude_hook.py has nothing to see. See
 notes/features/hook/adrs/loaderLogsSkill.md.
 
 stdout here is the ruleset itself, which Claude Code reads back into the
-model's context, so unlike the logging hook nothing else may ever be printed on
-it. A failure goes to stderr instead.
+model's context: as plain text at SessionStart, and wrapped as
+`additionalContext` at SubagentStart, the only form that event reads. So unlike
+the logging hook nothing else may ever be printed on it. A failure goes to
+stderr instead.
 """
 
 import glob
@@ -28,6 +31,9 @@ _REPO = os.path.dirname(
     os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 _FAILURE_PREFIX = "skill loader hook logging failed: "
+
+_SESSION_START_EVENT = "SessionStart"
+_SUBAGENT_START_EVENT = "SubagentStart"
 
 
 def strip_frontmatter(text):
@@ -60,7 +66,9 @@ def find_skill_path(name):
     return find_plugin_skill_path(name) or find_project_skill_path(name)
 
 
-def load_skill(name):
+def load_skill(name, event=_SESSION_START_EVENT):
+    """The skill's ruleset under a header naming the hook that loaded it, or
+    None when no SKILL.md answers to the name."""
     skill_path = find_skill_path(name)
     if skill_path is None:
         return None
@@ -72,10 +80,28 @@ def load_skill(name):
 
     return (
         f'{name.upper()} MODE ACTIVE for this project (auto-loaded by '
-        '.claude/settings.json SessionStart hook, not a manual '
+        f'.claude/settings.json {event} hook, not a manual '
         f'/{name} invocation). The ruleset below applies to every response '
         'for the rest of the session.\n\n' + body + '\n'
     )
+
+
+def event_name(payload):
+    """The event this run answers, SessionStart when the payload names none:
+    a run by hand prints what a session start would."""
+    if isinstance(payload, dict) and payload.get("hook_event_name"):
+        return payload["hook_event_name"]
+    return _SESSION_START_EVENT
+
+
+def render(event, rulesets):
+    """stdout for this event: SessionStart reads plain text into the context,
+    SubagentStart only JSON's `additionalContext`, and nothing loaded is
+    nothing printed either way."""
+    if event != _SUBAGENT_START_EVENT or not rulesets:
+        return rulesets
+    return json.dumps({"hookSpecificOutput": {
+        "hookEventName": event, "additionalContext": rulesets}})
 
 
 def read_payload(stream=None):
@@ -111,17 +137,12 @@ def _log_loaded(names, payload):
     to cost the rows and not the ruleset; at the top of the file it would cost
     both.
 
-    Model and effort are resolved the way every other row's are, and at session
-    start neither is knowable: this fires before the first turn has been
-    written, so both read as their markers. That is by construction and is
-    catalogued in notes/unknownLogValues.md.
-
-    The session's name is resolved and marked the same way, and for the same
-    reason reads as its marker here: Claude Code writes the generated title a
-    turn or two in. The agent's name takes no marker at all. This is a
-    SessionStart hook, so it only ever fires on the main thread, and a main
-    thread with no name has none rather than an unobserved one — see
-    notes/features/logger/adrs/sessionAgentNameColumns.md.
+    Every column is resolved the way every other row's are, and at an agent's
+    start most are not knowable yet: no turn has been written, so model and
+    effort read as their markers, and so does a subagent's parent when this
+    row lands before the logging hook's own SubagentStart has claimed its
+    spawn. That is by construction and is catalogued in
+    notes/unknownLogValues.md.
     """
     if not names:
         return
@@ -145,8 +166,10 @@ def main(skill_names, payload=None):
     come between the model and the rules it is meant to be following.
     """
     payload = read_payload() if payload is None else payload
-    loaded = [(name, load_skill(name)) for name in skill_names]
-    sys.stdout.write('\n'.join(block for _, block in loaded if block))
+    event = event_name(payload)
+    loaded = [(name, load_skill(name, event)) for name in skill_names]
+    rulesets = '\n'.join(block for _, block in loaded if block)
+    sys.stdout.write(render(event, rulesets))
     _log_loaded([name for name, block in loaded if block], payload)
 
 

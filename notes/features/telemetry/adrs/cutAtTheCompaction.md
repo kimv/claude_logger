@@ -40,7 +40,7 @@ it away.
 
 ## A re-loaded skill comes back on its own
 
-The session-start loader writes a fresh row every time it fires, so cutting on
+The loader writes a fresh row every time `SessionStart` fires, so cutting on
 the rows themselves is self-healing: a skill re-injected after a compaction
 reappears because its newest row is past the boundary, and one that is not
 stays off the frame with no special case. In the three measured sessions where
