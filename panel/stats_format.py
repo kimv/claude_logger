@@ -194,16 +194,34 @@ def _tail_width(figure, nulls):
 
 
 def _header(layout, style):
-    """Grey `0` and the scale's maximum at the bar's two ends and the figure
-    columns' names over them, nothing over the label and the count."""
-    top = short(layout.scale)
-    bar = _grey(_ZERO + top.rjust(layout.bar - len(_ZERO)), style)
+    """The scale's labels in grey over the bar and the figure columns' names
+    over them, nothing over the label and the count."""
+    bar = _grey(_scale_labels(layout.scale, layout.bar), style)
     cells = [_left(_EMPTY, layout.label), _GUTTER,
              _left(_EMPTY, layout.count), _GUTTER, bar]
     if layout.figure:
         cells += _tail([_grey(head, style) for head in _FIGURE_HEADS],
                        _EMPTY, layout)
     return _joined(cells)
+
+
+def _scale_labels(scale, cells):
+    """The text over a bar `cells` wide: `0` at its first cell, the scale's
+    maximum ending at its last, and half the scale, rounded as the figures
+    are, centred over the cell box_plot draws a context of that size in."""
+    text = _ZERO + short(scale).rjust(cells - len(_ZERO))
+    half = round(scale / 2)
+    return _placed(text, short(half), _cell_of(half, scale, cells))
+
+
+def _placed(text, label, cell):
+    """`text` with `label` centred over `cell`, or unchanged where a blank
+    would not stand between it and a label already there."""
+    start = cell - len(label) // 2
+    end = start + len(label)
+    if start < 1 or text[start - 1:end + 1] != " " * (len(label) + 2):
+        return text
+    return text[:start] + label + text[end:]
 
 
 def _group_line(row, layout, view):

@@ -1,6 +1,6 @@
 ---
 type: decision
-description: What a click on a session line's `ctx` figure does — the pane swaps to that session's subagents counted by model family and effort, each group's contexts drawn as a box plot (whiskers to the smallest and largest, the box from quartile to quartile, the median marked) on one shared scale beside its five figures, a group with one measured context printing it once under `med`, with `← back to the panel` on line 0 to return — how the click reaches the panel through xterm's mouse report (modes 1000 and 1006, `panel/mouse.py`), why only a plain left press counts and Ctrl+click is left to the terminal's links, why the wheel is read off the same report, and what a narrow or short pane drops.
+description: What a click on a session line's `ctx` figure does — the pane swaps to that session's subagents counted by model family and effort, each group's contexts drawn as a box plot (whiskers to the smallest and largest, the box from quartile to quartile, the median marked) on one shared scale, labelled at 0, its midpoint and its maximum, beside its five figures, a group with one measured context printing it once under `med`, with `← back to the panel` on line 0 to return — how the click reaches the panel through xterm's mouse report (modes 1000 and 1006, `panel/mouse.py`), why only a plain left press counts and Ctrl+click is left to the terminal's links, why the wheel is read off the same report, and what a narrow or short pane drops.
 feature: telemetry
 status: active
 ---
@@ -17,7 +17,7 @@ how full each kind of subagent ran. Clicking the first line goes back.
 0bf3/MozartRun1  171.7k ctx
 294 subagents
 
-             0                                253.2k     min      q1     med      q3     max
+             0               126.6k           253.2k     min      q1     med      q3     max
 Op/max  131        ├────███┃██───────────────┤         42.2k   75.9k   95.8k  109.9k  213.0k
 Op/xhi   19          ├───██┃██───────┤                 55.8k   78.5k   95.3k  103.9k  160.1k
 Op/hig   28       ├──███┃█────┤                        35.6k   53.3k   71.2k   79.5k  110.7k
@@ -73,6 +73,14 @@ does nothing.
   box's length with the rest drawn as outliers. The largest subagent is the
   one nearest the context limit, so it stays on the whisker, where it
   cannot be mistaken for a stray cell.
+- **The header labels the scale** in grey: `0` over the bar's first cell,
+  the largest context ending over its last, and half of it, rounded to a
+  whole token as the figures are, centred over the cell a context of that
+  size is drawn in. That cell is the box plot's own, so the label and the
+  rows cannot disagree about where the middle is. A scale of 0, every
+  context measured at nothing or none measured at all, has no midpoint
+  label: the box plot draws every context in the first cell, which the `0`
+  already labels.
 - **The five figures** are `min`, `q1`, `med`, `q3` and `max`, in columns
   under those heads. A quartile is read on the straight line between the
   two contexts it falls between, as `statistics.quantiles` does with
@@ -94,8 +102,10 @@ follows the session while it runs. If the session drops out of the polls,
 the pane shows the panel again.
 
 A narrow pane drops the figure columns first, then the bar once it would be
-under ten cells, leaving the label and the count. A short pane cuts rows
-from the foot. The view does not scroll, and the scroll keys do nothing
+under ten cells, leaving the label and the count. A bar too narrow to
+leave a blank between the midpoint label and each end label goes without
+it, its header `0` and the maximum alone. A short pane cuts rows from the
+foot. The view does not scroll, and the scroll keys do nothing
 while it shows.
 
 ## How a click reaches the panel

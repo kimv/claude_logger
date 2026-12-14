@@ -56,6 +56,14 @@ def on_a_hundred_scale():
                    node("c", SONNET, None, 50), node("d", SONNET, None, 100))
 
 
+def with_a_context_at_half():
+    """A scale of 200 whose half, 100, is a haiku's one context, drawn as its
+    median mark alone."""
+    return session(node("a", OPUS, None, 10), node("b", OPUS, None, 20),
+                   node("c", SONNET, None, 50), node("d", SONNET, None, 200),
+                   node("e", HAIKU, None, 100))
+
+
 def drawn(session_tree, width=100, height=40, decorated=False,
           unicode_safe=True):
     return stats_format.lines(session_tree, width, height,
@@ -169,7 +177,8 @@ def G_a_group_W_its_row_is_painted_T_the_model_word_in_its_colour_and_the_effort
 
 def G_a_roomy_pane_W_the_view_is_drawn_T_the_header_names_the_scale_and_the_figure_columns():
     header = drawn(every_kind())[4]
-    assert header.split() == ["0", "152.3k", "min", "q1", "med", "q3", "max"]
+    assert header.split() == ["0", "76.2k", "152.3k", "min", "q1", "med",
+                              "q3", "max"]
     painted = drawn(every_kind(), decorated=True)[4]
     assert ansi.paint("min", ansi.GRAY) in painted
 
@@ -296,7 +305,7 @@ def G_every_context_zero_W_the_view_is_drawn_T_a_zero_scale_puts_the_marker_at_t
 
 def G_a_narrow_pane_W_the_view_is_drawn_T_the_figures_drop_before_the_bar():
     lines = drawn(every_kind(), width=40)
-    assert lines[4].split() == ["0", "152.3k"]
+    assert lines[4].split() == ["0", "76.2k", "152.3k"]
     assert "┃" in lines[5]
     assert "41.2k" not in lines[5]
     assert "null" not in lines[6]
@@ -316,3 +325,64 @@ def G_a_sweep_of_sizes_W_a_bar_is_drawn_T_it_is_never_narrower_than_ten_cells():
         for header in headers:
             start, end = bar_span(header, "152.3k")
             assert end - start >= 10
+
+
+def G_a_bar_with_room_for_the_midpoint_W_the_view_is_drawn_T_half_the_scale_centred_over_a_context_of_half():
+    for width in (36, 52, 80, 140):
+        for unicode_safe, median in ((True, "┃"), (False, "#")):
+            lines = stripped(drawn(with_a_context_at_half(), width,
+                                   unicode_safe=unicode_safe, decorated=True))
+            header, haiku = lines[4], lines[7]
+            start, end = bar_span(header, "200")
+            assert header[start:end].split() == ["0", "100", "200"]
+            assert header.index("100") + len("100") // 2 \
+                == haiku.index(median)
+            assert lines[4] == drawn(with_a_context_at_half(), width)[4]
+
+
+def G_the_midpoint_labelled_W_the_header_is_painted_T_all_three_labels_grey():
+    header = drawn(with_a_context_at_half(), 52)[4]
+    start, end = bar_span(header, "200")
+    painted = drawn(with_a_context_at_half(), 52, decorated=True)[4]
+    assert ansi.paint(header[start:end], ansi.GRAY) in painted
+
+
+def G_the_narrowest_bar_with_a_midpoint_W_a_cell_narrower_T_the_header_as_before():
+    roomy = min(width for width in range(200)
+                if {"med", "76.2k"} <= set(drawn(every_kind(), width)[4]
+                                           .split()))
+    header = drawn(every_kind(), roomy)[4]
+    start, end = bar_span(header, "152.3k")
+    cells = end - start
+    assert header.index("76.2k") + len("76.2k") + 1 \
+        == header.index("152.3k")
+    for unicode_safe in (True, False):
+        tighter = stripped(drawn(every_kind(), roomy - 1, decorated=True,
+                                 unicode_safe=unicode_safe))[4]
+        assert tighter.split()[:3] == ["0", "152.3k", "min"]
+        start, end = bar_span(tighter, "152.3k")
+        assert end - start == cells - 1
+        assert tighter[start:end] == "0" + "152.3k".rjust(cells - 2)
+
+
+def G_a_sweep_of_widths_W_the_header_is_drawn_T_the_midpoint_a_blank_clear_of_both_ends_or_absent():
+    shown = set()
+    for width in range(200):
+        header = drawn(every_kind(), width)[4]
+        if not header.lstrip().startswith("0 "):
+            continue
+        start, end = bar_span(header, "152.3k")
+        bar = header[start:end]
+        if "76.2k" in bar:
+            shown.add(width)
+            assert bar.split() == ["0", "76.2k", "152.3k"]
+        else:
+            assert bar == "0" + "152.3k".rjust(len(bar) - 1)
+    assert shown and shown != set(range(200))
+
+
+def G_a_scale_of_zero_W_the_header_is_drawn_T_zero_at_both_ends_and_no_midpoint():
+    for session_tree in (session(node("a", OPUS, None, 0)),
+                         session(node("a", OPUS, None, None))):
+        header = drawn(session_tree)[4]
+        assert header.split() == ["0", "0", "min", "q1", "med", "q3", "max"]

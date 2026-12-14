@@ -29,6 +29,7 @@ Answers live in: [[cutAtTheCompaction]] · [[compactionCriteria]] · [[compactio
 - [ ] [manual-and-automated-test] show how many times each subagent has compacted on its own line, and only the main thread's on the session line — [[cutAtTheCompaction]]
 - [ ] [manual-and-automated-test] click a session's `ctx` to swap the pane for its subagents counted by model and effort, each group's contexts drawn as a box plot with its min, q1, median, q3 and max beside it, and click `← back to the panel` to return — [[contextClickOpensStats]]
 - [ ] [manual-and-automated-test] [quick-win] print a stats group of one subagent's context once, under `med`, instead of five times — [[contextClickOpensStats]]
+- [ ] [manual-and-automated-test] [quick-win] label the stats header's scale at its midpoint too, e.g. `0 … 126.6k … 253.2k` — [[contextClickOpensStats]]
 
 ## Features
 Answers live in: [[telemetry]] · [[dataTypes]] · [[usageFromStatusLine]] · [[cutAtTheCompaction]] · [[namesNotOnPayload]] · [[contextClickOpensStats]]
@@ -39,4 +40,3 @@ Answers live in: [[telemetry]] · [[dataTypes]] · [[usageFromStatusLine]] · [[
 - [ ] [feat] end a stats row with how many of its subagents compacted, since a compacted subagent's context understates how full it ran — [[contextClickOpensStats]]
 - [ ] [feat] show each stats group's share of the session's read cost — [[contextClickOpensStats]]
 - [ ] [feat] [needs-refinement] mark each model's context window on the stats bar; the window a subagent ran with may not be recorded anywhere — [[contextClickOpensStats]]
-- [ ] [feat] [quick-win] label the stats header's scale at its midpoint too, e.g. `0 … 126.6k … 253.2k` — [[contextClickOpensStats]]

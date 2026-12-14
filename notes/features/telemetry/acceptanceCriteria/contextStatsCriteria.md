@@ -1,6 +1,6 @@
 ---
 type: acceptance
-description: The numbered given-when-then scenarios for clicking a session line's `ctx` figure — which cells open the subagent stats and which do not, how `← back to the panel` returns, what the view counts, groups and draws as a box plot and which five figures it prints (one measured context once, under `med`), what a narrow, short or empty view shows, how the mouse report is turned on and off and which presses it ignores — and which test in `panel/` proves each.
+description: The numbered given-when-then scenarios for clicking a session line's `ctx` figure — which cells open the subagent stats and which do not, how `← back to the panel` returns, what the view counts, groups and draws as a box plot, how its header labels the scale at 0, the midpoint and the maximum, and which five figures it prints (one measured context once, under `med`), what a narrow, short or empty view shows, how the mouse report is turned on and off and which presses it ignores — and which test in `panel/` proves each.
 feature: telemetry
 status: active
 audience: kim
@@ -240,3 +240,9 @@ Given a group with one measured context, a lone subagent or one beside unmeasure
 When its row is drawn in a pane with room for the figures, the narrowest such pane included
 Then that context prints once, right-aligned under `med`, the `min`, `q1`, `q3` and `max` cells blank, and its `N null` and every other row keep their columns.
 Test: `G_a_group_of_one_measured_context_W_its_row_is_drawn_T_the_figure_once_under_med_the_other_four_blank`, `G_one_measured_context_beside_unmeasured_ones_W_its_row_is_drawn_T_the_figure_once_and_the_rest_in_their_columns`, `G_the_narrowest_pane_with_figures_W_a_group_of_one_is_drawn_T_once_under_med_and_dropped_a_cell_narrower`
+
+**39 — The scale labelled at its midpoint**
+Given a bar wide enough to leave a blank between half the scale and each end label
+When the view is drawn, in Unicode or ASCII, painted or not
+Then the header reads grey `0`, half the scale rounded to a whole token, and the maximum, the half centred over the cell a context of that size is drawn in; a bar too narrow for those blanks, or a scale of 0, reads `0` and the maximum alone, as before.
+Test: `G_a_bar_with_room_for_the_midpoint_W_the_view_is_drawn_T_half_the_scale_centred_over_a_context_of_half`, `G_the_midpoint_labelled_W_the_header_is_painted_T_all_three_labels_grey`, `G_the_narrowest_bar_with_a_midpoint_W_a_cell_narrower_T_the_header_as_before`, `G_a_sweep_of_widths_W_the_header_is_drawn_T_the_midpoint_a_blank_clear_of_both_ends_or_absent`, `G_a_scale_of_zero_W_the_header_is_drawn_T_zero_at_both_ends_and_no_midpoint`
