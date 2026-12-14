@@ -23,11 +23,13 @@ WIDTHS = (0, 1, 2, 3, 5, 8, 12, 16, 20, 21, 25, 30, 40, 52, 53, 60, 80,
 HEIGHTS = (1, 2, 3, 4, 5, 8, 12, 40)
 
 
-def node(agent_id, model=None, effort=None, context=None, children=()):
+def node(agent_id, model=None, effort=None, context=None, children=(),
+         compactions=0):
     return tree.Node(agent_id=agent_id, totals=None, children=list(children),
                      unresolved=False, synthetic=True, skills=(), model=model,
                      effort=effort, name=None, context=context,
-                     claimed_parent=None, worktree=None, compactions=0)
+                     claimed_parent=None, worktree=None,
+                     compactions=compactions)
 
 
 def session(*children, name="notes", main_context=383412):
@@ -64,6 +66,21 @@ def with_a_context_at_half():
                    node("e", HAIKU, None, 100))
 
 
+def with_compactions():
+    """Op/max with one unmeasured and two compacted, Op/hig with every
+    context measured and one compacted, sonnet with ten unmeasured and none
+    compacted, and haiku with nothing measured and one compacted."""
+    return session(
+        node("a", OPUS, "max", 100000, compactions=1),
+        node("b", OPUS, "max", 150000, compactions=3),
+        node("c", OPUS, "max", None),
+        node("d", OPUS, "high", 60000, compactions=1),
+        node("e", OPUS, "high", 80000),
+        node("f", SONNET, None, 50000),
+        *[node("s" + str(index), SONNET) for index in range(10)],
+        node("g", HAIKU, None, None, compactions=2))
+
+
 def drawn(session_tree, width=100, height=40, decorated=False,
           unicode_safe=True):
     return stats_format.lines(session_tree, width, height,
@@ -83,6 +100,7 @@ def bar_span(header, top):
 
 def every_drawing():
     for session_tree in (every_kind(), session(), on_a_hundred_scale(),
+                         with_compactions(),
                          session(node("a", OPUS, "max", 5),
                                  name="x" * 80)):
         for width in WIDTHS:
@@ -256,16 +274,16 @@ def G_a_group_with_nothing_measured_W_the_view_is_drawn_T_grey_null_fills_the_ba
 
 
 def G_scale_max_100_over_a_20_cell_bar_W_a_group_spans_50_to_100_T_its_box_plot_starts_mid_bar():
-    group = Group("sonnet", None, 3, 0, 50, 60, 75, 90, 100)
+    group = Group("sonnet", None, 3, 0, 0, 50, 60, 75, 90, 100)
     assert box_plot(group, 100, 20).plain == " " * 10 + "├███┃███─┤"
     assert box_plot(group, 100, 20, stats_format.ASCII_GLYPHS).plain \
         == " " * 10 + "|===#===-|"
 
 
 def G_a_quartile_in_the_cell_of_an_extreme_W_its_box_plot_is_drawn_T_the_box_covers_that_whisker_end():
-    group = Group("sonnet", None, 3, 0, 50, 50, 75, 90, 100)
+    group = Group("sonnet", None, 3, 0, 0, 50, 50, 75, 90, 100)
     assert box_plot(group, 100, 20).plain == " " * 10 + "████┃███─┤"
-    group = Group("sonnet", None, 3, 0, 50, 60, 75, 100, 100)
+    group = Group("sonnet", None, 3, 0, 0, 50, 60, 75, 100, 100)
     assert box_plot(group, 100, 20).plain == " " * 10 + "├███┃█████"
 
 
@@ -279,7 +297,7 @@ def G_two_groups_on_one_scale_W_the_view_is_drawn_T_each_box_plot_spans_its_own_
 
 
 def G_a_single_subagent_W_its_box_plot_is_drawn_T_only_the_median_mark():
-    assert box_plot(Group("opus", "high", 1, 0, *(40,) * 5), 100,
+    assert box_plot(Group("opus", "high", 1, 0, 0, *(40,) * 5), 100,
                     20).plain == " " * 8 + "┃"
     row = drawn(session(node("a", OPUS, "high", 40),
                         node("b", SONNET, None, 100)))[5]
@@ -288,7 +306,7 @@ def G_a_single_subagent_W_its_box_plot_is_drawn_T_only_the_median_mark():
 
 
 def G_a_family_W_its_box_plot_is_painted_T_whiskers_box_and_median_wear_the_family_colour():
-    group = Group("opus", None, 3, 0, 50, 60, 75, 90, 100)
+    group = Group("opus", None, 3, 0, 0, 50, 60, 75, 90, 100)
     painted = box_plot(group, 100, 20, style=ansi.PAINTED).painted
     assert painted == " " * 10 + ansi.paint("├███┃███─┤", ansi.PURPLE)
     row = drawn(on_a_hundred_scale(), width=52, decorated=True)[6]
@@ -299,7 +317,7 @@ def G_every_context_zero_W_the_view_is_drawn_T_a_zero_scale_puts_the_marker_at_t
     lines = drawn(session(node("a", OPUS, None, 0), node("b", OPUS, None, 0)))
     start, _ = bar_span(lines[4], "0")
     assert lines[5].index("┃") == start
-    assert box_plot(Group("opus", None, 2, 0, *(0,) * 5), 0, 20).plain \
+    assert box_plot(Group("opus", None, 2, 0, 0, *(0,) * 5), 0, 20).plain \
         == "┃"
 
 
@@ -386,3 +404,53 @@ def G_a_scale_of_zero_W_the_header_is_drawn_T_zero_at_both_ends_and_no_midpoint(
                          session(node("a", OPUS, None, None))):
         header = drawn(session_tree)[4]
         assert header.split() == ["0", "0", "min", "q1", "med", "q3", "max"]
+
+
+def G_a_group_with_compacted_subagents_W_its_row_is_drawn_T_it_ends_with_a_grey_count_of_them_after_its_nulls():
+    lines = drawn(with_compactions(), 140)
+    opus_max, haiku = lines[5], lines[8]
+    assert opus_max.split()[-4:] == ["1", "null", "2", "compacted"]
+    assert opus_max.endswith("1 null   2 compacted")
+    assert haiku.split() == ["Ha", "1", "null", "1", "null", "1",
+                             "compacted"]
+    painted = drawn(with_compactions(), 140, decorated=True)[5]
+    assert painted.endswith(ansi.paint("2 compacted", ansi.GRAY))
+
+
+def G_no_subagent_in_a_group_compacted_W_its_row_is_drawn_T_nothing_after_its_figures_and_nulls():
+    sonnet = drawn(with_compactions(), 140)[7]
+    assert sonnet.split()[-3:] == ["50.0k", "10", "null"]
+    assert sonnet.endswith("10 null")
+    for width in WIDTHS:
+        assert not any("compacted" in line
+                       for line in drawn(every_kind(), width))
+
+
+def G_compacted_groups_with_and_without_nulls_W_the_view_is_drawn_T_every_count_starts_in_one_column():
+    lines = drawn(with_compactions(), 140)
+    header, rows = lines[4], lines[5:]
+    nulls = column_end(header, "max") + len("  ")
+    compacted = nulls + len("10 null  ")
+    assert [row[nulls:] for row in rows] == [
+        "1 null   2 compacted", " " * len("10 null  ") + "1 compacted",
+        "10 null", "1 null   1 compacted"]
+    assert [row[compacted:] for row in rows] \
+        == ["2 compacted", "1 compacted", "", "1 compacted"]
+
+
+def G_a_pane_too_narrow_for_the_figures_W_compacted_groups_are_drawn_T_the_count_drops_with_them():
+    def narrowest(session_tree):
+        return min(width for width in range(200)
+                   if "med" in drawn(session_tree, width)[4])
+    width = narrowest(with_compactions())
+    lines = drawn(with_compactions(), width)
+    assert all(len(line) <= width for line in lines)
+    assert [line.endswith("compacted") for line in lines[5:]] \
+        == [True, True, False, True]
+    tighter = drawn(with_compactions(), width - 1)
+    assert not any("compacted" in line or "150.0k" in line
+                   for line in tighter[5:])
+    assert "┃" in tighter[5]
+    without = session(*[one._replace(compactions=0)
+                        for one in with_compactions().children])
+    assert width - narrowest(without) == len("  1 compacted")

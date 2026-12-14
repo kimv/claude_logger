@@ -1,6 +1,7 @@
 """A session's subagents grouped by the model family and the effort they ran
-at: how many, how many went unmeasured, and the five figures of a box plot
-for the rest, smallest, lower quartile, median, upper quartile and largest.
+at: how many, how many went unmeasured, how many compacted, and the five
+figures of a box plot for the rest, smallest, lower quartile, median, upper
+quartile and largest.
 
 No I/O and no formatting. A context nobody measured is counted and left out
 of every figure, never read as a zero;
@@ -13,8 +14,8 @@ from panel import model_family
 from panel.tree import flatten
 from panel.values import UNKNOWN_EFFORT
 
-Group = namedtuple("Group", "family effort count unmeasured smallest "
-                   "lower_quartile median upper_quartile largest")
+Group = namedtuple("Group", "family effort count unmeasured compacted "
+                   "smallest lower_quartile median upper_quartile largest")
 
 FAMILIES = (model_family.OPUS, model_family.SONNET, "haiku", "fable",
             model_family.UNKNOWN)
@@ -33,11 +34,10 @@ def total(tree):
 def groups(tree):
     """A Group per (family, effort) the session's subagents ran at, families
     in FAMILIES order and the highest effort first within each."""
-    contexts = {}
+    nodes = {}
     for _, node in flatten(tree):
-        contexts.setdefault(key(node), []).append(node.context)
-    return [_group(found, contexts[found])
-            for found in sorted(contexts, key=_rank)]
+        nodes.setdefault(key(node), []).append(node)
+    return [_group(found, nodes[found]) for found in sorted(nodes, key=_rank)]
 
 
 def figures(group):
@@ -55,12 +55,15 @@ def key(node):
     return model_family.name(node.model), effort
 
 
-def _group(found, contexts):
-    """One key's Group; the figures are the measured contexts' alone."""
+def _group(found, nodes):
+    """One key's Group; the figures are the measured contexts' alone, and a
+    subagent counts as compacted once however many times it compacted."""
     family, effort = found
-    measured = sorted(context for context in contexts if context is not None)
-    return Group(family, effort, len(contexts), len(contexts) - len(measured),
-                 *_five_numbers(measured))
+    measured = sorted(node.context for node in nodes
+                      if node.context is not None)
+    compacted = sum(1 for node in nodes if node.compactions)
+    return Group(family, effort, len(nodes), len(nodes) - len(measured),
+                 compacted, *_five_numbers(measured))
 
 
 def _five_numbers(ordered):

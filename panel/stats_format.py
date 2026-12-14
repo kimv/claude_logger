@@ -1,6 +1,7 @@
 """The stats view of one session: the way back to the panel, the session's own
 line, how many subagents it ran, and a row per model family and effort with a
-box plot of their contexts on one scale shared by every row.
+box plot of their contexts on one scale shared by every row, ending with how
+many of them went unmeasured and how many compacted.
 
 Never wider or taller than the pane; measured on plain text and painted
 afterwards, as panel/panel_format.py draws a frame. Row BACK_ROW is always the
@@ -25,8 +26,8 @@ GLYPHS = Glyphs(BACK_LINE, "├", "─", "┤", "█", "┃")
 ASCII_GLYPHS = Glyphs(ASCII_BACK_LINE, "|", "-", "|", "=", "#")
 
 _View = namedtuple("_View", "width marks glyphs style")
-_Row = namedtuple("_Row", "group label count figures nulls")
-_Layout = namedtuple("_Layout", "label count bar figure nulls scale")
+_Row = namedtuple("_Row", "group label count figures ends")
+_Layout = namedtuple("_Layout", "label count bar figure ends scale")
 
 _EMPTY = Cell("", "")
 _GUTTER = Cell("  ", "  ")
@@ -40,6 +41,7 @@ _EFFORT_LETTERS = 3
 _SUBAGENTS = "{} subagent{}"
 _NO_SUBAGENTS = "no subagents"
 _NULLS = "{} " + MISSING_VALUE
+_COMPACTED = "{} compacted"
 
 
 def lines(tree, width, height, unicode_safe=True, decorated=True):
@@ -131,10 +133,13 @@ def _scale(groups):
 
 
 def _row(group, style):
-    """A group's cells that do not depend on the layout."""
+    """A group's cells that do not depend on the layout, the grey counts
+    that end it in the order they are drawn."""
     count = short(group.count)
+    ends = (_counted(_NULLS, group.unmeasured, style),
+            _counted(_COMPACTED, group.compacted, style))
     return _Row(group, _label(group, style), Cell(count, count),
-                _figures(group), _nulls(group.unmeasured, style))
+                _figures(group), ends)
 
 
 def _figures(group):
@@ -163,34 +168,38 @@ def _figure(value):
     return _EMPTY if value is None else Cell(short(value), short(value))
 
 
-def _nulls(unmeasured, style):
-    """Grey `N null` for the subagents whose context went unmeasured;
-    nothing when every one was measured."""
-    if not unmeasured:
+def _counted(template, count, style):
+    """Grey `N null` or `N compacted` as `template` words it; nothing for
+    a count of 0."""
+    if not count:
         return _EMPTY
-    return _grey(_NULLS.format(short(unmeasured)), style)
+    return _grey(template.format(short(count)), style)
 
 
 def _layout(rows, scale, width):
     """Column widths inside `width`, the bar taking the room left up to
-    _MAX_BAR; the figures drop first, then the bar once under _MIN_BAR."""
+    _MAX_BAR; the figures and the counts after them drop first, then the bar
+    once under _MIN_BAR."""
     label = _widest(row.label for row in rows)
     count = _widest(row.count for row in rows)
     figure = max(_widest(cell for row in rows for cell in row.figures),
                  max(len(head) for head in _FIGURE_HEADS))
-    nulls = _widest(row.nulls for row in rows)
+    ends = tuple(_widest(column)
+                 for column in zip(*(row.ends for row in rows)))
     head = label + count + 2 * len(_GUTTER.plain)
-    for kept in (_tail_width(figure, nulls), 0):
+    for kept in (_tail_width(figure, ends), 0):
         if width - head - kept >= _MIN_BAR:
             return _Layout(label, count, min(width - head - kept, _MAX_BAR),
-                           figure if kept else 0, nulls if kept else 0, scale)
-    return _Layout(label, count, 0, 0, 0, scale)
+                           figure if kept else 0, ends if kept else (), scale)
+    return _Layout(label, count, 0, 0, (), scale)
 
 
-def _tail_width(figure, nulls):
-    """What the figure columns and the null count take, gutters in."""
+def _tail_width(figure, ends):
+    """What the figure columns and the counts ending a row take, gutters in;
+    a count no row has takes nothing."""
     gutter = len(_GUTTER.plain)
-    return len(_FIGURE_HEADS) * (gutter + figure) + (gutter + nulls if nulls else 0)
+    return (len(_FIGURE_HEADS) * (gutter + figure)
+            + sum(gutter + end for end in ends if end))
 
 
 def _header(layout, style):
@@ -200,8 +209,8 @@ def _header(layout, style):
     cells = [_left(_EMPTY, layout.label), _GUTTER,
              _left(_EMPTY, layout.count), _GUTTER, bar]
     if layout.figure:
-        cells += _tail([_grey(head, style) for head in _FIGURE_HEADS],
-                       _EMPTY, layout)
+        cells += _tail([_grey(head, style) for head in _FIGURE_HEADS], (),
+                       layout)
     return _joined(cells)
 
 
@@ -234,18 +243,19 @@ def _group_line(row, layout, view):
                                           layout.bar, view.glyphs,
                                           view.style), layout.bar)]
     if layout.figure:
-        cells += _tail(row.figures, row.nulls, layout)
+        cells += _tail(row.figures, row.ends, layout)
     return _joined(cells)
 
 
-def _tail(figures, nulls, layout):
-    """The figures right-aligned in their fixed columns, then the null
-    count wherever any row has one."""
+def _tail(figures, ends, layout):
+    """The figures right-aligned in their fixed columns, then each count
+    left-aligned in a column of its own wherever any row has one."""
     cells = []
     for figure in figures:
         cells += [_GUTTER, _right(figure, layout.figure)]
-    if layout.nulls:
-        cells += [_GUTTER, nulls]
+    for end, size in zip(ends, layout.ends):
+        if size:
+            cells += [_GUTTER, _left(end, size)]
     return cells
 
 

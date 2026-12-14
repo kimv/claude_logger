@@ -1,6 +1,6 @@
 ---
 type: acceptance
-description: The numbered given-when-then scenarios for clicking a session line's `ctx` figure — which cells open the subagent stats and which do not, how `← back to the panel` returns, what the view counts, groups and draws as a box plot, how its header labels the scale at 0, the midpoint and the maximum, and which five figures it prints (one measured context once, under `med`), what a narrow, short or empty view shows, how the mouse report is turned on and off and which presses it ignores — and which test in `panel/` proves each.
+description: The numbered given-when-then scenarios for clicking a session line's `ctx` figure — which cells open the subagent stats and which do not, how `← back to the panel` returns, what the view counts, groups and draws as a box plot, how its header labels the scale at 0, the midpoint and the maximum, and which five figures it prints (one measured context once, under `med`), how a row ends with a grey count of its subagents that compacted, what a narrow, short or empty view shows, how the mouse report is turned on and off and which presses it ignores — and which test in `panel/` proves each.
 feature: telemetry
 status: active
 audience: kim
@@ -246,3 +246,33 @@ Given a bar wide enough to leave a blank between half the scale and each end lab
 When the view is drawn, in Unicode or ASCII, painted or not
 Then the header reads grey `0`, half the scale rounded to a whole token, and the maximum, the half centred over the cell a context of that size is drawn in; a bar too narrow for those blanks, or a scale of 0, reads `0` and the maximum alone, as before.
 Test: `G_a_bar_with_room_for_the_midpoint_W_the_view_is_drawn_T_half_the_scale_centred_over_a_context_of_half`, `G_the_midpoint_labelled_W_the_header_is_painted_T_all_three_labels_grey`, `G_the_narrowest_bar_with_a_midpoint_W_a_cell_narrower_T_the_header_as_before`, `G_a_sweep_of_widths_W_the_header_is_drawn_T_the_midpoint_a_blank_clear_of_both_ends_or_absent`, `G_a_scale_of_zero_W_the_header_is_drawn_T_zero_at_both_ends_and_no_midpoint`
+
+**40 — Compacted subagents counted**
+Given a group whose subagents compacted once, twice, three times and never, one of them nested, in a session whose main thread compacted too
+When they are grouped
+Then the group's compacted count is how many of its subagents compacted at least once, not how many compactions there were, and the main thread's own never counts.
+Test: `G_subagents_compacted_once_twice_and_never_W_grouped_T_each_that_compacted_counts_once_and_the_main_thread_not`
+
+**41 — The row ends with the count**
+Given a group holding compacted subagents
+When its row is drawn in a pane with room for the figures, painted or not
+Then it ends with grey `N compacted` counting them, after its `N null` where it has one.
+Test: `G_a_group_with_compacted_subagents_W_its_row_is_drawn_T_it_ends_with_a_grey_count_of_them_after_its_nulls`
+
+**42 — None compacted**
+Given a group none of whose subagents compacted
+When its row is drawn
+Then nothing follows its figures and its `N null`.
+Test: `G_no_subagent_in_a_group_compacted_W_its_row_is_drawn_T_nothing_after_its_figures_and_nulls`
+
+**43 — One column for the count**
+Given compacted groups, some with an `N null` of differing widths and one without any
+When the view is drawn
+Then every `N compacted` starts in the same column, past the widest `N null`.
+Test: `G_compacted_groups_with_and_without_nulls_W_the_view_is_drawn_T_every_count_starts_in_one_column`
+
+**44 — A narrow pane drops the count**
+Given a pane a cell too narrow for the figures, the nulls and the compacted count
+When compacted groups are drawn
+Then `N compacted` drops with the figures and the nulls while the bar stays, and the pane a cell wider holds all of them.
+Test: `G_a_pane_too_narrow_for_the_figures_W_compacted_groups_are_drawn_T_the_count_drops_with_them`

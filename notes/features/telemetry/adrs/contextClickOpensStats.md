@@ -1,6 +1,6 @@
 ---
 type: decision
-description: What a click on a session line's `ctx` figure does — the pane swaps to that session's subagents counted by model family and effort, each group's contexts drawn as a box plot (whiskers to the smallest and largest, the box from quartile to quartile, the median marked) on one shared scale, labelled at 0, its midpoint and its maximum, beside its five figures, a group with one measured context printing it once under `med`, with `← back to the panel` on line 0 to return — how the click reaches the panel through xterm's mouse report (modes 1000 and 1006, `panel/mouse.py`), why only a plain left press counts and Ctrl+click is left to the terminal's links, why the wheel is read off the same report, and what a narrow or short pane drops.
+description: What a click on a session line's `ctx` figure does — the pane swaps to that session's subagents counted by model family and effort, each group's contexts drawn as a box plot (whiskers to the smallest and largest, the box from quartile to quartile, the median marked) on one shared scale, labelled at 0, its midpoint and its maximum, beside its five figures, a group with one measured context printing it once under `med`, a row ending in grey `N compacted` for the group's subagents that compacted, whose contexts understate how full they ran, with `← back to the panel` on line 0 to return — how the click reaches the panel through xterm's mouse report (modes 1000 and 1006, `panel/mouse.py`), why only a plain left press counts and Ctrl+click is left to the terminal's links, why the wheel is read off the same report, and what a narrow or short pane drops.
 feature: telemetry
 status: active
 ---
@@ -23,7 +23,7 @@ Op/xhi   19          ├───██┃██───────┤        
 Op/hig   28       ├──███┃█────┤                        35.6k   53.3k   71.2k   79.5k  110.7k
 Op        1  null                                                                             1 null
 Fa/xhi   32           ├─────█┃███────┤                 62.9k   99.8k  109.9k  126.6k  156.9k
-Fa/hig   83         ├────██┃███────────────────────┤   48.3k   78.2k   92.2k  114.5k  253.2k
+Fa/hig   83         ├────██┃███────────────────────┤   48.3k   78.2k   92.2k  114.5k  253.2k          4 compacted
 ```
 
 `panel/subagent_stats.py` groups the subagents, `panel/stats_format.py`
@@ -90,23 +90,35 @@ does nothing.
 - **One measured context prints once.** A group with a single measured
   context, a lone subagent or one beside unmeasured ones, has five equal
   figures, so the row prints that context once, right-aligned under `med`,
-  and leaves the `min`, `q1`, `q3` and `max` cells blank. Its `N null`
-  and every other row keep their columns.
+  and leaves the `min`, `q1`, `q3` and `max` cells blank. Its `N null`,
+  its `N compacted` and every other row keep their columns.
 - **Unmeasured contexts** count toward the group but stay out of all five
-  figures, and the row ends with a grey `N null`. A group with nothing
+  figures, and a grey `N null` follows the figures. A group with nothing
   measured draws grey `null` where its bar would be. A NULL is never a zero
   ([[panelCountsEverySecond]]).
+- **Compacted subagents are counted** at the end of the row, in a grey
+  `N compacted` after any `N null`: how many of the group's subagents
+  compacted at least once, each counted once however often it compacted. A
+  subagent's context is how full it was when last measured
+  ([[contextMeasuredReadsEstimated]]), and a compaction throws most of it
+  away, so a compacted subagent's context understates how full it ran. Its
+  figure is a floor, and it pulls its group's box plot and figures low. The
+  count says how many of a group's contexts are floors. Each subagent's
+  count is its own `compact` rows, never the session's or its parent's
+  ([[cutAtTheCompaction]]). A row where none compacted prints nothing there.
+  The count has a column of its own past the widest `N null`, so it starts
+  in the same place on every row that has one, nulls or not.
 
 The view is drawn again from each tick's poll, as the frame is, so it
 follows the session while it runs. If the session drops out of the polls,
 the pane shows the panel again.
 
-A narrow pane drops the figure columns first, then the bar once it would be
-under ten cells, leaving the label and the count. A bar too narrow to
-leave a blank between the midpoint label and each end label goes without
-it, its header `0` and the maximum alone. A short pane cuts rows from the
-foot. The view does not scroll, and the scroll keys do nothing
-while it shows.
+A narrow pane drops the figure columns and the grey counts after them
+first, then the bar once it would be under ten cells, leaving the label and
+the count. A bar too narrow to leave a blank between the midpoint label and
+each end label goes without it, its header `0` and the maximum alone. A
+short pane cuts rows from the foot. The view does not scroll, and the scroll
+keys do nothing while it shows.
 
 ## How a click reaches the panel
 
@@ -146,4 +158,6 @@ the program that printed it.
 ## Related
 - [[telemetry]]: the feature this belongs to
 - [[contextStatsCriteria]]: the scenarios, and the test proving each
+- [[cutAtTheCompaction]]: where each subagent's own compaction count comes
+  from
 - [[panelOwnsPane]]: the teardown that also ends the mouse report

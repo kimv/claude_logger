@@ -84,7 +84,8 @@ the subagent: in the live database every one of the 107 rows of the
 the rows are counted per `agent_id`. The session line's figures are the main
 thread's, and so is its count — a session whose subagents alone compacted
 prints none there. The `--search` list prints the session line's count
-([[searchPicksSession]]).
+([[searchPicksSession]]), and each row of the stats view counts the
+subagents in its group whose own count is above 0 ([[contextClickOpensStats]]).
 
 The name gives way to the count on every line: the name is cut to make room,
 and the count is dropped whole only when it does not fit beside the id, since
