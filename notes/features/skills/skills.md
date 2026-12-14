@@ -52,7 +52,7 @@ SessionStart hook that loads a plugin skill without Kim invoking it.
   plugin skill (`~/.claude/plugins/cache/<name>/<name>/*/skills/<name>/SKILL.md`),
   then as a project skill (`.claude/skills/<name>/SKILL.md`). The skills to
   load are arguments, and it is wired by a `SessionStart` entry in
-  `.claude/settings.json`; nothing is wired today. It writes a
+  `.claude/settings.json`, which loads `notes`. It writes a
   `Skill Triggered` row per skill it loaded, because nothing else can see one:
   [[loaderLogsSkill]].
 

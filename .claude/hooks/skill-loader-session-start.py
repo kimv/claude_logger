@@ -4,7 +4,7 @@
 Each name on argv, e.g. `... skill-loader-session-start.py <skill>`, is looked
 up first as a plugin skill, then as a project skill under this repo's
 .claude/skills/, so it applies without the user typing /<skill> first. Wired
-in .claude/settings.json; nothing is wired today. Never blocks session start:
+by a SessionStart entry in .claude/settings.json. Never blocks session start:
 any failure exits 0 with no output.
 
 Every skill it actually loads also gets a skill events row of its own, the

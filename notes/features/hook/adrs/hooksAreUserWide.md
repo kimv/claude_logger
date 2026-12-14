@@ -44,7 +44,7 @@ fire — two rows per event. The project registers no panel hook at all.
 
 The skill loader is the one hook the project's own `.claude/settings.json` may
 register: it is project-scoped by design ([[loaderLogsSkill]]) and keeps the
-repo-root prefix. Nothing is wired today.
+repo-root prefix. It is the only hook registered there.
 
 ## A worktree no longer has its own database
 
