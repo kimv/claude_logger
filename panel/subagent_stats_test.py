@@ -223,3 +223,30 @@ def G_a_session_with_no_measured_characters_W_grouped_T_no_group_has_a_share():
         found = subagent_stats.groups(
             session(node("a", OPUS), node("b", SONNET)), reads)
         assert shares(found) == [None, None]
+
+
+def G_a_group_nested_and_unmeasured_in_places_W_members_T_largest_context_first_unmeasured_last():
+    found = session(
+        node("a", OPUS, "max", 90, [node("b", OPUS, "max", 300),
+                                    node("c", SONNET, "max", 999)]),
+        node("d", OPUS, "max", None), node("e", OPUS, "max", 0),
+        node("f", OPUS, "max", 90), node("g", OPUS, "high", 500),
+        node("h", OPUS, "max", None))
+    assert [one.agent_id for one in
+            subagent_stats.members(found, ("opus", "max"))] \
+        == ["b", "a", "f", "e", "d", "h"]
+
+
+def G_a_key_no_subagent_ran_under_W_members_T_none():
+    found = session(node("a", OPUS, "max", 90))
+    assert subagent_stats.members(found, ("opus", "high")) == []
+    assert subagent_stats.members(found, None) == []
+
+
+def G_every_group_W_its_members_T_as_many_as_it_counts_under_its_own_key():
+    found = session(node("a", OPUS, "xhigh", 9, [node("b", HAIKU)]),
+                    node("c", OPUS, UNKNOWN_EFFORT, 5), node("d", None))
+    for group in subagent_stats.groups(found):
+        members = subagent_stats.members(found,
+                                         subagent_stats.group_key(group))
+        assert len(members) == group.count

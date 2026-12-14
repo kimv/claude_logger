@@ -90,9 +90,11 @@ bottom.
 Click a session's `ctx` figure and the pane shows that session's subagents
 instead, counted by model and effort, with the context of each group drawn
 as a box plot: whiskers out to the smallest and largest, the box from the
-lower to the upper quartile, and the median marked inside it. Click
-`← back to the panel` on the first line to return. While the panel runs, hold Shift to select text
-with the mouse.
+lower to the upper quartile, and the median marked inside it. Click a
+group's row to list its subagents, largest context first, each id linked to
+its page; the list scrolls like the panel, and `← back to the stats` on its
+first line returns. Click `← back to the panel` on the first line to return.
+While the panel runs, hold Shift to select text with the mouse.
 
 Every id is a link. Cmd+click it, or Ctrl+click in some terminals, and a
 local page opens that lists every file that agent read and what each cost.

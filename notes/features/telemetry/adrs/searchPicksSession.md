@@ -84,7 +84,9 @@ A searched session's frame is drawn whole and the pane shows a window of it
 on screen. The grey line over it takes the place of the blank one between a
 frame and its footer, and counts the lines above the window and below it,
 each only when there are some. Everything above the footer scrolls, the usage
-row included.
+row included. The list of one stats group's subagents scrolls the same way,
+its back line held at the top and no footer under it
+([[contextClickOpensStats]]).
 
 | Key | Moves |
 | --- | --- |

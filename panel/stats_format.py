@@ -6,7 +6,8 @@ its contexts went unmeasured and how many of its subagents compacted.
 
 Never wider or taller than the pane; measured on plain text and painted
 afterwards, as panel/panel_format.py draws a frame. Row BACK_ROW is always the
-way back, since a click there is what leaves the view.
+way back, since a click there is what leaves the view, and a click on a
+group's row lists its subagents.
 """
 
 from collections import namedtuple
@@ -14,13 +15,15 @@ from collections import namedtuple
 from panel import model_word, stats_bar, subagent_stats
 from panel.ansi import DARK_BROWN, GRAY, GREEN, Style
 from panel.panel_format import (MISSING_VALUE, NAME_LIMIT, PAIR_SEPARATOR,
-                                Cell, Marks, fit, last4, number)
+                                Cell, Frame, Marks, fit, last4, number)
 from panel.short_number import short
 from panel.values import UNKNOWN_AGENT_NAME
 
 BACK_ROW = 0
 BACK_LINE = "← back to the panel"
 ASCII_BACK_LINE = "<- back to the panel"
+
+GroupTarget = namedtuple("GroupTarget", "line start end key")
 
 _View = namedtuple("_View", "width marks glyphs style")
 _Row = namedtuple("_Row", "group label count figures read ends")
@@ -46,61 +49,75 @@ _EDGES = {0: "<1%", 100: ">99%"}
 
 
 def lines(tree, width, height, unicode_safe=True, decorated=True, reads=()):
-    """The view of one panel.tree.Tree as at most `height` lines no wider
-    than `width`, the back line first even at a height of one; `unicode_safe`
-    False draws ASCII marks, `decorated` False no colour, and `reads`, every
-    read the session made, give each group its share of their characters."""
+    """The lines of the view `laid_out` draws."""
+    return laid_out(tree, width, height, unicode_safe, decorated, reads).lines
+
+
+def laid_out(tree, width, height, unicode_safe=True, decorated=True,
+             reads=()):
+    """The view of one panel.tree.Tree as a panel_format.Frame of at most
+    `height` lines no wider than `width`, the back line first even at a
+    height of one, and a GroupTarget per group row left on it spanning the
+    row as drawn, label to end; `unicode_safe` False draws ASCII marks,
+    `decorated` False no colour, and `reads`, every read the session made,
+    give each group its share of their characters."""
     view = _View(width, Marks(unicode_safe),
                  stats_bar.GLYPHS if unicode_safe else stats_bar.ASCII_GLYPHS,
                  Style(decorated=decorated))
     back = BACK_LINE if unicode_safe else ASCII_BACK_LINE
-    drawn = [_grey(back, view.style), _session(tree, view)]
+    drawn = [(_grey(back, view.style), None),
+             (session_line(tree, view.marks, view.style), None)]
     drawn.extend(_body(tree, reads, view))
-    return [fit(cell, width, view.marks).painted
-            for cell in drawn[:max(height, 0)]]
+    kept = [(fit(cell, width, view.marks), key)
+            for cell, key in drawn[:max(height, 0)]]
+    return Frame([cell.painted for cell, _ in kept],
+                 [GroupTarget(line, 0, len(cell.plain), key)
+                  for line, (cell, key) in enumerate(kept)
+                  if key is not None])
 
 
-def _session(tree, view):
+def session_line(tree, marks, style):
     """The session as the frame names it, id tail and name in green, then the
     main agent's own context and its grey unit."""
     text = last4(tree.session_id)
-    style = view.style
     return _joined([Cell(text, style.paint(text, GREEN)),
-                    _name(tree.session_name, view), _GUTTER,
+                    _name(tree.session_name, marks, style), _GUTTER,
                     number(tree.main_context, 0, style), Cell(" ", " "),
                     _grey(_CONTEXT, style)])
 
 
-def _name(name, view):
+def _name(name, marks, style):
     """`/name` after the id as panel_format draws it, cut to NAME_LIMIT;
     nothing for a NULL and for UNKNOWN_AGENT_NAME alike."""
     if not name or name == UNKNOWN_AGENT_NAME:
         return _EMPTY
-    cut = fit(Cell(name, name), NAME_LIMIT, view.marks).plain
+    cut = fit(Cell(name, name), NAME_LIMIT, marks).plain
     return Cell(PAIR_SEPARATOR + cut,
-                view.style.paint(PAIR_SEPARATOR, DARK_BROWN)
-                + view.style.paint(cut, GREEN))
+                style.paint(PAIR_SEPARATOR, DARK_BROWN)
+                + style.paint(cut, GREEN))
 
 
 def _body(tree, reads, view):
     """The subagent count and the table under it, or a grey `no subagents`
-    in place of both."""
+    in place of both; each line beside the group key it is the row of, None
+    for the rest."""
     total = subagent_stats.total(tree)
     if not total:
-        return [_grey(_NO_SUBAGENTS, view.style)]
+        return [(_grey(_NO_SUBAGENTS, view.style), None)]
     text = _SUBAGENTS.format(short(total), "" if total == 1 else "s")
-    return [Cell(text, text)] + _table(subagent_stats.groups(tree, reads),
-                                       view)
+    return [(Cell(text, text), None)] + _table(
+        subagent_stats.groups(tree, reads), view)
 
 
 def _table(groups, view):
     """A blank line, the scale's header wherever a bar is drawn, and a row
-    per group, every row laid out alike."""
+    per group beside its key, every row laid out alike."""
     rows = [_row(group, view.style) for group in groups]
     layout = _layout(rows, _scale(groups), view.width)
     header = [_header(layout, view.style)] if layout.bar else []
-    return [_EMPTY] + header + [_group_line(row, layout, view)
-                                for row in rows]
+    return [(cell, None) for cell in [_EMPTY] + header] + [
+        (_group_line(row, layout, view), subagent_stats.group_key(row.group))
+        for row in rows]
 
 
 def _scale(groups):
@@ -115,8 +132,9 @@ def _row(group, style):
     count = short(group.count)
     ends = (_counted(_NULLS, group.unmeasured, style),
             _counted(_COMPACTED, group.compacted, style))
-    return _Row(group, _label(group, style), Cell(count, count),
-                _figures(group), _share(group.read_share, style), ends)
+    return _Row(group, label(group.family, group.effort, style),
+                Cell(count, count), _figures(group),
+                _share(group.read_share, style), ends)
 
 
 def _figures(group):
@@ -129,14 +147,15 @@ def _figures(group):
             for index, cell in enumerate(cells)]
 
 
-def _label(group, style):
-    """The family's two letters in its colour, then grey `/eff` cut to three
-    letters as the frame writes it, and nothing for no effort."""
-    word, color = model_word.of(group.family)
+def label(family, effort, style):
+    """A group's label: the family's two letters in its colour, then grey
+    `/eff` cut to three letters as the frame writes it, and nothing for no
+    effort."""
+    word, color = model_word.of(family)
     painted = style.paint(word, color)
-    if not group.effort:
+    if not effort:
         return Cell(word, painted)
-    text = PAIR_SEPARATOR + group.effort[:_EFFORT_LETTERS]
+    text = PAIR_SEPARATOR + effort[:_EFFORT_LETTERS]
     return Cell(word + text, painted + style.paint(text, GRAY))
 
 

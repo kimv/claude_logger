@@ -107,3 +107,53 @@ def G_a_scrolled_window_W_line_at_T_the_line_on_that_row_and_none_for_the_count_
     view.press([keys.DOWN, keys.DOWN])
     assert [view.line_at(row) for row in range(6)] == [2, 3, 4, 5, None,
                                                        None]
+
+
+def headed(count, height, *pressed):
+    """A Scroll of a heading line over `count` lines and no footer, as the
+    group list hands it over, in a pane `height` tall after `pressed`."""
+    view = scroll.Scroll(decorated=False, head=1, foot=0)
+    view.show(["back"] + ["line {}".format(index) for index in range(count)],
+              (80, height))
+    view.press(pressed)
+    return view
+
+
+def G_a_heading_and_no_footer_W_taller_than_the_pane_T_the_heading_over_the_window_and_the_count_last():
+    assert headed(10, 5).lines() == ["back", "line 0", "line 1", "line 2",
+                                     "↓ 7 lines"]
+
+
+@pytest.mark.parametrize("pressed, window", (
+    ((keys.DOWN,), ["line 1", "line 2", "line 3"]),
+    ((keys.PAGE_DOWN,), ["line 3", "line 4", "line 5"]),
+    ((keys.END,), ["line 7", "line 8", "line 9"]),
+    ((keys.END, keys.HOME), ["line 0", "line 1", "line 2"])))
+def G_a_heading_W_scrolled_T_it_stays_on_top_and_every_line_is_reachable(
+        pressed, window):
+    lines = headed(10, 5, *pressed).lines()
+    assert lines[0] == "back" and lines[1:4] == window
+
+
+def G_a_heading_W_scrolled_to_the_end_T_counted_above_alone():
+    assert headed(10, 5, keys.END).lines()[-1] == "↑ 7 lines"
+
+
+def G_a_heading_and_no_footer_that_fit_W_lines_T_drawn_as_they_are():
+    view = headed(3, 4)
+    assert view.lines() == ["back", "line 0", "line 1", "line 2"]
+    assert not view.press([keys.DOWN, keys.END])
+
+
+def G_a_heading_W_line_at_T_its_own_row_then_the_window_and_none_for_the_count():
+    view = headed(10, 5, keys.DOWN, keys.DOWN)
+    assert [view.line_at(row) for row in range(6)] == [0, 3, 4, 5, None,
+                                                       None]
+
+
+def G_a_heading_in_a_pane_too_short_for_the_window_W_lines_T_the_heading_alone():
+    for height in (1, 2):
+        view = headed(10, height)
+        assert view.lines() == ["back"]
+        assert view.line_at(0) == 0
+    assert headed(10, 0).lines() == []

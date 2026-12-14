@@ -27,7 +27,7 @@ SkillLine = namedtuple("SkillLine", "label")
 MoreLine = namedtuple("MoreLine", "count")
 Figure = namedtuple("Figure", "cell unit")
 Column = namedtuple("Column", "index size unit")
-Frame = namedtuple("Frame", "lines targets")
+Frame = namedtuple("Frame", "lines targets pages", defaults=(None,))
 Target = namedtuple("Target", "line start end session_id")
 
 PAIR_SEPARATOR = "/"
@@ -101,7 +101,7 @@ def laid_out(trees, width, height, unicode_safe=True, decorated=True,
              pages=None, cap=top_agents.CAP):
     """The Frame `frames` draws, with a Target for each session line left on
     it naming the cells its `ctx` figure fills, where a click opens that
-    session's subagent stats;
+    session's subagent stats, and the `pages` its ids link into;
     notes/features/telemetry/adrs/contextClickOpensStats.md."""
     trees = list(trees)
     marks = Marks(unicode_safe)
@@ -115,7 +115,7 @@ def laid_out(trees, width, height, unicode_safe=True, decorated=True,
     kept = _kept_count(lines, rows, height)
     return Frame(_fit_height(lines, rows, footer, (width, height), marks,
                              style),
-                 _context_targets(rows[:kept], label_width, columns))
+                 _context_targets(rows[:kept], label_width, columns), pages)
 
 
 class Marks:
@@ -154,8 +154,8 @@ def _rows(tree, marks, style, cap):
     _add_skills(rows, tree.main_skills, _SKILL_INDENT, style)
     flattened, dropped = top_agents.drawn(flatten(tree), cap)
     for index, (_, node) in enumerate(flattened):
-        rows.append((_agent_label(node, _prefix(flattened, index, marks),
-                                  marks, style),
+        rows.append((agent_label(node, _prefix(flattened, index, marks),
+                                 marks, style),
                      _numbers(node.totals, node.model, node.effort,
                               node.context, style)))
         under = _skill_prefix(flattened, index, marks)
@@ -267,7 +267,7 @@ def _compactions(count, marks, style):
                 " " + style.paint(_COMPACTED, GRAY) + " " + figure)
 
 
-def _agent_label(node, prefix, marks, style):
+def agent_label(node, prefix, marks, style):
     """A subagent's connectors and id tail, its name trailing them and how
     many times it compacted after both, as the session's label is drawn."""
     boxed = last4(node.agent_id)
@@ -398,7 +398,7 @@ def _drawn(row, label_width, columns, width, marks, style):
     if isinstance(row, ProjectLine):
         return _project_line(row.text, width, marks, style)
     if isinstance(row, (WorktreeLine, SkillLine)):
-        return _fit_label(row.label, width, marks, style).painted.rstrip()
+        return fit_label(row.label, width, marks, style).painted.rstrip()
     if isinstance(row, MoreLine):
         return _more_line(row.count, width, marks, style)
     return _line(row, label_width, columns, marks, style)
@@ -427,7 +427,7 @@ def _line(row, label_width, columns, marks, style):
     """An agent's line: the fitted label, then each figure right-aligned with
     its unit padded to the column's widest, the trailing run stripped."""
     label, numbers = row
-    fitted = _fit_label(label, label_width, marks, style)
+    fitted = fit_label(label, label_width, marks, style)
     parts = [fitted.painted, " " * (label_width - len(fitted.plain))]
     for column in columns:
         parts.extend(_column(column, numbers[column.index]))
@@ -446,7 +446,7 @@ def _column(column, figure):
     return [_GUTTER, slack] + body
 
 
-def _fit_label(label, width, marks, style):
+def fit_label(label, width, marks, style):
     """The label cut to `width`, its badge kept whole at the end whenever it
     fits beside the identity and dropped whole when not, since a cut count
     would read as a different one."""

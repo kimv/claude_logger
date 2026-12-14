@@ -669,3 +669,62 @@ def G_a_largest_context_of_exactly_200k_W_the_view_is_drawn_T_a_tick_on_the_last
         assert sonnet[start:end].endswith("┤")
         assert "┊" not in sonnet
         assert header.count("200.0k") == 1
+
+
+def laid_out(session_tree, width=100, height=40, unicode_safe=True,
+             decorated=False):
+    return stats_format.laid_out(session_tree, width, height,
+                                 unicode_safe=unicode_safe,
+                                 decorated=decorated)
+
+
+def G_every_kind_of_group_W_laid_out_T_one_target_per_row_from_its_label_to_its_end():
+    frame = laid_out(every_kind())
+    rows = frame.lines[5:]
+    assert [target.line for target in frame.targets] == list(range(5, 10))
+    assert [(frame.lines[target.line][target.start:target.end],
+             frame.lines[target.line][target.end:])
+            for target in frame.targets] == [(row, "") for row in rows]
+    assert all(target.start == 0 for target in frame.targets)
+
+
+def G_every_kind_of_group_W_laid_out_T_each_target_names_its_rows_group():
+    frame = laid_out(every_kind())
+    assert [target.key for target in frame.targets] == [
+        ("opus", "xhigh"), ("sonnet", "low"), ("haiku", None),
+        ("fable", "high"), ("unknown", None)]
+    assert [frame.lines[target.line].split()[0]
+            for target in frame.targets] == ["Op/xhi", "So/low", "Ha",
+                                             "Fa/hig", "??"]
+
+
+def G_the_back_session_count_blank_and_header_lines_W_laid_out_T_no_target_on_them():
+    frame = laid_out(every_kind())
+    assert frame.lines[4].split()[0] == "0"
+    assert not {0, 1, 2, 3, 4} & {target.line for target in frame.targets}
+
+
+def G_a_short_pane_W_laid_out_T_no_target_for_a_row_it_cut():
+    frame = laid_out(every_kind(), height=7)
+    assert [target.line for target in frame.targets] == [5, 6]
+    assert laid_out(every_kind(), height=5).targets == []
+
+
+def G_no_subagents_W_laid_out_T_no_target():
+    assert laid_out(session()).targets == []
+
+
+def G_a_sweep_of_sizes_W_laid_out_T_every_target_spans_a_drawn_row_and_no_more():
+    for session_tree in (every_kind(), with_compactions(), past_a_window()):
+        for width in WIDTHS:
+            for height in HEIGHTS:
+                for unicode_safe in (True, False):
+                    frame = laid_out(session_tree, width, height,
+                                     unicode_safe, decorated=True)
+                    plain = stripped(frame.lines)
+                    for target in frame.targets:
+                        assert target.line < height
+                        assert target.end == len(plain[target.line])
+                    assert frame.lines == stats_format.lines(
+                        session_tree, width, height,
+                        unicode_safe=unicode_safe, decorated=True)

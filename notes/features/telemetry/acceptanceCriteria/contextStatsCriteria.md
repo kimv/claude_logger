@@ -1,6 +1,6 @@
 ---
 type: acceptance
-description: The numbered given-when-then scenarios for clicking a session line's `ctx` figure — which cells open the subagent stats and which do not, how `← back to the panel` returns, what the view counts, groups and draws as a box plot, how its header labels the scale at 0, the midpoint and the maximum, where a grey tick marks 200k and 1M on each bar and how the header labels them, and which five figures it prints (one measured context once, under `med`), each group's share of the characters every read of the session handed back under a `read` column and what it prints at its edges, how a row ends with a grey count of its subagents that compacted, what a narrow, short or empty view shows, how the mouse report is turned on and off and which presses it ignores — and which test in `panel/` proves each.
+description: The numbered given-when-then scenarios for clicking a session line's `ctx` figure — which cells open the subagent stats and which do not, how `← back to the panel` returns, what the view counts, groups and draws as a box plot, how its header labels the scale at 0, the midpoint and the maximum, where a grey tick marks 200k and 1M on each bar and how the header labels them, and which five figures it prints (one measured context once, under `med`), each group's share of the characters every read of the session handed back under a `read` column and what it prints at its edges, how a row ends with a grey count of its subagents that compacted, how a click on a group's row lists its subagents largest context first with each id linked to its page, how that list goes back to the stats and scrolls under its back line, what a narrow, short or empty view shows, how the mouse report is turned on and off and which presses it ignores — and which test in `panel/` proves each.
 feature: telemetry
 status: active
 audience: kim
@@ -39,7 +39,7 @@ Test: `G_a_cell_beside_the_ctx_figure_W_press_T_the_frame_stays`
 
 **5 — A click elsewhere in the stats**
 Given the stats view showing
-When any line but the first is clicked
+When any line but the first and the group rows is clicked, or a row past its end
 Then the stats stay.
 Test: `G_the_stats_shown_W_any_other_row_clicked_T_the_stats_stay`
 
@@ -372,3 +372,93 @@ Given sessions past one window and past both
 When the view is drawn at every width and height, in Unicode or ASCII, painted or not
 Then no line is wider or taller than the pane, the ASCII set draws nothing past ASCII, and the uncoloured draw has no escape.
 Test: `G_a_sweep_of_sizes_W_the_view_is_drawn_T_never_wider_or_taller_than_the_pane`, `G_the_ascii_set_W_the_view_is_drawn_T_no_character_past_ascii`, `G_undecorated_W_the_view_is_drawn_T_no_escape_at_all`
+
+**61 — A group's row clicked**
+Given the stats view showing
+When any cell of a group's row, from its label to its last drawn cell, is clicked
+Then the pane lists that group's subagents.
+Test: `G_the_stats_shown_W_a_group_row_clicked_T_its_subagents_listed`, `G_the_stats_shown_W_the_second_group_row_clicked_T_the_second_groups_list`, `G_a_group_row_W_its_first_and_last_cell_clicked_T_listed_and_one_past_its_end_not`
+
+**62 — The rows are the targets**
+Given the stats view laid out
+When its targets are read
+Then each group row has one, spanning it from its label to its end and naming its group, and the back, session, count, blank and header lines have none.
+Test: `G_every_kind_of_group_W_laid_out_T_one_target_per_row_from_its_label_to_its_end`, `G_every_kind_of_group_W_laid_out_T_each_target_names_its_rows_group`, `G_the_back_session_count_blank_and_header_lines_W_laid_out_T_no_target_on_them`, `G_no_subagents_W_laid_out_T_no_target`
+
+**63 — A row the pane cut**
+Given a pane too short for some group rows, or any width and height
+When the view is laid out
+Then only the rows left on it have targets, each as wide as the row drawn.
+Test: `G_a_short_pane_W_laid_out_T_no_target_for_a_row_it_cut`, `G_a_sweep_of_sizes_W_laid_out_T_every_target_spans_a_drawn_row_and_no_more`
+
+**64 — The list's lines**
+Given a group's subagents listed
+When the list is drawn
+Then line 0 is `← back to the stats`, then the session line as the stats view draws it, the group's label as its row writes it with `N subagents, largest context first`, a blank, and a line per subagent.
+Test: `G_a_group_W_listed_T_the_back_line_session_line_heading_and_a_blank_over_its_subagents`, `G_the_session_line_and_the_label_W_listed_T_as_the_stats_view_draws_them`, `G_one_subagent_W_listed_T_the_heading_says_subagent`, `G_a_key_no_subagent_ran_under_W_listed_T_the_heading_counts_none_and_no_line_follows`
+
+**65 — Largest context first**
+Given a group with nested subagents and unmeasured ones
+When it is listed
+Then its subagents run from the largest context down, nested ones included and ties in drawing order, and the unmeasured come last with grey `null`.
+Test: `G_a_group_nested_and_unmeasured_in_places_W_members_T_largest_context_first_unmeasured_last`, `G_a_group_W_listed_T_largest_context_first_nested_included_unmeasured_last_in_grey_null`, `G_a_key_no_subagent_ran_under_W_members_T_none`, `G_every_group_W_its_members_T_as_many_as_it_counts_under_its_own_key`
+
+**66 — A subagent's line**
+Given subagents named, never named and compacted
+When they are listed
+Then each id and name is drawn as the frame draws a subagent's, a compacted one's grey `compacted N×` follows its name as the frame writes it, and each context and grey `ctx` is right-aligned in one column.
+Test: `G_names_W_listed_T_the_id_and_name_as_the_frame_draws_a_subagents`, `G_a_compacted_subagent_W_listed_T_grey_compacted_n_times_after_its_name_as_the_frame_writes_it`, `G_a_group_W_listed_T_each_context_and_its_unit_right_aligned_in_one_column`
+
+**67 — Each id links to its page**
+Given a frame whose ids link into the session's page
+When a group is listed
+Then each id, and the id alone, is an OSC 8 link to its own section of that page, the link the frame's own id carries, and with no page no id links.
+Test: `G_a_page_W_listed_T_each_id_links_to_its_own_section_of_it_by_its_full_id`, `G_a_page_W_listed_T_only_the_id_is_linked_and_the_link_closed_after_it`, `G_no_page_W_listed_T_no_id_carries_a_link`, `G_a_frame_with_pages_W_a_group_listed_T_each_id_links_as_the_frames_own_id_does`, `G_a_frame_without_pages_W_a_group_listed_T_no_id_links`, `G_pages_W_laid_out_T_the_frame_carries_the_pages_its_ids_link_into`, `G_a_page_dir_W_drawn_T_the_frame_carries_the_page_each_session_links_into`
+
+**68 — Back to the stats, then the panel**
+Given a group's list showing
+When its first line is clicked, then the stats' first line
+Then the pane shows the stats, then the panel.
+Test: `G_the_list_shown_W_its_back_line_clicked_T_the_stats_then_the_panel`
+
+**69 — A click elsewhere in the list**
+Given a group's list showing
+When any line but the first is clicked
+Then the list stays.
+Test: `G_the_list_shown_W_any_other_line_clicked_T_the_list_stays`
+
+**70 — The list scrolls**
+Given a group's list taller than the pane
+When `↓`, `PgUp`, `End` and `Home` are pressed
+Then it scrolls as a `--search` frame does, the back line kept at the top and the grey count of lines out of sight on the bottom line, a click on the back line still goes back, and the list opened again starts at its top.
+Test: `G_a_list_taller_than_the_pane_W_scroll_keys_T_it_scrolls_with_the_back_line_kept_on_top`, `G_a_scrolled_list_W_its_back_line_clicked_T_the_stats`, `G_the_list_reopened_W_a_group_row_clicked_again_T_from_its_top`, `G_a_heading_and_no_footer_W_taller_than_the_pane_T_the_heading_over_the_window_and_the_count_last`, `G_a_heading_W_scrolled_T_it_stays_on_top_and_every_line_is_reachable`, `G_a_heading_W_scrolled_to_the_end_T_counted_above_alone`, `G_a_heading_and_no_footer_that_fit_W_lines_T_drawn_as_they_are`, `G_a_heading_W_line_at_T_its_own_row_then_the_window_and_none_for_the_count`, `G_a_heading_in_a_pane_too_short_for_the_window_W_lines_T_the_heading_alone`
+
+**71 — All of it, through a real terminal**
+Given the panel running with its keyboard on a pseudo-terminal and its pages written
+When a session's `ctx` is clicked, then a group's row, the list is scrolled by an arrow, a wheel notch and `End`, and the back line is clicked twice, with clicks on other lines on the way
+Then the stats are painted, then the list under its back line at every scroll with each id linked to its page, then the stats, then the panel.
+Test: `G_a_group_row_clicked_scrolled_and_backed_out_of_W_run_T_its_linked_list_under_its_back_line_then_the_stats_then_the_panel`
+
+**72 — The list follows the session**
+Given a group's list showing
+When a new tick polls more subagents
+Then the list is drawn from the new tick.
+Test: `G_the_list_shown_W_a_new_tick_T_the_list_drawn_from_it`
+
+**73 — The group gone**
+Given a group's list showing
+When a tick's session holds no subagent of that group
+Then the pane shows the stats.
+Test: `G_the_listed_group_gone_from_a_new_tick_W_shown_T_the_stats`
+
+**74 — The session gone from the list**
+Given a group's list showing
+When a tick no longer holds that session
+Then the pane shows the panel.
+Test: `G_the_listed_session_no_longer_polled_W_a_new_tick_T_the_frame`
+
+**75 — The list inside the pane**
+Given any width and height, in Unicode or ASCII, painted or not
+When a group's list is drawn and scrolled
+Then no line is wider or taller than the pane and line 0 is the back line; a narrow pane cuts each name before the context column goes, and drops the column only when it would leave less than an id beside it; the ASCII set draws nothing past ASCII and the uncoloured draw has no escape.
+Test: `G_any_pane_W_a_group_listed_and_scrolled_T_never_wider_or_taller_than_it`, `G_a_sweep_of_widths_W_listed_T_never_wider_than_the_pane`, `G_a_narrow_pane_W_listed_T_the_name_cut_before_the_context_column_goes`, `G_a_pane_too_narrow_for_an_id_beside_the_column_W_listed_T_the_label_alone_cut_to_it`, `G_the_ascii_set_W_listed_T_no_character_past_ascii`, `G_undecorated_W_listed_T_no_escape_at_all`

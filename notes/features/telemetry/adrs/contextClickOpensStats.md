@@ -1,6 +1,6 @@
 ---
 type: decision
-description: What a click on a session line's `ctx` figure does — the pane swaps to that session's subagents counted by model family and effort, each group's contexts drawn as a box plot (whiskers to the smallest and largest, the box from quartile to quartile, the median marked) on one shared scale, labelled at 0, its midpoint and its maximum, a grey tick wherever 200k or 1M tokens fall inside that scale and the box plot leaves the cell blank, labelled in the header too, since no subagent's context window is recorded, beside its five figures, a group with one measured context printing it once under `med`, a `read` column after `max` giving the group's share of the characters the session's reads handed back, the main thread's in the whole and none cut by a compaction, `<1%`, `>99%`, `0%` and grey `null` at its edges, a row ending in grey `N compacted` for the group's subagents that compacted, whose contexts understate how full they ran, with `← back to the panel` on line 0 to return — how the click reaches the panel through xterm's mouse report (modes 1000 and 1006, `panel/mouse.py`), why only a plain left press counts and Ctrl+click is left to the terminal's links, why the wheel is read off the same report, and what a narrow or short pane drops.
+description: What a click on a session line's `ctx` figure does — the pane swaps to that session's subagents counted by model family and effort, each group's contexts drawn as a box plot (whiskers to the smallest and largest, the box from quartile to quartile, the median marked) on one shared scale, labelled at 0, its midpoint and its maximum, a grey tick wherever 200k or 1M tokens fall inside that scale and the box plot leaves the cell blank, labelled in the header too, since no subagent's context window is recorded, beside its five figures, a group with one measured context printing it once under `med`, a `read` column after `max` giving the group's share of the characters the session's reads handed back, the main thread's in the whole and none cut by a compaction, `<1%`, `>99%`, `0%` and grey `null` at its edges, a row ending in grey `N compacted` for the group's subagents that compacted, whose contexts understate how full they ran, with `← back to the panel` on line 0 to return, and a click on a group's row listing its subagents largest context first, each id an OSC 8 link to its section of the session's page and each context in one column, under `← back to the stats`, scrolled like `--search` with that back line kept at the top — how the click reaches the panel through xterm's mouse report (modes 1000 and 1006, `panel/mouse.py`), why only a plain left press counts and Ctrl+click is left to the terminal's links, why the wheel is read off the same report, and what a narrow or short pane drops.
 feature: telemetry
 status: active
 ---
@@ -11,7 +11,8 @@ The session line's `ctx` is the main agent's own context. Clicking it
 swaps the pane for that session's subagents, grouped by model and effort.
 The question it answers is what the main agent's delegation looked like,
 how full each kind of subagent ran and how much of the session's reading
-each kind did. Clicking the first line goes back.
+each kind did. Clicking a group's row lists that group's subagents, and
+clicking the first line of either view goes back one.
 
 ```
 ← back to the panel
@@ -29,8 +30,8 @@ Fa/hig   83          ├────██┃████───────�
 
 `panel/subagent_stats.py` groups the subagents, `panel/stats_format.py`
 draws the view, `panel/stats_bar.py` draws each group's bar and the labels
-over it, and `panel/views.py` decides which of the two displays the pane
-shows.
+over it, `panel/group_list_format.py` draws a group's list, and
+`panel/views.py` decides which of the three displays the pane shows.
 
 ## What is clicked, and what goes back
 
@@ -48,9 +49,14 @@ moves them down past the usage row and the version notices, and on a
 `--search` frame taller than the pane `Scroll.line_at` says which frame line
 a screen row shows.
 
-In the stats view, line 0 is always `← back to the panel`, at every height.
-A click anywhere on that line goes back. A click anywhere else in the view
-does nothing.
+In the stats view, line 0 is always `← back to the panel`, at every height,
+and a click anywhere on that line goes back. Every cell of a group's row,
+from its label to its last drawn cell, lists that group's subagents.
+`stats_format.laid_out` returns a `GroupTarget` per row left on the view,
+measured off the row as it is fitted to the pane, so here too the click and
+the drawing cannot disagree, and a row the pane cut has none. A click on the
+session line, the count, a blank, the header or past a row's end does
+nothing.
 
 ## What the view shows
 
@@ -163,8 +169,62 @@ figure, then the midpoint. A bar too narrow for a window's figure or the
 midpoint goes without it, a window's figure wins where it and the midpoint
 would collide, and the narrowest bars read `0` and the maximum alone. A
 window's tick stays on the rows when its figure goes. A short pane cuts
-rows from the foot. The view does not scroll, and the scroll
+rows from the foot. The stats view does not scroll, and the scroll
 keys do nothing while it shows.
+
+## A group's subagents, listed
+
+```
+← back to the stats
+0bf3/MozartRun1  171.7k ctx
+Op/max  131 subagents, largest context first
+
+8ed8/Plan step 8 work packages       213.0k ctx
+de72/Build P5b outlet-levels doc     165.8k ctx
+2caa/Build P6b, text and JSON        159.1k ctx
+c624/Draft 2 of the table of outle…  153.1k ctx
+↓ 127 lines
+```
+
+A click on a group's row swaps the stats for that group's subagents. The
+question it answers is which of them ran fullest, and which ones those were.
+
+- **The lines.** Line 0 is `← back to the stats`, `<- back to the stats` in
+  ASCII. Then come the session line as the stats view draws it, the group's
+  label as its row writes it with `N subagents, largest context first`, a
+  blank, and a line per subagent of the group, nested ones included.
+- **Largest context first.** Ties keep the tree's drawing order. An
+  unmeasured context sorts after every measured one and prints grey `null`,
+  never a zero ([[panelCountsEverySecond]]).
+- **A subagent's line is the frame's label**, drawn by
+  `panel_format.agent_label` with no connectors: the four-character id, its
+  `/name` cut at `NAME_LIMIT` and nothing for one never named, a red `?` for
+  a parent the rows never settled, and grey `compacted N×` after the name
+  for one that compacted, whose context is then a floor. Its context and grey
+  `ctx` follow, right-aligned in one column past the widest label.
+- **Each id links to its page** as the frame's own id does
+  ([[truncatedIdLinks]]): an OSC 8 link carrying the full id, to that
+  subagent's section of the session's page. The frame carries the pages its
+  ids link into (`Frame.pages`), so the list links into the same file, and a
+  session the panel wrote no page for, or a run with `--hyperlink never`,
+  links nothing. A plain click on an id does nothing, and Ctrl+click is the
+  terminal's.
+- **Back.** A click on line 0 goes back to the stats, not to the panel, and
+  from there `← back to the panel` goes back as before. A click on any other
+  line of the list does nothing.
+- **It scrolls** as a `--search` frame does ([[searchPicksSession]]), with
+  `panel/scroll.py`: `↑` `↓`, `PgUp` `PgDn`, `Home` `End` and the wheel. The
+  back line stays at the top so it can always be clicked, and the grey count
+  of the lines out of sight takes the bottom line, since the list has no
+  footer. A list opened again starts at its top.
+- **Each tick redraws it** from the tick's poll. If the session drops out of
+  the polls, the pane shows the panel. If the session no longer holds a
+  subagent of that group, it shows the stats.
+- **A narrow pane** cuts each name first, as the frame does, keeping a
+  compaction count whole beside the id while it fits. The context column
+  stays until it would leave less than an id's four cells beside it, and
+  then each label prints alone, cut to the pane. A pane too short for a line
+  of the list under the back line shows the back line alone.
 
 ## How a click reaches the panel
 

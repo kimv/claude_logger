@@ -1,6 +1,6 @@
 """Which lines of a frame taller than the pane are on screen: the footer kept
-at the foot, a grey line over it counting the lines out of sight, the rest
-moved by the keys panel/keys.py reads;
+at the foot and any heading lines at the top, a grey line counting the lines
+out of sight, the rest moved by the keys panel/keys.py reads;
 notes/features/telemetry/adrs/searchPicksSession.md.
 """
 
@@ -14,25 +14,31 @@ _ABOVE = "↑ {} line{}"
 _BELOW = "↓ {} line{}"
 _ASCII_ABOVE = "^ {} line{}"
 _ASCII_BELOW = "v {} line{}"
-_PINNED = 2
+_FOOT = 2
 
 
 class Scroll:
     """How far down its frame the pane shows, kept from frame to frame so a
-    repaint leaves the person where they scrolled to."""
+    repaint leaves the person where they scrolled to.
 
-    def __init__(self, unicode_safe=True, decorated=True):
+    The frame's first `head` lines stay at the top and its last `foot` at the
+    foot, the first of those giving way to the count of lines out of sight;
+    with no `foot` the count takes a line of its own at the foot.
+    """
+
+    def __init__(self, unicode_safe=True, decorated=True, head=0,
+                 foot=_FOOT):
         self.top = 0
         self.frame = []
         self.size = (0, 0)
+        self._head, self._foot = head, foot
         self._marks = Marks(unicode_safe)
         self._words = ((_ABOVE, _BELOW) if unicode_safe
                        else (_ASCII_ABOVE, _ASCII_BELOW))
         self._style = Style(decorated=decorated)
 
     def show(self, frame, size):
-        """The lines to paint of a new `frame`, every line of it ending in a
-        blank and the footer, for a pane of `size`."""
+        """The lines to paint of a new `frame` for a pane of `size`."""
         self.frame, self.size = frame, size
         self.top = self._clamped(self.top)
         return self.lines()
@@ -46,31 +52,45 @@ class Scroll:
 
     def lines(self):
         """The frame as the pane shows it: whole when it fits, otherwise the
-        lines from `top`, the count of those out of sight, then the footer."""
+        heading, the lines from `top`, the count of those out of sight, then
+        the footer."""
         room = self._room()
         if len(self.frame) <= self.size[1]:
             return self.frame
         if room < 1:
-            return self.frame[-1:][:max(self.size[1], 0)]
-        return (self._body()[self.top:self.top + room]
-                + [self._out_of_sight(room), self.frame[-1]])
+            return (self._heading() + self._footer())[:max(self.size[1], 0)]
+        return (self._heading() + self._body()[self.top:self.top + room]
+                + [self._out_of_sight(room)] + self._footer())
 
     def line_at(self, row):
         """Which line of the frame the pane shows on screen row `row`: the
-        row itself when the frame fits, a line of the window otherwise, and
-        None for the count, the footer and anything past them."""
+        row itself when the frame fits or the row is the heading's, a line
+        of the window otherwise, and None for the count, the footer and
+        anything past them."""
         if len(self.frame) <= self.size[1]:
             return row if 0 <= row < len(self.frame) else None
-        if not 0 <= row < self._room():
+        if 0 <= row < min(self._head, self.size[1]):
+            return row
+        if not self._head <= row < self._head + self._room():
             return None
         return self.top + row
 
+    def _heading(self):
+        return self.frame[:self._head]
+
     def _body(self):
-        return self.frame[:-_PINNED]
+        return self.frame[self._head:len(self.frame) - self._foot]
+
+    def _footer(self):
+        """The foot's lines past the one the count takes the place of."""
+        if not self._foot:
+            return []
+        return self.frame[len(self.frame) - self._foot + 1:]
 
     def _room(self):
-        """How many of the body's lines fit over the count and the footer."""
-        return self.size[1] - _PINNED
+        """How many of the body's lines fit under the heading and over the
+        count and the footer."""
+        return self.size[1] - self._head - max(self._foot, 1)
 
     def _step(self, key):
         """How far a key moves the window: a line, a pane or all the way."""
@@ -81,7 +101,10 @@ class Scroll:
 
     def _clamped(self, top):
         """`top` held between the first line and the last window that fills
-        the room, so no key scrolls past either end."""
+        the room, so no key scrolls past either end, and at the first line
+        for a frame that fits."""
+        if len(self.frame) <= self.size[1]:
+            return 0
         last = max(len(self._body()) - max(self._room(), 1), 0)
         return max(0, min(top, last))
 

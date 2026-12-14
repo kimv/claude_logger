@@ -33,10 +33,10 @@ Answers live in: [[cutAtTheCompaction]] · [[compactionCriteria]] · [[compactio
 - [ ] [manual-and-automated-test] end a stats row with how many of its subagents compacted, since a compacted subagent's context understates how full it ran — [[contextClickOpensStats]]
 - [ ] [manual-and-automated-test] show each stats group's share of the session's read cost — [[contextClickOpensStats]]
 - [ ] [manual-and-automated-test] mark where 200k and 1M tokens fall on the stats bar with a grey tick, labelled in the header, since no subagent's context window is recorded — [[contextClickOpensStats]]
+- [ ] [manual-and-automated-test] click a group's row in the stats view to list its subagents, largest context first, each id a link to its page — [[contextClickOpensStats]]
 
 ## Features
 Answers live in: [[telemetry]] · [[dataTypes]] · [[usageFromStatusLine]] · [[cutAtTheCompaction]] · [[namesNotOnPayload]] · [[contextClickOpensStats]]
 - [ ] [feat] log what an mcp tool call costs the context — [[mcpContextCost]]
 - [ ] [feat] keep track of how many tokens Claude uses per feature build relative to complexity of feature
 - [ ] [feat] try to keep the context under 120k -> nothing active to do for now on this except log things
-- [ ] [feat] click a group's row in the stats view to list its subagents, largest context first, each id a link to its page — [[contextClickOpensStats]]

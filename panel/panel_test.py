@@ -15,8 +15,9 @@ from datetime import datetime, timedelta, timezone
 
 import pytest
 
-from panel import (config, mouse, panel, poll, session_picker,
-                   stats_format, top_agents)
+from panel import (ansi, config, group_list_format, hyperlink, mouse, page,
+                   panel, poll, session_picker, stats_format, top_agents,
+                   tree)
 from panel.other_versions import OtherVersion
 from panel.repository import event_repository, file_read_repository
 from panel.repository.usage_limit_repository import LimitReading
@@ -732,16 +733,24 @@ def clicked_through(tmp_path, monkeypatch, *presses):
     monkeypatch.setattr(panel, "_terminal_size", lambda: ROOMY)
     [target] = panel.drawn(polls, ROOMY, 1.0,
                            usage=poll.usage_readings(db_path)).targets
+    return painted_frames(painted_while_typed(
+        monkeypatch, db_path, [press(target) for press in presses]))
+
+
+def painted_while_typed(monkeypatch, db_path, presses, page_dir=None):
+    """Everything a run of SESSION's panel on `db_path` paints on a
+    pseudo-terminal, its pages written into `page_dir`, while each of
+    `presses` is typed after the frame before it."""
     person, keyboard = pty.openpty()
-    pressed_after_each_frame(monkeypatch, person,
-                             *[press(target) for press in presses])
+    pressed_after_each_frame(monkeypatch, person, *presses)
     out = io.StringIO()
     try:
-        panel.run(db_path, SESSION, 1.0, 0.3, out, keyboard=keyboard)
+        panel.run(db_path, SESSION, 1.0, 0.3, out, page_dir=page_dir,
+                  keyboard=keyboard)
     finally:
         os.close(person)
         os.close(keyboard)
-    return painted_frames(out.getvalue().split("\033[?1049l")[0])
+    return out.getvalue().split("\033[?1049l")[0]
 
 
 def G_the_session_ctx_clicked_then_the_back_line_W_run_T_the_stats_then_the_panel_again(
@@ -762,6 +771,98 @@ def G_a_click_off_the_ctx_figure_W_run_T_the_panel_stays(tmp_path,
         tmp_path, monkeypatch,
         lambda target: clicked(target.start - 2, target.line))
     assert all(stats_format.BACK_LINE not in frame for frame in frames)
+
+
+def grouped(tmp_path):
+    """A database holding one session, quiet for hours: a sonnet main
+    thread, ten named opus max subagents measured at 10k up to 100k, and two
+    that never said what they ran."""
+    db_path = str(tmp_path / "panel.db")
+    ran(db_path, SESSION, 300, "claude-sonnet-4-5")
+    for index in range(12):
+        agent_id = ("agent-op{:02}".format(index) if index < 10
+                    else "agent-un{}".format(index))
+        read(db_path, SESSION, 290 - index, agent_id=agent_id,
+             parent=MAIN_AGENT_ID)
+        if index < 10:
+            assert event_repository.append(db_path, event_repository.Entry(
+                at=minutes_ago(290 - index), session_id=SESSION,
+                agent_id=agent_id, model="claude-opus-4-1", effort="max",
+                context_tokens=10000 * (index + 1),
+                agent_name="task {}".format(index)))
+    return db_path
+
+
+def wheeled_down(column, row):
+    """The SGR report a wheel notch down over this zero-based cell sends."""
+    return "\033[<65;{};{}M".format(column + 1, row + 1).encode()
+
+
+def listed_through(tmp_path, monkeypatch, size):
+    """Everything grouped's panel paints on a pseudo-terminal of `size`, its
+    pages written, as its session's ctx is clicked, then its opus row, the
+    list scrolled by an arrow, a wheel notch and End, and the back line
+    clicked twice, a click on another line before each of the two."""
+    db_path = grouped(tmp_path)
+    polls = poll.poll_all(db_path, SESSION, 1.0)
+    script(monkeypatch, [polls] * 5 + [KeyboardInterrupt, polls])
+    monkeypatch.setattr(panel, "_terminal_size", lambda: size)
+    [ctx] = panel.drawn(polls, size, 1.0,
+                        usage=poll.usage_readings(db_path)).targets
+    [row, _] = stats_format.laid_out(tree.build(*polls[0]), *size).targets
+    return painted_while_typed(
+        monkeypatch, db_path,
+        [clicked(ctx.start, ctx.line), clicked(row.start, row.line),
+         b"\033[B", wheeled_down(9, 4), b"\033[F",
+         clicked(0, 3) + clicked(5, 1) + clicked(0, 0),
+         clicked(0, 4) + clicked(0, 0)], str(tmp_path))
+
+
+def scrolled_under_the_back_line(listed, down, wheeled, end):
+    """The four screens of grouped's list: largest context first, then a
+    line down, two and the last window, each under the back line."""
+    assert [frame[0] for frame in (listed, down, wheeled, end)] \
+        == [group_list_format.BACK_LINE] * 4
+    assert listed[2] == "Op/max  10 subagents, largest context first"
+    assert [line[:4] for line in listed[4:7]] == ["op09", "op08", "op07"]
+    assert [frame[-1] for frame in (listed, down, wheeled, end)] == [
+        "↓ 7 lines", "↑ 1 line · ↓ 6 lines", "↑ 2 lines · ↓ 5 lines",
+        "↑ 7 lines"]
+    assert end[-2].startswith("op00/task 0") and end[-2].endswith(
+        "10.0k ctx")
+
+
+def G_a_group_row_clicked_scrolled_and_backed_out_of_W_run_T_its_linked_list_under_its_back_line_then_the_stats_then_the_panel(
+        tmp_path, monkeypatch):
+    live = listed_through(tmp_path, monkeypatch, (110, 8))
+    screens = painted_frames(re.sub("\033\\]8;[^\033]*\033\\\\", "", live))
+    first, stats, *listed, stats_again, back = screens[:8]
+    assert stats[0] == stats_again[0] == stats_format.BACK_LINE
+    scrolled_under_the_back_line(*listed)
+    assert all(len(frame) <= 8 and all(len(line) <= 110 for line in frame)
+               for frame in screens)
+    assert stats_format.BACK_LINE not in first + back
+    assert agents_drawn_of(back) == agents_drawn_of(first)
+    path = page.path_for(str(tmp_path), SESSION)
+    assert hyperlink.wrap(ansi.paint("op09", ansi.DARK_GREEN),
+                          hyperlink.uri_for(path, "agent-op09"),
+                          "agent-op09") in live
+    assert '<section id="agent-op09">' in open(path).read()
+
+
+def G_a_page_dir_W_drawn_T_the_frame_carries_the_page_each_session_links_into(
+        tmp_path):
+    db_path = seeded(tmp_path)
+    polls = poll.poll_all(db_path, SESSION, 15.0, now=NOW)
+    frame = panel.drawn(polls, ROOMY, 15.0, page_dir=str(tmp_path))
+    assert frame.pages == {SESSION: page.path_for(str(tmp_path), SESSION)}
+    assert panel.drawn(polls, ROOMY, 15.0).pages is None
+
+
+def agents_drawn_of(frame):
+    """How many of grouped's subagents have a line in a painted frame."""
+    return sum(("op{:02}".format(index) in line) for line in frame
+               for index in range(10))
 
 
 class FakeStdout:

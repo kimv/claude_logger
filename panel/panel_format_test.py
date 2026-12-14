@@ -1072,3 +1072,11 @@ def G_a_session_line_cut_off_the_foot_W_laid_out_T_no_target_for_it():
     assert [target.session_id for target in frame.targets] == ["aaaa1111"]
     assert frame.lines == lines_for(
         [over_the_cap("aaaa1111"), one_agent("bbbb2222", 99)], (110, 10))
+
+
+def G_pages_W_laid_out_T_the_frame_carries_the_pages_its_ids_link_into():
+    pages = {"aaaa1111": "/tmp/session-aaaa1111.html"}
+    frame = panel_format.laid_out([one_agent("aaaa1111", 1)], *ROOMY,
+                                  pages=pages)
+    assert frame.pages == pages
+    assert laid_out([one_agent("aaaa1111", 1)]).pages is None

@@ -63,15 +63,16 @@ def render(polls, size, window_minutes=_DEFAULT_WINDOW_MINUTES,
 def drawn(polls, size, window_minutes=_DEFAULT_WINDOW_MINUTES,
           unicode_safe=True, decorated=True, page_dir=None, usage=None,
           others=(), cap=top_agents.CAP):
-    """The panel_format.Frame `render` draws: its lines, and where on them
-    each session's own `ctx` figure sits, counted from the frame's top."""
+    """The panel_format.Frame `render` draws: its lines, where on them each
+    session's own `ctx` figure sits, counted from the frame's top, and the
+    page each session's ids link into."""
     top = _top(usage, others, size[0], unicode_safe, decorated)
     body = _body(polls, (size[0], size[1] - len(top)), window_minutes,
                  unicode_safe, decorated, page_dir, cap)
     return panel_format.Frame(
         top + body.lines,
         [target._replace(line=target.line + len(top))
-         for target in body.targets])
+         for target in body.targets], body.pages)
 
 
 def _top(usage, others, width, unicode_safe, decorated):

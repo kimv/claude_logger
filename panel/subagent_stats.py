@@ -66,6 +66,23 @@ def key(node):
     return model_family.name(node.model), effort
 
 
+def group_key(group):
+    """The key a Group was gathered under."""
+    return group.family, group.effort
+
+
+def members(tree, found):
+    """The subagents of one key, nested ones included, the largest context
+    first and every unmeasured one after the measured, ties in drawing
+    order; none for a key no subagent ran under."""
+    return sorted((node for _, node in flatten(tree) if key(node) == found),
+                  key=_largest_first)
+
+
+def _largest_first(node):
+    return node.context is None, -(node.context or 0)
+
+
 def _group(found, nodes, read_chars):
     """One key's Group; the figures are the measured contexts' alone, and a
     subagent counts as compacted once however many times it compacted."""
